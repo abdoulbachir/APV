@@ -103,6 +103,21 @@ public final class DatabaseUnavailable {
         return null;
     }
 
+    /**
+     * True when the failure is, or was caused by, a connection lost while a transaction was
+     * being committed: what that transaction wrote may be stored, or not.
+     */
+    public static boolean commitOutcomeUnknown(Throwable failure) {
+        Throwable cause = failure;
+        for (int depth = 0; cause != null && depth < DEPTH; depth++) {
+            if (cause instanceof CommitOutcomeUnknown) {
+                return true;
+            }
+            cause = cause.getCause();
+        }
+        return false;
+    }
+
     /** True when the pool gave up on a connection: none came free, or none could be opened, in the time allowed. */
     public static boolean noConnectionInTime(Throwable failure) {
         Throwable cause = failure;

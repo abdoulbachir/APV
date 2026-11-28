@@ -14,6 +14,7 @@ import org.apvgakasinay.donations.internal.DonationRepository.Tracked;
 import org.apvgakasinay.shared.ApiCaller;
 import org.apvgakasinay.shared.ApiException;
 import org.apvgakasinay.shared.ApiOperation;
+import org.apvgakasinay.shared.DatabaseUnavailable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -132,7 +133,13 @@ public class EvidenceService {
                 return true;
             }));
         } catch (RuntimeException failure) {
-            store.delete(key);
+            // The file goes with the row that was not stored. When the connection was lost during the
+            // commit, nobody can say whether the row is stored: the file is kept, so that a stored row
+            // has its picture. If the row is not there, the daily sweep removes the file
+            // (DonationMaintenance.removeStrayFiles).
+            if (!DatabaseUnavailable.commitOutcomeUnknown(failure)) {
+                store.delete(key);
+            }
             throw failure;
         }
         if (!attached) {
