@@ -45,11 +45,12 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<Map<String, Object>> unexpected(Exception error, HttpServletRequest request) {
-        if (DatabaseBusy.is(error)) {
+        String unavailable = DatabaseUnavailable.reason(error);
+        if (unavailable != null) {
             // Not an error of the application, and one line is enough: there may be many at once.
-            log.warn("No database connection in time, request {}", request.getAttribute(RequestIdFilter.ATTRIBUTE));
+            log.warn("{}, request {}", unavailable, request.getAttribute(RequestIdFilter.ATTRIBUTE));
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).contentType(MediaType.APPLICATION_JSON)
-                    .header("Retry-After", DatabaseBusy.RETRY_AFTER)
+                    .header("Retry-After", DatabaseUnavailable.RETRY_AFTER)
                     .body(Map.of("error", body("unavailable", "Temporarily unavailable", request)));
         }
         log.error("Unexpected error, request {}", request.getAttribute(RequestIdFilter.ATTRIBUTE), error);
