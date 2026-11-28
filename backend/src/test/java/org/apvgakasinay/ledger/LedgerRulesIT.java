@@ -327,7 +327,8 @@ class LedgerRulesIT extends PostgresIntegration {
         TransactionTemplate snapshot = new TransactionTemplate(transactions);
         snapshot.setReadOnly(true);
         snapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
-        snapshot.executeWithoutResult(status -> {
+        // This test holds a snapshot open and commits on a second connection on purpose (support/ConnectionNesting).
+        org.apvgakasinay.support.ConnectionNesting.allowed(() -> snapshot.execute(status -> {
             long receivedBefore = site.stats().received();
             var before = cases.detail("HELP-904", org.apvgakasinay.shared.Language.EN);
 
@@ -345,7 +346,8 @@ class LedgerRulesIT extends PostgresIntegration {
             assertThat(after.caseView().received()).isZero();
             assertThat(after.counts().ledger()).isZero();
             assertThat(site.stats().received()).isEqualTo(receivedBefore);
-        });
+            return null;
+        }));
         // A new read sees the committed donation, consistently in every number.
         JsonNode fresh = detail("HELP-904");
         assertThat(fresh.at("/case/received").asLong()).isEqualTo(7700);

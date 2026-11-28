@@ -54,6 +54,12 @@ What it checks:
 
 ## Scope of version 0.4.0
 
+Version 0.4.1 changes one thing in it: the private `note` of a reversal and of a refund is required in the request body, as `donation-lifecycle.md` 8.1 always said (owner decision of 2026-11-28). Nothing else differs from 0.4.0.
+
+Version 0.4.2 adds one optional property: `providerReference` on a manual entry (`DonationEntryRequest`), with the type and limits it has on a confirmation, as `donation-lifecycle.md` section 7 always said (owner decision of 2026-11-28).
+
+After the independent review of milestone 2B (2026-11-28), three paragraphs of `donation-lifecycle.md` were amended in text only, with no change to `openapi.yaml`, its version or the generated types: 2.3 ("Other" is not shown until the contact form exists, owner decision), 4.3 (a damaged file the decoder still yields a picture from is accepted and stored re-encoded; only a JPEG's orientation is applied) and 12.3 (the two bounds on reports are exact under simultaneous requests).
+
 Public read endpoints, unchanged since 0.2.0:
 
 - `GET /api/site`

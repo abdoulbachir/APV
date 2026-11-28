@@ -89,7 +89,7 @@ A `link` value is an `https` address without user name or password, at most 200 
 
 ### 2.3 "Other"
 
-**[Approved]** "Other" is not a payment method record. The frontend always offers it after the listed methods; it leads to the contact page and creates no report: no request of this contract is sent. What that page says until the contact form exists is **owner decision 13**.
+**[Approved]** "Other" is not a payment method record. It leads to the contact page and creates no report: no request of this contract is sent. **[Approved, 2026-11-28]** The frontend does not show it until the contact form exists; from then on it offers it after the listed methods, always. What the contact page says until then is **owner decision 13**.
 
 ### 2.4 Details that changed while the donor was paying
 
@@ -232,7 +232,8 @@ A 204 that is **lost in transit** is different: the token was spent and the scre
 **[M2A design]**, following the storage service of ADR 0001 ("private kinds are served only through authenticated routes").
 
 - **Re-encoded, never as sent.** The server decodes the picture to pixels, scales it so its longer side is at most 2,400 pixels, and writes a new JPEG or PNG from those pixels. Only that file is stored. The bytes that were sent are discarded and never written to disk.
-- **Metadata.** Re-encoding from pixels drops everything else the file carried: location, device, dates, colour profiles, text chunks, thumbnails, and anything appended to it. The embedded orientation is applied to the pixels before it is dropped.
+- **A damaged file.** What decides is whether the decoder yields a picture, not whether the file is intact. A file that is incomplete or damaged but from which the decoder still yields pixels (a JPEG that ends early, a PNG whose checksum is wrong, a JPEG in a colour space other than the usual one) is accepted; what is stored is the picture the decoder produced, written again like any other, complete and clean. A file from which it yields nothing is refused, 400 `evidence_invalid`. Evidence supports a report and never proves it, so a partial picture harms nobody; refusing on every irregularity would turn away pictures that phones really produce. (As implemented in 2B.)
+- **Metadata.** Re-encoding from pixels drops everything else the file carried: location, device, dates, colour profiles, text chunks, thumbnails, and anything appended to it. The orientation a JPEG states in its EXIF block is applied to the pixels before it is dropped. A PNG is stored as its pixels are: an orientation stated inside a PNG is dropped without being applied. A screenshot carries none. (As implemented in 2B.)
 - **Malware.** The stored file is produced by the server, so a file built to be two things at once does not survive. No antivirus engine is added in milestone 2. What remains is a fault in the picture decoder itself, bounded by: content sniffing before decoding, the pixel limit, a time limit, at most two decodes at once, and a Java runtime kept up to date.
 - **Where.** In the storage service's private area, on the persistent files volume, outside anything the web server or the public picture route can reach, under a random key that is never derived from the gift, the donor or the file. The database holds the key, the format, the dimensions, the size, a SHA-256 of the stored file and the instants of upload and deletion. No file-system path leaves the storage service.
 - **Backups** of the files volume contain evidence. Their protection and how long they are kept are deployment matters (milestone 6); the retention of 14.1 is honest only if backups older than it are not kept indefinitely.
@@ -556,6 +557,8 @@ A flood from many addresses passes the per-address limit. The review queue is on
 | Pictures being decoded at once | 2, with a 2-second wait | 503 with `Retry-After: 5` |
 
 When a brake holds, the frontend says that reports cannot be taken for the moment and how to contact the organisers. Each time a brake starts to hold, one audit record is written. All four values are configuration, never below one.
+
+The two bounds on reports are exact, however many reports arrive at the same moment: the hour's count is the number of reports that were recorded, and reports alone never take the queue past its bound. (A gift the reviewer reopens returns to the queue whatever its length.) The bound on stored evidence is checked before a picture is read, so pictures being processed at that moment can take it past the bound by their own size, at most. (As implemented in 2B.)
 
 ### 12.4 Deliberately not done
 

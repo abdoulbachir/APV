@@ -54,6 +54,8 @@ await check('10.6a', ENV, 'Wrong current password on the password-change screen:
 });
 await check('8.x-policy', ENV, 'New-password rules through the real UI: too short, on the breached list and equal to the current one are each refused on the new-password field; still signed in', async () => {
   const cases = [['short-pass-1', /too short/], ['breached-example-passphrase-2026', /different password/], [S.password, /different password/]];
+  // The check before this one ends with its own GET /me; let that answer be logged before the trail starts.
+  await new Promise(r => setTimeout(r, 300));
   for (const [value, message] of cases) {
     const t = Date.now(); await fill(a, { currentPassword: S.password, newPassword: value }); await submit(a); await settle(a);
     assert.deepEqual(trail(A, t), ['POST /auth/change-password 400'], value === S.password ? 'same' : value); assert.match(await fieldError(a, 'newPassword'), message);

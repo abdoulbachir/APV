@@ -6,6 +6,12 @@ spring:
     url: ${APV_DATABASE_URL:jdbc:postgresql://localhost:5432/apv}
     username: ${APV_DATABASE_USER:apv}
     password: ${APV_DATABASE_PASSWORD:}
+    hikari:
+      # How long a request may wait for a database connection, in milliseconds. No request holds
+      # one connection while waiting for another, so a wait this long means every connection is
+      # busy or the database is unreachable: the request is then answered 503 unavailable with
+      # Retry-After (shared/DatabaseBusy), instead of waiting the pool's default of 30 seconds.
+      connection-timeout: ${APV_DATABASE_CONNECTION_WAIT_MS:2000}
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -63,3 +69,13 @@ apv:
     password-blocklist-path: ${APV_PASSWORD_BLOCKLIST_PATH:}
     # Optional: the SHA-256 recorded when that list was built. When set, a list whose manifest states another is refused.
     password-blocklist-sha256: ${APV_PASSWORD_BLOCKLIST_SHA256:}
+  donations:
+    # The private directory screenshots are stored in: on the persistent files volume, outside
+    # anything the web server serves. Until it is set, gifts can be reported without a screenshot.
+    evidence-root: ${APV_EVIDENCE_ROOT:}
+    # The brakes of the whole site (contract/donation-lifecycle.md, 12.3). Never below one.
+    brakes:
+      reports-per-hour: ${APV_BRAKE_REPORTS_PER_HOUR:60}
+      queue: ${APV_BRAKE_REPORT_QUEUE:300}
+      evidence-bytes: ${APV_BRAKE_EVIDENCE_BYTES:2147483648}
+      decodes: ${APV_BRAKE_DECODES:2}
