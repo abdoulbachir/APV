@@ -181,7 +181,7 @@ class AuditBeforeSessionIT extends IdentityIntegration {
      * The second half of the finding: an answer of 500 must leave the browser without a
      * signed-in session, whatever failed. Here the code is accepted and recorded and the
      * session is made a signed-in one in memory; then the answer cannot be built, because the
-     * account view it carries needs the database and no connection is to be had for it.
+     * account view it carries needs the database, which cannot be reached at that moment.
      */
     @Test
     void s1_aRequestThatFailsAfterItsSessionWasChangedStoresNoneOfTheChange(CapturedOutput output) {
