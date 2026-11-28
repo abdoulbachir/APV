@@ -24,6 +24,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * here and answered with the contract's generic 500, so the framework's own error body is
  * never sent (identity-and-security.md, 9.7). The one exception is a database that could not
  * be had or went away, which is answered 503 {@code unavailable} ({@link DatabaseUnavailable}).
+ *
+ * It is also where a request begins and ends for {@link ConnectionWait}: a request waits for a
+ * database connection in vain once at most.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -70,6 +73,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
         } else if (path.startsWith("/api/")) {
             response.setHeader("Cache-Control", "no-cache");
         }
+        ConnectionWait.beginRequest();
         try {
             chain.doFilter(request, response);
         } catch (IOException | ServletException | RuntimeException failure) {
@@ -92,6 +96,8 @@ public class RequestIdFilter extends OncePerRequestFilter {
             response.resetBuffer();
             response.setHeader("Cache-Control", "no-store");
             ErrorWriter.write(request, response, 500, "internal_error", "Unexpected error");
+        } finally {
+            ConnectionWait.endRequest();
         }
     }
 }

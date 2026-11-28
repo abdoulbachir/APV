@@ -28,12 +28,16 @@ import org.springframework.beans.factory.annotation.Autowired;
  *
  * <p>The last tests cover the pool being used up for any other reason: a request then waits a
  * short, bounded time and is told the site is temporarily unavailable, never an error after
- * half a minute.
+ * half a minute. It waits that time once, whatever it carries (re-check of milestone 2B,
+ * observation O1: a public page read with a session cookie waited twice).
  */
 class ConnectionPoolIT extends DonationIntegration {
 
     /** Far below the 30 seconds a request used to wait for a connection, far above what any of this takes. */
     private static final Duration PROMPT = Duration.ofSeconds(10);
+
+    /** One wait for a connection is two seconds; two of them are four. */
+    private static final Duration ONE_WAIT = Duration.ofMillis(3500);
 
     @Autowired
     private DataSource dataSource;
@@ -235,7 +239,12 @@ class ConnectionPoolIT extends DonationIntegration {
         zelle();
         Browser reader = browser();
         Browser visitor = visitor();
+        // Three more browsers that carry a session cookie: a visitor's, a donor's and a staff member's.
+        Browser returning = visitor();
+        Browser donor = donor("sample.donor@example.org");
         Staff owner = owner();
+        Browser ownerElsewhere = sameSession(owner.browser());
+        Browser lookingUp = visitor();
         List<Connection> taken = ConnectionNesting.allowed(() -> {
             List<Connection> all = new ArrayList<>();
             try {
@@ -251,9 +260,14 @@ class ConnectionPoolIT extends DonationIntegration {
         try {
             refused = together(List.of(
                     timed(() -> reader.get("/api/cases/FUND")),
-                    timed(() -> reader.get("/api/site")),
+                    timed(() -> browser().get("/api/site")),
+                    // O1: a public page read by a browser that has a session. The framework looks
+                    // the session up for it, and again once the request has failed.
+                    timed(() -> returning.get("/api/cases/FUND")),
+                    timed(() -> donor.get("/api/cases/FUND")),
+                    timed(() -> ownerElsewhere.get("/api/site")),
                     timed(() -> visitor.get("/api/giving/methods")),
-                    timed(() -> status(visitor, "0000-0000-0000-0000-0000")),
+                    timed(() -> status(lookingUp, "0000-0000-0000-0000-0000")),
                     timed(() -> owner.browser().get("/api/admin/donations"))));
         } finally {
             for (Connection connection : taken) {
@@ -267,12 +281,15 @@ class ConnectionPoolIT extends DonationIntegration {
             assertThat(answer.code()).isEqualTo("unavailable");
             assertValid("Error", answer);
             assertThat(Integer.parseInt(answer.header("Retry-After"))).isBetween(1, 60);
-            // Two seconds of waiting for a connection, and the answer.
-            assertThat(result.took()).isBetween(Duration.ofMillis(1500), Duration.ofSeconds(6));
+            // Two seconds of waiting for a connection, once, and the answer: never a second wait.
+            assertThat(result.took()).as("%s %s", answer.method(), answer.path()).isBetween(Duration.ofMillis(1500), ONE_WAIT);
         });
 
         // Nothing is left of it: the same requests are answered as soon as the pool has connections again.
         assertThat(reader.get("/api/cases/FUND").status()).isEqualTo(200);
+        assertThat(returning.get("/api/cases/FUND").status()).isEqualTo(200);
+        assertThat(donor.get("/api/cases/FUND").status()).isEqualTo(200);
+        assertThat(donor.get("/api/me").status()).isEqualTo(200);
         assertThat(visitor.get("/api/giving/methods").status()).isEqualTo(200);
         assertThat(owner.browser().get("/api/admin/donations").status()).isEqualTo(200);
     }
