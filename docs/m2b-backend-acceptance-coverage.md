@@ -54,13 +54,13 @@ Test classes are in `backend/src/test/java/org/apvgakasinay/donations/` unless a
 |---|---|---|
 | 3.1 | Covered. Browser repeat: joint integration | `EvidenceIT.d3_1_d3_8_...` |
 | 3.2 | Covered | `EvidenceIT.d3_2_d3_9_...` |
-| 3.3 | Covered | `EvidenceIT.d3_3_d3_12_...`; `internal/EvidenceImagesTest.d3_3_...` (also a truncated file, and one above 40 million pixels) |
+| 3.3 | Covered | `EvidenceIT.d3_3_d3_12_...`; `internal/EvidenceImagesTest.d3_3_...` (also a file cut off inside its header, from which nothing can be decoded, and one above 40 million pixels). A damaged file from which the decoder still yields a picture is accepted and stored re-encoded, as contract 4.3 now says: `internal/EvidenceImagesTest.d3_3_aDamagedFileTheDecoderStillYieldsAPictureFrom...` |
 | 3.4 | Covered | `EvidenceIT.d3_4_...`: the 413 for a declared length arrives without one byte of the body having been sent; a stream that exceeds the limit is cut off there |
 | 3.5 | Covered | `EvidenceIT.d3_5_...` |
 | 3.6 | Covered | `EvidenceIT.d3_6_...` |
 | 3.7 | Covered | `EvidenceIT.d3_7_...` |
 | 3.8 | Covered | `EvidenceIT.d3_1_d3_8_...`; `internal/EvidenceImagesTest.d3_8_...` |
-| 3.9 | Covered | `internal/EvidenceImagesTest.d3_9_...` (all eight orientations); `EvidenceIT.d3_2_d3_9_...` |
+| 3.9 | Covered | `internal/EvidenceImagesTest.d3_9_...` (all eight orientations of a JPEG); `EvidenceIT.d3_2_d3_9_...`. An orientation stated inside a PNG is not applied (contract 4.3) |
 | 3.10 | Covered | `internal/EvidenceImagesTest.d3_10_...` |
 | 3.11 | Covered | `internal/EvidenceBudgetIT.d3_11_...`: both decoders are held by the test, as two pictures being decoded would hold them |
 | 3.12 | Server part covered. Browser: joint integration | `EvidenceIT.d3_3_d3_12_...` |
@@ -143,14 +143,25 @@ Test classes are in `backend/src/test/java/org/apvgakasinay/donations/` unless a
 | # | Status | Executable tests and notes |
 |---|---|---|
 | 9.1 | Covered | `LimitsIT.d9_1_...` (reports, methods, uploads, staff reads and writes); `TrackingIT.d9_1_...` (status lookups) |
-| 9.2 | Covered | `BrakesIT.d9_2_d9_8_...`, with the brake configured at three an hour |
-| 9.3 | Covered | `BrakesIT.d9_3_...`, with the queue configured at five |
+| 9.2 | Covered | `BrakesIT.d9_2_d9_8_...`, with the brake configured at three an hour. Exactly at the real bound, with 72 reports at the same moment: `ConnectionPoolIT.n1_reportsPastTheBoundOfTheHour...` (60 recorded, 12 answered 503, one audit record) |
+| 9.3 | Covered | `BrakesIT.d9_3_...`, with the queue configured at five. Exact under simultaneous reports: `BrakesIT.d9_3_reportsArrivingAtTheSameMomentNeverTakeTheQueuePastItsBound` |
 | 9.4 | Covered | `EvidenceIT.d9_4_...` |
 | 9.5 | Covered | `LimitsIT.d9_5_...` |
 | 9.6 | Covered, except timing | `LimitsIT.d9_6_...` |
 | 9.7 | Covered | `LimitsIT.d9_7_...` |
 | 9.8 | Covered | `BrakesIT.d9_2_d9_8_...`, `d9_3_...`, `EvidenceIT.d9_4_...`, `internal/EvidenceBudgetIT` |
 | 9.9 | Server part covered | `PaymentMethodsIT.d1_1_...` asserts the unchanged content policy header. That the frontend loads no third-party script is the frontend's |
+
+### Independent review of 2B (commit b79228f): the connection pool
+
+Not scenarios of the acceptance list; regression tests for defect N1 and finding N3 of that review.
+
+| Finding | Executable tests and notes |
+|---|---|
+| N1: a request waited for a second database connection while holding one, and as many such requests as the pool has connections froze the site for 30 seconds | `ConnectionPoolIT.n1_...` (five tests): more reports, status lookups and staff requests at the same moment than the pool has connections, the review's own reproduction (12 reports from two addresses), and reports past the hour's bound. Every request is answered with the contract's status within 10 seconds, a public page is read meanwhile, and the counters and refusal records are all there. `internal/OperationBoundaryTest`: work that needs its own transaction runs only when the operation's transaction has ended |
+| N1, every path | `support/ConnectionNestingCheck` runs after **every** test of the build: a test fails if, while it ran, any thread asked for a connection while holding one. `ConnectionPoolIT.theCheckAppliedToEveryTest...` shows the check sees it. Two places are exempt by name, neither a request: the migration tool at start, and the operator's staff commands |
+| The pool used up for any other reason | `ConnectionPoolIT.whenThePoolIsUsedUp...`: with every connection held, a public read, a giving read, a status lookup and a staff read each answer 503 `unavailable` with `Retry-After` after the two-second wait, and 200 again once connections are free |
+| N3: the queue bound overshot under simultaneous reports | `BrakesIT.d9_3_reportsArrivingAtTheSameMoment...` |
 
 ## 10. The general fund on a real database
 
