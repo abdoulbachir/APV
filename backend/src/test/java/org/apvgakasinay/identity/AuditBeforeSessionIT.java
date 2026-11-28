@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import org.apvgakasinay.support.AfterTheAnswerStarted;
 import org.apvgakasinay.support.ConnectionCut;
+import org.apvgakasinay.support.NoConnectionFor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -174,6 +175,40 @@ class AuditBeforeSessionIT extends IdentityIntegration {
         assertThat(elsewhere.get("/api/me").status()).isEqualTo(401);
         assertThat(browser.get("/api/me").status()).isEqualTo(200);
         assertThat(successes("account.password_change")).isEqualTo(1);
+    }
+
+    /**
+     * The second half of the finding: an answer of 500 must leave the browser without a
+     * signed-in session, whatever failed. Here the code is accepted and recorded and the
+     * session is made a signed-in one in memory; then the answer cannot be built, because the
+     * account view it carries needs the database and no connection is to be had for it.
+     */
+    @Test
+    void s1_aRequestThatFailsAfterItsSessionWasChangedStoresNoneOfTheChange(CapturedOutput output) {
+        Staff staff = staff("s1.later@example.org", "admin");
+        Browser second = pending(staff);
+        String cookieBefore = second.sessionId;
+        String storedBefore = second.storedSessionId();
+        int from = output.getAll().length();
+
+        Browser.Answer answer = NoConnectionFor.callsFrom("org.apvgakasinay.identity.internal.web.AccountViews",
+                () -> second.post("/api/auth/mfa/verify", json("method", "totp", "code", code(staff.secret()))));
+
+        assertError(answer, 500, "internal_error");
+        assertThat(answer.headers().allValues("Set-Cookie")).as("no cookie for a session that was not stored").isEmpty();
+        assertThat(second.sessionId).isEqualTo(cookieBefore);
+        // The stored session is the pending one it was, under the identifier it had.
+        assertThat(count("select count(*) from spring_session where session_id = '" + storedBefore + "'")).isEqualTo(1);
+        assertThat(second.get("/api/me").status()).as("not signed in").isEqualTo(401);
+        assertThat(sessionsOf(staff.email())).as("the session the staff member already had, and the pending one").isEqualTo(2);
+        // The code's use is stored, and recorded: what the audit log says happened did happen.
+        assertThat(successes("session.second_factor")).isEqualTo(1);
+        String requestId = answer.json().at("/error/requestId").asText();
+        assertThat(output.getAll().substring(from).lines().filter(line -> line.contains(requestId) && line.contains(" ERROR ")).count()).isEqualTo(1);
+        // The person signs in again from the password.
+        Browser again = pending(staff);
+        nextCode();
+        assertThat(again.post("/api/auth/mfa/verify", json("method", "totp", "code", code(staff.secret()))).status()).isEqualTo(200);
     }
 
     // ------------------------------------------------------------------ sign-in: the session and its record, together

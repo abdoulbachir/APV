@@ -76,6 +76,7 @@ public class ConnectionNesting implements BeanPostProcessor {
         @Override
         public Connection getConnection() throws SQLException {
             AfterTheAnswerStarted.aConnectionIsAskedFor();
+            NoConnectionFor.aConnectionIsAskedFor();
             // Noted before the pool is asked: when the pattern does its harm, the pool never answers.
             AtomicInteger held = note();
             return counted(super.getConnection(), held);
@@ -84,6 +85,7 @@ public class ConnectionNesting implements BeanPostProcessor {
         @Override
         public Connection getConnection(String username, String password) throws SQLException {
             AfterTheAnswerStarted.aConnectionIsAskedFor();
+            NoConnectionFor.aConnectionIsAskedFor();
             AtomicInteger held = note();
             return counted(super.getConnection(username, password), held);
         }
