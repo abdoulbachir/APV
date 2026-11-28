@@ -11,6 +11,13 @@ import org.springframework.stereotype.Component;
  * addresses passes every per-address limit; the review queue is one person's attention and the
  * disk is finite, so each has its own bound. A brake that holds answers 503 with Retry-After
  * and writes nothing; each time one starts to hold, one audit record is written.
+ *
+ * <p>The two bounds on reports are exact. A report takes its place in the hour's count inside
+ * its own transaction, and the row of that count stays locked until the report commits or is
+ * refused, so reports reach the bounds one at a time: the count is the number of reports the
+ * site accepted, and a report sees every gift that was recorded before it. The record that a
+ * brake started to hold is written after the refused report has rolled back, when the request
+ * holds no connection ({@link OperationBoundary}).
  */
 @Component
 class Brakes {
@@ -23,25 +30,50 @@ class Brakes {
     private final DonationThrottle throttle;
     private final DonationRepository gifts;
     private final DonationAudit audit;
+    private final OperationBoundary boundary;
 
-    Brakes(DonationSettings settings, DonationThrottle throttle, DonationRepository gifts, DonationAudit audit) {
+    Brakes(DonationSettings settings, DonationThrottle throttle, DonationRepository gifts, DonationAudit audit, OperationBoundary boundary) {
         this.settings = settings;
         this.throttle = throttle;
         this.gifts = gifts;
         this.audit = audit;
+        this.boundary = boundary;
     }
 
-    /** Refuses a new report while too many wait to be reviewed, or too many arrived this hour. Counted before the report is recorded. */
+    /**
+     * Refuses a new report while too many wait to be reviewed, or too many were accepted this
+     * hour. Called in the report's transaction, last, just before the report is recorded.
+     */
     void beforeReport(ApiCaller caller) {
+        // Without waiting for anyone: when a bound is already reached there is nothing to count. Neither
+        // number can have gone down by a report, so a report refused here would be refused below as well,
+        // and a flood past a bound never queues behind the lock taken next.
         if (gifts.waitingCount() >= settings.queueLimit()) {
-            holds("queue", caller);
-            throw paused(QUEUE_RETRY_SECONDS);
+            throw queueFull(caller);
         }
-        DonationThrottle.Tally accepted = throttle.tally("report.site", HOUR);
+        DonationThrottle.Tally sofar = throttle.tallied("report.site", HOUR);
+        if (sofar.count() >= settings.reportsPerHour()) {
+            throw hourFull(caller, sofar);
+        }
+        // This report's place in the hour, which also makes reports pass here one at a time. A report
+        // that is refused below, or fails for any reason later, gives its place back with its transaction.
+        DonationThrottle.Tally accepted = throttle.tallyWithin("report.site", HOUR);
+        if (gifts.waitingCount() >= settings.queueLimit()) {
+            throw queueFull(caller);
+        }
         if (accepted.count() > settings.reportsPerHour()) {
-            holds("reports_per_hour", caller);
-            throw paused(accepted.secondsLeft());
+            throw hourFull(caller, accepted);
         }
+    }
+
+    private ApiException queueFull(ApiCaller caller) {
+        holds("queue", caller);
+        return paused(QUEUE_RETRY_SECONDS);
+    }
+
+    private ApiException hourFull(ApiCaller caller, DonationThrottle.Tally hour) {
+        holds("reports_per_hour", caller);
+        return paused(hour.secondsLeft());
     }
 
     /** Refuses a new screenshot while the stored ones fill their budget. Reports continue: evidence is optional. */
@@ -60,9 +92,11 @@ class Brakes {
 
     /** One audit record per brake and per hour while it holds, however many requests it refuses. */
     private void holds(String brake, ApiCaller caller) {
-        if (throttle.tally("brake." + brake, HOUR).count() == 1) {
-            audit.noted("donation.brake_held", caller, null, DonationAudit.details().put("brake", brake));
-        }
+        boundary.afterwards(() -> {
+            if (throttle.tally("brake." + brake, HOUR).count() == 1) {
+                audit.noted("donation.brake_held", caller, null, DonationAudit.details().put("brake", brake));
+            }
+        });
     }
 
     private static ApiException paused(long retryAfterSeconds) {

@@ -240,7 +240,8 @@ class PermissionsAndOrderIT extends DonationIntegration {
             } catch (TimeoutException stillWaiting) {
                 // Expected.
             }
-            assertThat(count("select count(*) from ledger_entry")).isEqualTo(entries);
+            // Read on a second connection while this test holds the disablement open on purpose (support/ConnectionNesting).
+            assertThat(org.apvgakasinay.support.ConnectionNesting.allowed(() -> count("select count(*) from ledger_entry"))).isEqualTo(entries);
             disablement.commit();
             Browser.Answer refused = confirmation.get(20, TimeUnit.SECONDS);
             assertError(refused, 401, "unauthenticated");

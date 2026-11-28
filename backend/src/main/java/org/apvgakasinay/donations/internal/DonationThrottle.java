@@ -12,15 +12,27 @@ import org.apvgakasinay.shared.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The rate-limit counters of contract/donation-lifecycle.md 12.2, with the mechanism of
  * identity-and-security.md 7.3: an attempt is counted by one statement that inserts the row or
  * adds one and returns the new count, in its own transaction, before the work is done, so
- * parallel requests cannot all slip under a limit together. Keys are stored as keyed hashes:
+ * parallel requests cannot all slip under a limit together, and an attempt that is then
+ * refused stays counted. Keys are stored as keyed hashes:
  * the table holds no address, no reference and no account.
+ *
+ * <p>A counter is never advanced from inside another transaction. Its own transaction needs a
+ * connection of its own, and a request that waits for a second connection while it holds one
+ * can stop the whole site (see {@link OperationBoundary}). So every method here that opens a
+ * transaction refuses to run inside one, always, not only when the pool happens to be busy: a
+ * caller that got this wrong fails on its first request, in any test, and cannot reach
+ * production. The one counter that belongs to a transaction, the reports the site accepted
+ * this hour, is advanced in it by {@link #tallyWithin}.
  *
  * <p>Nothing here escalates and nothing an outsider does disables reporting for good: every
  * refusal ends by itself, after at most 60 minutes.
@@ -53,22 +65,30 @@ public class DonationThrottle implements AddressLimiter {
     private final JdbcClient jdbc;
     private final DonationKeys keys;
     private final DonationClock clock;
+    private final TransactionTemplate transaction;
 
-    public DonationThrottle(JdbcClient jdbc, DonationKeys keys, DonationClock clock) {
+    public DonationThrottle(JdbcClient jdbc, DonationKeys keys, DonationClock clock, PlatformTransactionManager transactions) {
         this.jdbc = jdbc;
         this.keys = keys;
         this.clock = clock;
+        this.transaction = new TransactionTemplate(transactions);
+    }
+
+    /** Runs the work in a transaction of its own, which there must be no other transaction around. */
+    private <T> T alone(java.util.function.Supplier<T> work) {
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new IllegalStateException("a counter is never advanced from inside another transaction");
+        }
+        return transaction.execute(status -> work.get());
     }
 
     @Override
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public OptionalLong count(String limit, String clientAddress) {
         Limit known = BY_ADDRESS.get(limit);
         return known == null ? OptionalLong.empty() : OptionalLong.of(count(known, clientAddress));
     }
 
     /** Counts one attempt and refuses with 429 and Retry-After when the limit is passed. */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void attempt(Limit limit, String key) {
         long wait = count(limit, key);
         if (wait > 0) {
@@ -77,8 +97,11 @@ public class DonationThrottle implements AddressLimiter {
     }
 
     /** Counts one attempt. Returns 0 when it is within the limit, otherwise the seconds to wait. */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public long count(Limit limit, String key) {
+        return alone(() -> counted(limit, key));
+    }
+
+    private long counted(Limit limit, String key) {
         Instant now = clock.now();
         byte[] hash = keys.throttleHash(limit.scope() + "|" + key);
 
@@ -118,18 +141,45 @@ public class DonationThrottle implements AddressLimiter {
     }
 
     /** Takes one attempt back: used when a counted attempt turned out to be a success. */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void forgive(Limit limit, String key) {
-        jdbc.sql("update donation_throttle set attempts = attempts - 1 where scope = :scope and key_hash = :key and attempts > 0")
-                .param("scope", limit.scope()).param("key", keys.throttleHash(limit.scope() + "|" + key)).update();
+        alone(() -> jdbc.sql("update donation_throttle set attempts = attempts - 1 where scope = :scope and key_hash = :key and attempts > 0")
+                .param("scope", limit.scope()).param("key", keys.throttleHash(limit.scope() + "|" + key)).update());
     }
 
     /**
-     * Adds one to a counter of the whole site and returns its new value and the seconds until its
-     * window ends. Used by the brakes of 12.3, which decide what the count means.
+     * Adds one to a counter of the whole site, in a transaction of its own, and returns its new
+     * value and the seconds until its window ends. The count stays whatever happens next.
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Tally tally(String scope, Duration window) {
+        return alone(() -> advanced(scope, window));
+    }
+
+    /**
+     * Adds one to a counter of the whole site inside the caller's transaction: the count is kept
+     * only if that transaction commits. The counter's row stays locked until then, so callers
+     * pass here one at a time, on every instance, and each sees what the ones before it
+     * committed. This is how the brakes of 12.3 count the reports the site accepted, exactly.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Tally tallyWithin(String scope, Duration window) {
+        return advanced(scope, window);
+    }
+
+    /**
+     * A counter of the whole site as it stands, read without waiting for anyone and without
+     * changing it: what the transactions that have committed made it.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Tally tallied(String scope, Duration window) {
+        Instant now = clock.now();
+        Instant windowStart = windowStart(now, window);
+        int attempts = jdbc.sql("select attempts from donation_throttle where scope = :scope and key_hash = :key and window_start = :window")
+                .param("scope", scope).param("key", keys.throttleHash(scope + "|site")).param("window", Timestamp.from(windowStart))
+                .query(Integer.class).optional().orElse(0);
+        return new Tally(attempts, Math.max(1, Duration.between(now, windowStart.plus(window)).toSeconds()));
+    }
+
+    private Tally advanced(String scope, Duration window) {
         Instant now = clock.now();
         Instant windowStart = windowStart(now, window);
         int attempts = increment(scope, keys.throttleHash(scope + "|site"), windowStart);
@@ -141,13 +191,12 @@ public class DonationThrottle implements AddressLimiter {
     }
 
     /** Removes rows that can no longer affect any decision, a bounded number per call. */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int removeExpired(int atMost) {
-        return jdbc.sql("""
+        return alone(() -> jdbc.sql("""
                         delete from donation_throttle
                          where ctid in (select ctid from donation_throttle where window_start < :before limit :atMost)
                         """)
-                .param("before", Timestamp.from(clock.now().minus(RETENTION))).param("atMost", atMost).update();
+                .param("before", Timestamp.from(clock.now().minus(RETENTION))).param("atMost", atMost).update());
     }
 
     private int increment(String scope, byte[] hash, Instant windowStart) {

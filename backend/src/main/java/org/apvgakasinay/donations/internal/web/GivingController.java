@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.donations.internal.EvidenceService;
 import org.apvgakasinay.donations.internal.GivingService;
+import org.apvgakasinay.donations.internal.OperationBoundary;
 import org.apvgakasinay.donations.internal.Views;
 import org.apvgakasinay.shared.ApiCaller;
 import org.apvgakasinay.shared.ApiException;
@@ -42,11 +43,13 @@ class GivingController {
 
     private final GivingService giving;
     private final EvidenceService evidence;
+    private final OperationBoundary boundary;
     private final JsonMapper json;
 
-    GivingController(GivingService giving, EvidenceService evidence, JsonMapper json) {
+    GivingController(GivingService giving, EvidenceService evidence, OperationBoundary boundary, JsonMapper json) {
         this.giving = giving;
         this.evidence = evidence;
+        this.boundary = boundary;
         this.json = json;
     }
 
@@ -71,7 +74,8 @@ class GivingController {
         Display display = display(body);
         GivingService.Report report = new GivingService.Report(caseCode, amount, detailsId, paidOn, payerName, paymentReference, contact,
                 display.mode(), display.publicName());
-        return ResponseEntity.status(201).body(giving.report(report, key, body.bytes(), ApiCaller.of(request)));
+        ApiCaller caller = ApiCaller.of(request);
+        return ResponseEntity.status(201).body(boundary.run(() -> giving.report(report, key, body.bytes(), caller)));
     }
 
     /** How the donor appears: required, with no default on the server. A name is kept only for a named gift. */

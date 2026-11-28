@@ -16,8 +16,10 @@ import org.springframework.stereotype.Component;
  * no parameter here for a payer name, a contact detail, a payment reference, a public name, a
  * note, a tracking code, an upload token or an idempotency key.
  *
- * <p>An event of a change is written in the transaction of that change; an event of a refusal
- * is written in its own, so it stays when the refused operation rolls back.
+ * <p>An event of a change is written in the transaction of that change. An event of a refusal
+ * is written in a transaction of its own, so it stays when the refused operation rolls back;
+ * that is done once the operation's transaction has ended, never while it holds its connection
+ * ({@link OperationBoundary}).
  */
 @Component
 class DonationAudit {
@@ -44,9 +46,11 @@ class DonationAudit {
     }
 
     private final AuditService audit;
+    private final OperationBoundary boundary;
 
-    DonationAudit(AuditService audit) {
+    DonationAudit(AuditService audit, OperationBoundary boundary) {
         this.audit = audit;
+        this.boundary = boundary;
     }
 
     /** A change, recorded with it. */
@@ -56,12 +60,17 @@ class DonationAudit {
 
     /** A refusal, recorded whatever happens to the request that was refused. */
     void refused(String type, ApiCaller caller, Long actorAccountId, Details details) {
-        audit.record(event(type, Outcome.REFUSED, caller, actorAccountId, details));
+        AuditEvent event = event(type, Outcome.REFUSED, caller, actorAccountId, details);
+        boundary.afterwards(() -> audit.record(event));
     }
 
-    /** Something that happened outside any change: a read, or a brake starting to hold. */
+    /**
+     * Something that happened outside any change: a read, or a brake starting to hold. A read is
+     * answered only once this is written: if it cannot be, the request fails.
+     */
     void noted(String type, ApiCaller caller, Long actorAccountId, Details details) {
-        audit.record(event(type, Outcome.SUCCESS, caller, actorAccountId, details));
+        AuditEvent event = event(type, Outcome.SUCCESS, caller, actorAccountId, details);
+        boundary.afterwards(() -> audit.record(event));
     }
 
     /** A change the daily retention task made. There is no account and no request behind it. */

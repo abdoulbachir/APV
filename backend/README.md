@@ -94,6 +94,7 @@ All settings come from environment variables. `.env.example` lists them with saf
 | `APV_DATABASE_URL` | `jdbc:postgresql://localhost:5432/apv` | Database address |
 | `APV_DATABASE_USER` | `apv` | Database user |
 | `APV_DATABASE_PASSWORD` | none | Database password. No default on purpose. |
+| `APV_DATABASE_CONNECTION_WAIT_MS` | `2000` | How long a request may wait for a database connection. No request holds one connection while waiting for another, so a wait this long means every connection is busy or the database is unreachable: the request then answers 503 `unavailable` with `Retry-After: 5`, having done nothing. Never an error after the pool's default of 30 seconds. |
 | `APV_PORT` | `8080` | Port the backend listens on |
 | `APV_BIND_ADDRESS` | `127.0.0.1` | Address the backend listens on. This machine only by default. |
 | `APV_FIXTURES_PATH` | `../contract/fixtures/dataset.json` | `dev` profile only: the dataset that replaces the database content at every start |
@@ -282,6 +283,8 @@ Key rules and where they live:
 | Exact funding-ratio order | `CaseRepository.RATIO`, with the proof in its comment |
 | Search identical to the frontend's | `SearchText`, stored in `search_*` columns when a case is written |
 | Deadlines survive a timezone change | The date, zone and cutoff are stored on the case |
+| No request waits for a second database connection while it holds one | A donation operation's transaction never opens another. A counter that must keep a refused attempt is advanced before the transaction starts; the audit record of a refusal, and of a screenshot being read, is written after it has ended (`donations/internal/OperationBoundary`, through which the controllers call every operation). `DonationThrottle` refuses to run inside a transaction at all. The identity operations already worked this way. Checked on every test of the build by `support/ConnectionNestingCheck` |
+| A full pool is a short wait and a 503, never a long wait and a 500 | `spring.datasource.hikari.connection-timeout` (two seconds) and `shared/DatabaseBusy`, in the controller advice and in the outermost filter |
 
 ### What the database enforces by itself
 
@@ -355,6 +358,9 @@ Two rules for tests, after an unstable run:
 - Log levels belong to the whole JVM. A test class that raises or lowers them (`LogInspectionIT`, `SensitiveLogFilterTest`, `OperatorModeIT`) registers `support/RestoreLogLevels`, which puts them back when the class is done, so no test depends on which class ran before it.
 - A test that asserts on captured output reads it by record (`support/Logs`): an error is a record at `ERROR` or a printed stack frame of the application, never a word such as `Exception`, which verbose levels print in class names on every request.
 - `identity.*IT`: the identity operations over real HTTP with one cookie jar per simulated browser, against PostgreSQL. Each test method is named after the scenario of `contract/tests/security-acceptance.md` it covers (`a6_7_...` is scenario 6.7). After every test, every identity response it received is validated against the contract's closed schemas and checked for `no-store`. `RealDatabaseIT` and `OperatorModeIT` run without a development profile on a database that was never marked disposable.
+
+- `ConnectionPoolIT`, `BrakesIT.d9_3_reportsArrivingAtTheSameMoment...` and `internal/OperationBoundaryTest`: regression tests for the independent review of milestone 2B. More reports, status lookups and staff requests at the same moment than the pool has connections are all answered promptly while a public page is read (defect N1: a request used to hold one connection and wait for a second, and ten of them froze the site for 30 seconds); the bounds on reports are exact under simultaneous requests (N3); with every connection held, a request answers 503 `unavailable` after two seconds.
+- `support/ConnectionNestingCheck` is applied to **every** test (`junit-platform.properties`): a test fails if any thread of the application asked for a database connection while it held one, wherever that happened. A new path with that pattern therefore fails the first test that reaches it, with no load needed.
 
 - `donations.*IT` and `donations/internal/*`: the fifteen giving and donation review operations over real HTTP against PostgreSQL, on the same harness as the identity tests. Each test method is named after the scenario of `contract/tests/donation-acceptance.md` it covers (`d4_7_...` is scenario 4.7). After every test, every giving and review answer it received is checked for `no-store`, no `ETag`, `Allow` on a 405, `Retry-After` on a 429 or 503, and validated against the contract's closed schemas. `EvidenceImagesTest` needs no database: it covers what the server writes from the pixels of a screenshot. `PaymentMethodOperatorIT` starts the operator command itself, under production rules, on a database that was never marked disposable; `ProductionProfileIT` covers the general fund on such a database.
 

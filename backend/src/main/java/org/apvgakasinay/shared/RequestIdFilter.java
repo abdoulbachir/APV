@@ -22,7 +22,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * It is also where a failure that no controller saw ends: an exception raised inside a filter
  * (the security filters, the session store) never reaches the controller advice. It is logged
  * here and answered with the contract's generic 500, so the framework's own error body is
- * never sent (identity-and-security.md, 9.7).
+ * never sent (identity-and-security.md, 9.7). The one exception is a database connection that
+ * could not be had in time, which is answered 503 {@code unavailable} ({@link DatabaseBusy}).
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -76,8 +77,17 @@ public class RequestIdFilter extends OncePerRequestFilter {
                 // The answer has already left; all that can still be done is to end it.
                 throw failure;
             }
-            log.error("Unexpected error outside a controller, request {}", requestId, failure);
             // What was buffered for the answer that failed is dropped; the headers stay.
+            if (DatabaseBusy.is(failure)) {
+                // The session store or a counter could not get a connection in time (shared/DatabaseBusy).
+                log.warn("No database connection in time outside a controller, request {}", requestId);
+                response.resetBuffer();
+                response.setHeader("Cache-Control", "no-store");
+                response.setHeader("Retry-After", DatabaseBusy.RETRY_AFTER);
+                ErrorWriter.write(request, response, 503, "unavailable", "Temporarily unavailable");
+                return;
+            }
+            log.error("Unexpected error outside a controller, request {}", requestId, failure);
             response.resetBuffer();
             response.setHeader("Cache-Control", "no-store");
             ErrorWriter.write(request, response, 500, "internal_error", "Unexpected error");
