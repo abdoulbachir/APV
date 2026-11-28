@@ -124,7 +124,7 @@ await check('m2-donor-cannot-review', ENV, 'An anonymous browser is sent to sign
   await donor.goto(origin + '/admin/donations'); await waitHeading(donor, 'Sign in'); await waitForm(donor);
   const r = await fetch('http://127.0.0.1:8080/api/admin/donations/don_0000000000000000000000'); assert.equal(r.status, 401);
 });
-await check('m2-over-goal', ENV, 'A case that reached its goal still takes gifts and says so, on the case page and on the giving page, in English and French', async () => {
+await check('m2-over-goal', ENV, 'A case that reached its goal still takes gifts and says so, on the case page and on the giving page', async () => {
   let found = null;
   for (let page = 1; page <= 20 && !found; page++) {
     const list = await (await fetch(`http://127.0.0.1:8080/api/cases?page=${page}&pageSize=24`)).json();

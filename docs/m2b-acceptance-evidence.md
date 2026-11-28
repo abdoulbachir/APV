@@ -44,3 +44,23 @@ Contract corrections made during the build, each approved by the owner: the priv
 - Chromium only. No screen reader, no password manager, no phone hardware.
 - The owner's real payment methods (decision 5) are not entered anywhere; the runs use fictional ones.
 - The backend suite (448 tests at `cd4fc3f`, more since) was run by the backend agent locally, not in CI.
+
+## After the independent review at b79228f (2026-11-28)
+
+The independent review did not accept `b79228f`: one high defect in the backend (N1, simultaneous anonymous requests exhaust the connection pool). It is open and is the backend's to fix. This section records only the frontend changes made in answer to that review and the harness run on them. It is not acceptance.
+
+| Finding | Change | Check |
+|---|---|---|
+| F3: recipient details not read again before sending | The giving page reads the methods again on submit. If the chosen method's details changed or the method is gone, nothing is sent; the new details are shown and the person is asked whether the payment was already made. | `m2p-details-changed`, production rules, with real operator commands: 0 reports before the answer, 1 after "already paid" |
+| F2: no message on a funded case | The case page and the giving page say gifts are still welcome and may be moved to the general fund. | `m2-over-goal`, dev profile, English only |
+| Observation: status shows one case | The status page shows the reported and the confirmed case when they differ. | Not covered by a browser check |
+| F1: "Other" not offered | Not changed: the owner decided to hide it until the contact form exists. The contract text (2.3) is to be amended to say so. | |
+
+Whole harness on the local integration tree with these changes: 123 PASS, 2 PARTIAL (10.15, 10.16), 0 FAIL; both backend logs without identifier-shaped text or ERROR lines. Results: `tests/acceptance/results-2026-11-28-m2b-review-fixes.json`.
+
+Two notes on this run:
+
+- A first attempt was lost when Docker Desktop stopped answering part-way; it is not counted.
+- In that lost attempt `8.x-policy` failed before Docker stopped: one extra `GET /me` in the trail. The check before it ends with the harness's own `GET /me`, so the likely cause is that answer being logged late. A short wait was added to the harness and the check passed in the full run. The race was not reproduced on purpose, so this explanation is probable, not proven.
+
+CI passed at `b79228f` on pull request #15 (all four jobs). It does not exercise the concurrency of N1.
