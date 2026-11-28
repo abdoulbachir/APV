@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.HexFormat;
+import org.apache.coyote.CloseNowException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
@@ -81,8 +82,11 @@ public class RequestIdFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
         } catch (IOException | ServletException | RuntimeException failure) {
             if (response.isCommitted()) {
-                // The answer has already left; all that can still be done is to end it.
-                throw failure;
+                if (ofTheStream(failure)) {
+                    // A client that went away while its answer was sent is not our failure: passed on as it is.
+                    throw failure;
+                }
+                throw endedHalfWay(failure, requestId);
             }
             // What was buffered for the answer that failed is dropped; the headers stay.
             String unavailable = DatabaseUnavailable.reason(failure);
@@ -108,5 +112,33 @@ public class RequestIdFilter extends OncePerRequestFilter {
             RequestWork.endRequest();
             ConnectionWait.endRequest();
         }
+    }
+
+    /**
+     * A failure after the answer has started to leave. Its status line and headers are with the
+     * client and cannot be taken back, and no second answer can follow them. What is left is to
+     * end the connection, so that the client sees an answer that stopped and not one that looks
+     * whole, and to say so in one line. The server closes the connection for this exception and
+     * logs nothing more itself.
+     */
+    private static IOException endedHalfWay(Exception failure, String requestId) {
+        // The servlet wraps what a controller threw; the kind of failure is the one inside.
+        Throwable thrown = failure instanceof ServletException && failure.getCause() != null ? failure.getCause() : failure;
+        String unavailable = DatabaseUnavailable.reasonEvenWhileCommitting(failure);
+        String what = unavailable != null ? unavailable : thrown.getClass().getSimpleName();
+        log.error("Answer ended half-way, its status already sent: {}, request {}", what, requestId);
+        return new CloseNowException(what);
+    }
+
+    /** True when the failure is, or was caused by, the connection to the client itself. */
+    private static boolean ofTheStream(Throwable failure) {
+        Throwable cause = failure;
+        for (int depth = 0; cause != null && depth < 16; depth++) {
+            if (cause instanceof IOException) {
+                return true;
+            }
+            cause = cause.getCause();
+        }
+        return false;
     }
 }

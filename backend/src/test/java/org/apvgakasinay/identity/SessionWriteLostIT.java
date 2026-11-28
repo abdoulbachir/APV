@@ -215,4 +215,30 @@ class SessionWriteLostIT extends IdentityIntegration {
         assertThat(count("select count(*) from spring_session")).isZero();
         assertThat(browser.csrf()).isNotBlank();
     }
+
+    @Test
+    void p2_aSignInWhoseAuditRecordIsLostAfterItsAnswerHasStartedIsAnsweredWhole(CapturedOutput output) {
+        Browser browser = browser();
+        assertThat(register(browser, "lost.record@example.org", PASSWORD).status()).isEqualTo(202);
+        browser.csrf();
+        int from = output.getAll().length();
+
+        // A sign-in stores its session, which sends the first bytes of its answer, and only then records its success.
+        ConnectionCut.at(jdbc, "audit_event", "insert", "new.event_type = 'session.sign_in'");
+        Browser.Answer answer = browser.post("/api/auth/login", json("email", "lost.record@example.org", "password", PASSWORD));
+        ConnectionCut.nowhere(jdbc);
+
+        // The status that left is true, and so is the body that follows it: the person is signed in.
+        assertThat(answer.status()).as(answer.body()).isEqualTo(200);
+        assertValid("LoginResult", answer);
+        assertThat(answer.json().get("status").asText()).isEqualTo("authenticated");
+        assertThat(browser.get("/api/me").status()).isEqualTo(200);
+        // The log holds what the audit table could not: one error line, no stack trace.
+        List<String> lines = output.getAll().substring(from).lines().toList();
+        List<String> errors = lines.stream().filter(line -> line.contains(" ERROR ")).toList();
+        assertThat(errors).hasSize(1);
+        assertThat(errors.get(0)).contains("session.sign_in").contains("Database connection lost (SQLSTATE 57P01)")
+                .contains("request " + answer.header("X-Request-Id"));
+        assertThat(lines).as("no stack trace").noneMatch(line -> line.startsWith("\tat ") || line.startsWith("Caused by: "));
+    }
 }

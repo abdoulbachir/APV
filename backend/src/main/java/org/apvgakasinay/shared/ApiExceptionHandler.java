@@ -1,6 +1,7 @@
 package org.apvgakasinay.shared;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,7 +23,8 @@ public class ApiExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(ApiException.class)
-    ResponseEntity<Map<String, Object>> clientError(ApiException error, HttpServletRequest request) {
+    ResponseEntity<Map<String, Object>> clientError(ApiException error, HttpServletRequest request, HttpServletResponse sent) {
+        notOnceTheAnswerHasStarted(error, sent);
         Map<String, Object> body = body(error.code(), error.getMessage(), request);
         if (error.fieldName() != null) {
             body.put("fields", List.of(Map.of("name", error.fieldName(), "code", error.fieldCode())));
@@ -44,7 +46,8 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler(Exception.class)
-    ResponseEntity<Map<String, Object>> unexpected(Exception error, HttpServletRequest request) {
+    ResponseEntity<Map<String, Object>> unexpected(Exception error, HttpServletRequest request, HttpServletResponse response) throws Exception {
+        notOnceTheAnswerHasStarted(error, response);
         String unavailable = DatabaseUnavailable.reason(error);
         if (unavailable != null && !RequestWork.anythingRecorded()) {
             // Not an error of the application, and one line is enough: there may be many at once.
@@ -60,6 +63,18 @@ public class ApiExceptionHandler {
         }
         log.error("Unexpected error, request {}", request.getAttribute(RequestIdFilter.ATTRIBUTE), error);
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, body("internal_error", "Unexpected error", request));
+    }
+
+    /**
+     * An answer whose status has left cannot be given another, and an error body written now
+     * would arrive under that first status: a 200 that says "error". So nothing is written
+     * here. The failure is handed back as it came, which the framework takes as "not handled",
+     * and the outermost filter ends the connection and logs it ({@link RequestIdFilter}).
+     */
+    private static <E extends Exception> void notOnceTheAnswerHasStarted(E error, HttpServletResponse response) throws E {
+        if (response.isCommitted()) {
+            throw error;
+        }
     }
 
     private static Map<String, Object> body(String code, String message, HttpServletRequest request) {

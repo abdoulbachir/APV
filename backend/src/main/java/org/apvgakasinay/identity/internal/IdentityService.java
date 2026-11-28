@@ -11,6 +11,9 @@ import java.util.Map;
 import java.util.Optional;
 import org.apvgakasinay.audit.AuditService.Outcome;
 import org.apvgakasinay.shared.ApiException;
+import org.apvgakasinay.shared.DatabaseUnavailable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -29,6 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class IdentityService {
 
     static final Duration ENROLLMENT_WINDOW = Duration.ofMinutes(60);
+    private static final Logger LOG = LoggerFactory.getLogger(IdentityService.class);
 
     /**
      * The outcome of a successful password check. {@code attempted} is the keyed hash under
@@ -194,6 +198,10 @@ public class IdentityService {
      * is refused exactly as it would have been had it arrived just after the sign-out, 403
      * csrf_invalid, because the token it sent belonged to a session that is gone. Nobody is
      * signed in, no cookie is issued, and the audit log says refused, not success.
+     *
+     * Storing the session sends the start of the answer. The record of the success is the one
+     * thing written after that; when it cannot be written the answer is finished all the same
+     * and an error line stands in for the record.
      */
     public void confirmSignIn(SignIn signIn, HttpServletRequest request, HttpServletResponse response, Caller caller) {
         if (!sessions.storeNow(request, response)) {
@@ -201,8 +209,23 @@ public class IdentityService {
                     Map.of("reason", "session_ended", "email_hash", signIn.attempted()));
             throw sessionEnded();
         }
-        audit.event("session.sign_in", Outcome.SUCCESS, signIn.account().id(), caller,
-                Map.of("state", signIn.state().code(), "email_hash", signIn.attempted()));
+        try {
+            audit.event("session.sign_in", Outcome.SUCCESS, signIn.account().id(), caller,
+                    Map.of("state", signIn.state().code(), "email_hash", signIn.attempted()));
+        } catch (RuntimeException unrecorded) {
+            // The session is stored and the first bytes of the answer, its status and the cookie,
+            // have left: neither can be taken back. Failing now would cut the answer short and
+            // change nothing of that. So the answer is finished, and this line says what the
+            // audit log could not be given.
+            String unavailable = DatabaseUnavailable.reasonEvenWhileCommitting(unrecorded);
+            if (unavailable != null) {
+                LOG.error("Audit record not written for session.sign_in success, state {}, account {}: {}, request {}",
+                        signIn.state().code(), signIn.account().id(), unavailable, caller.requestId());
+            } else {
+                LOG.error("Audit record not written for session.sign_in success, state {}, account {}, request {}",
+                        signIn.state().code(), signIn.account().id(), caller.requestId(), unrecorded);
+            }
+        }
     }
 
     /**
