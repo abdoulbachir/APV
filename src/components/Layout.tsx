@@ -5,9 +5,11 @@ import { SITE_NAME } from '../config';
 import { useI18n } from '../i18n/I18nContext';
 import { LanguageSwitch } from './LanguageSwitch';
 import { ThemeSwitch } from './ThemeSwitch';
+import { siteCopy } from '../pages/site-copy';
 
 export function Layout() {
   const { t, locale } = useI18n();
+  const site = siteCopy(locale);
   // On a phone the header is two rows: it leaves while the page is scrolled down and returns as soon
   // as it is scrolled up. The style sheet applies this at phone width only, and shows the header
   // whenever something in it has the focus. Near the top of the page it is always shown.
@@ -40,6 +42,8 @@ export function Layout() {
         <nav className="desktop-nav" aria-label={t.navigationA11y.primary}>
           <Link to="/cases">{t.nav.explore}</Link>
           <Link to="/#how">{t.nav.how}</Link>
+          <Link to="/about">{site.nav.about}</Link>
+          <Link to="/contact">{site.nav.contact}</Link>
         </nav>
         <div className="header-actions"><ThemeSwitch /><LanguageSwitch /><HeaderAccountLink /><Link className="header-give" to="/cases">{t.nav.give}<span aria-hidden="true">↗</span></Link></div>
       </header>
@@ -49,7 +53,7 @@ export function Layout() {
         <div>
           <strong>{SITE_NAME}</strong>
           <p>{t.footer.note}</p>
-          <Link className="footer-record-link" to="/#record">{t.redesign.publicRecord}</Link>
+          <p className="footer-links"><Link className="footer-record-link" to="/#record">{t.redesign.publicRecord}</Link><Link className="footer-record-link" to="/about">{site.nav.about}</Link><Link className="footer-record-link" to="/contact">{site.nav.contact}</Link></p>
           <p><Link to="/sign-in">{locale==='fr'?'Mon compte / Connexion':'My account / Sign in'}</Link></p>
         </div>
         <p className="tax-line">{t.footer.line}</p>

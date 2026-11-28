@@ -4,6 +4,7 @@ import { MissingState, RouteErrorState } from './components/States';
 import { CasePage } from './pages/CasePage';
 import { CaseDirectoryPage } from './pages/CaseDirectoryPage';
 import { HomePage } from './pages/HomePage';
+import { AboutPage, ContactPage } from './pages/SitePages';
 import { IdentityRoutes, SignInPage, SignUpPage, ChallengePage, AccountPage, EnrollmentPreparationPage, SetPasswordPage, ChangePasswordPage, RecoveryCodesPage } from './identity/IdentityPages';
 import { GivingPage, StatusPage } from './donations/DonationPages';
 import { ReviewQueuePage, GiftPage, ManualEntryPage } from './donations/AdminDonationPages';
@@ -13,6 +14,8 @@ const router = createBrowserRouter([
     { path: '/', element: <HomePage /> },
     { path: '/cases', element: <CaseDirectoryPage /> },
     { path: '/cases/:code', element: <CasePage /> },
+    { path: '/about', element: <AboutPage /> },
+    { path: '/contact', element: <ContactPage /> },
     { path: '/give', element: <GivingPage /> },
     { path: '/track', element: <StatusPage /> },
     { element: <IdentityRoutes />, children: [
