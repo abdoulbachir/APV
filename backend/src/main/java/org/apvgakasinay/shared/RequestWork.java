@@ -1,6 +1,8 @@
 package org.apvgakasinay.shared;
 
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -42,6 +44,9 @@ public final class RequestWork {
 
     private static final ThreadLocal<State> REQUEST = new ThreadLocal<>();
 
+    /** Noted when the request is being answered as an unexpected failure. */
+    private static final Object FAILED = new Object();
+
     /** Carried by a transaction that only keeps count; it does nothing itself. */
     private static final TransactionSynchronization ONLY_COUNTS = new TransactionSynchronization() {
     };
@@ -51,6 +56,7 @@ public final class RequestWork {
         private boolean recorded;
         private int notItsOwn;
         private Set<Object> notes;
+        private Map<Object, Object> kept;
 
         private State(String requestId) {
             this.requestId = requestId;
@@ -150,5 +156,37 @@ public final class RequestWork {
     public static boolean noted(Object fact) {
         State state = REQUEST.get();
         return state != null && state.notes != null && state.notes.contains(fact);
+    }
+
+    /**
+     * Keeps something of this request under a key until the request ends, and returns it; what
+     * was kept under that key before is returned instead when there is any. Outside a request
+     * nothing is kept and null is returned.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T keep(Object key, Supplier<T> first) {
+        State state = REQUEST.get();
+        if (state == null) {
+            return null;
+        }
+        if (state.kept == null) {
+            state.kept = new HashMap<>();
+        }
+        return (T) state.kept.computeIfAbsent(key, absent -> first.get());
+    }
+
+    /**
+     * Says that this request is being answered as an unexpected failure, 500 or 503. Whoever
+     * was about to store something on the strength of the request's success reads it
+     * ({@link #answeredAsFailure}) and does not: a session that the request had changed, for
+     * one, is left as it was stored.
+     */
+    public static void answersAsFailure() {
+        note(FAILED);
+    }
+
+    /** True once {@link #answersAsFailure} was called in this request. */
+    public static boolean answeredAsFailure() {
+        return noted(FAILED);
     }
 }

@@ -18,7 +18,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * The second factor for staff: verification, enrollment, and recovery codes.
  *
  * Like {@link IdentityService}, only the statements that must succeed together run in a
- * transaction. Accepting a code is a single conditional update, atomic by itself.
+ * transaction, and the audit record of a success is one of them: a code is never used up, a
+ * factor never activated and a pending sign-in never completed without its record. The session
+ * is changed only after that transaction has committed, as the last thing the operation does.
+ * Accepting a code is a single conditional update, atomic by itself.
  */
 @Component
 public class MfaService {
@@ -66,7 +69,7 @@ public class MfaService {
     /** How one attempt on a pending sign-in ended inside its transaction. */
     private enum Step { ACCEPTED, WRONG_CODE, EXHAUSTED, ALREADY_COMPLETED, ENDED, REVOKED, WINDOW_CLOSED, LOST_RACE, FORBIDDEN }
 
-    private record Attempt(Step step, Account account, List<String> codes, boolean bootstrapped, Enrollment enrollment) {
+    private record Attempt(Step step, Account account, List<String> codes, Enrollment enrollment) {
 
         @Override
         public String toString() {
@@ -74,7 +77,7 @@ public class MfaService {
         }
 
         static Attempt of(Step step) {
-            return new Attempt(step, null, null, false, null);
+            return new Attempt(step, null, null, null);
         }
     }
 
@@ -169,15 +172,16 @@ public class MfaService {
                 return Attempt.of(wrong(pendingId));
             }
             accounts.completePending(pendingId);
-            return new Attempt(Step.ACCEPTED, account, null, false, null);
+            audit.eventWithin("session.second_factor", Outcome.SUCCESS, account.id(), caller, Map.of("method", method));
+            return new Attempt(Step.ACCEPTED, account, null, null);
         });
         if (result.step() != Step.ACCEPTED) {
             throw refusal(result.step(), current, "session.second_factor", method, request, caller);
         }
         throttle.forgive(Throttle.SECOND_FACTOR_BY_ACCOUNT, counter(current));
         // The account as it was read under the lock: the session stores that security version.
+        // The last thing, with the code's use and its record already stored.
         sessions.establish(request, response, result.account(), SessionState.AUTHENTICATED, identity.signedInAt());
-        audit.event("session.second_factor", Outcome.SUCCESS, current.id(), caller, Map.of("method", method));
         return result.account();
     }
 
@@ -210,12 +214,12 @@ public class MfaService {
             if (!accounts.storePendingTotp(account.id(), encrypted, expiresAt)) {
                 return Attempt.of(Step.FORBIDDEN);
             }
-            return new Attempt(Step.ACCEPTED, account, null, false, null);
+            audit.eventWithin("mfa.enroll", Outcome.SUCCESS, account.id(), caller);
+            return new Attempt(Step.ACCEPTED, account, null, null);
         });
         if (result.step() != Step.ACCEPTED) {
             throw refusal(result.step(), current, "mfa.enroll", "totp", request, caller);
         }
-        audit.event("mfa.enroll", Outcome.SUCCESS, current.id(), caller);
         String base32 = Keys.base32(secret);
         return new Enrollment(base32, Totp.otpauthUri(base32, result.account().email()), expiresAt);
     }
@@ -266,8 +270,12 @@ public class MfaService {
                 accounts.markBootstrapped();
             }
             accounts.completePending(pendingId);
+            if (bootstrapped) {
+                audit.eventWithin("site.bootstrapped", Outcome.SUCCESS, account.id(), caller);
+            }
+            audit.eventWithin("mfa.enroll_confirm", Outcome.SUCCESS, account.id(), caller);
             // Read again under the same lock: this is the account the new session is issued for.
-            return new Attempt(Step.ACCEPTED, accounts.findById(account.id()).orElseThrow(), codes, bootstrapped, null);
+            return new Attempt(Step.ACCEPTED, accounts.findById(account.id()).orElseThrow(), codes, null);
         });
 
         if (result.step() == Step.LOST_RACE) {
@@ -279,11 +287,8 @@ public class MfaService {
             throw refusal(result.step(), current, "mfa.enroll_confirm", "totp", request, caller);
         }
         throttle.forgive(Throttle.SECOND_FACTOR_BY_ACCOUNT, counter(current));
+        // The last thing, with the factor and its record already stored.
         sessions.establish(request, response, result.account(), SessionState.AUTHENTICATED, identity.signedInAt());
-        if (result.bootstrapped()) {
-            audit.event("site.bootstrapped", Outcome.SUCCESS, current.id(), caller);
-        }
-        audit.event("mfa.enroll_confirm", Outcome.SUCCESS, current.id(), caller);
         return result.codes();
     }
 
@@ -319,7 +324,9 @@ public class MfaService {
             if (!acceptTotp(account, code, now)) {
                 return Attempt.of(Step.WRONG_CODE);
             }
-            return new Attempt(Step.ACCEPTED, account, newRecoveryCodes(account), false, null);
+            List<String> codes = newRecoveryCodes(account);
+            audit.eventWithin("mfa.recovery_codes", Outcome.SUCCESS, account.id(), caller);
+            return new Attempt(Step.ACCEPTED, account, codes, null);
         });
         if (result.step() == Step.WRONG_CODE) {
             // About the code only: this is a signed-in session, and it stays exactly as it was.
@@ -330,7 +337,6 @@ public class MfaService {
             throw refusal(result.step(), current, "mfa.recovery_codes", "totp", request, caller);
         }
         throttle.forgive(Throttle.SECOND_FACTOR_BY_ACCOUNT, counter(current));
-        audit.event("mfa.recovery_codes", Outcome.SUCCESS, current.id(), caller);
         return result.codes();
     }
 

@@ -29,7 +29,9 @@ import org.springframework.stereotype.Component;
  * happened, so every path a test exercises is checked.
  *
  * <p>Every connection handed out is also watched for a second thing, a write a request makes
- * outside any transaction ({@link WritesOutsideTransactions}).
+ * outside any transaction ({@link WritesOutsideTransactions}), and every connection asked for
+ * for a third, a request that still needs the database after its answer has started
+ * ({@link AfterTheAnswerStarted}).
  *
  * <p>This class is in the test tree and is found by the application's component scan there; the
  * application itself has no such thing.
@@ -73,6 +75,7 @@ public class ConnectionNesting implements BeanPostProcessor {
 
         @Override
         public Connection getConnection() throws SQLException {
+            AfterTheAnswerStarted.aConnectionIsAskedFor();
             // Noted before the pool is asked: when the pattern does its harm, the pool never answers.
             AtomicInteger held = note();
             return counted(super.getConnection(), held);
@@ -80,6 +83,7 @@ public class ConnectionNesting implements BeanPostProcessor {
 
         @Override
         public Connection getConnection(String username, String password) throws SQLException {
+            AfterTheAnswerStarted.aConnectionIsAskedFor();
             AtomicInteger held = note();
             return counted(super.getConnection(username, password), held);
         }

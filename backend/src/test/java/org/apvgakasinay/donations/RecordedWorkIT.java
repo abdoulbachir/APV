@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import org.apvgakasinay.identity.Browser;
 import org.apvgakasinay.shared.InARequest;
+import org.apvgakasinay.support.AfterTheAnswerStarted;
 import org.apvgakasinay.support.ConnectionCut;
 import org.apvgakasinay.support.WritesOutsideTransactions;
 import org.junit.jupiter.api.AfterEach;
@@ -155,6 +156,49 @@ class RecordedWorkIT extends DonationIntegration {
         assertValid("Error", answer);
         assertThat(answer.code()).isEqualTo("donation_state_conflict");
         assertOneWarningAboutTheSession(answer, output, from);
+    }
+
+    /**
+     * Finding Q1 of the re-check of that correction. The session filter came back after an
+     * answer that had already started and asked the database for the session once more; with
+     * no connection to be had at that moment, the 201 of a recorded gift was cut short. Here no
+     * connection is to be had from the first byte of the answer on, as with every connection
+     * of the pool in use, and the answer arrives whole because nothing is asked for.
+     */
+    @Test
+    void q1_aRecordedReportIsAnsweredWholeWhenNoConnectionIsToBeHadOnceItsAnswerHasStarted() {
+        String details = zelle();
+        Browser visitor = visitor();
+        String body = body(reportOf("HELP-904", 1200, details));
+
+        Browser.Answer answer = AfterTheAnswerStarted.refusing(() -> post(visitor, "/api/donations", body, key()));
+
+        assertThat(answer.status()).as(answer.body()).isEqualTo(201);
+        assertValid("DonationReceipt", answer);
+        assertThat(jdbc.sql("select reference from donation").query(String.class).single()).isEqualTo(reported(answer).reference());
+        assertThat(AfterTheAnswerStarted.drain()).as("nothing was asked of the database after the answer had started").isEmpty();
+    }
+
+    @Test
+    void q1_staffAnswersAreWholeToo() {
+        String details = zelle();
+        Staff owner = owner();
+        Reported gift = report("HELP-904", 2500, details);
+        String id = giftId(gift.reference());
+
+        // 200 for the decision, then 409 for the same decision sent again without its key.
+        Browser.Answer confirmed = AfterTheAnswerStarted.refusing(() ->
+                post(owner.browser(), "/api/admin/donations/" + id + "/confirm", body(confirmationOf("HELP-904", 2500)), key()));
+        assertThat(confirmed.status()).as(confirmed.body()).isEqualTo(200);
+        assertValid("DonationDetail", confirmed);
+        Browser.Answer refused = AfterTheAnswerStarted.refusing(() ->
+                post(owner.browser(), "/api/admin/donations/" + id + "/reject", body(map("reason", "not_received")), key()));
+        assertThat(refused.status()).as(refused.body()).isEqualTo(409);
+        // And a public page read with a session.
+        Browser.Answer page = AfterTheAnswerStarted.refusing(() -> owner.browser().get("/api/cases/HELP-904"));
+        assertThat(page.status()).as(page.body()).isEqualTo(200);
+
+        assertThat(AfterTheAnswerStarted.drain()).as("nothing was asked of the database after an answer had started").isEmpty();
     }
 
     @Test
