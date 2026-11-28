@@ -64,3 +64,19 @@ Two notes on this run:
 - In that lost attempt `8.x-policy` failed before Docker stopped: one extra `GET /me` in the trail. The check before it ends with the harness's own `GET /me`, so the likely cause is that answer being logged late. A short wait was added to the harness and the check passed in the full run. The race was not reproduced on purpose, so this explanation is probable, not proven.
 
 CI passed at `b79228f` on pull request #15 (all four jobs). It does not exercise the concurrency of N1.
+
+## N1 fix (backend `8c8c955`, 2026-11-28)
+
+The backend's fix for N1 was verified by attack, not by reading. `tests/acceptance/n1.mjs` sends the reviewer's three shapes through the HTTPS front under production rules, each with a public read at the same moment, and requires every answer within 5 seconds.
+
+| Shape | Unfixed backend (`046d399` code) | With the fix |
+|---|---|---|
+| 12 reports at once, two addresses | 7 × 201, 5 × 500, slowest 30.0 s | 12 × 201, slowest 104 ms |
+| 24 reports at once, 24 addresses | 15 × 201, 9 × 500, slowest 30.1 s | 24 × 201, slowest 138 ms |
+| 40 status lookups at once, 40 addresses | 30 × 404, 10 × 500, slowest 30.1 s | 40 × 404, slowest 80 ms |
+
+In my unfixed run the public read sent at the same instant was answered in about 30 ms: it obtained its connection before the pool was exhausted. The reviewer measured 29.9 s for a public read sent during the wait. I did not repeat that measurement.
+
+Whole harness on the integration tree with the fix: 126 PASS, 2 PARTIAL (10.15, 10.16), 0 FAIL; both backend logs without identifier-shaped text or ERROR lines. Results: `tests/acceptance/results-2026-11-28-m2b-n1-fix.json`.
+
+Not verified by this run: the staff-operation path of the same pattern (the backend's `ConnectionPoolIT` covers it); the new 503 when the pool is exhausted for another reason; the exact queue and hourly bounds under simultaneous reports (N3). Env B now trusts `127.0.0.1` as its proxy so that distinct client addresses can be simulated; the M1B checks passed unchanged with it. This is not acceptance: the independent reviewer has not re-checked.
