@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.security.SecureRandom;
+import java.sql.SQLException;
 import java.util.HexFormat;
 import org.apache.coyote.CloseNowException;
 import org.slf4j.Logger;
@@ -130,10 +131,20 @@ public class RequestIdFilter extends OncePerRequestFilter {
         return new CloseNowException(what);
     }
 
-    /** True when the failure is, or was caused by, the connection to the client itself. */
-    private static boolean ofTheStream(Throwable failure) {
+    /**
+     * True when the failure is, or was caused by, the connection to the client itself.
+     *
+     * <p>An input or output error says so only when nothing of the database stands above it in
+     * the chain of causes. The database driver reports a broken connection to the database as
+     * an I/O error too, wrapped in its own exception: that is the database going away, not the
+     * client, and it gets the one line of {@link #endedHalfWay} like any other failure.
+     */
+    static boolean ofTheStream(Throwable failure) {
         Throwable cause = failure;
         for (int depth = 0; cause != null && depth < 16; depth++) {
+            if (cause instanceof SQLException) {
+                return false;
+            }
             if (cause instanceof IOException) {
                 return true;
             }

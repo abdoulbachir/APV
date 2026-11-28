@@ -106,6 +106,48 @@ class RequestIdFilterTest {
         assertThat(logged).as("no stack trace").noneMatch(line -> line.startsWith("\tat ") || line.startsWith("Caused by: "));
     }
 
+    /**
+     * Finding Q2 of the re-check: the database driver reports a broken connection to the
+     * database as an input/output error of its own. That is not the client going away.
+     */
+    @Test
+    void aDatabaseLostAtTheNetworkAfterTheAnswerHasStartedIsLoggedInOneLineToo(CapturedOutput output) {
+        RuntimeException cutAtTheNetwork = new DataAccessResourceFailureException("PreparedStatementCallback; ...",
+                new SQLException("An I/O error occurred while sending to the backend.", "08006", new java.net.SocketException("Connection reset")));
+        for (Exception failure : new Exception[] {cutAtTheNetwork, new ServletException("Request processing failed", cutAtTheNetwork)}) {
+            int from = output.getAll().length();
+            MockHttpServletResponse answer = new MockHttpServletResponse();
+            FilterChain started = (req, res) -> {
+                res.flushBuffer();
+                if (failure instanceof ServletException wrapped) {
+                    throw wrapped;
+                }
+                throw (RuntimeException) failure;
+            };
+
+            assertThatThrownBy(() -> filter.doFilter(request, answer, started)).isInstanceOf(CloseNowException.class);
+
+            List<String> logged = output.getAll().substring(from).lines().toList();
+            List<String> errors = logged.stream().filter(line -> line.contains(" ERROR ")).toList();
+            assertThat(errors).hasSize(1);
+            assertThat(errors.get(0)).contains("Answer ended half-way, its status already sent: Database connection lost (SQLSTATE 08006), request "
+                    + answer.getHeader("X-Request-Id"));
+            assertThat(logged).as("no stack trace").noneMatch(line -> line.startsWith("\tat ") || line.startsWith("Caused by: "));
+        }
+    }
+
+    @Test
+    void anInputOutputErrorIsTheClientsOnlyWhenNothingOfTheDatabaseStandsAboveIt() {
+        IOException brokenPipe = new IOException("Broken pipe");
+        assertThat(RequestIdFilter.ofTheStream(brokenPipe)).isTrue();
+        assertThat(RequestIdFilter.ofTheStream(new ServletException("Request processing failed", brokenPipe))).isTrue();
+        assertThat(RequestIdFilter.ofTheStream(new java.io.UncheckedIOException(brokenPipe))).isTrue();
+        assertThat(RequestIdFilter.ofTheStream(new SQLException("An I/O error occurred while sending to the backend.", "08006", brokenPipe))).isFalse();
+        assertThat(RequestIdFilter.ofTheStream(new DataAccessResourceFailureException("...",
+                new SQLException("This connection has been closed.", "08003", new java.io.EOFException())))).isFalse();
+        assertThat(RequestIdFilter.ofTheStream(new IllegalStateException("anything else"))).isFalse();
+    }
+
     @Test
     void aClientThatWentAwayWhileItsAnswerWasSentIsPassedOnAsItIs(CapturedOutput output) {
         int from = output.getAll().length();
