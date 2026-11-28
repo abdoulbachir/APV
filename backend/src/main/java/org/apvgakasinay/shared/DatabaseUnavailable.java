@@ -18,9 +18,11 @@ import java.util.Set;
  *     had open ended with the connection, uncommitted.
  * </ul>
  *
- * <p>A request that meets either is told so, 503 {@code unavailable} with {@code Retry-After},
- * which the contract defines for every operation, and one warning line is logged. It is never
- * left waiting, and never answered as an unexpected error.
+ * <p>A request that meets either before it has recorded anything is told so, 503
+ * {@code unavailable} with {@code Retry-After}, which the contract defines for every operation,
+ * and one warning line is logged. It is never left waiting, and never answered as an unexpected
+ * error. That answer means "nothing was done, send it again", so a request that has already
+ * committed work is not given it: it is answered 500 ({@link RequestWork}).
  *
  * <p>A lost connection is recognised only by what the database or its driver themselves say of
  * it, never by the kind of exception the framework made of it: the SQLSTATE of class 08
@@ -56,6 +58,49 @@ public final class DatabaseUnavailable {
         }
         String state = lostConnectionState(failure);
         return state == null ? null : "Database connection lost (SQLSTATE " + state + ")";
+    }
+
+    /**
+     * The same, and also a connection lost while committing, which {@link #reason} leaves out
+     * because nobody can then say whether the work was recorded. For the few writes whose loss
+     * changes nothing either way, and for a log line that only has to say what happened.
+     */
+    public static String reasonEvenWhileCommitting(Throwable failure) {
+        String reason = reason(failure);
+        if (reason != null) {
+            return reason;
+        }
+        Throwable cause = failure;
+        for (int depth = 0; cause != null && depth < DEPTH; depth++) {
+            if (cause instanceof CommitOutcomeUnknown) {
+                String state = sqlState(cause);
+                return "Database connection lost during commit" + (state == null ? "" : " (SQLSTATE " + state + ")");
+            }
+            cause = cause.getCause();
+        }
+        return null;
+    }
+
+    /**
+     * What a failure is, for the one warning line of a scheduled task: the kind of exception,
+     * and the SQLSTATE the database or its driver gave when there is one. Nothing else of the
+     * failure: its message can quote a statement.
+     */
+    public static String describe(Throwable failure) {
+        String state = sqlState(failure);
+        return failure.getClass().getSimpleName() + (state == null ? "" : " (SQLSTATE " + state + ")");
+    }
+
+    /** The first SQLSTATE of five characters in the failure and what caused it, or null. */
+    private static String sqlState(Throwable failure) {
+        Throwable cause = failure;
+        for (int depth = 0; cause != null && depth < DEPTH; depth++) {
+            if (cause instanceof SQLException sql && sql.getSQLState() != null && sql.getSQLState().matches("[0-9A-Z]{5}")) {
+                return sql.getSQLState();
+            }
+            cause = cause.getCause();
+        }
+        return null;
     }
 
     /** True when the pool gave up on a connection: none came free, or none could be opened, in the time allowed. */

@@ -69,4 +69,33 @@ class DatabaseUnavailableTest {
         Throwable failure = wrapped(new SQLException("ERROR: a message that quotes a value: secret-value", "08006"));
         assertThat(DatabaseUnavailable.reason(failure)).isEqualTo("Database connection lost (SQLSTATE 08006)").doesNotContain("secret");
     }
+
+    @Test
+    void aWriteWhoseLossChangesNothingCanAskAboutACommitToo() {
+        TransactionSystemException atCommit = new CommitOutcomeUnknown(
+                new DataAccessResourceFailureException("commit", new SQLException("An I/O error occurred while sending to the backend.", "08006")));
+        assertThat(DatabaseUnavailable.reason(atCommit)).isNull();
+        assertThat(DatabaseUnavailable.reasonEvenWhileCommitting(atCommit)).isEqualTo("Database connection lost during commit (SQLSTATE 08006)");
+        // Everything else is answered as before.
+        assertThat(DatabaseUnavailable.reasonEvenWhileCommitting(new DataAccessResourceFailureException("statement",
+                new SQLException("FATAL: terminating connection due to administrator command", "57P01"))))
+                .isEqualTo("Database connection lost (SQLSTATE 57P01)");
+        assertThat(DatabaseUnavailable.reasonEvenWhileCommitting(new DuplicateKeyException("duplicate",
+                new SQLException("ERROR: duplicate key value", "23505")))).isNull();
+    }
+
+    @Test
+    void aScheduledTaskSaysWhatFailedAndTheSqlStateWhenThereIsOne() {
+        // Note N3 of the independent check: with the pool's own line silenced, the state was written nowhere.
+        assertThat(DatabaseUnavailable.describe(new DataAccessResourceFailureException("PreparedStatementCallback; SQL [delete from ...]",
+                new SQLException("FATAL: terminating connection due to administrator command", "57P01"))))
+                .isEqualTo("DataAccessResourceFailureException (SQLSTATE 57P01)");
+        assertThat(DatabaseUnavailable.describe(new DuplicateKeyException("duplicate", new SQLException("ERROR: duplicate key value", "23505"))))
+                .isEqualTo("DuplicateKeyException (SQLSTATE 23505)");
+        // The pool giving up has no state of the database to report, and nothing of a message is ever quoted.
+        assertThat(DatabaseUnavailable.describe(new CannotCreateTransactionException("Could not open JDBC Connection for transaction",
+                new SQLTransientConnectionException("HikariPool-1 - Connection is not available, request timed out after 2000ms"))))
+                .isEqualTo("CannotCreateTransactionException");
+        assertThat(DatabaseUnavailable.describe(new IllegalStateException("a secret in a message"))).isEqualTo("IllegalStateException");
+    }
 }

@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.OptionalLong;
 import org.apvgakasinay.shared.AddressLimiter;
 import org.apvgakasinay.shared.ApiException;
+import org.apvgakasinay.shared.RequestWork;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -79,7 +80,11 @@ public class DonationThrottle implements AddressLimiter {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("a counter is never advanced from inside another transaction");
         }
-        return transaction.execute(status -> work.get());
+        return transaction.execute(status -> {
+            // A counted attempt is not something the request did (shared/RequestWork).
+            RequestWork.thisTransactionOnlyCounts();
+            return work.get();
+        });
     }
 
     @Override

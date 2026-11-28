@@ -22,6 +22,8 @@ import org.springframework.security.web.authentication.session.SessionAuthentica
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Everything that changes a session, in one place.
@@ -67,8 +69,11 @@ public class Sessions {
     private final SecurityContextRepository contexts;
     private final SessionStore store;
     private final AccountRepository accounts;
+    private final TransactionTemplate transaction;
 
-    public Sessions(CsrfTokenRepository csrfTokens, SecurityContextRepository contexts, SessionStore store, AccountRepository accounts) {
+    public Sessions(CsrfTokenRepository csrfTokens, SecurityContextRepository contexts, SessionStore store, AccountRepository accounts,
+                    PlatformTransactionManager transactions) {
+        this.transaction = new TransactionTemplate(transactions);
         this.accounts = accounts;
         this.rotateIdentifier = new ChangeSessionIdAuthenticationStrategy();
         this.csrfTokens = csrfTokens;
@@ -146,7 +151,8 @@ public class Sessions {
             // The budget of five wrong codes lives in the database, under a random identifier
             // only this session knows, so it is counted exactly across requests and instances.
             byte[] pendingId = Keys.random(32);
-            accounts.insertPending(pendingId, account.id(), deadline);
+            // In a transaction, as every write of a request is: that is where it is noted as done (shared/RequestWork).
+            transaction.executeWithoutResult(status -> accounts.insertPending(pendingId, account.id(), deadline));
             session.setAttribute(PENDING_ID, java.util.HexFormat.of().formatHex(pendingId));
         } else {
             session.removeAttribute(PENDING_ID);

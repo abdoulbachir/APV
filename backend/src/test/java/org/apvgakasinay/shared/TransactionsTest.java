@@ -124,4 +124,79 @@ class TransactionsTest {
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .isNotInstanceOf(CommitOutcomeUnknown.class);
     }
+
+    // What a request has recorded (independent check of the re-check branch, finding P1).
+
+    @org.junit.jupiter.api.AfterEach
+    void leaveNoRequestOpen() {
+        RequestWork.endRequest();
+    }
+
+    @Test
+    void aCommitOfARequestIsNotedAsRecordedWork() {
+        RequestWork.beginRequest("request");
+        transaction.execute(status -> "done");
+        assertThat(RequestWork.anythingRecorded()).isTrue();
+    }
+
+    @Test
+    void aTransactionThatRollsBackRecordsNothing() {
+        RequestWork.beginRequest("request");
+        assertThatThrownBy(() -> transaction.executeWithoutResult(status -> {
+            throw new IllegalStateException("refused");
+        })).isInstanceOf(IllegalStateException.class);
+        transaction.executeWithoutResult(status -> status.setRollbackOnly());
+        assertThat(RequestWork.anythingRecorded()).isFalse();
+    }
+
+    @Test
+    void aReadOnlyTransactionRecordsNothing() {
+        RequestWork.beginRequest("request");
+        TransactionTemplate reading = new TransactionTemplate(new Transactions.LossAware(database));
+        reading.setReadOnly(true);
+        reading.execute(status -> "read");
+        assertThat(database.calls).containsExactly("commit");
+        assertThat(RequestWork.anythingRecorded()).isFalse();
+    }
+
+    @Test
+    void aTransactionThatOnlyCountsRecordsNothingAndTheNextOneDoes() {
+        RequestWork.beginRequest("request");
+        transaction.executeWithoutResult(status -> RequestWork.thisTransactionOnlyCounts());
+        assertThat(RequestWork.anythingRecorded()).as("a counted attempt").isFalse();
+
+        // It said so of itself only: the transaction after it is the request's work.
+        transaction.execute(status -> "done");
+        assertThat(RequestWork.anythingRecorded()).isTrue();
+    }
+
+    @Test
+    void whatTheSessionStoreCommitsForItselfRecordsNothing() {
+        RequestWork.beginRequest("request");
+        RequestWork.notTheRequestsOwn(() -> transaction.execute(status -> "looked up"));
+        assertThat(RequestWork.anythingRecorded()).isFalse();
+    }
+
+    @Test
+    void aCommitWhoseOutcomeIsUnknownCountsAsRecorded() {
+        RequestWork.beginRequest("request");
+        database.onCommit = new SQLException("An I/O error occurred while sending to the backend.", "08006");
+        assertThatThrownBy(() -> transaction.execute(status -> "done")).isInstanceOf(CommitOutcomeUnknown.class);
+        assertThat(RequestWork.anythingRecorded()).isTrue();
+    }
+
+    @Test
+    void aCommitTheDatabaseRefusedRecordsNothing() {
+        RequestWork.beginRequest("request");
+        database.onCommit = new SQLException("ERROR: duplicate key value violates unique constraint", "23505");
+        assertThatThrownBy(() -> transaction.execute(status -> "done")).isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(RequestWork.anythingRecorded()).isFalse();
+    }
+
+    @Test
+    void outsideARequestACommitIsOnlyACommit() {
+        transaction.execute(status -> "a scheduled task");
+        assertThat(database.calls).containsExactly("commit");
+        assertThat(RequestWork.anythingRecorded()).isFalse();
+    }
 }

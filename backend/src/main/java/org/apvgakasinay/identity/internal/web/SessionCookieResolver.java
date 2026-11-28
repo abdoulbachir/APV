@@ -4,6 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.apvgakasinay.identity.internal.WatchedSessions;
+import org.apvgakasinay.shared.RequestWork;
 import org.springframework.session.web.http.CookieHttpSessionIdResolver;
 import org.springframework.session.web.http.CookieSerializer;
 import org.springframework.session.web.http.HttpSessionIdResolver;
@@ -34,13 +36,24 @@ final class SessionCookieResolver implements HttpSessionIdResolver {
                 .toList();
     }
 
+    /** No cookie for a session that could not be stored: the browser keeps the one it has, which names what is stored. */
     @Override
     public void setSessionId(HttpServletRequest request, HttpServletResponse response, String sessionId) {
+        if (RequestWork.noted(WatchedSessions.NOT_STORED)) {
+            return;
+        }
         cookies.setSessionId(request, response, sessionId);
     }
 
+    /**
+     * The cookie of a session that could not be ended is not withdrawn: the session still
+     * stands, and the browser needs its cookie to end it when it tries again.
+     */
     @Override
     public void expireSession(HttpServletRequest request, HttpServletResponse response) {
+        if (RequestWork.noted(WatchedSessions.NOT_ENDED)) {
+            return;
+        }
         cookies.expireSession(request, response);
     }
 }

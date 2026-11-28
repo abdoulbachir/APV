@@ -225,7 +225,8 @@ public class IdentityService {
         Sessions.Identity identity = Sessions.identity(request.getSession(false));
         Sessions.end(request);
         if (arrivedWith != null) {
-            sessions.endSuccessorOf(arrivedWith);
+            // In a transaction, as every write of a request is: that is where it is noted as done (shared/RequestWork).
+            transaction.executeWithoutResult(status -> sessions.endSuccessorOf(arrivedWith));
         }
         if (identity != null) {
             audit.event("session.sign_out", Outcome.SUCCESS, identity.accountId(), caller);

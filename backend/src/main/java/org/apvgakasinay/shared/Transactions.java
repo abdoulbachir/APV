@@ -26,6 +26,9 @@ import org.springframework.transaction.support.DefaultTransactionStatus;
  * <p><b>Losing the connection while committing.</b> That failure is given a name of its own,
  * {@link CommitOutcomeUnknown}, so that it is never taken for a request that did nothing. A
  * commit that fails for any other reason (a deferred constraint, for one) is passed on unchanged.
+ *
+ * <p>It is also where a request's commits are noted ({@link RequestWork}): once a request has
+ * committed work, a database lost later in it is never answered "nothing was done".
  */
 @Configuration(proxyBeanMethods = false)
 class Transactions {
@@ -56,13 +59,22 @@ class Transactions {
 
         @Override
         protected void doCommit(DefaultTransactionStatus status) {
+            // Asked before the commit: what the transaction says of itself goes with it.
+            boolean workOfARequest = !status.isReadOnly() && RequestWork.countsCommits();
             try {
                 super.doCommit(status);
             } catch (RuntimeException failure) {
                 if (DatabaseUnavailable.lostConnectionState(failure) != null) {
+                    if (workOfARequest) {
+                        // It may have been recorded: nothing that follows may say it was not.
+                        RequestWork.recorded();
+                    }
                     throw new CommitOutcomeUnknown(failure);
                 }
                 throw failure;
+            }
+            if (workOfARequest) {
+                RequestWork.recorded();
             }
         }
 

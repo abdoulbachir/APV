@@ -23,10 +23,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * (the security filters, the session store) never reaches the controller advice. It is logged
  * here and answered with the contract's generic 500, so the framework's own error body is
  * never sent (identity-and-security.md, 9.7). The one exception is a database that could not
- * be had or went away, which is answered 503 {@code unavailable} ({@link DatabaseUnavailable}).
+ * be had or went away before the request had recorded anything, which is answered 503
+ * {@code unavailable} ({@link DatabaseUnavailable}).
  *
  * It is also where a request begins and ends for {@link ConnectionWait}: a request waits for a
- * database connection in vain once at most.
+ * database connection in vain once at most; and for {@link RequestWork}: once a request has
+ * recorded work, a database lost later in it is answered 500, never 503.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -74,6 +76,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
             response.setHeader("Cache-Control", "no-cache");
         }
         ConnectionWait.beginRequest();
+        RequestWork.beginRequest(requestId);
         try {
             chain.doFilter(request, response);
         } catch (IOException | ServletException | RuntimeException failure) {
@@ -83,7 +86,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
             }
             // What was buffered for the answer that failed is dropped; the headers stay.
             String unavailable = DatabaseUnavailable.reason(failure);
-            if (unavailable != null) {
+            if (unavailable != null && !RequestWork.anythingRecorded()) {
                 // The session store or a counter met it (shared/DatabaseUnavailable). One line, no stack trace.
                 log.warn("{} outside a controller, request {}", unavailable, requestId);
                 response.resetBuffer();
@@ -92,11 +95,17 @@ public class RequestIdFilter extends OncePerRequestFilter {
                 ErrorWriter.write(request, response, 503, "unavailable", "Temporarily unavailable");
                 return;
             }
-            log.error("Unexpected error outside a controller, request {}", requestId, failure);
+            if (unavailable != null) {
+                // Part of the request is recorded: "nothing was done, send it again" would be false (shared/RequestWork).
+                log.error("{} outside a controller after this request had recorded work, request {}", unavailable, requestId, failure);
+            } else {
+                log.error("Unexpected error outside a controller, request {}", requestId, failure);
+            }
             response.resetBuffer();
             response.setHeader("Cache-Control", "no-store");
             ErrorWriter.write(request, response, 500, "internal_error", "Unexpected error");
         } finally {
+            RequestWork.endRequest();
             ConnectionWait.endRequest();
         }
     }

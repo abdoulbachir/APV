@@ -28,6 +28,9 @@ import org.springframework.stereotype.Component;
  * request that does it, alone: {@link ConnectionNestingCheck} fails any test during which it
  * happened, so every path a test exercises is checked.
  *
+ * <p>Every connection handed out is also watched for a second thing, a write a request makes
+ * outside any transaction ({@link WritesOutsideTransactions}).
+ *
  * <p>This class is in the test tree and is found by the application's component scan there; the
  * application itself has no such thing.
  */
@@ -128,7 +131,7 @@ public class ConnectionNesting implements BeanPostProcessor {
                     held.decrementAndGet();
                 }
                 try {
-                    return method.invoke(real, arguments);
+                    return WritesOutsideTransactions.watched(real, method, arguments, method.invoke(real, arguments));
                 } catch (InvocationTargetException failure) {
                     throw failure.getCause();
                 }

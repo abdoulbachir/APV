@@ -46,12 +46,17 @@ public class ApiExceptionHandler {
     @ExceptionHandler(Exception.class)
     ResponseEntity<Map<String, Object>> unexpected(Exception error, HttpServletRequest request) {
         String unavailable = DatabaseUnavailable.reason(error);
-        if (unavailable != null) {
+        if (unavailable != null && !RequestWork.anythingRecorded()) {
             // Not an error of the application, and one line is enough: there may be many at once.
             log.warn("{}, request {}", unavailable, request.getAttribute(RequestIdFilter.ATTRIBUTE));
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).contentType(MediaType.APPLICATION_JSON)
                     .header("Retry-After", DatabaseUnavailable.RETRY_AFTER)
                     .body(Map.of("error", body("unavailable", "Temporarily unavailable", request)));
+        }
+        if (unavailable != null) {
+            // Part of the request is recorded: "nothing was done, send it again" would be false (shared/RequestWork).
+            log.error("{} after this request had recorded work, request {}", unavailable, request.getAttribute(RequestIdFilter.ATTRIBUTE), error);
+            return respond(HttpStatus.INTERNAL_SERVER_ERROR, body("internal_error", "Unexpected error", request));
         }
         log.error("Unexpected error, request {}", request.getAttribute(RequestIdFilter.ATTRIBUTE), error);
         return respond(HttpStatus.INTERNAL_SERVER_ERROR, body("internal_error", "Unexpected error", request));
