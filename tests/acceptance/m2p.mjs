@@ -65,6 +65,29 @@ await check('m2p-confirm', ENV, 'A super administrator created by the operator r
   await donor.goto(origin + '/track'); await donor.locator('#code').fill(code); await donor.locator('form button[type=submit]').click(); await donor.locator('.donation-status').waitFor({ timeout: 15000 });
   assert.match(await donor.locator('.donation-status').innerText(), /Verified on .*\$31/);
 });
+await check('m2p-details-changed', ENV, 'Recipient details replaced while the form is open: on submit the page reads them again, sends nothing, shows the new details and asks; "not yet" keeps the form, "already paid" sends the report once', async () => {
+  const publish = async value => {
+    const file = path.join(ROOT, 'env', `details-${tag}-${value.slice(0, 4)}.json`);
+    fs.writeFileSync(file, JSON.stringify({ instructions: { en: 'Send your gift, then report it here.', fr: 'Envoyez votre don, puis déclarez-le ici.' }, recipient: [{ labels: { en: 'Send to', fr: 'Envoyer à' }, value, format: 'text' }] }));
+    const run = await operator('payment-method-publish-details', [id, file, id]); assert.equal(run.code, 0, run.out.slice(-300));
+  };
+  const sent = () => D.log.responses.filter(r => r.at >= start && r.method === 'POST' && r.path === '/api/donations').length;
+  await donor.goto(origin + '/give'); await donor.locator('.donation-recipient').waitFor({ timeout: 15000 });
+  await donor.locator(`input[name="method"][value="${id}"]`).check(); assert.match(await donor.locator('.donation-recipient').innerText(), /Details read at/);
+  await donor.locator('#amount').fill('17'); await donor.locator('#payerName').fill(secret('payer name', 'Changed Details Donor ' + tag));
+  const start = Date.now(); const second = `new1-${tag}@example.test`, third = `new2-${tag}@example.test`;
+  await publish(second);
+  await donor.locator('.identity-panel form button[type=submit]').click(); await donor.locator('.donation-changed').waitFor({ timeout: 15000 });
+  assert.equal(sent(), 0, 'a report was sent before the person answered'); assert.ok((await donor.locator('.donation-recipient').innerText()).includes(second));
+  await donor.locator('.donation-changed button', { hasText: 'No, not yet' }).click(); assert.equal(await donor.locator('.donation-changed').count(), 0);
+  assert.equal(await donor.locator('#amount').inputValue(), '17'); assert.equal(sent(), 0);
+  await publish(third);
+  await donor.locator('.identity-panel form button[type=submit]').click(); await donor.locator('.donation-changed').waitFor({ timeout: 15000 });
+  assert.equal(sent(), 0); assert.ok((await donor.locator('.donation-recipient').innerText()).includes(third));
+  await donor.locator('.donation-changed button', { hasText: 'Yes, I already paid' }).click(); await donor.locator('.donation-tracking').waitFor({ timeout: 15000 });
+  secret('tracking code', (await donor.locator('.donation-tracking').innerText()).trim()); assert.equal(sent(), 1);
+  return 'two replacements; 0 reports before the answer, 1 after "already paid"';
+});
 const P = await profile(origin, { https: true }); const plain = await P.context.newPage();
 await provisionStaff(P, plain, 'create-admin', `plain.${tag}@example.test`, 'Plain Admin', secret('password', 'Vr4 cobalt-meadow lantern 6613'));
 await check('m2p-admin-no-permission', ENV, 'An administrator who is not the super administrator has no review link, is told so on the page, and the API answers 403 without saying whether the gift exists', async () => {

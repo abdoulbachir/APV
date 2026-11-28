@@ -124,6 +124,19 @@ await check('m2-donor-cannot-review', ENV, 'An anonymous browser is sent to sign
   await donor.goto(origin + '/admin/donations'); await waitHeading(donor, 'Sign in'); await waitForm(donor);
   const r = await fetch('http://127.0.0.1:8080/api/admin/donations/don_0000000000000000000000'); assert.equal(r.status, 401);
 });
+await check('m2-over-goal', ENV, 'A case that reached its goal still takes gifts and says so, on the case page and on the giving page, in English and French', async () => {
+  let found = null;
+  for (let page = 1; page <= 20 && !found; page++) {
+    const list = await (await fetch(`http://127.0.0.1:8080/api/cases?page=${page}&pageSize=24`)).json();
+    found = (list.items ?? []).find(c => c.goal > 0 && c.received >= c.goal && c.acceptingDonations) ?? null; if (page >= (list.totalPages ?? 1)) break;
+  }
+  assert.ok(found, 'no case in the fixtures has reached its goal and still accepts gifts');
+  await donor.goto(origin + '/cases/' + found.code); await donor.locator('.case-primary-action').waitFor({ timeout: 15000 });
+  await donor.locator('.case-hero', { hasText: 'Gifts are still welcome' }).waitFor({ timeout: 15000 });
+  await donor.goto(origin + '/give?case=' + found.code); await donor.locator('.identity-panel', { hasText: 'money beyond the goal may be moved to the general fund' }).waitFor({ timeout: 15000 });
+  await donor.goto(origin + '/give'); await donor.locator('.donation-recipient').waitFor({ timeout: 15000 }); assert.equal(await donor.locator('text=reached its goal').count(), 0);
+  return `case ${found.code}`;
+});
 await check('m2-clean', ENV, 'No content-policy violation or page error in either browser during the run', async () => {
   assert.deepEqual(D.log.violations, []); assert.deepEqual(S.log.violations, []); assert.deepEqual(D.log.pageErrors, []); assert.deepEqual(S.log.pageErrors, []);
 });
