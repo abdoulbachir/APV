@@ -163,6 +163,16 @@ Not scenarios of the acceptance list; regression tests for defect N1 and finding
 | The pool used up for any other reason | `ConnectionPoolIT.whenThePoolIsUsedUp...`: with every connection held, a public read, a giving read, a status lookup and a staff read each answer 503 `unavailable` with `Retry-After` after the two-second wait, and 200 again once connections are free |
 | N3: the queue bound overshot under simultaneous reports | `BrakesIT.d9_3_reportsArrivingAtTheSameMoment...` |
 
+### Re-check of 2B (commit b086765): three observations
+
+Not scenarios of the acceptance list either. No answer, schema or contract text changed: 503 `unavailable` with `Retry-After` was already defined for every operation.
+
+| Observation | Executable tests and notes |
+|---|---|
+| O1: with the pool exhausted, a public read carrying a session cookie waited twice (4 s) before its 503 | `ConnectionPoolIT.whenThePoolIsUsedUp...` now also sends public reads with a visitor's, a donor's and a staff member's session and requires every answer within one wait. `shared/ConnectionWaitTest`: after one wait in vain a request's later demands never reach the pool |
+| O2: a connection lost under a request answered 500 with error lines | `donations.DatabaseLostIT.o2_...`: the database ends the connection of a public read, a report, a confirmation, a session lookup and a status lookup while each waits there; each answers 503 `unavailable`, logs one warning line, records nothing and succeeds when repeated. `o2_whatIsNotALostConnection...`: a cancelled statement still answers 500 with an error line. `shared/DatabaseUnavailableTest` and `shared/TransactionsTest`: which SQLSTATEs count, and a connection lost while committing does not |
+| O3: the session clean-up logged an error with a stack trace on every run without a connection | `identity.SessionCleanupIT.o3_...`: one warning line for a run that fails, an expired session removed by a later run, and no timer of the session store's own |
+
 ## 10. The general fund on a real database
 
 | # | Status | Executable tests and notes |
