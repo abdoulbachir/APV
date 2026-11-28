@@ -1,5 +1,6 @@
 package org.apvgakasinay.donations.internal;
 
+import org.apvgakasinay.shared.DatabaseUnavailable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -41,7 +42,7 @@ public class DonationMaintenance {
                 LOG.info("Donation retention deleted or erased the private data of {} gifts", done);
             }
         } catch (RuntimeException failure) {
-            LOG.warn("Donation retention failed: {}", failure.getClass().getSimpleName());
+            LOG.warn("Donation retention failed: {}", DatabaseUnavailable.describe(failure));
         }
     }
 
@@ -50,7 +51,7 @@ public class DonationMaintenance {
         try {
             removeExpired();
         } catch (RuntimeException failure) {
-            LOG.warn("Donation housekeeping failed: {}", failure.getClass().getSimpleName());
+            LOG.warn("Donation housekeeping failed: {}", DatabaseUnavailable.describe(failure));
         }
     }
 
@@ -78,7 +79,7 @@ public class DonationMaintenance {
             return one.getAsBoolean() ? 1 : 0;
         } catch (RuntimeException failure) {
             // One gift that cannot be handled now does not stop the rest; the next run tries it again.
-            LOG.warn("Donation retention could not handle one gift: {}", failure.getClass().getSimpleName());
+            LOG.warn("Donation retention could not handle one gift: {}", DatabaseUnavailable.describe(failure));
             return 0;
         }
     }

@@ -163,6 +163,57 @@ Not scenarios of the acceptance list; regression tests for defect N1 and finding
 | The pool used up for any other reason | `ConnectionPoolIT.whenThePoolIsUsedUp...`: with every connection held, a public read, a giving read, a status lookup and a staff read each answer 503 `unavailable` with `Retry-After` after the two-second wait, and 200 again once connections are free |
 | N3: the queue bound overshot under simultaneous reports | `BrakesIT.d9_3_reportsArrivingAtTheSameMoment...` |
 
+### Re-check of 2B (commit b086765): three observations
+
+Not scenarios of the acceptance list either. No answer, schema or contract text changed: 503 `unavailable` with `Retry-After` was already defined for every operation.
+
+| Observation | Executable tests and notes |
+|---|---|
+| O1: with the pool exhausted, a public read carrying a session cookie waited twice (4 s) before its 503 | `ConnectionPoolIT.whenThePoolIsUsedUp...` now also sends public reads with a visitor's, a donor's and a staff member's session and requires every answer within one wait. `shared/ConnectionWaitTest`: after one wait in vain a request's later demands never reach the pool |
+| O2: a connection lost under a request answered 500 with error lines | `donations.DatabaseLostIT.o2_...`: the database ends the connection of a public read, a report, a confirmation, a session lookup and a status lookup while each waits there; each answers 503 `unavailable`, logs one warning line, records nothing and succeeds when repeated. `o2_whatIsNotALostConnection...`: a cancelled statement still answers 500 with an error line. `shared/DatabaseUnavailableTest` and `shared/TransactionsTest`: which SQLSTATEs count, and a connection lost while committing does not |
+| O3: the session clean-up logged an error with a stack trace on every run without a connection | `identity.SessionCleanupIT.o3_...`: one warning line for a run that fails, an expired session removed by a later run, and no timer of the session store's own |
+
+### Independent check of that branch (commit 76a6477): findings P1 and P2
+
+No answer, schema or contract text changed here either. The connection is lost at a chosen statement by `support/ConnectionCut`, a trigger that ends its own backend, which is the reviewer's own reproduction.
+
+| Finding | Executable tests and notes |
+|---|---|
+| P1: a request that had committed its work, and then lost the database at the session write, answered 503 `unavailable` | `donations.RecordedWorkIT.p1_...`: a report, a confirmation and a rejection are answered 201 and 200, recorded once, with one warning line (`Session's last use not noted`); a refusal is still the refusal. `shared/TransactionsTest` and `shared/RequestWorkTest`: a commit of a request is noted, and what is not counted (a read-only transaction, a counter, the session store's own, a rollback). `identity/internal/WatchedSessionsTest`: which session writes may be left out and which may not |
+| P1, the identity operations | `identity.SessionWriteLostIT.p1_...`: a sign-in, a staff password step, a password change, a second factor and an enrolment whose session write is lost answer 500, never 503, and neither the stored session nor the cookie changes. A sign-out that could not end the session answers 503, keeps the cookie and ends the session when sent again; a sign-out that ended it and lost the audit record after it answers 500 and withdraws the cookie. A new session that could not be stored issues no cookie |
+| P1, every path | `support/WritesOutsideTransactions`, checked after **every** test of the build with `ConnectionNestingCheck`: a test fails if a request wrote to the database outside a transaction, where the rule could not see it |
+| P2: an answer that stopped half-way, with an error line and a stack trace | `RecordedWorkIT.p2_aPublicPageReadWithASession...`: the page is answered whole (it used to announce the page's length and send an error's bytes). `SessionWriteLostIT.p2_aSignInWhoseAuditRecordIsLost...`: the one write made after an answer has started; the answer is finished and one error line stands in for the record |
+| Note N3: a scheduled task that lost its connection logged no SQLSTATE | `shared/DatabaseUnavailableTest.aScheduledTaskSaysWhatFailed...` |
+
+#### What each operation writes after its first commit, and what is answered if that write is lost
+
+"Lost" means the database could not be had for the write or the connection was lost during it. Before the first commit of a request, a lost database is answered 503 `unavailable` and nothing was done (an attempt may have been counted, as it is for every request whatever it is answered). The rows below are what comes after.
+
+| Operation | Written after the first commit, in order | Answer if it is lost |
+|---|---|---|
+| Any public read, with a session cookie | the session's last use | the page, whole; one warning line |
+| `GET /api/giving/methods`, `POST /api/donations/status` | the session's last use | the real answer; one warning line |
+| `POST /api/donations` (report) | the session's last use (gift, history, audit record, idempotency record and the site's count are one transaction) | 201 with the receipt; one warning line |
+| `POST /api/donations/evidence` | the session's last use (the row, its history and audit record are one transaction; the file is removed if that transaction fails) | 204; one warning line |
+| Staff reads: queue, detail | the session's last use | the real answer; one warning line |
+| Staff read of a screenshot | 1. the audit record that it was read; 2. the session's last use | 1. 500, the picture is not sent; 2. the picture; one warning line |
+| Staff writes: confirm, reject, reopen, manual entry, reversal, refund, listing, delete evidence | the session's last use (state, ledger, history, audit record and idempotency record are one transaction) | the real answer, 200 or 201; one warning line |
+| A donation operation refused by a rule (409, 403, 503 brake) | 1. the audit record of the refusal, where there is one (nothing was committed before it); 2. the session's last use | 1. 503 `unavailable`; 2. the refusal; one warning line |
+| `GET /api/auth/csrf`, first visit | the new session (nothing committed before it) | 503 `unavailable`, no cookie |
+| `GET /api/auth/csrf` with a session, `GET /api/auth/options`, `GET /api/me` | the session's last use | the real answer; one warning line |
+| `POST /api/auth/register` | 1. the audit record; 2. the session's last use | 1. 500 (the account exists; sent again it answers 202 as always); 2. 202; one warning line |
+| `POST /api/auth/login` | after the account was checked under its lock: 1. for staff, the pending sign-in; 2. **the session** (new identifier, new token, the identity); 3. the audit record of the success | 1. and 2.: 500; nobody is signed in, the stored session and the cookie are unchanged, no success in the audit log; a pending sign-in that was recorded is out of reach and expires. 3.: the answer has started, so it is finished, 200 and true; one error line stands in for the record |
+| `POST /api/auth/logout` | 1. **the session's removal** (nothing committed before it); 2. the removal of a session that took over its identifier; 3. the audit record | 1. 503 `unavailable`: the session stands and the cookie is kept, so sending it again ends it. 2. and 3.: 500: the session is gone and the cookie is withdrawn |
+| `POST /api/auth/change-password` | after the password, the security version and the other sessions: 1. the audit record; 2. **the session** (new identifier, new token, the new security version) | 500 both. The password is changed; this session was issued for the account as it was before, so it is refused at its next request and the person signs in with the new password |
+| `POST /api/auth/set-password` | 1. the audit record; 2. the session's last use | 1. 500 (the password is set; the credential is used); 2. 204; one warning line |
+| `POST /api/auth/mfa/verify` | after the code was used and the pending sign-in completed: 1. the audit record; 2. **the session** | 500 both. The session stays as it was, a pending sign-in that is completed: the person signs in again from the password |
+| `POST /api/auth/mfa/enroll` | 1. the audit record; 2. the session's last use | 1. 500 (the secret is stored and was not shown; enrolling again replaces it); 2. 200 with the secret; one warning line |
+| `POST /api/auth/mfa/confirm` | after the factor was activated and the recovery codes stored: 1. the audit records; 2. **the session** | 500 both. The factor is active and the codes were not shown: the person signs in with the authenticator and makes new codes |
+| `POST /api/auth/mfa/recovery-codes` | 1. the audit record; 2. the session's last use | 1. 500 (the codes are replaced and were not shown; the operation is repeated); 2. 200 with the codes; one warning line |
+| Any checked request whose session is found revoked or past its deadline | 1. **the session's removal** (nothing committed before it); 2. for a revoked one, the audit record | 1. 503 `unavailable`, the cookie is kept; 2. 500 |
+
+The session writes in bold are never left out and never tried a second time behind an error answer: no sign-in, rotation, token or sign-out is ever half-applied. A connection lost during a commit itself is 500 everywhere, as before.
+
 ## 10. The general fund on a real database
 
 | # | Status | Executable tests and notes |

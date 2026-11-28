@@ -1,6 +1,7 @@
 package org.apvgakasinay.identity.internal;
 
 import java.time.Duration;
+import org.apvgakasinay.shared.DatabaseUnavailable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Configuration;
@@ -17,8 +18,8 @@ import org.springframework.scheduling.annotation.Scheduled;
  *
  * Not removed: one-time credentials. A used, cancelled or expired credential is only a hash
  * with its dates, and it is the record of what was issued to whom; how long to keep that is a
- * retention decision for the owner, not housekeeping. Expired sessions are removed by Spring
- * Session's own task.
+ * retention decision for the owner, not housekeeping. Expired sessions are removed by
+ * {@link SessionMaintenance}.
  */
 @Configuration
 @EnableScheduling
@@ -47,7 +48,7 @@ public class IdentityMaintenance {
             }
         } catch (RuntimeException failure) {
             // Housekeeping never takes the application down; the next run tries again.
-            LOG.warn("Identity housekeeping failed: {}", failure.getClass().getSimpleName());
+            LOG.warn("Identity housekeeping failed: {}", DatabaseUnavailable.describe(failure));
         }
     }
 

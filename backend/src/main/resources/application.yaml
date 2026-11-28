@@ -10,7 +10,8 @@ spring:
       # How long a request may wait for a database connection, in milliseconds. No request holds
       # one connection while waiting for another, so a wait this long means every connection is
       # busy or the database is unreachable: the request is then answered 503 unavailable with
-      # Retry-After (shared/DatabaseBusy), instead of waiting the pool's default of 30 seconds.
+      # Retry-After (shared/DatabaseUnavailable), instead of waiting the pool's default of 30
+      # seconds. A request waits this long once at most, whatever it carries (shared/ConnectionWait).
       connection-timeout: ${APV_DATABASE_CONNECTION_WAIT_MS:2000}
   flyway:
     enabled: true
@@ -33,6 +34,14 @@ spring:
   threads:
     virtual:
       enabled: true
+
+logging:
+  level:
+    # The pool writes a warning with a stack trace for every connection it throws away as broken.
+    # Whoever was using that connection, a request or a scheduled task, reports the same failure
+    # in one line with the same SQLSTATE (shared/DatabaseUnavailable) or as an error in full, so
+    # nothing is lost by this.
+    com.zaxxer.hikari.pool.ProxyConnection: ERROR
 
 server:
   port: ${APV_PORT:8080}

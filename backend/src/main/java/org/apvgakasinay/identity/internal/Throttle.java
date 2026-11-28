@@ -3,6 +3,7 @@ package org.apvgakasinay.identity.internal;
 import java.time.Duration;
 import java.time.Instant;
 import org.apvgakasinay.shared.ApiException;
+import org.apvgakasinay.shared.RequestWork;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -16,6 +17,10 @@ import org.springframework.transaction.annotation.Transactional;
  * count, in its own transaction. Callers count the attempt first and look at a secret only if
  * the count is within the limit, so parallel requests cannot all slip under it together.
  * Nothing here ever disables an account: every refusal ends by itself.
+ *
+ * A counted attempt is not something the request did: it is counted whatever the request is
+ * then answered. Each of these transactions says so of itself (shared/RequestWork), so a
+ * request that has only been counted can still be told that nothing was done.
  */
 @Component
 public class Throttle {
@@ -70,6 +75,7 @@ public class Throttle {
     /** Counts one attempt. Returns 0 when it is within the limit, otherwise the seconds to wait. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public long count(Limit limit, String key) {
+        RequestWork.thisTransactionOnlyCounts();
         Instant now = clock.now();
         byte[] hash = keys.throttleKeyHash(limit.scope() + "|" + key);
 
@@ -122,6 +128,7 @@ public class Throttle {
     /** Forgets the counted attempts of a key, after a success. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void clear(Limit limit, String key) {
+        RequestWork.thisTransactionOnlyCounts();
         jdbc.sql("delete from auth_throttle where scope = :scope and key_hash = :key")
                 .param("scope", limit.scope()).param("key", keys.throttleKeyHash(limit.scope() + "|" + key)).update();
     }
@@ -129,6 +136,7 @@ public class Throttle {
     /** Takes one attempt back: used when a counted attempt turned out to be a success. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void forgive(Limit limit, String key) {
+        RequestWork.thisTransactionOnlyCounts();
         jdbc.sql("update auth_throttle set attempts = attempts - 1 where scope = :scope and key_hash = :key and attempts > 0")
                 .param("scope", limit.scope()).param("key", keys.throttleKeyHash(limit.scope() + "|" + key)).update();
     }

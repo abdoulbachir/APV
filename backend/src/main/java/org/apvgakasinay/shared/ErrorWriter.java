@@ -23,11 +23,15 @@ public final class ErrorWriter {
         response.setContentType("application/json");
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         String text = body(code, message, RequestIdFilter.idOf(request, response));
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        // Said again here: an answer that failed may have declared the length of its own body,
+        // and this one would then be cut short or waited for.
+        response.setContentLength(bytes.length);
         try {
             response.getWriter().write(text);
         } catch (IllegalStateException streamInUse) {
             // Something had already asked for the byte stream before it failed.
-            response.getOutputStream().write(text.getBytes(StandardCharsets.UTF_8));
+            response.getOutputStream().write(bytes);
         }
     }
 

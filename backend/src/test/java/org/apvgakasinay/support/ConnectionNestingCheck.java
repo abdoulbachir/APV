@@ -10,7 +10,8 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 /**
  * Applied to every test of the build (registered in META-INF/services, switched on in
  * junit-platform.properties): a test fails when, while it ran, any thread of the application
- * asked for a database connection while already holding one. See {@link ConnectionNesting}.
+ * asked for a database connection while already holding one (see {@link ConnectionNesting}), or
+ * a request wrote to the database outside any transaction (see {@link WritesOutsideTransactions}).
  */
 public final class ConnectionNestingCheck implements BeforeEachCallback, AfterEachCallback {
 
@@ -18,6 +19,7 @@ public final class ConnectionNestingCheck implements BeforeEachCallback, AfterEa
     public void beforeEach(ExtensionContext context) {
         // What an earlier test class left unreported (in a hook that ran after its last check) is not this test's.
         ConnectionNesting.drain();
+        WritesOutsideTransactions.drain();
     }
 
     @Override
@@ -26,6 +28,11 @@ public final class ConnectionNestingCheck implements BeforeEachCallback, AfterEa
         if (!found.isEmpty()) {
             Set<String> distinct = new LinkedHashSet<>(found);
             throw new AssertionError(found.size() + " time(s), in " + distinct.size() + " place(s), " + String.join("\n", distinct));
+        }
+        List<String> written = WritesOutsideTransactions.drain();
+        if (!written.isEmpty()) {
+            Set<String> distinct = new LinkedHashSet<>(written);
+            throw new AssertionError(written.size() + " time(s), in " + distinct.size() + " place(s), " + String.join("\n", distinct));
         }
     }
 }
