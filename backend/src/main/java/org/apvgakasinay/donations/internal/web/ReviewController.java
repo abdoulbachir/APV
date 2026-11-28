@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.apvgakasinay.donations.internal.OperationBoundary;
 import org.apvgakasinay.donations.internal.ReviewService;
 import org.apvgakasinay.donations.internal.Views;
 import org.apvgakasinay.shared.ApiCaller;
@@ -45,10 +46,12 @@ class ReviewController {
             "note", "reentryOf");
 
     private final ReviewService review;
+    private final OperationBoundary boundary;
     private final JsonMapper json;
 
-    ReviewController(ReviewService review, JsonMapper json) {
+    ReviewController(ReviewService review, OperationBoundary boundary, JsonMapper json) {
         this.review = review;
+        this.boundary = boundary;
         this.json = json;
     }
 
@@ -74,7 +77,12 @@ class ReviewController {
             String bare = reference.replace("-", "");
             reference = bare.substring(0, 4) + "-" + bare.substring(4);
         }
-        return review.list(status, caseCode, reference, PageRequest.from(query), ApiCaller.of(request));
+        String statusFilter = status;
+        String caseFilter = caseCode;
+        String referenceFilter = reference;
+        PageRequest page = PageRequest.from(query);
+        ApiCaller caller = ApiCaller.of(request);
+        return boundary.staffRead(caller, () -> review.list(statusFilter, caseFilter, referenceFilter, page, caller));
     }
 
     @PostMapping
@@ -99,20 +107,26 @@ class ReviewController {
         String reentryOf = body.matching("reentryOf", JsonRequest.DONATION_ID, false);
         ReviewService.Entry entry = new ReviewService.Entry(caseCode, amount, receivedOn, providerReference, methodId, methodDescription,
                 payerName, display.mode(), display.publicName(), note, reentryOf);
-        return ResponseEntity.status(201).body(review.enter(entry, key, body.bytes(), ApiCaller.of(request)));
+        ApiCaller caller = ApiCaller.of(request);
+        return ResponseEntity.status(201).body(boundary.staffWrite(caller, () -> review.enter(entry, key, body.bytes(), caller)));
     }
 
     @GetMapping("/{donationId}")
     @ApiOperation(access = Access.SIGNED_IN, permission = PERMISSION)
     Views.Detail detail(@PathVariable String donationId, HttpServletRequest request) {
-        return review.detail(id(donationId), ApiCaller.of(request));
+        String id = id(donationId);
+        ApiCaller caller = ApiCaller.of(request);
+        return boundary.staffRead(caller, () -> review.detail(id, caller));
     }
 
     /** The stored screenshot, with the headers that keep a browser from treating it as anything but a picture (4.4). */
     @GetMapping("/{donationId}/evidence")
     @ApiOperation(access = Access.SIGNED_IN, permission = PERMISSION)
     ResponseEntity<byte[]> evidence(@PathVariable String donationId, HttpServletRequest request) {
-        ReviewService.Screenshot screenshot = review.evidence(id(donationId), ApiCaller.of(request));
+        String id = id(donationId);
+        ApiCaller caller = ApiCaller.of(request);
+        // Answered only once the read is in the audit log, which is written when the read's transaction has ended.
+        ReviewService.Screenshot screenshot = boundary.staffRead(caller, () -> review.evidence(id, caller));
         return ResponseEntity.ok()
                 .contentType(screenshot.format().equals("jpeg") ? MediaType.IMAGE_JPEG : MediaType.IMAGE_PNG)
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + screenshot.fileName() + "\"")
@@ -127,7 +141,8 @@ class ReviewController {
     Views.Detail deleteEvidence(@PathVariable String donationId, HttpServletRequest request) {
         String id = id(donationId);
         JsonRequest.requireEmpty(request);
-        return review.deleteEvidence(id, ApiCaller.of(request));
+        ApiCaller caller = ApiCaller.of(request);
+        return boundary.staffWrite(caller, () -> review.deleteEvidence(id, caller));
     }
 
     @PostMapping("/{donationId}/confirm")
@@ -144,7 +159,8 @@ class ReviewController {
                 body.text("providerReference", 1, 64, false),
                 body.oneOf("listing", Set.of("as_requested", "anonymous", "hidden")),
                 body.text("note", 1, 500, false, true));
-        return review.confirm(id, confirm, key, body.bytes(), ApiCaller.of(request));
+        ApiCaller caller = ApiCaller.of(request);
+        return boundary.staffWrite(caller, () -> review.confirm(id, confirm, key, body.bytes(), caller));
     }
 
     @PostMapping("/{donationId}/reject")
@@ -154,7 +170,8 @@ class ReviewController {
         JsonRequest body = JsonRequest.read(request, json, Set.of("reason", "note"));
         String reason = body.oneOf("reason", Set.of("not_received", "duplicate", "other"));
         String note = body.text("note", 1, 500, reason.equals("other"), true);
-        return review.reject(id, new ReviewService.Reject(reason, note), ApiCaller.of(request));
+        ApiCaller caller = ApiCaller.of(request);
+        return boundary.staffWrite(caller, () -> review.reject(id, new ReviewService.Reject(reason, note), caller));
     }
 
     @PostMapping("/{donationId}/reopen")
@@ -162,7 +179,8 @@ class ReviewController {
     Views.Detail reopen(@PathVariable String donationId, HttpServletRequest request) {
         String id = id(donationId);
         JsonRequest.requireEmpty(request);
-        return review.reopen(id, ApiCaller.of(request));
+        ApiCaller caller = ApiCaller.of(request);
+        return boundary.staffWrite(caller, () -> review.reopen(id, caller));
     }
 
     /** A record that was wrong: no money moved. Its required fields are not those of a refund (8.1). */
@@ -176,7 +194,8 @@ class ReviewController {
                 body.amount("amount"),
                 body.oneOf("reason", Set.of("duplicate_confirmation", "wrong_amount", "wrong_case", "not_received", "other")),
                 body.text("note", 1, 500, true, true));
-        return review.reverse(id, reversal, key, body.bytes(), ApiCaller.of(request));
+        ApiCaller caller = ApiCaller.of(request);
+        return boundary.staffWrite(caller, () -> review.reverse(id, reversal, key, body.bytes(), caller));
     }
 
     /** Money that really went back to the donor. Its required fields are not those of a reversal (8.1). */
@@ -191,7 +210,8 @@ class ReviewController {
                 body.date("refundedOn"),
                 body.text("providerReference", 1, 64, false),
                 body.text("note", 1, 500, true, true));
-        return review.refund(id, refund, key, body.bytes(), ApiCaller.of(request));
+        ApiCaller caller = ApiCaller.of(request);
+        return boundary.staffWrite(caller, () -> review.refund(id, refund, key, body.bytes(), caller));
     }
 
     @PostMapping("/{donationId}/listing")
@@ -199,7 +219,9 @@ class ReviewController {
     Views.Detail restrictListing(@PathVariable String donationId, HttpServletRequest request) {
         String id = id(donationId);
         JsonRequest body = JsonRequest.read(request, json, Set.of("listing"));
-        return review.restrictListing(id, body.oneOf("listing", Set.of("anonymous", "hidden")), ApiCaller.of(request));
+        String listing = body.oneOf("listing", Set.of("anonymous", "hidden"));
+        ApiCaller caller = ApiCaller.of(request);
+        return boundary.staffWrite(caller, () -> review.restrictListing(id, listing, caller));
     }
 
     private static String id(String donationId) {

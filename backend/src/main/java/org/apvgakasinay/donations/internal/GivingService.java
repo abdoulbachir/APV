@@ -17,7 +17,10 @@ import org.apvgakasinay.shared.ApiException;
 import org.apvgakasinay.shared.Timestamps;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * What a donor does (contract/donation-lifecycle.md, sections 2, 3 and 5): read the payment
@@ -50,10 +53,13 @@ public class GivingService {
     private final DonationAudit audit;
     private final DonationClock clock;
     private final DonationSettings settings;
+    private final TransactionTemplate reading;
 
     GivingService(DonationRepository gifts, PaymentMethodRepository methods, CaseResolver cases, OrganizationCalendar calendar, Idempotency idempotency,
                   Brakes brakes, DonationThrottle throttle, DonationKeys keys, DonationAudit audit, DonationClock clock,
-                  DonationSettings settings) {
+                  DonationSettings settings, PlatformTransactionManager transactions) {
+        this.reading = new TransactionTemplate(transactions);
+        this.reading.setReadOnly(true);
         this.gifts = gifts;
         this.methods = methods;
         this.cases = cases;
@@ -169,8 +175,12 @@ public class GivingService {
      * <p>Wrong codes are counted per reference, which is the first eight symbols of the code,
      * before the code is looked at; a code no reference can be read from is bounded by the
      * per-address limit alone.
+     *
+     * <p>This method holds no transaction of its own. The counter is advanced in its
+     * transaction, then the gift is read, then a right code is taken off the counter, one after
+     * the other: at no moment does the request hold one connection and wait for another.
      */
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public Views.Status status(String typed) {
         String bare = typed == null || typed.length() > 64 ? "" : typed.replace("-", "").replace(" ", "").toUpperCase(Locale.ROOT);
         String code = Codes.normalize(bare, 20);
@@ -193,7 +203,11 @@ public class GivingService {
             throw ApiException.of(HttpStatus.NOT_FOUND, "donation_not_found", "Gift not found");
         }
         throttle.forgive(DonationThrottle.STATUS_WRONG_BY_REFERENCE, reference);
+        return reading.execute(status -> shown(gift));
+    }
 
+    /** What the holder of a gift's tracking code is told about it, read in one transaction. */
+    private Views.Status shown(Tracked gift) {
         // A gift that was reversed in full and entered again is followed to its corrected record (8.3).
         Tracked record = gift;
         for (int hops = 0; hops < 16; hops++) {

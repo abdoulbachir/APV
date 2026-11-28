@@ -78,4 +78,31 @@ class BrakesIT extends DonationIntegration {
                 "method", map("description", "Cash"), "payerName", "Sample Donor", "display", map("mode", "hidden"), "note", "Cash.")), key()).status())
                 .isEqualTo(201);
     }
+
+    /** Independent review of 2B, N3: the bound on the queue holds exactly, however many reports arrive at the same moment. */
+    @Test
+    void d9_3_reportsArrivingAtTheSameMomentNeverTakeTheQueuePastItsBound() {
+        String details = zelle();
+        for (int i = 0; i < 3; i++) {
+            reported(send(details, 5000 + i));
+        }
+        advance(Duration.ofHours(1));
+        // Three wait and five may. Eight more arrive at once, from eight addresses: the hour would take three of them, the queue two.
+        List<java.util.concurrent.Callable<Browser.Answer>> calls = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            Browser guest = visitor();
+            String body = body(reportOf("HELP-904", 6000 + i, details));
+            String key = key();
+            calls.add(() -> post(guest, "/api/donations", body, key));
+        }
+
+        List<Browser.Answer> answers = together(calls);
+
+        assertThat(answers.stream().filter(answer -> answer.status() == 201)).hasSize(2);
+        assertThat(answers.stream().filter(answer -> answer.status() != 201))
+                .hasSize(6).allSatisfy(answer -> assertError(answer, 503, "reporting_paused"));
+        assertThat(count("select count(*) from donation where state = 'reported'")).isEqualTo(5);
+        assertThat(count("select count(*) from idempotency_record")).isEqualTo(5);
+        assertThat(count("select count(*) from audit_event where event_type = 'donation.brake_held' and details ->> 'brake' = 'queue'")).isEqualTo(1);
+    }
 }

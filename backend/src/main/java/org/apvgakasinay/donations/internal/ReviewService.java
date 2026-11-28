@@ -45,8 +45,11 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * a confirmed gift, and show less of a donor.
  *
  * <p>Every operation is one transaction and begins the same way, in the contract's order: the
- * account is read again under a shared lock (11.3), the account's counter is advanced, a repeated
- * idempotency key is answered, and only then is the gift looked at, under a lock on its row.
+ * account's counter was advanced just before the transaction started, the account is read again
+ * under a shared lock (11.3), a repeated idempotency key is answered, and only then is the gift
+ * looked at, under a lock on its row. Nothing here opens a second transaction: the record of a
+ * refusal, and of a screenshot being read, is written when this one has ended
+ * ({@link OperationBoundary}), so every operation is called through that class.
  * Locks are always taken in the order gift, ledger entry, case, platform total. Whatever a
  * decision causes (the ledger entry, the donor listing, the case status, the audit record)
  * commits with it or not at all.
@@ -85,14 +88,13 @@ public class ReviewService {
     private final LedgerWriteService ledger;
     private final StaffAccess staff;
     private final Idempotency idempotency;
-    private final DonationThrottle throttle;
     private final EvidenceStore store;
     private final OrganizationCalendar calendar;
     private final DonationAudit audit;
     private final DonationClock clock;
 
     ReviewService(DonationRepository gifts, PaymentMethodRepository methods, CaseResolver cases, CaseStatusService caseStatus,
-                  LedgerWriteService ledger, StaffAccess staff, Idempotency idempotency, DonationThrottle throttle, EvidenceStore store,
+                  LedgerWriteService ledger, StaffAccess staff, Idempotency idempotency, EvidenceStore store,
                   OrganizationCalendar calendar, DonationAudit audit, DonationClock clock) {
         this.gifts = gifts;
         this.methods = methods;
@@ -101,7 +103,6 @@ public class ReviewService {
         this.ledger = ledger;
         this.staff = staff;
         this.idempotency = idempotency;
-        this.throttle = throttle;
         this.store = store;
         this.calendar = calendar;
         this.audit = audit;
@@ -111,7 +112,7 @@ public class ReviewService {
     // ------------------------------------------------------------------ reads
 
     public Views.DonationPage list(String status, String caseCode, String reference, PageRequest page, ApiCaller caller) {
-        reader(caller);
+        acting(caller);
         List<Views.ListItem> items = gifts.list(status, caseCode, reference, page.pageSize(), page.offset()).stream()
                 .map(ReviewService::listItem).toList();
         Page<Views.ListItem> paged = Page.of(items, page, gifts.count(status, caseCode, reference));
@@ -119,13 +120,13 @@ public class ReviewService {
     }
 
     public Views.Detail detail(String donationId, ApiCaller caller) {
-        reader(caller);
+        acting(caller);
         return detail(gifts.byPublicId(donationId).orElseThrow(ReviewService::notFound).id());
     }
 
     /** The stored screenshot of a gift. Every read is written to the audit log (4.4). */
     public Screenshot evidence(String donationId, ApiCaller caller) {
-        Actor actor = reader(caller);
+        Actor actor = acting(caller);
         Gift gift = gifts.byPublicId(donationId).orElseThrow(ReviewService::notFound);
         EvidenceRow row = gifts.evidence(gift.id()).filter(found -> found.deletedAt() == null).orElseThrow(ReviewService::noEvidence);
         byte[] bytes = store.available() ? store.read(row.storageKey()).orElse(null) : null;
@@ -141,7 +142,7 @@ public class ReviewService {
 
     /** {@code reported} to {@code confirmed}, with one ledger entry, the donor listing and the case status, in this transaction (6.3). */
     public Views.Detail confirm(String donationId, Confirm request, String idempotencyKey, byte[] body, ApiCaller caller) {
-        Actor actor = writer(caller);
+        Actor actor = acting(caller);
         Instant now = clock.now();
         // Validation that needs the database: the case exists and is not a draft; the day is plausible.
         ResolvedCase aidCase = cases.resolve(request.caseCode())
@@ -187,7 +188,7 @@ public class ReviewService {
     }
 
     public Views.Detail reject(String donationId, Reject request, ApiCaller caller) {
-        Actor actor = writer(caller);
+        Actor actor = acting(caller);
         Instant now = clock.now();
         Gift gift = gifts.lockByPublicId(donationId).orElseThrow(ReviewService::notFound);
         if (!gift.state().equals("reported") || !gifts.reject(gift.id(), now, actor.id(), request.reason(), request.note())) {
@@ -200,7 +201,7 @@ public class ReviewService {
 
     /** {@code rejected} back to {@code reported}. The rejection stays in the history; its retention period starts again (14.1). */
     public Views.Detail reopen(String donationId, ApiCaller caller) {
-        Actor actor = writer(caller);
+        Actor actor = acting(caller);
         Instant now = clock.now();
         Gift gift = gifts.lockByPublicId(donationId).orElseThrow(ReviewService::notFound);
         if (!gift.state().equals("rejected") || !gifts.reopen(gift.id(), now)) {
@@ -213,7 +214,7 @@ public class ReviewService {
 
     /** A gift that arrived without a report: recorded and confirmed at once (section 7), or the re-entry of a reversed gift (8.3). */
     public Views.Detail enter(Entry request, String idempotencyKey, byte[] body, ApiCaller caller) {
-        Actor actor = writer(caller);
+        Actor actor = acting(caller);
         Instant now = clock.now();
         ResolvedCase aidCase = cases.resolve(request.caseCode())
                 .orElseThrow(() -> ApiException.invalid("caseCode", "invalid_value", "caseCode does not name a published case"));
@@ -302,7 +303,7 @@ public class ReviewService {
 
     private Views.Detail correct(String donationId, CorrectionKind kind, String action, long amount, String reason, LocalDate refundedOn,
                                  String providerReference, String note, String idempotencyKey, byte[] body, ApiCaller caller) {
-        Actor actor = writer(caller);
+        Actor actor = acting(caller);
         Instant now = clock.now();
         if (refundedOn != null) {
             received(refundedOn, "refundedOn");
@@ -336,7 +337,7 @@ public class ReviewService {
 
     /** Shows less of the donor of a confirmed gift (8.4). No amount, total or ledger entry changes. */
     public Views.Detail restrictListing(String donationId, String listing, ApiCaller caller) {
-        Actor actor = writer(caller);
+        Actor actor = acting(caller);
         Instant now = clock.now();
         Gift gift = gifts.lockByPublicId(donationId).orElseThrow(ReviewService::notFound);
         // It can only show less than is shown now: the same or more is refused.
@@ -353,7 +354,7 @@ public class ReviewService {
 
     /** Deletes the screenshot of a gift before its time, for a privacy request (4.4). The gift keeps that one existed. */
     public Views.Detail deleteEvidence(String donationId, ApiCaller caller) {
-        Actor actor = writer(caller);
+        Actor actor = acting(caller);
         Instant now = clock.now();
         Gift gift = gifts.lockByPublicId(donationId).orElseThrow(ReviewService::notFound);
         EvidenceRow row = gifts.evidence(gift.id()).filter(found -> found.deletedAt() == null).orElseThrow(ReviewService::noEvidence);
@@ -384,16 +385,13 @@ public class ReviewService {
 
     // ------------------------------------------------------------------ what every operation shares
 
-    private Actor reader(ApiCaller caller) {
-        Actor actor = staff.require(caller, PERMISSION);
-        throttle.attempt(DonationThrottle.STAFF_READS_BY_ACCOUNT, String.valueOf(actor.id()));
-        return actor;
-    }
-
-    private Actor writer(ApiCaller caller) {
-        Actor actor = staff.require(caller, PERMISSION);
-        throttle.attempt(DonationThrottle.STAFF_WRITES_BY_ACCOUNT, String.valueOf(actor.id()));
-        return actor;
+    /**
+     * The first thing every operation does: the account is read again under a shared lock, held
+     * until this transaction ends (I&S 6.3). The request was already counted against the account,
+     * before this transaction started ({@link OperationBoundary}).
+     */
+    private Actor acting(ApiCaller caller) {
+        return staff.require(caller, PERMISSION);
     }
 
     /** The answer of an earlier request with this key, when this is the same request again (6.6). */

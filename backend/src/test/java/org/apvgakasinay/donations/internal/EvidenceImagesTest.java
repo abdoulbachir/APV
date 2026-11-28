@@ -99,6 +99,38 @@ class EvidenceImagesTest {
         assertThat(Pictures.decode(stored.bytes()).getWidth()).isEqualTo(300);
     }
 
+    /**
+     * Independent review of 2B, N4, and contract 4.3: what decides is whether the decoder yields a
+     * picture. A damaged file it still yields one from is accepted, and what is stored is a new,
+     * complete file of that picture; none of the bytes that were sent are kept.
+     */
+    @Test
+    void d3_3_aDamagedFileTheDecoderStillYieldsAPictureFromIsAcceptedAndStoredAsANewCompleteFile() throws Exception {
+        byte[] whole = Pictures.jpeg(600, 400);
+        byte[] cutInHalf = java.util.Arrays.copyOf(whole, whole.length / 2);
+        byte[] png = Pictures.png(300, 200);
+        byte[] wrongChecksum = png.clone();
+        // The four bytes before the closing chunk (twelve bytes) are the checksum of the picture data.
+        wrongChecksum[wrongChecksum.length - 13] ^= 0x5a;
+
+        EvidenceImages.Encoded fromHalf = EvidenceImages.reencode(cutInHalf);
+        assertThat(fromHalf.format()).isEqualTo("jpeg");
+        assertThat(fromHalf.width()).isEqualTo(600);
+        assertThat(fromHalf.height()).isEqualTo(400);
+        // The stored file is whole: it ends with the end-of-image marker the cut file lacked, and decodes to its full size.
+        assertThat(fromHalf.bytes()[fromHalf.bytes().length - 2] & 0xff).isEqualTo(0xff);
+        assertThat(fromHalf.bytes()[fromHalf.bytes().length - 1] & 0xff).isEqualTo(0xd9);
+        assertThat(Pictures.decode(fromHalf.bytes()).getHeight()).isEqualTo(400);
+        assertThat(fromHalf.bytes()).isNotEqualTo(cutInHalf);
+
+        EvidenceImages.Encoded fromWrongChecksum = EvidenceImages.reencode(wrongChecksum);
+        assertThat(fromWrongChecksum.format()).isEqualTo("png");
+        assertThat(fromWrongChecksum.width()).isEqualTo(300);
+        assertThat(fromWrongChecksum.bytes()).isNotEqualTo(wrongChecksum);
+        // Written again by the server, so its checksums are right: the same pixels come back from it.
+        assertThat(Pictures.colour(Pictures.decode(fromWrongChecksum.bytes()), 10, 10)).isEqualTo(Pictures.colour(Pictures.decode(png), 10, 10));
+    }
+
     @Test
     void d3_3_onlyAJpegOrAPngDecidedFromItsContentIsAccepted() {
         byte[] gif = "GIF89a\u0001\u0000\u0001\u0000\u0080\u0000\u0000".getBytes(StandardCharsets.ISO_8859_1);
