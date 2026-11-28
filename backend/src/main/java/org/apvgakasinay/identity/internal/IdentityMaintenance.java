@@ -17,8 +17,8 @@ import org.springframework.scheduling.annotation.Scheduled;
  *
  * Not removed: one-time credentials. A used, cancelled or expired credential is only a hash
  * with its dates, and it is the record of what was issued to whom; how long to keep that is a
- * retention decision for the owner, not housekeeping. Expired sessions are removed by Spring
- * Session's own task.
+ * retention decision for the owner, not housekeeping. Expired sessions are removed by
+ * {@link SessionMaintenance}.
  */
 @Configuration
 @EnableScheduling
