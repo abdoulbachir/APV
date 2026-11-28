@@ -4,7 +4,7 @@
 // correction screens are a later slice. No payment is ever taken here.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ApiError } from '../api/client';
+import { ApiError, api } from '../api/client';
 import { donations, newIdempotencyKey, DonationError } from '../api/donation-client';
 import type { DonationOperations } from '../api/generated/identity-api';
 import { useAsync } from '../hooks/useAsync';
@@ -17,6 +17,7 @@ import './donations.css';
 type Method = DonationOperations['listPaymentMethods']['response']['methods'][number];
 type Receipt = DonationOperations['reportDonation']['response'];
 type Status = DonationOperations['getDonationStatus']['response'];
+type Report = DonationOperations['reportDonation']['request'];
 
 const FUND = 'FUND';
 const today = () => new Date().toISOString().slice(0, 10);
@@ -29,7 +30,7 @@ function CopyButton({ value, label, done }: { value: string; label: string; done
   }}>{copied ? done : label}</button>;
 }
 
-function Recipient({ method }: { method: Method }) {
+function Recipient({ method, readAt }: { method: Method; readAt: Date | null }) {
   const { locale } = useI18n(); const c = donationCopy(locale);
   return <div className="donation-recipient">
     <p className="donation-instructions">{method.instructions[locale]}</p>
@@ -41,6 +42,7 @@ function Recipient({ method }: { method: Method }) {
           : <><span className="donation-value">{field.value}</span><CopyButton value={field.value} label={c.give.copy} done={c.give.copied} /></>}
       </dd>
     </div>)}</dl>
+    {readAt && <p className="donation-note">{c.give.detailsRead.replace('{time}', new Intl.DateTimeFormat(locale === 'fr' ? 'fr-FR' : 'en-US', { hour: 'numeric', minute: '2-digit' }).format(readAt))}</p>}
     <p className="donation-note">{c.give.noCardNote}</p>
   </div>;
 }
@@ -64,20 +66,54 @@ export function GivingPage() {
   // A second press in the same instant arrives before the disabled state is drawn; this stops it.
   const sending = useRef(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  // The recipient details are read again before a report is sent (lifecycle section 16). When they
+  // changed, the new ones replace the list and the report waits for the person's answer.
+  const [fresh, setFresh] = useState<{ methods: Method[]; at: Date } | null>(null);
+  const [firstRead, setFirstRead] = useState<Date | null>(null);
+  const [pending, setPending] = useState<Report | null>(null);
+  // Only to say that a funded case still welcomes gifts; the form does not depend on this read.
+  const funded = useAsync(async () => {
+    if (target === FUND) return false;
+    try { const item = (await api.getCase(target, locale)).case; return item.goal !== null && item.goal > 0 && item.received >= item.goal; } catch { return false; }
+  }, [target, locale]);
 
   useEffect(() => { document.title = c.give.title; }, [c]);
-  useEffect(() => { const list = methods.data?.methods; if (list?.length && !methodId) setMethodId(list[0].id); }, [methods.data, methodId]);
+  useEffect(() => { if (methods.data) setFirstRead(new Date()); }, [methods.data]);
+  const list = fresh?.methods ?? methods.data?.methods ?? [];
+  useEffect(() => { if (list.length && !list.some(m => m.id === methodId) && !pending) setMethodId(list[0].id); }, [list, methodId, pending]);
 
   if (methods.loading && !methods.data) return <div className="donation-wrap"><LoadingState /></div>;
   if (receipt) return <ReceiptView receipt={receipt} target={target} />;
 
-  const list = methods.data?.methods ?? [];
   const chosen = list.find(m => m.id === methodId) ?? null;
 
   if (methods.error) return <div className="donation-wrap"><section className="identity-panel">
     <p className="identity-eyebrow">{c.give.title}</p><h1>{c.give.title}</h1>
     <p className="identity-error" role="alert">{c.errors.loadMethods}</p>
     <button className="identity-primary" type="button" onClick={methods.retry}>{t.nav.give}</button>
+  </section></div>;
+
+  async function send(body: Report) {
+    sending.current = true; setBusy(true); setError(null);
+    try { setReceipt(await donations.report(body, idempotencyKey.current, await lease(), locale)); setPending(null); }
+    catch (e) {
+      const problem = e instanceof ApiError ? e : new ApiError('network_error', '', 0); setError(problem);
+      // The refused report is not sent again. A new token is read for the next time the person submits.
+      if (problem.code === 'csrf_invalid') { token.current = null; void lease().catch(() => undefined); }
+    }
+    finally { sending.current = false; setBusy(false); }
+  }
+  const changedPrompt = pending && <div className="identity-error donation-changed" role="alert">
+    <p><strong>{chosen ? c.give.changed : c.give.changedGone}</strong></p><p>{c.give.changedAsk}</p>
+    <p className="donation-changed-actions">
+      <button type="button" className="identity-primary" disabled={busy} onClick={() => { if (!sending.current) void send(pending); }}>{c.give.changedYes}</button>
+      <button type="button" className="donation-copy" disabled={busy} onClick={() => setPending(null)}>{c.give.changedNo}</button>
+    </p>
+    {error && <p>{errorText(c, error.code)}</p>}
+  </div>;
+
+  if (list.length === 0 && pending) return <div className="donation-wrap"><section className="identity-panel">
+    <p className="identity-eyebrow">{c.give.title}</p><h1>{c.give.title}</h1>{changedPrompt}
   </section></div>;
 
   if (list.length === 0) return <div className="donation-wrap"><section className="identity-panel">
@@ -98,14 +134,15 @@ export function GivingPage() {
       ...(String(data.get('contact')).trim() ? { contact: String(data.get('contact')).trim() } : {}),
       display: mode === 'named' ? { mode, publicName: String(data.get('publicName')).trim() } : { mode },
     };
-    sending.current = true; setBusy(true); setError(null);
-    try { setReceipt(await donations.report(body, idempotencyKey.current, await lease(), locale)); }
-    catch (e) {
-      const problem = e instanceof ApiError ? e : new ApiError('network_error', '', 0); setError(problem);
-      // The refused report is not sent again. A new token is read for the next time the person submits.
-      if (problem.code === 'csrf_invalid') { token.current = null; void lease().catch(() => undefined); }
+    // Read the details again first. Nothing is sent when they changed: the person is asked.
+    sending.current = true; setBusy(true); setError(null); setPending(null);
+    let now: Method[];
+    try { now = (await donations.listMethods(locale)).methods; }
+    catch (e) { setError(e instanceof ApiError ? e : new ApiError('network_error', '', 0)); sending.current = false; setBusy(false); return; }
+    if (now.find(m => m.id === chosen.id)?.detailsId !== chosen.detailsId) {
+      setFresh({ methods: now, at: new Date() }); setPending(body); sending.current = false; setBusy(false); return;
     }
-    finally { sending.current = false; setBusy(false); }
+    await send(body);
   }
 
   return <div className="donation-wrap"><section className="identity-panel">
@@ -115,7 +152,9 @@ export function GivingPage() {
     <p className="donation-switch">{target === FUND
       ? <Link to="/cases">{c.give.switchToCase}</Link>
       : <Link to="/give">{c.give.switchToFund}</Link>}</p>
-    {error && <div className="identity-error" role="alert" tabIndex={-1}><p>{errorText(c, error.code)}</p>
+    {funded.data && <p className="donation-note" role="note">{c.give.overGoal}</p>}
+    {changedPrompt}
+    {error && !pending && <div className="identity-error" role="alert" tabIndex={-1}><p>{errorText(c, error.code)}</p>
       {error instanceof DonationError && error.fields.length > 0 && <ul className="donation-problems">{error.fields.map((f, i) =>
         <li key={i}>{c.fieldNames[f.name] ?? f.name}: {c.fieldProblems[f.code] ?? c.fieldProblems.invalid_value}</li>)}</ul>}</div>}
     <form onSubmit={onSubmit}><fieldset disabled={busy}>
@@ -125,7 +164,7 @@ export function GivingPage() {
           <span>{m.labels[locale]}</span>
         </label>)}
       </fieldset>
-      {chosen && <Recipient method={chosen} />}
+      {chosen && <Recipient method={chosen} readAt={fresh?.at ?? firstRead} />}
 
       <div className="identity-field"><label htmlFor="amount">{c.give.amount}</label>
         <input id="amount" name="amount" inputMode="decimal" required autoComplete="off" />
@@ -236,7 +275,9 @@ function StatusResult({ status }: { status: Status }) {
     {status.state === 'reported' && <p>{c.status.reported}</p>}
     {status.state === 'confirmed' && <>
       <p>{fmt(c.status.confirmedOn, { date: status.decidedAt ? formatDate(status.decidedAt, locale, true) : '', amount: formatMoney(status.confirmedAmount ?? 0, locale) })}</p>
-      {status.confirmedCaseCode && <p>{fmt(c.status.confirmedCase, { case: status.confirmedCaseCode })}</p>}
+      {status.confirmedCaseCode && <p>{status.confirmedCaseCode !== status.caseCode
+        ? fmt(c.status.bothCases, { reported: status.caseCode, case: status.confirmedCaseCode })
+        : fmt(c.status.confirmedCase, { case: status.confirmedCaseCode })}</p>}
       {status.netAmount !== null && status.netAmount !== status.confirmedAmount && <p>{fmt(c.status.net, { amount: formatMoney(status.netAmount, locale) })}</p>}
     </>}
     {status.state === 'rejected' && <>

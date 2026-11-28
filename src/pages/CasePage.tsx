@@ -13,6 +13,7 @@ import { imageSource } from '../api/media';
 import type { CaseUpdate, PublicDonor, LedgerEntry } from '../api/public-types';
 import { useHistory } from '../hooks/useHistory';
 import { formatDate, formatMoney } from '../utils/format';
+import { donationCopy } from '../donations/copy';
 
 function ledgerLabel(kind: LedgerEntry['kind'], t: ReturnType<typeof useI18n>['t']) {
   return ({ donation: t.casePage.ledgerDonation, disbursement: t.casePage.ledgerDisbursement, transfer_in: t.casePage.ledgerTransferIn, transfer_out: t.casePage.ledgerTransferOut } as Partial<Record<LedgerEntry['kind'],string>>)[kind];
@@ -96,6 +97,7 @@ export function CasePage() {
             {item.acceptingDonations
               ? <Link className="action action-orange case-primary-action" to={giveTo}>{givingLabel}<span aria-hidden="true">↗</span></Link>
               : <button className="action action-orange case-primary-action" type="button" disabled>{givingLabel}<span aria-hidden="true">↗</span></button>}
+            {item.acceptingDonations && item.goal !== null && item.goal > 0 && item.received >= item.goal && <p className="sample-note" role="note">{donationCopy(locale).give.overGoal}</p>}
             {!item.acceptingDonations && !showStickyAction && <p className="sample-note" role="status">{actionNote}</p>}
           </div>
         </div>
