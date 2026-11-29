@@ -4,8 +4,9 @@ import YAML from 'yaml';
 // Two generated files, split by the x-audience of each schema:
 //   public-api.ts    public and shared schemas, and the public read operations (unchanged shape)
 //   identity-api.ts  account, request and credential schemas, and the identity operations
-const PUBLIC_TAGS=new Set(["Site","Cases","Case history"]);
+const PUBLIC_TAGS=new Set(["Site","Cases","Case history","Team"]);
 const DONATION_TAGS=new Set(["Giving","Donation review"]);
+const TEAM_TAGS=new Set(["Team administration"]);
 const PUBLIC_AUDIENCES=new Set(["public","shared"]);
 
 function generate(spec){
@@ -55,14 +56,15 @@ function generate(spec){
 
  // Identity: private schemas and operations. Shared types are imported from the public file.
  imported.clear();
- const body=[],operations=[],paths=[],donationOps=[],donationPaths=[];
+ const body=[],operations=[],paths=[],donationOps=[],donationPaths=[],teamOps=[],teamPaths=[];
  const isDonationOperation=op=>(op.tags??[]).every(tag=>DONATION_TAGS.has(tag));
+ const isTeamOperation=op=>(op.tags??[]).every(tag=>TEAM_TAGS.has(tag));
  for(const [name,s] of Object.entries(schemas))if(!isPublicSchema(name))body.push("export type "+name+" = "+type(s,name)+";");
  for(const [route,item] of Object.entries(spec.paths)){
   for(const [method,op] of Object.entries(item)){
    if(isPublicOperation(op))continue;
    if(method!=="get"&&method!=="post")throw Error("Unsupported identity method at "+route);
-   const donation=isDonationOperation(op);
+   const donation=isDonationOperation(op),team=isTeamOperation(op);
    const id=op.operationId;
    const grouped={query:[],path:[]};
    for(const param of op.parameters??[]){
@@ -81,8 +83,8 @@ function generate(spec){
    const states=op["x-session-state"];
    if(!Array.isArray(states)||!states.length)throw Error("Missing x-session-state: "+id);
    const entry="  "+id+": { method: "+quote(method.toUpperCase())+"; request: "+request+"; response: "+response+"; status: "+status+"; query: { "+grouped.query.join(" ")+" }; path: { "+grouped.path.join(" ")+" }; allowedStates: "+states.map(quote).join(" | ")+"; };";
-   (donation?donationOps:operations).push(entry);
-   (donation?donationPaths:paths).push("  "+id+": "+quote(route)+",");
+   (donation?donationOps:team?teamOps:operations).push(entry);
+   (donation?donationPaths:team?teamPaths:paths).push("  "+id+": "+quote(route)+",");
   }
  }
  const csrf=spec.components.parameters.CsrfHeader.name;
@@ -91,7 +93,8 @@ function generate(spec){
   "/** Send this header, with the token from getCsrfToken, on methods other than GET, HEAD and OPTIONS. */","export const csrfHeaderName = "+quote(csrf)+" as const;","",
   "/** The state of this browser's session. Each operation lists the states in which it may be called. */","export type SessionState = \"anonymous\" | \"mfa_required\" | \"mfa_enrollment_required\" | \"authenticated\";","",
   "export interface IdentityOperations {",...operations,"}","","export const identityPaths = {",...paths,"} as const;","",
-  "/** Donation lifecycle operations (contract/donation-lifecycle.md). Reporting needs no account; review needs donations.confirm. */","export interface DonationOperations {",...donationOps,"}","","export const donationPaths = {",...donationPaths,"} as const;",""];
+  "/** Donation lifecycle operations (contract/donation-lifecycle.md). Reporting needs no account; review needs donations.confirm. */","export interface DonationOperations {",...donationOps,"}","","export const donationPaths = {",...donationPaths,"} as const;","",
+  "/** Managing the team of the About page (contract/team-members.md). Every operation needs team.manage. The public read is listTeamMembers, in public-api. */","export interface TeamOperations {",...teamOps,"}","","export const teamPaths = {",...teamPaths,"} as const;",""];
  return {publicApi:result.join("\n"),identityApi:identity.join("\n")};
 }
 

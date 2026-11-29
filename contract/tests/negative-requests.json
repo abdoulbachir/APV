@@ -26,5 +26,22 @@
   {"name": "recovery code in lower case", "operationId": "verifyMfa", "patch": [{"op": "replace", "path": "/method", "value": "recovery_code"}, {"op": "replace", "path": "/code", "value": "abcd-efgh-jklm-npqr"}]},
   {"name": "second factor with both a code and a password", "operationId": "verifyMfa", "patch": [{"op": "add", "path": "/password", "value": "correct horse battery staple 42"}]},
   {"name": "address with surrounding spaces", "operationId": "register", "patch": [{"op": "replace", "path": "/email", "value": " sample.donor@example.org "}]},
-  {"name": "address with a trailing tab", "operationId": "login", "patch": [{"op": "replace", "path": "/email", "value": "sample.donor@example.org\t"}]}
+  {"name": "address with a trailing tab", "operationId": "login", "patch": [{"op": "replace", "path": "/email", "value": "sample.donor@example.org\t"}]},
+  {"name": "member created without a French title", "operationId": "createTeamMember", "patch": [{"op": "remove", "path": "/title/fr"}]},
+  {"name": "member created with an account role", "operationId": "createTeamMember", "patch": [{"op": "add", "path": "/role", "value": "super_admin"}]},
+  {"name": "member created linked to an account", "operationId": "createTeamMember", "patch": [{"op": "add", "path": "/accountId", "value": "acc_7Yk2mQ9xT1bLw4RmN8cYp3"}]},
+  {"name": "member created already published", "operationId": "createTeamMember", "patch": [{"op": "add", "path": "/published", "value": true}]},
+  {"name": "member created at a chosen place", "operationId": "createTeamMember", "patch": [{"op": "add", "path": "/position", "value": 1}]},
+  {"name": "member name of 81 characters", "operationId": "createTeamMember", "patch": [{"op": "replace", "path": "/name", "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]},
+  {"name": "member name of one character", "operationId": "createTeamMember", "patch": [{"op": "replace", "path": "/name", "value": "x"}]},
+  {"name": "member short text in one language only", "operationId": "createTeamMember", "patch": [{"op": "remove", "path": "/bio/fr"}]},
+  {"name": "member short text of 401 characters", "operationId": "createTeamMember", "patch": [{"op": "replace", "path": "/bio/en", "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]},
+  {"name": "member without the description property", "operationId": "createTeamMember", "patch": [{"op": "remove", "path": "/photoAlt"}]},
+  {"name": "member edit setting a picture address", "operationId": "updateTeamMember", "patch": [{"op": "add", "path": "/photoUrl", "value": "/media/public/Qm7xT2bLw9RkN4cYp6VzA1/display.jpg"}]},
+  {"name": "member edit carrying an attestation", "operationId": "updateTeamMember", "patch": [{"op": "add", "path": "/consentAttested", "value": true}]},
+  {"name": "publication without the attestation", "operationId": "publishTeamMember", "patch": [{"op": "replace", "path": "/consentAttested", "value": false}]},
+  {"name": "publication silent about the photo", "operationId": "publishTeamMember", "patch": [{"op": "remove", "path": "/photoConsentAttested"}]},
+  {"name": "publication naming who attests", "operationId": "publishTeamMember", "patch": [{"op": "add", "path": "/attestedBy", "value": "acc_7Yk2mQ9xT1bLw4RmN8cYp3"}]},
+  {"name": "order of no members", "operationId": "setTeamOrder", "patch": [{"op": "replace", "path": "/memberIds", "value": []}]},
+  {"name": "order naming something that is not a member", "operationId": "setTeamOrder", "patch": [{"op": "replace", "path": "/memberIds/0", "value": "acc_7Yk2mQ9xT1bLw4RmN8cYp3"}]}
 ]

@@ -1,4 +1,4 @@
-// Generated from contract/openapi.yaml (v0.4.2). Do not edit.
+// Generated from contract/openapi.yaml (v0.5.0). Do not edit.
 // Run: cd contract && npm run generate:types
 // Runtime constraints (patterns, numeric bounds, etc.) are enforced by contract tests.
 
@@ -12,6 +12,13 @@ export type PaymentMethodId = string;
 export type PaymentMethod = { "id": PaymentMethodId; "labels": LocalizedText; "position": number; "detailsId": PaymentDetailsId; "instructions": LocalizedText; "recipient": Array<RecipientField>; };
 export type PaymentMethodList = { "methods": Array<PaymentMethod>; };
 export type DonationState = "reported" | "confirmed" | "rejected";
+export type TeamMemberName = string;
+export type TeamMemberTitle = { "en": string; "fr": string; };
+export type TeamMemberBio = { "en": string; "fr": string; };
+export type TeamPhotoAlt = { "en": string; "fr": string; };
+export type TeamMemberPhoto = { "url": MediaPath; "width": number; "height": number; "alt": TeamPhotoAlt; };
+export type TeamMember = { "name": TeamMemberName; "title": TeamMemberTitle; "bio": TeamMemberBio | null; "photo": TeamMemberPhoto | null; };
+export type TeamMemberList = { "members": Array<TeamMember>; };
 export type MovementCents = number;
 export type Cents = number;
 export type SignedCents = number;
@@ -22,7 +29,7 @@ export type CategoryId = string;
 export type Category = { "id": CategoryId; "labels": { "en": string; "fr": string; }; "position": number; "active": boolean; };
 export type CaseKind = "case" | "fund";
 export type PublicCaseStatus = "active" | "funded" | "delivered" | "closed";
-export type ErrorCode = "validation_error" | "case_not_found" | "not_found" | "rate_limited" | "internal_error" | "unavailable" | "unauthenticated" | "mfa_required" | "mfa_enrollment_required" | "invalid_credentials" | "mfa_code_invalid" | "credential_invalid" | "forbidden" | "csrf_invalid" | "method_not_allowed" | "unsupported_media_type" | "payload_too_large" | "already_signed_in" | "registration_closed" | "case_not_accepting" | "payment_details_changed" | "idempotency_key_reused" | "reporting_paused" | "evidence_token_invalid" | "evidence_invalid" | "evidence_not_found" | "donation_not_found" | "donation_state_conflict" | "duplicate_payment_reference" | "correction_exceeds_remaining" | "reentry_not_allowed" | "platform_limit_reached";
+export type ErrorCode = "validation_error" | "case_not_found" | "not_found" | "rate_limited" | "internal_error" | "unavailable" | "unauthenticated" | "mfa_required" | "mfa_enrollment_required" | "invalid_credentials" | "mfa_code_invalid" | "credential_invalid" | "forbidden" | "csrf_invalid" | "method_not_allowed" | "unsupported_media_type" | "payload_too_large" | "already_signed_in" | "registration_closed" | "case_not_accepting" | "payment_details_changed" | "idempotency_key_reused" | "reporting_paused" | "evidence_token_invalid" | "evidence_invalid" | "evidence_not_found" | "donation_not_found" | "donation_state_conflict" | "duplicate_payment_reference" | "correction_exceeds_remaining" | "reentry_not_allowed" | "platform_limit_reached" | "team_member_not_found" | "team_photo_not_found" | "team_photo_invalid" | "team_state_conflict" | "team_member_incomplete" | "team_limit_reached";
 export type Error = { "error": { "code": ErrorCode; "message": string; "fields"?: Array<{ "name": string; "code": "required" | "invalid_type" | "invalid_value" | "out_of_range" | "too_long" | "too_short" | "invalid_format" | "unknown_field" | "compromised" | "same_as_current" | "card_number"; }>; "requestId"?: string; }; };
 export type Site = { "timezone": string; "currency": "USD"; "locales": Array<Locale>; "defaultLocale": Locale; "categories": Array<Category>; "fundCode": "FUND"; "pagination": { "defaultPageSize": number; "maxPageSize": number; }; };
 export type Stats = { "received": Cents; "delivered": Cents; "available": SignedCents; "peopleHelped": number; "asOf": Timestamp; };
@@ -52,6 +59,7 @@ export interface PublicReadOperations {
   listCaseUpdates: { response: CaseUpdatePage; query: { "page"?: number; "pageSize"?: number; }; path: { "code": string; }; };
   listCaseDonors: { response: PublicDonorPage; query: { "page"?: number; "pageSize"?: number; }; path: { "code": string; }; };
   listCaseLedger: { response: LedgerEntryPage; query: { "page"?: number; "pageSize"?: number; }; path: { "code": string; }; };
+  listTeamMembers: { response: TeamMemberList; query: {  }; path: {  }; };
 }
 
 export const publicReadPaths = {
@@ -62,4 +70,5 @@ export const publicReadPaths = {
   listCaseUpdates: "/cases/{code}/updates",
   listCaseDonors: "/cases/{code}/donors",
   listCaseLedger: "/cases/{code}/ledger",
+  listTeamMembers: "/team",
 } as const;

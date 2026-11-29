@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.4.2
-  summary: Public read endpoints (milestone 0), identity (milestone 1) and the donation lifecycle (milestone 2).
+  version: 0.5.0
+  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2) and the team of the About page.
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
 
@@ -17,6 +17,10 @@ info:
     Donation reporting, administration, uploads and profile editing are added in later
     milestones through their own contract pull requests. The security rules behind the
     identity endpoints are in `contract/identity-and-security.md`.
+
+    Version 0.5.0 adds the team of the About page: one more public read (tag Team) and the
+    operations by which a super administrator manages it (tag Team administration). Their
+    rules are in `contract/team-members.md`.
 
     ## Conventions
 
@@ -127,12 +131,16 @@ tags:
     description: Reporting a gift paid outside the site, its private evidence, and tracking it. No account needed.
   - name: Donation review
     description: A super administrator confirms, rejects, enters and corrects gifts. The rules are in contract/donation-lifecycle.md.
+  - name: Team administration
+    description: A super administrator manages the members shown on the About page. The rules are in contract/team-members.md.
   - name: Site
     description: Settings and platform-wide totals.
   - name: Cases
     description: The public case directory, single cases and the general fund.
   - name: Case history
     description: Paginated updates, donors and ledger entries of one case.
+  - name: Team
+    description: The published members of the team, for the About page. Public, like the other reads.
 paths:
   /site:
     get:
@@ -555,6 +563,51 @@ paths:
                 totalPages: 4
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/CaseNotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /team:
+    get:
+      tags: [Team]
+      operationId: listTeamMembers
+      summary: The people behind the initiative, for the About page.
+      description: |
+        The published members, in display order. Not localized: every text is returned in
+        both languages, so the page can switch language without asking again. A personal name
+        is never translated.
+
+        Only a member that is published is here, and only with the fields below: a name, what
+        the person does in the initiative, an optional short text and an optional photo.
+        Nothing else about the person exists in this response, and a member is not a user
+        account. A photo is present only while its member is published and the person's
+        agreement to show that photo is recorded; its address stops answering the moment
+        either ends (`contract/media-and-privacy.md`, section 4).
+
+        `members` is empty when nobody is published. That is an ordinary answer, 200, not an
+        error: the page then shows no team section.
+      responses:
+        '200':
+          description: The published members, in display order.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamMemberList' }
+              example:
+                members:
+                  - name: Amina Sample
+                    title: { en: Founder, fr: Fondatrice }
+                    bio:
+                      en: Started the initiative and checks every gift by hand.
+                      fr: A lancé l’initiative et vérifie chaque don à la main.
+                    photo:
+                      url: /media/public/Qm7xT2bLw9RkN4cYp6VzA1/display.jpg
+                      width: 800
+                      height: 800
+                      alt: { en: Portrait of Amina Sample, fr: Portrait d’Amina Sample }
+                  - name: Idrissa Example
+                    title: { en: Treasurer, fr: Trésorier }
+                    bio: null
+                    photo: null
         '405': { $ref: '#/components/responses/MethodNotAllowed' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -1915,6 +1968,426 @@ paths:
         '429': { $ref: '#/components/responses/GivingRateLimited' }
         '500': { $ref: '#/components/responses/IdentityInternalError' }
         '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/team/members:
+    get:
+      tags: [Team administration]
+      operationId: listTeamRoster
+      x-session-state: [authenticated]
+      x-permission: team.manage
+      summary: Every member, published or not, in display order.
+      description: |
+        Everything the screen that manages the About page needs, in one answer: there are at
+        most 24 members. `position` is the order among all members; the public page shows the
+        published ones in that same order.
+
+        A photo that is not public has no address here. The screen reads it through
+        `GET /admin/team/members/{memberId}/photo`.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Every member. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamRoster' }
+              example: {"members": [{"id": "mem_8Hq2ZbN4rLx7Vd1KmP5sWy", "name": "Amina Sample", "title": {"en": "Founder", "fr": "Fondatrice"}, "bio": {"en": "Started the initiative and checks every gift by hand.", "fr": "A lancé l’initiative et vérifie chaque don à la main."}, "photoAlt": {"en": "Portrait of Amina Sample", "fr": "Portrait d’Amina Sample"}, "photo": {"format": "jpeg", "width": 800, "height": 800, "bytes": 84213, "uploadedAt": "2026-11-29T10:02:00Z", "public": true, "url": "/media/public/Qm7xT2bLw9RkN4cYp6VzA1/display.jpg"}, "position": 1, "published": true, "publishedAt": "2026-11-29T10:05:00Z", "consent": {"attestedAt": "2026-11-29T10:05:00Z", "attestedBy": {"id": "acc_7Yk2mQ9xT1bLw4RmN8cYp3", "displayName": "Sample Owner"}, "photo": true}, "createdAt": "2026-11-29T10:00:00Z", "updatedAt": "2026-11-29T10:05:00Z"}, {"id": "mem_3Tk9XcV6pQw2Js8LnB4dRf", "name": "Idrissa Example", "title": {"en": "Treasurer", "fr": "Trésorier"}, "bio": null, "photoAlt": null, "photo": null, "position": 2, "published": false, "publishedAt": null, "consent": null, "createdAt": "2026-11-29T10:10:00Z", "updatedAt": "2026-11-29T10:10:00Z"}]}
+        '401': { $ref: '#/components/responses/TeamUnauthenticated' }
+        '403': { $ref: '#/components/responses/TeamForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+    post:
+      tags: [Team administration]
+      operationId: createTeamMember
+      x-session-state: [authenticated]
+      x-permission: team.manage
+      summary: Add a member. It is created unpublished, last in the order.
+      description: |
+        Nothing becomes public: a member appears on the About page only after
+        `POST /admin/team/members/{memberId}/publish`.
+
+        The title is required in both languages. The short text and the description of the
+        photo are each given in both languages or not at all (`null`). 409
+        `team_limit_reached` when there are already 24 members.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TeamMemberWriteRequest' }
+            example:
+              name: Amina Sample
+              title: { en: Founder, fr: Fondatrice }
+              bio:
+                en: Started the initiative and checks every gift by hand.
+                fr: A lancé l’initiative et vérifie chaque don à la main.
+              photoAlt: null
+      responses:
+        '201':
+          description: The new member, unpublished. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamMemberDetail' }
+              example: {"id": "mem_8Hq2ZbN4rLx7Vd1KmP5sWy", "name": "Amina Sample", "title": {"en": "Founder", "fr": "Fondatrice"}, "bio": {"en": "Started the initiative and checks every gift by hand.", "fr": "A lancé l’initiative et vérifie chaque don à la main."}, "photoAlt": null, "photo": null, "position": 1, "published": false, "publishedAt": null, "consent": null, "createdAt": "2026-11-29T10:00:00Z", "updatedAt": "2026-11-29T10:00:00Z"}
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/TeamUnauthenticated' }
+        '403': { $ref: '#/components/responses/TeamForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/TeamConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/team/order:
+    post:
+      tags: [Team administration]
+      operationId: setTeamOrder
+      x-session-state: [authenticated]
+      x-permission: team.manage
+      summary: Set the display order of all members.
+      description: |
+        `memberIds` names every member exactly once, published or not, in the order wanted.
+        An identifier given twice is 400. A list that is not exactly the current members
+        (one was added or deleted meanwhile) is 409 `team_state_conflict` and changes
+        nothing: read the roster again.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TeamOrderRequest' }
+            example:
+              memberIds: [mem_3Tk9XcV6pQw2Js8LnB4dRf, mem_8Hq2ZbN4rLx7Vd1KmP5sWy]
+      responses:
+        '200':
+          description: Every member, in the new order. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamRoster' }
+              example: {"members": [{"id": "mem_3Tk9XcV6pQw2Js8LnB4dRf", "name": "Idrissa Example", "title": {"en": "Treasurer", "fr": "Trésorier"}, "bio": null, "photoAlt": null, "photo": null, "position": 1, "published": false, "publishedAt": null, "consent": null, "createdAt": "2026-11-29T10:10:00Z", "updatedAt": "2026-11-29T10:10:00Z"}, {"id": "mem_8Hq2ZbN4rLx7Vd1KmP5sWy", "name": "Amina Sample", "title": {"en": "Founder", "fr": "Fondatrice"}, "bio": {"en": "Started the initiative and checks every gift by hand.", "fr": "A lancé l’initiative et vérifie chaque don à la main."}, "photoAlt": {"en": "Portrait of Amina Sample", "fr": "Portrait d’Amina Sample"}, "photo": {"format": "jpeg", "width": 800, "height": 800, "bytes": 84213, "uploadedAt": "2026-11-29T10:02:00Z", "public": true, "url": "/media/public/Qm7xT2bLw9RkN4cYp6VzA1/display.jpg"}, "position": 2, "published": true, "publishedAt": "2026-11-29T10:05:00Z", "consent": {"attestedAt": "2026-11-29T10:05:00Z", "attestedBy": {"id": "acc_7Yk2mQ9xT1bLw4RmN8cYp3", "displayName": "Sample Owner"}, "photo": true}, "createdAt": "2026-11-29T10:00:00Z", "updatedAt": "2026-11-29T10:05:00Z"}]}
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/TeamUnauthenticated' }
+        '403': { $ref: '#/components/responses/TeamForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/TeamConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/team/members/{memberId}:
+    post:
+      tags: [Team administration]
+      operationId: updateTeamMember
+      x-session-state: [authenticated]
+      x-permission: team.manage
+      summary: Replace the name and the texts of a member.
+      description: |
+        The body is the whole of the member's text: what is not sent as before is replaced,
+        and `null` removes the short text or the photo's description. The photo, the order
+        and whether the member is published are not changed here.
+
+        A published member can be edited, and the change is public at once. One thing is
+        refused while the member is published with its photo: removing the photo's
+        description, 409 `team_member_incomplete`, because a public picture always has one.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/TeamMemberIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TeamMemberWriteRequest' }
+            example:
+              name: Amina Sample
+              title: { en: Founder, fr: Fondatrice }
+              bio:
+                en: Started the initiative and checks every gift by hand.
+                fr: A lancé l’initiative et vérifie chaque don à la main.
+              photoAlt: { en: Portrait of Amina Sample, fr: Portrait d’Amina Sample }
+      responses:
+        '200':
+          description: The member as it is now. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamMemberDetail' }
+              example: {"id": "mem_8Hq2ZbN4rLx7Vd1KmP5sWy", "name": "Amina Sample", "title": {"en": "Founder", "fr": "Fondatrice"}, "bio": {"en": "Started the initiative and checks every gift by hand.", "fr": "A lancé l’initiative et vérifie chaque don à la main."}, "photoAlt": {"en": "Portrait of Amina Sample", "fr": "Portrait d’Amina Sample"}, "photo": null, "position": 1, "published": false, "publishedAt": null, "consent": null, "createdAt": "2026-11-29T10:00:00Z", "updatedAt": "2026-11-29T10:01:00Z"}
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/TeamUnauthenticated' }
+        '403': { $ref: '#/components/responses/TeamForbidden' }
+        '404': { $ref: '#/components/responses/TeamMemberNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/TeamConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/team/members/{memberId}/publish:
+    post:
+      tags: [Team administration]
+      operationId: publishTeamMember
+      x-session-state: [authenticated]
+      x-permission: team.manage
+      summary: Show a member on the About page, with a recorded attestation that the person agreed.
+      description: |
+        `consentAttested` must be `true`: the signed-in person states that the member is an
+        adult and agreed to appear on the public About page with the name, the title and the
+        text shown. It is an attestation by that person, recorded with their account and the
+        instant, not proof.
+
+        `photoConsentAttested` says the same of the photo. `true` publishes the photo with
+        the member and needs a photo and its description in both languages, else 409
+        `team_member_incomplete`. `false` publishes the member without a photo; a stored
+        photo then stays private.
+
+        409 `team_state_conflict` when the member is already published. To attest again, for
+        a new photo for instance, unpublish first.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/TeamMemberIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TeamPublishRequest' }
+            example:
+              consentAttested: true
+              photoConsentAttested: true
+      responses:
+        '200':
+          description: The member, published. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamMemberDetail' }
+              example: {"id": "mem_8Hq2ZbN4rLx7Vd1KmP5sWy", "name": "Amina Sample", "title": {"en": "Founder", "fr": "Fondatrice"}, "bio": {"en": "Started the initiative and checks every gift by hand.", "fr": "A lancé l’initiative et vérifie chaque don à la main."}, "photoAlt": {"en": "Portrait of Amina Sample", "fr": "Portrait d’Amina Sample"}, "photo": {"format": "jpeg", "width": 800, "height": 800, "bytes": 84213, "uploadedAt": "2026-11-29T10:02:00Z", "public": true, "url": "/media/public/Qm7xT2bLw9RkN4cYp6VzA1/display.jpg"}, "position": 1, "published": true, "publishedAt": "2026-11-29T10:05:00Z", "consent": {"attestedAt": "2026-11-29T10:05:00Z", "attestedBy": {"id": "acc_7Yk2mQ9xT1bLw4RmN8cYp3", "displayName": "Sample Owner"}, "photo": true}, "createdAt": "2026-11-29T10:00:00Z", "updatedAt": "2026-11-29T10:05:00Z"}
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/TeamUnauthenticated' }
+        '403': { $ref: '#/components/responses/TeamForbidden' }
+        '404': { $ref: '#/components/responses/TeamMemberNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/TeamConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/team/members/{memberId}/unpublish:
+    post:
+      tags: [Team administration]
+      operationId: unpublishTeamMember
+      x-session-state: [authenticated]
+      x-permission: team.manage
+      summary: Take a member off the About page.
+      description: |
+        No body. From the next request the public list no longer has the member and the
+        address of its photo answers 404; that address is never used again. The recorded
+        attestation ends with the publication: publishing again needs a new one. The member
+        and its photo stay stored, private.
+
+        409 `team_state_conflict` when the member is not published.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/TeamMemberIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The member, unpublished. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamMemberDetail' }
+              example: {"id": "mem_8Hq2ZbN4rLx7Vd1KmP5sWy", "name": "Amina Sample", "title": {"en": "Founder", "fr": "Fondatrice"}, "bio": {"en": "Started the initiative and checks every gift by hand.", "fr": "A lancé l’initiative et vérifie chaque don à la main."}, "photoAlt": {"en": "Portrait of Amina Sample", "fr": "Portrait d’Amina Sample"}, "photo": {"format": "jpeg", "width": 800, "height": 800, "bytes": 84213, "uploadedAt": "2026-11-29T10:02:00Z", "public": false, "url": null}, "position": 1, "published": false, "publishedAt": null, "consent": null, "createdAt": "2026-11-29T10:00:00Z", "updatedAt": "2026-11-29T11:00:00Z"}
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/TeamUnauthenticated' }
+        '403': { $ref: '#/components/responses/TeamForbidden' }
+        '404': { $ref: '#/components/responses/TeamMemberNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/TeamConflict' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/team/members/{memberId}/delete:
+    post:
+      tags: [Team administration]
+      operationId: deleteTeamMember
+      x-session-state: [authenticated]
+      x-permission: team.manage
+      summary: Delete a member and its photo for good.
+      description: |
+        No body. Works whether or not the member is published: a published member leaves the
+        About page and its photo's address answers 404 from the next request. The record and
+        the stored picture are deleted and cannot be brought back; the audit log keeps that
+        the member existed, who deleted it and when. The members after it move up one place.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/TeamMemberIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204':
+          description: Deleted.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/TeamUnauthenticated' }
+        '403': { $ref: '#/components/responses/TeamForbidden' }
+        '404': { $ref: '#/components/responses/TeamMemberNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/team/members/{memberId}/photo:
+    get:
+      tags: [Team administration]
+      operationId: getTeamMemberPhoto
+      x-session-state: [authenticated]
+      x-permission: team.manage
+      x-binary-download: true
+      summary: The stored photo of a member, for the managing screen.
+      description: |
+        The copy the server wrote when the photo was uploaded, never the file as sent. It is
+        how the screen shows a photo that is not public. Served with
+        `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
+        `Content-Disposition: inline` and `Content-Security-Policy: default-src 'none'; sandbox`.
+
+        404 `team_photo_not_found` when the member has no photo; 404 `team_member_not_found`
+        when there is no such member.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/TeamMemberIdPath'
+      responses:
+        '200':
+          description: The picture. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/TeamUnauthenticated' }
+        '403': { $ref: '#/components/responses/TeamForbidden' }
+        '404': { $ref: '#/components/responses/TeamPhotoNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+    post:
+      tags: [Team administration]
+      operationId: uploadTeamMemberPhoto
+      x-session-state: [authenticated]
+      x-permission: team.manage
+      x-binary-upload: true
+      summary: Upload the photo of a member, or replace it.
+      description: |
+        The body is the picture itself, JPEG or PNG, at most 5 MiB and 40 million pixels, at
+        least 200 pixels on its shorter side: no multipart form and no file name. The picture
+        is decoded, scaled down to fit 800 by 800 pixels and written again by the server;
+        only that copy is kept, without any of the data the file carried. The picture is not
+        cropped: a square one fills the About page's frame best.
+
+        The new photo is private. It becomes public only when the member is published with
+        `photoConsentAttested`. That is why the photo of a **published** member cannot be
+        uploaded or replaced, 409 `team_state_conflict`: unpublish, change the photo, and
+        publish again with an attestation for the new picture.
+
+        400 `team_photo_invalid` when the content is not a JPEG or PNG that can be decoded
+        within the limits. A refusal leaves the member and its previous photo as they were.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/TeamMemberIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: The member, with its new photo, private. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamMemberDetail' }
+              example: {"id": "mem_8Hq2ZbN4rLx7Vd1KmP5sWy", "name": "Amina Sample", "title": {"en": "Founder", "fr": "Fondatrice"}, "bio": {"en": "Started the initiative and checks every gift by hand.", "fr": "A lancé l’initiative et vérifie chaque don à la main."}, "photoAlt": {"en": "Portrait of Amina Sample", "fr": "Portrait d’Amina Sample"}, "photo": {"format": "jpeg", "width": 800, "height": 800, "bytes": 84213, "uploadedAt": "2026-11-29T10:02:00Z", "public": false, "url": null}, "position": 1, "published": false, "publishedAt": null, "consent": null, "createdAt": "2026-11-29T10:00:00Z", "updatedAt": "2026-11-29T10:02:00Z"}
+        '400': { $ref: '#/components/responses/TeamPhotoRejected' }
+        '401': { $ref: '#/components/responses/TeamUnauthenticated' }
+        '403': { $ref: '#/components/responses/TeamForbidden' }
+        '404': { $ref: '#/components/responses/TeamMemberNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/TeamConflict' }
+        '413': { $ref: '#/components/responses/EvidenceTooLarge' }
+        '415': { $ref: '#/components/responses/EvidenceUnsupportedType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/TeamUnavailable' }
+  /admin/team/members/{memberId}/photo/delete:
+    post:
+      tags: [Team administration]
+      operationId: deleteTeamMemberPhoto
+      x-session-state: [authenticated]
+      x-permission: team.manage
+      summary: Remove the photo of a member.
+      description: |
+        No body. Works whether or not the member is published: removing a picture never
+        needs an attestation. A public photo's address answers 404 from the next request and
+        is never used again; the member stays published, without a photo. The stored file is
+        deleted. The description of the photo is kept until it is edited.
+
+        404 `team_photo_not_found` when the member has no photo.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/TeamMemberIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The member, without a photo. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TeamMemberDetail' }
+              example: {"id": "mem_8Hq2ZbN4rLx7Vd1KmP5sWy", "name": "Amina Sample", "title": {"en": "Founder", "fr": "Fondatrice"}, "bio": {"en": "Started the initiative and checks every gift by hand.", "fr": "A lancé l’initiative et vérifie chaque don à la main."}, "photoAlt": {"en": "Portrait of Amina Sample", "fr": "Portrait d’Amina Sample"}, "photo": null, "position": 1, "published": false, "publishedAt": null, "consent": null, "createdAt": "2026-11-29T10:00:00Z", "updatedAt": "2026-11-29T10:03:00Z"}
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/TeamUnauthenticated' }
+        '403': { $ref: '#/components/responses/TeamForbidden' }
+        '404': { $ref: '#/components/responses/TeamPhotoNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
 components:
   securitySchemes:
     sessionCookie:
@@ -1955,6 +2428,13 @@ components:
       description: Identifier of a gift, as the review list returns it.
       schema: { $ref: '#/components/schemas/DonationId' }
       example: don_4Tq8ZbN2rLx7Vd1KmP5sWy
+    TeamMemberIdPath:
+      name: memberId
+      in: path
+      required: true
+      description: Identifier of a member, as the roster returns it.
+      schema: { $ref: '#/components/schemas/TeamMemberId' }
+      example: mem_8Hq2ZbN4rLx7Vd1KmP5sWy
     DonationStateFilter:
       name: status
       in: query
@@ -2198,6 +2678,93 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example:
             error: { code: donation_state_conflict, message: The gift is not in the required state, requestId: 5f0c1c9e2b7a4d1f }
+    TeamUnauthenticated:
+      description: |
+        About the session, never about the request: `unauthenticated` when nobody is signed
+        in or the session was lost, `mfa_required` or `mfa_enrollment_required` when a second
+        factor is still owed. On a `POST` these are reached only with a valid CSRF token; a
+        lost session's stale token is refused first with 403 `csrf_invalid`. Nothing was
+        changed and the member identifier was not looked at.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: unauthenticated, message: Sign-in required, requestId: 5f0c1c9e2b7a4d1f }
+    TeamForbidden:
+      description: |
+        `forbidden` when the `Origin` or `Sec-Fetch-Site` header shows the request did not
+        come from the site's own page (checked first, on a `POST`), or when the signed-in
+        account does not hold `team.manage` (checked after the token, and before the member
+        identifier is looked at). `csrf_invalid` when the CSRF header of a `POST` is missing
+        or does not belong to a live session. Nothing was changed.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: forbidden, message: Not allowed, requestId: 5f0c1c9e2b7a4d1f }
+    TeamMemberNotFound:
+      description: No such member.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: team_member_not_found, message: Member not found, requestId: 5f0c1c9e2b7a4d1f }
+    TeamPhotoNotFound:
+      description: |
+        `team_photo_not_found`: the member has no photo. `team_member_not_found`: no such
+        member.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: team_photo_not_found, message: No photo for this member, requestId: 5f0c1c9e2b7a4d1f }
+    TeamConflict:
+      description: |
+        Nothing was changed. `team_state_conflict`: the member is not in the state this
+        operation needs (already published, not published, published while its photo is
+        being replaced), or the list of an order request is not exactly the current members.
+        `team_member_incomplete`: the photo would be public without a photo or without its
+        description in both languages. `team_limit_reached`: there are already 24 members.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: team_state_conflict, message: The member is not in the required state, requestId: 5f0c1c9e2b7a4d1f }
+    TeamPhotoRejected:
+      description: |
+        The member and its previous photo stay as they were. `team_photo_invalid`: the
+        content is not a JPEG or PNG that can be decoded within the limits, or it is smaller
+        than 200 pixels on its shorter side. `validation_error`: the member identifier is
+        malformed.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: team_photo_invalid, message: The picture is not a JPEG or PNG that can be used, requestId: 5f0c1c9e2b7a4d1f }
+    TeamUnavailable:
+      description: |
+        Temporarily unavailable, including when too many pictures are being processed at
+        once or the storage for photos is full. Nothing was stored.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: unavailable, message: Service unavailable, requestId: 5f0c1c9e2b7a4d1f }
     Unauthenticated:
       description: |
         Two kinds of 401, told apart by the code.
@@ -2992,6 +3559,232 @@ components:
       properties:
         mode: { type: string, enum: [named, anonymous, hidden] }
         publicName: { type: [string, 'null'] }
+    TeamMemberName:
+      x-audience: shared
+      description: |
+        The name a member appears under. Never translated. NFC, no control characters, no
+        character that changes the direction of text, no line break, no surrounding white
+        space. It is text, never markup: every client shows it as text.
+      type: string
+      minLength: 2
+      maxLength: 80
+    TeamMemberTitle:
+      x-audience: shared
+      description: |
+        What the person does in the initiative, for example "Founder" or "Treasurer", in both
+        languages. It is deliberately not called a role: in this contract a role belongs to a
+        user account, and a member is not one. Same text rules as the name.
+      type: object
+      additionalProperties: false
+      required: [en, fr]
+      properties:
+        en: { type: string, minLength: 2, maxLength: 60 }
+        fr: { type: string, minLength: 2, maxLength: 60 }
+    TeamMemberBio:
+      x-audience: shared
+      description: A short text about the member, in both languages. One paragraph each. Same text rules as the name.
+      type: object
+      additionalProperties: false
+      required: [en, fr]
+      properties:
+        en: { type: string, minLength: 2, maxLength: 400 }
+        fr: { type: string, minLength: 2, maxLength: 400 }
+    TeamPhotoAlt:
+      x-audience: shared
+      description: The description of a member's photo for screen readers, in both languages. Same text rules as the name.
+      type: object
+      additionalProperties: false
+      required: [en, fr]
+      properties:
+        en: { type: string, minLength: 2, maxLength: 160 }
+        fr: { type: string, minLength: 2, maxLength: 160 }
+    TeamMemberPhoto:
+      x-audience: public
+      description: |
+        The public photo of a published member. The address answers only while the member is
+        published and the agreement to show this picture is recorded.
+      type: object
+      additionalProperties: false
+      required: [url, width, height, alt]
+      properties:
+        url: { $ref: '#/components/schemas/MediaPath' }
+        width:
+          description: Width of the served picture in pixels, so the page can reserve its place.
+          type: integer
+          minimum: 1
+          maximum: 800
+        height: { type: integer, minimum: 1, maximum: 800 }
+        alt: { $ref: '#/components/schemas/TeamPhotoAlt' }
+    TeamMember:
+      x-audience: public
+      description: |
+        One published member of the team, as the About page shows it. These four fields are
+        everything that is public about the person. A member is not a user account and
+        carries no identifier, no contact detail and no account data.
+      type: object
+      additionalProperties: false
+      required: [name, title, bio, photo]
+      properties:
+        name: { $ref: '#/components/schemas/TeamMemberName' }
+        title: { $ref: '#/components/schemas/TeamMemberTitle' }
+        bio:
+          description: Null when the member has no short text.
+          oneOf:
+            - $ref: '#/components/schemas/TeamMemberBio'
+            - type: 'null'
+        photo:
+          description: Null when the member has no public photo.
+          oneOf:
+            - $ref: '#/components/schemas/TeamMemberPhoto'
+            - type: 'null'
+    TeamMemberList:
+      x-audience: public
+      description: The published members in display order. Empty when nobody is published.
+      type: object
+      additionalProperties: false
+      required: [members]
+      properties:
+        members:
+          type: array
+          maxItems: 24
+          items: { $ref: '#/components/schemas/TeamMember' }
+    TeamMemberId:
+      x-audience: account
+      description: Opaque identifier of a member. Staff only, never public, not derived from the person.
+      type: string
+      pattern: '^mem_[A-Za-z0-9]{22}$'
+    TeamMemberWriteRequest:
+      x-audience: request
+      description: |
+        The name and the texts of a member, whole. `bio` and `photoAlt` are each both
+        languages or `null`. A member is its own record: there is no field for an account, an
+        email address or a role.
+      type: object
+      additionalProperties: false
+      required: [name, title, bio, photoAlt]
+      properties:
+        name: { $ref: '#/components/schemas/TeamMemberName' }
+        title: { $ref: '#/components/schemas/TeamMemberTitle' }
+        bio:
+          oneOf:
+            - $ref: '#/components/schemas/TeamMemberBio'
+            - type: 'null'
+        photoAlt:
+          oneOf:
+            - $ref: '#/components/schemas/TeamPhotoAlt'
+            - type: 'null'
+    TeamOrderRequest:
+      x-audience: request
+      description: Every member exactly once, in the order wanted.
+      type: object
+      additionalProperties: false
+      required: [memberIds]
+      properties:
+        memberIds:
+          type: array
+          minItems: 1
+          maxItems: 24
+          items: { $ref: '#/components/schemas/TeamMemberId' }
+    TeamPublishRequest:
+      x-audience: request
+      description: |
+        The attestation that goes with a publication. Both are statements by the signed-in
+        person, recorded with their account and the instant.
+      type: object
+      additionalProperties: false
+      required: [consentAttested, photoConsentAttested]
+      properties:
+        consentAttested:
+          description: The member is an adult and agreed to appear on the public About page with the name, title and text shown. Must be true.
+          type: boolean
+          const: true
+        photoConsentAttested:
+          description: The member agreed to show the stored photo. False publishes the member without a photo.
+          type: boolean
+    TeamConsent:
+      x-audience: account
+      description: The attestation recorded for the current publication of a member.
+      type: object
+      additionalProperties: false
+      required: [attestedAt, attestedBy, photo]
+      properties:
+        attestedAt: { $ref: '#/components/schemas/Timestamp' }
+        attestedBy: { $ref: '#/components/schemas/StaffActor' }
+        photo:
+          description: Whether the attestation covers the photo.
+          type: boolean
+    TeamPhotoInfo:
+      x-audience: account
+      description: The stored photo of a member, as the server wrote it.
+      type: object
+      additionalProperties: false
+      required: [format, width, height, bytes, uploadedAt, public, url]
+      properties:
+        format: { type: string, enum: [jpeg, png] }
+        width: { type: integer, minimum: 1, maximum: 800 }
+        height: { type: integer, minimum: 1, maximum: 800 }
+        bytes: { type: integer, minimum: 1 }
+        uploadedAt: { $ref: '#/components/schemas/Timestamp' }
+        public:
+          description: True while the member is published with this photo.
+          type: boolean
+        url:
+          description: The public address while `public` is true, else null. A private photo is read through the staff route.
+          oneOf:
+            - $ref: '#/components/schemas/MediaPath'
+            - type: 'null'
+    TeamMemberDetail:
+      x-audience: account
+      description: Everything about one member, for the screen that manages the About page.
+      type: object
+      additionalProperties: false
+      required: [id, name, title, bio, photoAlt, photo, position, published, publishedAt, consent, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/TeamMemberId' }
+        name: { $ref: '#/components/schemas/TeamMemberName' }
+        title: { $ref: '#/components/schemas/TeamMemberTitle' }
+        bio:
+          oneOf:
+            - $ref: '#/components/schemas/TeamMemberBio'
+            - type: 'null'
+        photoAlt:
+          description: The description of the photo. It can exist before the photo and after it was removed.
+          oneOf:
+            - $ref: '#/components/schemas/TeamPhotoAlt'
+            - type: 'null'
+        photo:
+          oneOf:
+            - $ref: '#/components/schemas/TeamPhotoInfo'
+            - type: 'null'
+        position:
+          description: 1-based place among all members, published or not. Unique, without gaps.
+          type: integer
+          minimum: 1
+          maximum: 24
+        published: { type: boolean }
+        publishedAt:
+          description: When the current publication began. Null while unpublished.
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        consent:
+          description: Null while unpublished. An attestation belongs to one publication and ends with it.
+          oneOf:
+            - $ref: '#/components/schemas/TeamConsent'
+            - type: 'null'
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    TeamRoster:
+      x-audience: account
+      description: Every member, published or not, in display order.
+      type: object
+      additionalProperties: false
+      required: [members]
+      properties:
+        members:
+          type: array
+          maxItems: 24
+          items: { $ref: '#/components/schemas/TeamMemberDetail' }
     MovementCents:
       x-audience: shared
       description: |
@@ -3131,6 +3924,12 @@ components:
         - correction_exceeds_remaining
         - reentry_not_allowed
         - platform_limit_reached
+        - team_member_not_found
+        - team_photo_not_found
+        - team_photo_invalid
+        - team_state_conflict
+        - team_member_incomplete
+        - team_limit_reached
     Error:
       x-audience: shared
       type: object
@@ -3706,6 +4505,7 @@ components:
         - account.read_own
         - account.change_password
         - donations.confirm
+        - team.manage
     NewPassword:
       x-audience: request
       description: |

@@ -15,10 +15,11 @@ const fail = message => failures.push(message);
 //   request    sent by the client (passwords, codes); never part of any response
 //   credential a one-time secret; only from the operations listed below
 const AUDIENCES = ['public', 'shared', 'account', 'request', 'credential'];
-const PUBLIC_TAGS = ['Site', 'Cases', 'Case history'];
-// Non-public operations: identity (M1) and the donation lifecycle (M2). All are no-store,
-// declare x-session-state, and may serve account and credential schemas.
-const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review'];
+const PUBLIC_TAGS = ['Site', 'Cases', 'Case history', 'Team'];
+// Non-public operations: identity (M1), the donation lifecycle (M2) and managing the team of
+// the About page. All are no-store, declare x-session-state, and may serve account and
+// credential schemas.
+const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration'];
 const SESSION_STATES = ['anonymous', 'mfa_required', 'mfa_enrollment_required', 'authenticated'];
 // Adding an operation that returns a secret means editing this list on purpose.
 const CREDENTIAL_OPERATIONS = ['getCsrfToken', 'beginMfaEnrollment', 'confirmMfaEnrollment', 'regenerateRecoveryCodes', 'reportDonation'];
@@ -159,6 +160,14 @@ function structuralRules(doc) {
       }
       if (responses['503'] && !responses['503'].headers?.['Retry-After']) bad(`${id} 503: must declare Retry-After`);
       for (const required of ['429', '500', '503']) if (!responses[required]) bad(`${id}: must document ${required}`);
+
+      // A staff operation says which permission it needs, and is for a fully signed-in session only.
+      if (route.startsWith('/admin/')) {
+        if (typeof operation['x-permission'] !== 'string' || operation['x-permission'] === '') bad(`${id}: an operation under /admin must declare x-permission`);
+        if (JSON.stringify(operation['x-session-state']) !== '["authenticated"]') bad(`${id}: an operation under /admin accepts the authenticated state only`);
+      } else if (operation['x-permission'] !== undefined) {
+        bad(`${id}: x-permission is for operations under /admin`);
+      }
 
       // Session states.
       const states = operation['x-session-state'];

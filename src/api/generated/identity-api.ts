@@ -1,8 +1,8 @@
-// Generated from contract/openapi.yaml (v0.4.2). Do not edit.
+// Generated from contract/openapi.yaml (v0.5.0). Do not edit.
 // Run: cd contract && npm run generate:types
 // Private to the signed-in account. Never use these types in a public page's data.
 
-import type { Cents, DonationAmount, DonationReference, DonationState, Locale, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, RecipientField, Timestamp, TotalItems, TotalPages } from './public-api';
+import type { Cents, DonationAmount, DonationReference, DonationState, Locale, MediaPath, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, RecipientField, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages } from './public-api';
 
 export type DonationId = string;
 export type PayerName = string;
@@ -31,11 +31,19 @@ export type DonationListItem = { "id": DonationId; "reference": DonationReferenc
 export type DonationPage = { "items": Array<DonationListItem>; "page": PageNumber; "pageSize": PageSizeValue; "totalItems": TotalItems; "totalPages": TotalPages; "pendingCount": number; };
 export type DonationDetail = { "id": DonationId; "reference": DonationReference; "origin": "reported" | "staff_entry"; "state": DonationState; "reported": DonationReported | null; "method": DonationMethodRef; "shownDetails": ShownDetails | null; "payerName": string | null; "paymentReference": string | null; "contact": string | null; "display": DonationDisplayState; "linkedAccount": boolean; "evidence": "none" | "attached" | "deleted"; "flags": Array<"superseded_details" | "possible_duplicate" | "shortfall" | "reentered" | "different_case">; "decision": DonationDecision | null; "ledgerEntryId": string | null; "netAmount": Cents | null; "corrections": Array<DonationCorrection>; "reentryOf": DonationId | null; "reenteredAs": DonationId | null; "possibleDuplicates": Array<DonationDuplicateHint>; "history": Array<DonationHistoryEntry>; "privateDetailsErasedAt": Timestamp | null; };
 export type DonationDisplayState = { "mode": "named" | "anonymous" | "hidden"; "publicName": string | null; };
+export type TeamMemberId = string;
+export type TeamMemberWriteRequest = { "name": TeamMemberName; "title": TeamMemberTitle; "bio": TeamMemberBio | null; "photoAlt": TeamPhotoAlt | null; };
+export type TeamOrderRequest = { "memberIds": Array<TeamMemberId>; };
+export type TeamPublishRequest = { "consentAttested": true; "photoConsentAttested": boolean; };
+export type TeamConsent = { "attestedAt": Timestamp; "attestedBy": StaffActor; "photo": boolean; };
+export type TeamPhotoInfo = { "format": "jpeg" | "png"; "width": number; "height": number; "bytes": number; "uploadedAt": Timestamp; "public": boolean; "url": MediaPath | null; };
+export type TeamMemberDetail = { "id": TeamMemberId; "name": TeamMemberName; "title": TeamMemberTitle; "bio": TeamMemberBio | null; "photoAlt": TeamPhotoAlt | null; "photo": TeamPhotoInfo | null; "position": number; "published": boolean; "publishedAt": Timestamp | null; "consent": TeamConsent | null; "createdAt": Timestamp; "updatedAt": Timestamp; };
+export type TeamRoster = { "members": Array<TeamMemberDetail>; };
 export type AccountId = string;
 export type EmailAddress = string;
 export type DisplayName = string;
 export type Role = "donor" | "admin" | "super_admin";
-export type Permission = "account.read_own" | "account.change_password" | "donations.confirm";
+export type Permission = "account.read_own" | "account.change_password" | "donations.confirm" | "team.manage";
 export type NewPassword = string;
 export type ExistingPassword = string;
 export type TotpCode = string;
@@ -131,4 +139,31 @@ export const donationPaths = {
   reverseDonation: "/admin/donations/{donationId}/reversals",
   refundDonation: "/admin/donations/{donationId}/refunds",
   restrictDonationListing: "/admin/donations/{donationId}/listing",
+} as const;
+
+/** Managing the team of the About page (contract/team-members.md). Every operation needs team.manage. The public read is listTeamMembers, in public-api. */
+export interface TeamOperations {
+  listTeamRoster: { method: "GET"; request: null; response: TeamRoster; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  createTeamMember: { method: "POST"; request: TeamMemberWriteRequest; response: TeamMemberDetail; status: 201; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  setTeamOrder: { method: "POST"; request: TeamOrderRequest; response: TeamRoster; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  updateTeamMember: { method: "POST"; request: TeamMemberWriteRequest; response: TeamMemberDetail; status: 200; query: {  }; path: { "memberId": TeamMemberId; }; allowedStates: "authenticated"; };
+  publishTeamMember: { method: "POST"; request: TeamPublishRequest; response: TeamMemberDetail; status: 200; query: {  }; path: { "memberId": TeamMemberId; }; allowedStates: "authenticated"; };
+  unpublishTeamMember: { method: "POST"; request: null; response: TeamMemberDetail; status: 200; query: {  }; path: { "memberId": TeamMemberId; }; allowedStates: "authenticated"; };
+  deleteTeamMember: { method: "POST"; request: null; response: null; status: 204; query: {  }; path: { "memberId": TeamMemberId; }; allowedStates: "authenticated"; };
+  getTeamMemberPhoto: { method: "GET"; request: null; response: null; status: 200; query: {  }; path: { "memberId": TeamMemberId; }; allowedStates: "authenticated"; };
+  uploadTeamMemberPhoto: { method: "POST"; request: null; response: TeamMemberDetail; status: 200; query: {  }; path: { "memberId": TeamMemberId; }; allowedStates: "authenticated"; };
+  deleteTeamMemberPhoto: { method: "POST"; request: null; response: TeamMemberDetail; status: 200; query: {  }; path: { "memberId": TeamMemberId; }; allowedStates: "authenticated"; };
+}
+
+export const teamPaths = {
+  listTeamRoster: "/admin/team/members",
+  createTeamMember: "/admin/team/members",
+  setTeamOrder: "/admin/team/order",
+  updateTeamMember: "/admin/team/members/{memberId}",
+  publishTeamMember: "/admin/team/members/{memberId}/publish",
+  unpublishTeamMember: "/admin/team/members/{memberId}/unpublish",
+  deleteTeamMember: "/admin/team/members/{memberId}/delete",
+  getTeamMemberPhoto: "/admin/team/members/{memberId}/photo",
+  uploadTeamMemberPhoto: "/admin/team/members/{memberId}/photo",
+  deleteTeamMemberPhoto: "/admin/team/members/{memberId}/photo/delete",
 } as const;

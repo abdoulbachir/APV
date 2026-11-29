@@ -66,7 +66,9 @@ class ExampleFixtureIT extends PostgresIntegration {
         // endpoints and 0.4.0 the donation lifecycle. Both are additive to the public reads.
         // 0.4.1 makes the private note of a reversal and of a refund required, and 0.4.2 gives a manual
         // entry the optional provider reference the rules always gave it (owner decisions of 2026-11-28).
-        assertThat(contract.version()).isEqualTo("0.4.2");
+        // 0.5.0 adds the team of the About page: one more public read and its management, not
+        // implemented yet. Additive again: the seven reads checked here are as they were.
+        assertThat(contract.version()).isEqualTo("0.5.0");
         assertThat(everyPublicResponse()).hasSize(2 + 2 * (10 + 16));
     }
 
