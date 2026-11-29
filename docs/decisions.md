@@ -112,3 +112,21 @@ Keep the contract additive: no change to accepted M0/M1 behaviour, schemas or th
 | Payment card numbers | The refusal (`card_number`) stays on every text field, reference fields included, although an all-numeric reference of 13 to 19 digits is refused about one time in ten. |
 
 Accepted as implemented, with no change: the contract defines fifteen donation operations (four for giving, eleven for review); a re-entry is listed as the less visible of the original's listing and the one requested, under the name the donor agreed to show; a malformed tracking code answers 404 like a wrong one; migration V7; and the points the contract left open (`refundedOn` has the range of `receivedOn`, a staff entry is listed with the instant it was entered, a repeated staff request is answered with the gift as it is now, a brake writes one audit record an hour while it holds).
+
+## Approved on 2026-11-28 — the team of the About page (contract 0.5.0)
+
+The members shown on the About page come from the database and are managed in the browser by the super administrator. A member is a record of its own, not a user account; nothing links the two. Rules: `contract/team-members.md`. Review document with the options: `contract/TEAM-review.md`. Contract only so far; nothing is implemented.
+
+| # | Topic | Approved decision |
+|---|---|---|
+| 1 | Who manages the team | A new permission, `team.manage`, held by the super administrator only. |
+| 2 | Limits | At most 24 members. Name 2 to 80 characters; title 2 to 60 and short text 2 to 400 in each language; photo description 2 to 160 in each language. Photo as sent: JPEG or PNG, at most 5 MiB and 40 million pixels (the limits of payment evidence), at least 200 pixels on the shorter side. Stored re-encoded, scaled down to fit 800 by 800 pixels, never cropped, never as sent. |
+| 3 | Languages | Both, from the moment a member is saved: the title in English and French; the short text and the photo's description in both languages or not at all. |
+| 4 | Delete | A hard delete of the record and its photo. The audit log keeps the identifier, who deleted it and when, and the name it was published under if it ever was. |
+| 5 | No members | `GET /team` answers 200 with an empty list; the page shows no team section. |
+| 6 | Rate limits | The two existing staff counters (300 reads and 60 writes a minute per account, shared with donation review), 20 photo uploads an hour per account, at most two pictures decoded at once on the whole site. No limit of its own on the public read. |
+| 7 | Changing a published member | Texts may be corrected while published, and a photo may be removed at any time. The photo of a published member is replaced in one request, without unpublishing: the upload carries the attestation for the new photo (header `X-Photo-Consent-Attested: true`; who attests and when are recorded by the server). Without it the upload is refused and nothing changes. With it, in one transaction, the new photo is stored, the old one is retired (its address answers 404 at once and is never reused), the new attestation replaces the old one, and the change is audited. No hidden or pending photo. An upload to a member that is not published needs no attestation. This is the owner's own choice, not the option recommended. |
+| 8 | Minors | Members are adults; the attestation says so. No guardian's consent is recorded. |
+
+A member is published only with a recorded attestation that the person agreed to appear, and with a separate one for the photo. Unpublishing or deleting removes the member and its photo from public reach at once, within the limits `contract/media-and-privacy.md` section 4 states for every public picture.
+

@@ -63,7 +63,7 @@ Version 0.4.2 adds one optional property: `providerReference` on a manual entry 
 
 After the independent review of milestone 2B (2026-11-28), three paragraphs of `donation-lifecycle.md` were amended in text only, with no change to `openapi.yaml`, its version or the generated types: 2.3 ("Other" is not shown until the contact form exists, owner decision), 4.3 (a damaged file the decoder still yields a picture from is accepted and stored re-encoded; only a JPEG's orientation is applied) and 12.3 (the two bounds on reports are exact under simultaneous requests).
 
-Version 0.5.0 adds the team of the About page, and changes nothing that was accepted before: one public read, `GET /api/team`, and ten operations under `/api/admin/team` by which a super administrator manages the members (list, create, edit, order, publish, unpublish, delete, and the photo: read, upload or replace, remove). Not implemented yet, and waiting for the owner's decisions in `TEAM-review.md`. Their rules are in `team-members.md`.
+Version 0.5.0 adds the team of the About page, and changes nothing that was accepted before: one public read, `GET /api/team`, and ten operations under `/api/admin/team` by which a super administrator manages the members (list, create, edit, order, publish, unpublish, delete, and the photo: read, upload or replace, remove). Not implemented yet. The owner approved its eight decisions on 2026-11-28 (`TEAM-review.md`). Their rules are in `team-members.md`.
 
 Public read endpoints, unchanged since 0.2.0:
 
