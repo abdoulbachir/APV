@@ -226,6 +226,56 @@ class TeamPhotoIT extends TeamIntegration {
         assertThat(count("select count(*) from team_photo_token where retired_at is null")).isEqualTo(1);
     }
 
+    // ------------------------------------------------------------------ L2: a read never follows a link
+
+    /** Independent acceptance at 9134338, finding L2: a stored file replaced by a link was served by the public route. */
+    @Test
+    void l2_aStoredPhotoThatIsALinkIsAnsweredAsMissing() throws Exception {
+        String id = publishedWithPhoto("Linked Photo");
+        String url = publicUrl("Linked Photo");
+        java.nio.file.Path file = PHOTOS.resolve(storageKey(id));
+        java.nio.file.Path outside = java.nio.file.Files.write(java.nio.file.Files.createTempFile("apv-private", ".png"), Pictures.png(250, 250));
+        try {
+            java.nio.file.Files.delete(file);
+            java.nio.file.Files.createSymbolicLink(file, outside);
+
+            assertThat(bytes(url, null).statusCode()).as("the public route").isEqualTo(404);
+            assertError(ownerBrowser().get("/api/admin/team/members/" + id + "/photo"), 404, "team_photo_not_found");
+        } finally {
+            java.nio.file.Files.deleteIfExists(file);
+            java.nio.file.Files.delete(outside);
+        }
+    }
+
+    @Test
+    void l2_aPhotoUnderADirectoryThatIsALinkIsAnsweredAsMissing() throws Exception {
+        String id = publishedWithPhoto("Linked Directory");
+        String url = publicUrl("Linked Directory");
+        String key = storageKey(id);
+        java.nio.file.Path level = PHOTOS.resolve(key.substring(0, 2));
+        java.nio.file.Path outside = java.nio.file.Files.createTempDirectory("apv-private-directory");
+        java.nio.file.Files.write(outside.resolve(key.substring(3)), Pictures.png(250, 250));
+        try {
+            java.nio.file.Files.delete(PHOTOS.resolve(key));
+            java.nio.file.Files.delete(level);
+            java.nio.file.Files.createSymbolicLink(level, outside);
+
+            assertThat(bytes(url, null).statusCode()).isEqualTo(404);
+            assertError(ownerBrowser().get("/api/admin/team/members/" + id + "/photo"), 404, "team_photo_not_found");
+            // Removing the photo deletes nothing through the link.
+            ownerBrowser().postEmpty("/api/admin/team/members/" + id + "/photo/delete");
+            assertThat(outside.resolve(key.substring(3))).exists();
+        } finally {
+            java.nio.file.Files.deleteIfExists(level);
+            try (var all = java.nio.file.Files.list(outside)) {
+                for (java.nio.file.Path inside : all.toList()) {
+                    java.nio.file.Files.delete(inside);
+                }
+            }
+            java.nio.file.Files.delete(outside);
+        }
+    }
+
     // ------------------------------------------------------------------ 6a. replacing the photo of a published member
 
     @Test

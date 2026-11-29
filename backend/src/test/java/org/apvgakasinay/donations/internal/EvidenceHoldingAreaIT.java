@@ -219,6 +219,26 @@ class EvidenceHoldingAreaIT extends DonationIntegration {
         assertThat(filesElsewhere()).hasSize(before);
     }
 
+    /** Independent acceptance of the team at 9134338, finding L2: a read followed a link, in the evidence directory too. */
+    @Test
+    void l2_aScreenshotThatIsALinkIsAnsweredAsMissing(CapturedOutput output) throws Exception {
+        Path screenshot = aStoredScreenshot(zelle(), 5000);
+        String key = ROOT.relativize(screenshot).toString();
+        String gift = jdbc.sql("select d.public_id from donation d join donation_evidence v on v.donation_id = d.id where v.storage_key = :key")
+                .param("key", key).query(String.class).single();
+        Path outside = Files.write(elsewhere.resolve("private.png"), Pictures.png(90, 90));
+        Files.delete(screenshot);
+        Files.createSymbolicLink(screenshot, outside);
+        int from = output.getAll().length();
+
+        Browser.Answer read = owner().browser().get("/api/admin/donations/" + gift + "/evidence");
+
+        assertThat(read.status()).as("answered as a missing file, never with what the link points at").isEqualTo(404);
+        assertThat(output.getAll().substring(from).lines().filter(line -> line.contains(" WARN ") && line.contains("never follows a link")).toList())
+                .hasSize(1);
+        Files.delete(screenshot);
+    }
+
     @Test
     void l1_theOperatorCannotLetARunPassThroughALink() throws Exception {
         List<Path> unknown = List.of(anUnknownFile(), anUnknownFile(), anUnknownFile());
