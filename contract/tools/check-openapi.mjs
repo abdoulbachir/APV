@@ -197,6 +197,18 @@ function structuralRules(doc) {
     }
   }
 
+  // A photo sent for a published member carries its attestation in the same request. The body
+  // of that request is the picture, so the statement is a header: optional, because a member
+  // that is not published needs none, and with one value.
+  const photoUpload = doc.paths['/admin/team/members/{memberId}/photo']?.post;
+  const attestation = (photoUpload?.parameters ?? []).map(deref).find(p => p?.in === 'header' && p.name === 'X-Photo-Consent-Attested');
+  if (!attestation) bad('uploadTeamMemberPhoto: must take the X-Photo-Consent-Attested header');
+  else {
+    if (attestation.required) bad('uploadTeamMemberPhoto: the attestation header is needed for a published member only, so it is not required');
+    if (JSON.stringify(attestation.schema?.enum) !== '["true"]') bad('uploadTeamMemberPhoto: the attestation header has one value, true');
+  }
+  if (photoUpload && !photoUpload.responses['409']) bad('uploadTeamMemberPhoto: must document 409 for a missing attestation');
+
   // The CSRF token is described consistently.
   if (schemas.CsrfToken.properties.headerName.const !== doc.components.parameters.CsrfHeader.name) bad('CsrfToken.headerName must equal the name of the CsrfHeader parameter');
 

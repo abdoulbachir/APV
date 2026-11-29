@@ -2159,8 +2159,9 @@ paths:
         `team_member_incomplete`. `false` publishes the member without a photo; a stored
         photo then stays private.
 
-        409 `team_state_conflict` when the member is already published. To attest again, for
-        a new photo for instance, unpublish first.
+        409 `team_state_conflict` when the member is already published. A new photo for a
+        published member carries its own attestation, in the upload itself; to attest again
+        for anything else, unpublish first.
       security:
         - sessionCookie: []
       parameters:
@@ -2313,18 +2314,30 @@ paths:
         only that copy is kept, without any of the data the file carried. The picture is not
         cropped: a square one fills the About page's frame best.
 
-        The new photo is private. It becomes public only when the member is published with
-        `photoConsentAttested`. That is why the photo of a **published** member cannot be
-        uploaded or replaced, 409 `team_state_conflict`: unpublish, change the photo, and
-        publish again with an attestation for the new picture.
+        **A member that is not published.** No attestation is needed. The photo is stored,
+        private, and becomes public only when the member is published with
+        `photoConsentAttested`. Sending the attestation header here is 409
+        `team_state_conflict`: there is no publication for it to belong to.
+
+        **A published member.** The request must carry `X-Photo-Consent-Attested: true`, the
+        attestation for this picture, in the same request. Without it: 409
+        `team_attestation_required`, and nothing changes. With it, in one transaction: the
+        new photo is stored and is public at a new address; the address of the previous photo
+        answers 404 from the next request and is never used again; and the attestation of the
+        member is replaced by this one, recorded with the session's account and the instant.
+        The photo's description must exist in both languages, else 409
+        `team_member_incomplete`. A photo is never left waiting: it is either stored and
+        public with its attestation, or not stored.
 
         400 `team_photo_invalid` when the content is not a JPEG or PNG that can be decoded
-        within the limits. A refusal leaves the member and its previous photo as they were.
+        within the limits. A refusal of any kind leaves the member, its photo, the photo's
+        address and the attestation as they were.
       security:
         - sessionCookie: []
       parameters:
         - $ref: '#/components/parameters/TeamMemberIdPath'
         - $ref: '#/components/parameters/CsrfHeader'
+        - $ref: '#/components/parameters/TeamPhotoConsentHeader'
       requestBody:
         required: true
         content:
@@ -2334,13 +2347,17 @@ paths:
             schema: { type: string, format: binary }
       responses:
         '200':
-          description: The member, with its new photo, private. Never cached.
+          description: |
+            The member with its new photo. The example is a published member whose photo was
+            replaced: a new address, and the attestation of this request. For a member that
+            is not published the photo is private (`public: false`, `url: null`) and
+            `consent` stays null. Never cached.
           headers:
             Cache-Control: { $ref: '#/components/headers/NoStore' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TeamMemberDetail' }
-              example: {"id": "mem_8Hq2ZbN4rLx7Vd1KmP5sWy", "name": "Amina Sample", "title": {"en": "Founder", "fr": "Fondatrice"}, "bio": {"en": "Started the initiative and checks every gift by hand.", "fr": "A lancé l’initiative et vérifie chaque don à la main."}, "photoAlt": {"en": "Portrait of Amina Sample", "fr": "Portrait d’Amina Sample"}, "photo": {"format": "jpeg", "width": 800, "height": 800, "bytes": 84213, "uploadedAt": "2026-11-29T10:02:00Z", "public": false, "url": null}, "position": 1, "published": false, "publishedAt": null, "consent": null, "createdAt": "2026-11-29T10:00:00Z", "updatedAt": "2026-11-29T10:02:00Z"}
+              example: {"id": "mem_8Hq2ZbN4rLx7Vd1KmP5sWy", "name": "Amina Sample", "title": {"en": "Founder", "fr": "Fondatrice"}, "bio": {"en": "Started the initiative and checks every gift by hand.", "fr": "A lancé l’initiative et vérifie chaque don à la main."}, "photoAlt": {"en": "Portrait of Amina Sample", "fr": "Portrait d’Amina Sample"}, "photo": {"format": "jpeg", "width": 800, "height": 800, "bytes": 91877, "uploadedAt": "2026-12-03T09:00:00Z", "public": true, "url": "/media/public/Wn4cKp8ZsT2vLx6RbQ9mYd/display.jpg"}, "position": 1, "published": true, "publishedAt": "2026-11-29T10:05:00Z", "consent": {"attestedAt": "2026-12-03T09:00:00Z", "attestedBy": {"id": "acc_7Yk2mQ9xT1bLw4RmN8cYp3", "displayName": "Sample Owner"}, "photo": true}, "createdAt": "2026-11-29T10:00:00Z", "updatedAt": "2026-12-03T09:00:00Z"}
         '400': { $ref: '#/components/responses/TeamPhotoRejected' }
         '401': { $ref: '#/components/responses/TeamUnauthenticated' }
         '403': { $ref: '#/components/responses/TeamForbidden' }
@@ -2435,6 +2452,22 @@ components:
       description: Identifier of a member, as the roster returns it.
       schema: { $ref: '#/components/schemas/TeamMemberId' }
       example: mem_8Hq2ZbN4rLx7Vd1KmP5sWy
+    TeamPhotoConsentHeader:
+      name: X-Photo-Consent-Attested
+      in: header
+      description: |
+        The attestation that goes with a photo sent for a **published** member. The body of
+        that request is the picture, so the statement travels here. Its only value is `true`,
+        by which the signed-in person states: this person is an adult, agreed to appear on
+        the public About page with the name, the title and the text shown, and agreed to show
+        the photo in this request. The server records it with the session's account and the
+        instant; neither can be sent. It replaces the attestation the member had.
+
+        Needed exactly when the member is published: without it the upload is 409
+        `team_attestation_required`; sent for a member that is not published it is 409
+        `team_state_conflict`. Any other value is 400. It is not a secret.
+      schema: { type: string, enum: ['true'] }
+      example: 'true'
     DonationStateFilter:
       name: status
       in: query
@@ -2729,10 +2762,12 @@ components:
     TeamConflict:
       description: |
         Nothing was changed. `team_state_conflict`: the member is not in the state this
-        operation needs (already published, not published, published while its photo is
-        being replaced), or the list of an order request is not exactly the current members.
-        `team_member_incomplete`: the photo would be public without a photo or without its
-        description in both languages. `team_limit_reached`: there are already 24 members.
+        operation needs (already published, not published, an attestation sent with a photo
+        for a member that is not published), or the list of an order request is not exactly
+        the current members. `team_attestation_required`: a photo was sent for a published
+        member without the attestation for it. `team_member_incomplete`: the photo would be
+        public without a photo or without its description in both languages.
+        `team_limit_reached`: there are already 24 members.
       headers:
         Cache-Control: { $ref: '#/components/headers/NoStore' }
       content:
@@ -2745,7 +2780,7 @@ components:
         The member and its previous photo stay as they were. `team_photo_invalid`: the
         content is not a JPEG or PNG that can be decoded within the limits, or it is smaller
         than 200 pixels on its shorter side. `validation_error`: the member identifier is
-        malformed.
+        malformed, or `X-Photo-Consent-Attested` has a value other than `true`.
       headers:
         Cache-Control: { $ref: '#/components/headers/NoStore' }
       content:
@@ -3928,6 +3963,7 @@ components:
         - team_photo_not_found
         - team_photo_invalid
         - team_state_conflict
+        - team_attestation_required
         - team_member_incomplete
         - team_limit_reached
     Error:

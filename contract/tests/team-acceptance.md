@@ -10,7 +10,7 @@ Where they run:
 
 "Same answer" means the same status and the same body apart from `requestId`. "The owner" is a fully signed-in super administrator. "An administrator" is a fully signed-in account with the role `admin`. Every name in a test is fictional.
 
-These tests depend on owner decisions (`../TEAM-review.md`). Where a scenario rests on a decision, its row names it; if the owner chooses another option, the scenario changes with it.
+These tests rest on the owner decisions of `../TEAM-review.md`, all approved on 2026-11-28. Where a scenario rests on a decision, its row names it.
 
 ## 1. The public read
 
@@ -100,10 +100,10 @@ These tests depend on owner decisions (`../TEAM-review.md`). Where a scenario re
 | 6.6 | Declared length above 5 MiB; more than 5 MiB arriving | 413; the body is not read past the limit | |
 | 6.7 | A GIF, a PDF, an SVG or a text file declared as `image/png` | 400 `team_photo_invalid`; the previous photo, if any, is unchanged | |
 | 6.8 | A picture of more than 40 million pixels; one of 150 by 150 | 400 `team_photo_invalid` (decision 2) | |
-| 6.9 | Upload to a published member | 409 `team_state_conflict`; the public photo is unchanged (decision 7) | B |
+| 6.9 | Upload to a published member without `X-Photo-Consent-Attested` | 409 `team_attestation_required`; the public photo, its address and the attestation are unchanged; nothing was stored (decision 7) | B |
 | 6.10 | Upload to a member that has a photo, unpublished | The new picture replaces the old; one stored file for the member afterwards | |
 | 6.11 | Upload with both decoders busy | 503 with `Retry-After`; nothing stored; the same upload works afterwards | |
-| 6.12 | Upload without `team.manage`, to an unknown member, or to a published member, with a picture that would take long to decode | Refused without decoding: the decoder is not entered (TM 7.2) | |
+| 6.12 | Upload without `team.manage`, to an unknown member, or to a published member without the attestation, with a picture that would take long to decode | Refused without decoding: the decoder is not entered (TM 7.2) | |
 | 6.13 | `GET /admin/team/members/{memberId}/photo` | The stored picture; `Cache-Control: no-store`, `nosniff`, `Content-Disposition: inline`, `Content-Security-Policy: default-src 'none'; sandbox` | |
 | 6.14 | That route for a member without a photo; for an unknown member | 404 `team_photo_not_found`; 404 `team_member_not_found` | |
 | 6.15 | The public address of a published photo | `Cache-Control: public, max-age=300`; a picture type; `nosniff`; never the file as sent | |
@@ -111,6 +111,31 @@ These tests depend on owner decisions (`../TEAM-review.md`). Where a scenario re
 | 6.17 | Remove the photo of a member that has none | 404 `team_photo_not_found` | |
 | 6.18 | A public address built from a member identifier, a name or a counter | 404 | |
 | 6.19 | Every `MediaPath` returned over a run of publications | Each token differs; none is ever reused | |
+
+## 6a. Replacing the photo of a published member (decision 7)
+
+"The header" is `X-Photo-Consent-Attested: true`.
+
+| # | Test | Expected | B |
+|---|---|---|---|
+| 6a.1 | Upload with the header to a member published with its photo | 200 in one request; `photo.url` is a new address serving the new picture; `consent` names this session's account and this instant and covers the photo; `publishedAt` unchanged | B |
+| 6a.2 | The previous address after 6a.1 | 404 from the next request, the same answer as for a token that never existed; never issued again | |
+| 6a.3 | `GET /team` during and after 6a.1 | The member is in every answer, with the old photo or the new one; never without a photo, never with two | |
+| 6a.4 | The member after 6a.1 | One stored file; no field for a pending or previous photo; valid against `TeamMemberDetail` | |
+| 6a.5 | The header with `false`, `1`, `TRUE`, an empty value | 400, the header named, `invalid_value`; nothing changed | |
+| 6a.6 | The header sent for a member that is not published | 409 `team_state_conflict`; nothing stored; no attestation recorded | |
+| 6a.7 | An upload without the header to a member that is not published | 200; the photo is private; `consent: null`: as before decision 7 | |
+| 6a.8 | Upload with the header to a member published without a photo, whose description exists | 200; the photo is public; the attestation is replaced by one that covers the photo | |
+| 6a.9 | 6a.8 without the description in both languages | 409 `team_member_incomplete`; nothing stored; still published without a photo | |
+| 6a.10 | Upload with the header and a file that is not a picture; with both decoders busy | 400 `team_photo_invalid`; 503: the previous photo is still served at its address and the previous attestation stands | |
+| 6a.11 | The replacement's transaction fails after the picture was decoded | Nothing changed: old photo, old address, old attestation; no audit record of a replacement | |
+| 6a.12 | Two replacements with the header sent at the same moment | Both answer 200, applied one after the other; afterwards one photo and one live address; the other address issued answers 404 | |
+| 6a.13 | 6a.1 with extra headers naming another account and another date | Ignored like any header the operation does not define: the attestation records the session's account and the server's instant | |
+| 6a.14 | The audit record of 6a.1 | One, in the transaction: member, actor, the file's facts, that the attestation covers the photo, the published name, the previous address retired; no title, text or description | |
+| 6a.15 | The replace dialog for a published member | The statement of TM 5.4 in full in the page's language, its box unticked each time a picture is chosen; the upload is not sent until it is ticked | B |
+| 6a.16 | Two uploads in a row from the screen, the box ticked for the first only | The second is sent without the header and is refused 409 `team_attestation_required` | B |
+| 6a.17 | Upload with the header from another origin, or with a wrong CSRF token | 403, before the member is looked at; nothing stored | |
+| 6a.18 | Limits and order of checks on this request | 413 above 5 MiB, 415 for another type, 429 at the 21st upload of the hour, the pixel limits: all as in section 6 | |
 
 ## 7. Permissions and the order of checks
 

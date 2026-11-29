@@ -59,5 +59,12 @@
   {"name": "team photo without its description", "operationId": "listTeamMembers", "patch": [{"op": "remove", "path": "/members/0/photo/alt"}]},
   {"name": "team photo described in one language only", "operationId": "listTeamMembers", "patch": [{"op": "remove", "path": "/members/0/photo/alt/fr"}]},
   {"name": "team member without a French title", "operationId": "listTeamMembers", "patch": [{"op": "remove", "path": "/members/0/title/fr"}]},
-  {"name": "team member with a short text in one language only", "operationId": "listTeamMembers", "patch": [{"op": "remove", "path": "/members/0/bio/en"}]}
+  {"name": "team member with a short text in one language only", "operationId": "listTeamMembers", "patch": [{"op": "remove", "path": "/members/0/bio/en"}]},
+  {"name": "replaced photo left pending approval", "operationId": "uploadTeamMemberPhoto", "patch": [{"op": "add", "path": "/photo/pending", "value": true}]},
+  {"name": "replaced photo in a third state", "operationId": "uploadTeamMemberPhoto", "patch": [{"op": "add", "path": "/photo/status", "value": "awaiting_consent"}]},
+  {"name": "member holding its previous photo beside the new one", "operationId": "uploadTeamMemberPhoto", "patch": [{"op": "add", "path": "/previousPhoto", "value": {"url": "/media/public/Qm7xT2bLw9RkN4cYp6VzA1/display.jpg"}}]},
+  {"name": "replacement attested by nobody", "operationId": "uploadTeamMemberPhoto", "patch": [{"op": "remove", "path": "/consent/attestedBy"}]},
+  {"name": "replacement without the instant of its attestation", "operationId": "uploadTeamMemberPhoto", "patch": [{"op": "remove", "path": "/consent/attestedAt"}]},
+  {"name": "replacement whose attestation is silent about the photo", "operationId": "uploadTeamMemberPhoto", "patch": [{"op": "remove", "path": "/consent/photo"}]},
+  {"name": "replaced photo served from another site", "operationId": "uploadTeamMemberPhoto", "patch": [{"op": "replace", "path": "/photo/url", "value": "https://example.com/portrait.jpg"}]}
 ]
