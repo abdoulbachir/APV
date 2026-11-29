@@ -4,6 +4,8 @@ Rules behind the identity endpoints of `openapi.yaml` (version 0.3.0), revised a
 
 Two sentences of 4.3 were reworded on 2026-11-25 with the owner's approval, to say what milestone 1B implements and tests: where the rate limits keyed on an email, an account or a pending sign-in sit in the order of checks, and when a pending sign-in is discarded. No schema, error code or refusal changed, so the version stays 0.3.0.
 
+Contract version 0.5.0 (the team of the About page, accepted on 2026-11-28) adds one row to the matrix of 1.2, `team.manage`. Where 9.4 speaks of the seven public read endpoints, `GET /team` is an eighth of the same kind. Nothing else in this document changes; the rules are in `team-members.md`.
+
 Status: technically accepted at `b5ea149fb3e33380dd622ad734117a15051b4bfd`; owner policy decisions approved on 2026-11-25 (see `../docs/decisions.md`). This is an accepted design, not runtime evidence.
 
 Rule labels:
@@ -42,6 +44,7 @@ An account is never required to give or to report a gift. **[Approved]**
 | `donations.confirm` (confirm and reject) | No | No | No | No | Yes | Financial administration |
 | `funds.transfer` | No | No | No | No | Yes | Financial administration |
 | `payment_methods.manage` | No | No | No | No | Yes | Financial administration |
+| `team.manage` (the members shown on the About page) | No | No | No | No | Yes | Contract 0.5.0 (`team-members.md`) |
 | `staff.manage` | No | No | No | No | Yes | Super administration (M5) |
 | `contact_messages.read` | No | No | No | No | Yes | Super administration |
 | `audit.read` | No | No | No | No | Yes | Super administration |

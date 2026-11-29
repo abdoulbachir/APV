@@ -9,10 +9,13 @@
 | `media-and-privacy.md` | Picture addresses, caching, consent withdrawal, public-only responses. |
 | `identity-and-security.md` | Roles and permissions, accounts, passwords, sessions, second factor, CSRF, rate limits, audit. |
 | `donation-lifecycle.md` | Reporting a gift, private evidence, review, manual entry, corrections, payment methods, the general fund on a real database. |
+| `team-members.md` | The team of the About page: the public list of members, managing it, consent, photos. |
 | `fixtures/` | The shared bilingual test dataset: format, example, expected values, public projection. |
 | `tools/`, `tests/` | The validation scripts and the deliberately wrong inputs they must reject. |
 | `tests/security-acceptance.md` | The security tests milestone 1B must pass. |
 | `tests/donation-acceptance.md` | The donation lifecycle tests milestone 2B must pass. |
+| `tests/team-acceptance.md` | The tests the team implementation must pass. |
+| `TEAM-review.md` | Review status and the owner decisions for the team of the About page (version 0.5.0). |
 | `M2A-review.md` | Review status and the owner decisions for the donation lifecycle (version 0.4.0). |
 | `tests/negative-contracts.json` | Deliberately damaged copies of the contract that the checker must reject. |
 | `M1A-review.md` | Review status and decisions for the identity contract (version 0.3.0). |
@@ -59,6 +62,8 @@ Version 0.4.1 changes one thing in it: the private `note` of a reversal and of a
 Version 0.4.2 adds one optional property: `providerReference` on a manual entry (`DonationEntryRequest`), with the type and limits it has on a confirmation, as `donation-lifecycle.md` section 7 always said (owner decision of 2026-11-28).
 
 After the independent review of milestone 2B (2026-11-28), three paragraphs of `donation-lifecycle.md` were amended in text only, with no change to `openapi.yaml`, its version or the generated types: 2.3 ("Other" is not shown until the contact form exists, owner decision), 4.3 (a damaged file the decoder still yields a picture from is accepted and stored re-encoded; only a JPEG's orientation is applied) and 12.3 (the two bounds on reports are exact under simultaneous requests).
+
+Version 0.5.0 adds the team of the About page, and changes nothing that was accepted before: one public read, `GET /api/team`, and ten operations under `/api/admin/team` by which a super administrator manages the members (list, create, edit, order, publish, unpublish, delete, and the photo: read, upload or replace, remove). Not implemented yet. The owner approved its eight decisions on 2026-11-28 (`TEAM-review.md`). Their rules are in `team-members.md`.
 
 Public read endpoints, unchanged since 0.2.0:
 

@@ -22,9 +22,9 @@ The schema pattern enforces the shape. `npm run validate` rejects a response wit
 
 `GET /media/public/<token>/<variant>` answers only when all of these are true at the moment of the request:
 
-1. The token belongs to a picture of a public kind: profile picture, case cover, case gallery, update picture.
+1. The token belongs to a picture of a public kind: profile picture, case cover, case gallery, update picture, team member photo.
 2. The picture is approved for publication and its consent, where one is required, is recorded and not withdrawn.
-3. Its owner is public: the case is not a draft, or the person has agreed to show their profile picture.
+3. Its owner is public: the case is not a draft, or the person has agreed to show their profile picture, or the team member is published with an attestation that covers the photo (`team-members.md`, sections 5 and 6).
 
 Otherwise the answer is 404, the same as for a token that never existed. Draft pictures, withdrawn pictures, private supporting documents, payment screenshots and disbursement evidence have no public token at all; they are reachable only through authenticated routes.
 
@@ -77,6 +77,7 @@ Agreed and unchanged. Their upload endpoints and storage are not part of milesto
 - A case has one cover picture and up to eight additional public gallery pictures.
 - Every public picture has a description for screen readers, in English, French or both.
 - A picture of a beneficiary is published only after consent is recorded: date, scope, the administrator who attests it, and whether a guardian consented. The record is an attestation by the administrator, not proof.
+- A member of the team shown on the About page can have one photo, with a description for screen readers in both languages. It is published only with a recorded attestation that the person agreed (who attests, when, and whether it covers the photo), and stops being served the moment the member is unpublished or deleted, or the photo is replaced by another, which needs an attestation of its own. Contract version 0.5.0, `team-members.md`.
 - Private supporting evidence is a separate kind of file that is never public.
 - How long payment screenshots are kept is an open owner decision. No period is assumed.
 

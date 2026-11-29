@@ -15,10 +15,11 @@ const fail = message => failures.push(message);
 //   request    sent by the client (passwords, codes); never part of any response
 //   credential a one-time secret; only from the operations listed below
 const AUDIENCES = ['public', 'shared', 'account', 'request', 'credential'];
-const PUBLIC_TAGS = ['Site', 'Cases', 'Case history'];
-// Non-public operations: identity (M1) and the donation lifecycle (M2). All are no-store,
-// declare x-session-state, and may serve account and credential schemas.
-const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review'];
+const PUBLIC_TAGS = ['Site', 'Cases', 'Case history', 'Team'];
+// Non-public operations: identity (M1), the donation lifecycle (M2) and managing the team of
+// the About page. All are no-store, declare x-session-state, and may serve account and
+// credential schemas.
+const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration'];
 const SESSION_STATES = ['anonymous', 'mfa_required', 'mfa_enrollment_required', 'authenticated'];
 // Adding an operation that returns a secret means editing this list on purpose.
 const CREDENTIAL_OPERATIONS = ['getCsrfToken', 'beginMfaEnrollment', 'confirmMfaEnrollment', 'regenerateRecoveryCodes', 'reportDonation'];
@@ -160,6 +161,14 @@ function structuralRules(doc) {
       if (responses['503'] && !responses['503'].headers?.['Retry-After']) bad(`${id} 503: must declare Retry-After`);
       for (const required of ['429', '500', '503']) if (!responses[required]) bad(`${id}: must document ${required}`);
 
+      // A staff operation says which permission it needs, and is for a fully signed-in session only.
+      if (route.startsWith('/admin/')) {
+        if (typeof operation['x-permission'] !== 'string' || operation['x-permission'] === '') bad(`${id}: an operation under /admin must declare x-permission`);
+        if (JSON.stringify(operation['x-session-state']) !== '["authenticated"]') bad(`${id}: an operation under /admin accepts the authenticated state only`);
+      } else if (operation['x-permission'] !== undefined) {
+        bad(`${id}: x-permission is for operations under /admin`);
+      }
+
       // Session states.
       const states = operation['x-session-state'];
       if (!Array.isArray(states) || states.length === 0 || states.some(state => !SESSION_STATES.includes(state)) || new Set(states).size !== states.length) {
@@ -187,6 +196,18 @@ function structuralRules(doc) {
       }
     }
   }
+
+  // A photo sent for a published member carries its attestation in the same request. The body
+  // of that request is the picture, so the statement is a header: optional, because a member
+  // that is not published needs none, and with one value.
+  const photoUpload = doc.paths['/admin/team/members/{memberId}/photo']?.post;
+  const attestation = (photoUpload?.parameters ?? []).map(deref).find(p => p?.in === 'header' && p.name === 'X-Photo-Consent-Attested');
+  if (!attestation) bad('uploadTeamMemberPhoto: must take the X-Photo-Consent-Attested header');
+  else {
+    if (attestation.required) bad('uploadTeamMemberPhoto: the attestation header is needed for a published member only, so it is not required');
+    if (JSON.stringify(attestation.schema?.enum) !== '["true"]') bad('uploadTeamMemberPhoto: the attestation header has one value, true');
+  }
+  if (photoUpload && !photoUpload.responses['409']) bad('uploadTeamMemberPhoto: must document 409 for a missing attestation');
 
   // The CSRF token is described consistently.
   if (schemas.CsrfToken.properties.headerName.const !== doc.components.parameters.CsrfHeader.name) bad('CsrfToken.headerName must equal the name of the CsrfHeader parameter');
