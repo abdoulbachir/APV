@@ -97,3 +97,14 @@ apv:
       floor: ${APV_EVIDENCE_SWEEP_FLOOR:2}
       # Days a file stays in the holding area before it is deleted (1 to 30).
       hold-days: ${APV_EVIDENCE_HOLD_DAYS:7}
+  team:
+    # The directory the photos of the team are stored in (contract/team-members.md, 6.4): a
+    # directory of its own on the persistent files volume, apart from the evidence directory,
+    # outside anything the web server serves. Until it is set, the team can be managed and
+    # published without photos, and an upload answers 503.
+    photo-root: ${APV_TEAM_PHOTO_ROOT:}
+    # The daily sweep of that directory (TeamPhotoSweep), with the guards of the evidence sweep.
+    sweep:
+      share-percent: ${APV_TEAM_SWEEP_SHARE_PERCENT:10}
+      floor: ${APV_TEAM_SWEEP_FLOOR:2}
+      hold-days: ${APV_TEAM_HOLD_DAYS:7}

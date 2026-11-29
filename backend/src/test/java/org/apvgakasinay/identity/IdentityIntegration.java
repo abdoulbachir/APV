@@ -96,7 +96,8 @@ public abstract class IdentityIntegration {
         // TRUNCATE is how a disposable database is reset, and it is allowed on a disposable database only.
         jdbc.sql("""
                 truncate table spring_session_retired, spring_session_attributes, spring_session, pending_sign_in, auth_throttle, audit_event, one_time_credential,
-                               account_recovery_code, account_totp, account_password, account, identity_guard
+                               account_recovery_code, account_totp, account_password, account, identity_guard,
+                               team_member_photo, team_member, team_photo_token, team_photo_discarded
                 restart identity cascade
                 """).update();
         jdbc.sql("insert into identity_guard default values").update();

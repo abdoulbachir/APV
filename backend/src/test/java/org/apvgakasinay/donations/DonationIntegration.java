@@ -240,12 +240,22 @@ public abstract class DonationIntegration extends IdentityIntegration {
                 assertThat(contract.violations("Error", answer.body())).as(what + " " + answer.body()).isEmpty();
             } else if (answer.status() == 204) {
                 assertThat(answer.body()).as(what).isEmpty();
-            } else if (path.endsWith("/evidence") && answer.method().equals("GET")) {
+            } else if (isPicture(answer.method(), path)) {
                 assertThat(answer.header("Content-Type")).as(what).startsWith("image/");
             } else {
-                String schema = SUCCESS_SCHEMAS.getOrDefault(answer.method() + " " + path, "DonationDetail");
+                String schema = successSchema(answer.method(), path);
                 assertThat(contract.violations(schema, answer.body())).as(what + " " + answer.body()).isEmpty();
             }
         }
+    }
+
+    /** True for an answer that is a picture rather than JSON. Another module's staff routes say which of theirs are. */
+    protected boolean isPicture(String method, String path) {
+        return path.endsWith("/evidence") && method.equals("GET");
+    }
+
+    /** The schema of a successful answer under /api/admin, by method and path. Another module's staff routes add theirs. */
+    protected String successSchema(String method, String path) {
+        return SUCCESS_SCHEMAS.getOrDefault(method + " " + path, "DonationDetail");
     }
 }
