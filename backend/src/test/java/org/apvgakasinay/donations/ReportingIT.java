@@ -77,6 +77,24 @@ class ReportingIT extends DonationIntegration {
         assertThat(count("select count(*) from idempotency_record where response_json like '%" + gift.reference() + "%'")).isZero();
     }
 
+    /** Owner decision of 2026-11-29: a key named twice is refused, naming it; nothing is recorded and the key stays unused. */
+    @Test
+    void aReportNamingAKeyTwiceIsRefusedAndItsIdempotencyKeyStaysUnused() {
+        String details = zelle();
+        Browser guest = visitor();
+        String key = key();
+        String report = body(reportOf("HELP-904", 5000, details));
+        String twice = report.replaceFirst("\\{", "{\"amount\":1,");
+
+        Browser.Answer refused = post(guest, "/api/donations", twice, key);
+
+        assertField(refused, "amount", "invalid_value");
+        assertThat(count("select count(*) from donation")).isZero();
+        assertThat(count("select count(*) from idempotency_record")).isZero();
+        // The same key with the body sent once is a first report, not a repeat.
+        assertThat(post(guest, "/api/donations", report, key).status()).isEqualTo(201);
+    }
+
     @Test
     void d2_2_aGiftCanBeReportedToTheGeneralFund() {
         Reported gift = report("FUND", 2500, zelle());

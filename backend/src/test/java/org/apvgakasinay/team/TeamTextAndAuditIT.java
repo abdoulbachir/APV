@@ -60,6 +60,17 @@ class TeamTextAndAuditIT extends TeamIntegration {
         }
     }
 
+    /** Owner decision of 2026-11-29: a key named twice is refused, naming it, at step 7, and nothing is created. */
+    @Test
+    void aKeyNamedTwiceIsRefused() {
+        String twice = "{\"name\":\"First Name\",\"name\":\"Second Name\",\"title\":{\"en\":\"Founder\",\"fr\":\"Fondatrice\"},\"bio\":null,\"photoAlt\":null}";
+        assertFieldError(ownerBrowser().post("/api/admin/team/members", twice), "name", "invalid_value");
+        String nested = "{\"name\":\"A Person\",\"title\":{\"en\":\"Founder\",\"en\":\"Treasurer\",\"fr\":\"Fondatrice\"},\"bio\":null,\"photoAlt\":null}";
+        assertFieldError(ownerBrowser().post("/api/admin/team/members", nested), "title.en", "invalid_value");
+        assertThat(count("select count(*) from team_member")).isZero();
+        assertThat(count("select count(*) from audit_event where event_type like 'team.%'")).isZero();
+    }
+
     @Test
     void t8_3_t8_4_directionCharactersAreRefusedInEveryField() {
         for (String character : List.of("‮", "⁦", "‏", "؜", "‪", "⁩", "‎")) {
