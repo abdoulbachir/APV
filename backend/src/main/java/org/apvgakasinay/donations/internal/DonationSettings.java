@@ -6,8 +6,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 /**
- * Settings of the donations module, read once at start-up: where screenshots are kept, and the
- * four brakes of contract/donation-lifecycle.md 12.3, which are configuration and never below one.
+ * Settings of the donations module, read once at start-up: where screenshots are kept, the
+ * four brakes of contract/donation-lifecycle.md 12.3, which are configuration and never below
+ * one, and the three bounds of the sweep of the evidence directory ({@link EvidenceSweep}).
  */
 @Component
 public class DonationSettings {
@@ -19,6 +20,9 @@ public class DonationSettings {
     private final long evidenceBytesLimit;
     private final int decodeConcurrency;
     private final long decodeWaitMillis;
+    private final int sweepSharePercent;
+    private final int sweepFloor;
+    private final int sweepHoldDays;
 
     public DonationSettings(Environment environment) {
         Set<String> profiles = Set.of(environment.getActiveProfiles());
@@ -30,6 +34,18 @@ public class DonationSettings {
         this.evidenceBytesLimit = atLeastOne(environment, "apv.donations.brakes.evidence-bytes", 2L * 1024 * 1024 * 1024);
         this.decodeConcurrency = atLeastOne(environment, "apv.donations.brakes.decodes", 2).intValue();
         this.decodeWaitMillis = atLeastOne(environment, "apv.donations.brakes.decode-wait-millis", 2000);
+        this.sweepSharePercent = (int) within(environment, "apv.donations.sweep.share-percent", 10, 0, 100);
+        this.sweepFloor = (int) within(environment, "apv.donations.sweep.floor", 2, 0, 1_000_000);
+        // Never longer than a screenshot is kept after its gift was decided: a held file is never kept longer than a stored one.
+        this.sweepHoldDays = (int) within(environment, "apv.donations.sweep.hold-days", 7, 1, 30);
+    }
+
+    private static long within(Environment environment, String name, long fallback, long least, long most) {
+        long value = environment.getProperty(name, Long.class, fallback);
+        if (value < least || value > most) {
+            throw new IllegalStateException(name + " must be from " + least + " to " + most + ".");
+        }
+        return value;
     }
 
     private static Long atLeastOne(Environment environment, String name, long fallback) {
@@ -68,5 +84,20 @@ public class DonationSettings {
 
     public long decodeWaitMillis() {
         return decodeWaitMillis;
+    }
+
+    /** The share of the stored files, in percent, that one run of the sweep may hold as unknown to the database. */
+    public int sweepSharePercent() {
+        return sweepSharePercent;
+    }
+
+    /** The number of unknown files one run may always hold, however few files are stored. */
+    public int sweepFloor() {
+        return sweepFloor;
+    }
+
+    /** How many days a file stays in the holding area before it is deleted. */
+    public int sweepHoldDays() {
+        return sweepHoldDays;
     }
 }

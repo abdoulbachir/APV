@@ -115,6 +115,16 @@ public class EvidenceService {
 
         EvidenceImages.Encoded picture = decode(sent, gift, caller);
         String key = EvidenceStore.newKey(picture.format());
+        // From before the file exists until its row is committed or given up, the sweep leaves this key alone.
+        store.attaching(key);
+        try {
+            attach(gift, key, picture, now, caller);
+        } finally {
+            store.attached(key);
+        }
+    }
+
+    private void attach(Tracked gift, String key, EvidenceImages.Encoded picture, Instant now, ApiCaller caller) {
         store.write(key, picture.bytes());
         boolean attached;
         try {
@@ -135,8 +145,8 @@ public class EvidenceService {
         } catch (RuntimeException failure) {
             // The file goes with the row that was not stored. When the connection was lost during the
             // commit, nobody can say whether the row is stored: the file is kept, so that a stored row
-            // has its picture. If the row is not there, the daily sweep removes the file
-            // (DonationMaintenance.removeStrayFiles).
+            // has its picture. If the row is not there, the daily sweep holds the file and
+            // then removes it (EvidenceSweep).
             if (!DatabaseUnavailable.commitOutcomeUnknown(failure)) {
                 store.delete(key);
             }
