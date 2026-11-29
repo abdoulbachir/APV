@@ -2,6 +2,10 @@ package org.apvgakasinay.identity.internal;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.apvgakasinay.shared.DatabaseUnavailable;
 import org.apvgakasinay.shared.RequestWork;
@@ -15,7 +19,12 @@ import org.springframework.session.Session;
 import org.springframework.session.SessionRepository;
 import org.springframework.session.web.http.HttpSessionIdResolver;
 import org.springframework.session.web.http.SessionRepositoryFilter;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The session store as the session filter sees it: the framework's own, watched for what each
@@ -42,6 +51,30 @@ import org.springframework.stereotype.Component;
  *     ({@link RequestWork#recorded}).
  * </ul>
  *
+ * <p>Three more things follow from the same idea, that what is stored of a session and what
+ * the request is answered must agree:
+ *
+ * <ul>
+ * <li><b>A session and the record of it are stored together.</b> A sign-in is nothing but its
+ *     session; the audit record of its success, and the pending sign-in of a staff account,
+ *     are handed over with {@link #withTheSession} and written in the one transaction that
+ *     stores the session. Either all of it is stored or none: no session is ever established
+ *     without its record, and no record says "success" of a session that was not stored.
+ * <li><b>A request that failed stores no change.</b> When a request is answered as an
+ *     unexpected failure ({@link RequestWork#answeredAsFailure}) after it had changed its
+ *     session in memory, the change is dropped: nothing is written, no cookie is issued, and
+ *     the stored session is what it was. An answer of 500 or 503 therefore never signs anyone
+ *     in, whatever failed and wherever.
+ * <li><b>Nothing is asked of the database once the answer has started.</b> The filter writes
+ *     the session just before the first byte of the answer leaves, and comes back when the
+ *     request ends, when it would look the session up and write it a second time; the web
+ *     framework asks for the session once more after every request, and after a session was
+ *     ended that is a look-up too. From the first time a request's session is written or
+ *     ended, what the request already knows is given back from memory, and a session that has
+ *     not changed since is not written again. An answer that has started is thus never cut
+ *     short for the session's sake.
+ * </ul>
+ *
  * <p>Looking a session up, and removing one found expired, is the store's own business and no
  * work of the request.
  *
@@ -56,10 +89,46 @@ public final class WatchedSessions<S extends Session> implements SessionReposito
 
     private static final Logger LOG = LoggerFactory.getLogger(WatchedSessions.class);
 
-    private final SessionRepository<S> store;
+    /** Under this key a request keeps what it knows of its sessions ({@link OfThisRequest}). */
+    private static final Object OF_THIS_REQUEST = new Object();
 
-    WatchedSessions(SessionRepository<S> store) {
+    private final SessionRepository<S> store;
+    private final TransactionOperations transaction;
+
+    WatchedSessions(SessionRepository<S> store, TransactionOperations transaction) {
         this.store = store;
+        this.transaction = transaction;
+    }
+
+    /** What one request knows of its sessions; it lives as long as the request. */
+    private static final class OfThisRequest {
+        /** Every identifier this request asked the store about, with what was found; null for nothing. */
+        private final Map<String, Watched<?>> lookedUp = new HashMap<>();
+        /** To be written in the transaction that next stores a change of this request's session. */
+        private final List<Runnable> withTheSession = new ArrayList<>();
+        /**
+         * True from the first time this request's session was written or ended, or either was
+         * tried: the answer may have started, and what this request knows is what it goes by.
+         */
+        private boolean settled;
+    }
+
+    private static OfThisRequest ofThisRequest() {
+        return RequestWork.keep(OF_THIS_REQUEST, OfThisRequest::new);
+    }
+
+    /**
+     * Hands over something to be written in the same transaction as the session of this
+     * request, when the change the request is making to it is stored: the record of a sign-in,
+     * the pending sign-in it opens. It runs inside that transaction, after the session's own
+     * statements, and must join it. If the session is not stored, it is never run.
+     */
+    static void withTheSession(Runnable written) {
+        OfThisRequest request = ofThisRequest();
+        if (request == null) {
+            throw new IllegalStateException("a session is changed in a request");
+        }
+        request.withTheSession.add(written);
     }
 
     @Override
@@ -68,27 +137,62 @@ public final class WatchedSessions<S extends Session> implements SessionReposito
     }
 
     @Override
+    @SuppressWarnings("unchecked")
     public Watched<S> findById(String id) {
+        OfThisRequest request = ofThisRequest();
+        if (request != null && request.settled && request.lookedUp.containsKey(id)) {
+            // The answer may have started: what was found then is what is known, and the database is not asked again.
+            return (Watched<S>) request.lookedUp.get(id);
+        }
         S found = RequestWork.notTheRequestsOwn(() -> store.findById(id));
-        return found == null ? null : new Watched<>(found, false);
+        Watched<S> watched = found == null ? null : new Watched<>(found, false);
+        if (request != null) {
+            request.lookedUp.put(id, watched);
+        }
+        return watched;
     }
 
     @Override
     public void save(Watched<S> session) {
-        if (session.notStored || (session.lastUseNotNoted && !session.changed)) {
-            // Already tried for this request, and answered for.
+        OfThisRequest request = ofThisRequest();
+        if (request != null) {
+            request.settled = true;
+        }
+        if (session.notStored || (session.written && !session.changed)) {
+            // Already tried for this request, and answered for; or written, and the same since.
             return;
         }
+        session.written = true;
         boolean changed = session.changed;
+        if (changed && RequestWork.answeredAsFailure()) {
+            // The request failed after changing its session in memory: the change is not stored, and no cookie is issued for it.
+            session.notStored = true;
+            RequestWork.note(NOT_STORED);
+            return;
+        }
+        List<Runnable> together = List.of();
+        if (changed && request != null && !request.withTheSession.isEmpty()) {
+            together = List.copyOf(request.withTheSession);
+            // Handed over once: whatever becomes of this write, they are not written by a later one.
+            request.withTheSession.clear();
+        }
+        List<Runnable> withIt = together;
         try {
             RequestWork.notTheRequestsOwn(() -> {
-                store.save(session.stored);
+                if (withIt.isEmpty()) {
+                    store.save(session.stored);
+                } else {
+                    // One transaction: the store joins it (JoiningTheTransaction), and so does what was handed over.
+                    transaction.executeWithoutResult(status -> {
+                        store.save(session.stored);
+                        withIt.forEach(Runnable::run);
+                    });
+                }
                 return null;
             });
         } catch (RuntimeException failure) {
             String unavailable = DatabaseUnavailable.reasonEvenWhileCommitting(failure);
             if (!changed && unavailable != null) {
-                session.lastUseNotNoted = true;
                 // No session identifier here, at any level: the request's identifier is enough to find it.
                 LOG.warn("Session's last use not noted: {}, request {}", unavailable, RequestWork.requestId());
                 return;
@@ -111,17 +215,31 @@ public final class WatchedSessions<S extends Session> implements SessionReposito
 
     @Override
     public void deleteById(String id) {
+        OfThisRequest request = ofThisRequest();
+        if (request != null) {
+            request.settled = true;
+        }
         try {
             RequestWork.notTheRequestsOwn(() -> {
                 store.deleteById(id);
                 return null;
             });
         } catch (RuntimeException failure) {
+            if (request != null) {
+                // It still stands, and the request is answered for that: it is not written behind that answer.
+                request.lookedUp.values().stream().filter(found -> found != null && found.getId().equals(id))
+                        .forEach(found -> found.written = true);
+            }
             RequestWork.note(NOT_ENDED);
             if (DatabaseUnavailable.reason(failure) == null && DatabaseUnavailable.reasonEvenWhileCommitting(failure) != null) {
                 RequestWork.recorded();
             }
             throw failure;
+        }
+        if (request != null) {
+            // What this request found under an identifier is gone: asked again, it is told so, from memory.
+            request.lookedUp.replaceAll((lookedUp, found) -> found != null && found.getId().equals(id) ? null : found);
+            request.lookedUp.put(id, null);
         }
         RequestWork.recorded();
     }
@@ -132,7 +250,8 @@ public final class WatchedSessions<S extends Session> implements SessionReposito
         private final S stored;
         private boolean changed;
         private boolean notStored;
-        private boolean lastUseNotNoted;
+        /** True once the filter has written, or tried to write, this session in this request. */
+        private boolean written;
 
         Watched(S stored, boolean created) {
             this.stored = stored;
@@ -227,13 +346,31 @@ public final class WatchedSessions<S extends Session> implements SessionReposito
                 return bean;
             }
             // Looked up now, not injected: what a post-processor is given at its own creation is created too early.
-            return watching(beans.getBean(SessionRepository.class), beans.getBean(HttpSessionIdResolver.class));
+            return watching(beans.getBean(SessionRepository.class), beans.getBean(HttpSessionIdResolver.class),
+                    new TransactionTemplate(beans.getBean(PlatformTransactionManager.class)));
         }
 
-        private static <S extends Session> SessionRepositoryFilter<Watched<S>> watching(SessionRepository<S> store, HttpSessionIdResolver cookies) {
-            SessionRepositoryFilter<Watched<S>> filter = new SessionRepositoryFilter<>(new WatchedSessions<>(store));
+        private static <S extends Session> SessionRepositoryFilter<Watched<S>> watching(SessionRepository<S> store, HttpSessionIdResolver cookies,
+                                                                                         TransactionOperations transaction) {
+            SessionRepositoryFilter<Watched<S>> filter = new SessionRepositoryFilter<>(new WatchedSessions<>(store, transaction));
             filter.setHttpSessionIdResolver(cookies);
             return filter;
+        }
+    }
+
+    /**
+     * How the framework's store uses transactions. By default each of its writes opens a
+     * transaction of its own, even inside another one. Here it joins the transaction it is
+     * called in, and opens one when there is none, which is every time but one: the write of a
+     * session together with its record ({@link #withTheSession}). The framework takes this
+     * bean by its name.
+     */
+    @Configuration(proxyBeanMethods = false)
+    static class JoiningTheTransaction {
+
+        @Bean
+        TransactionOperations springSessionTransactionOperations(PlatformTransactionManager transactions) {
+            return new TransactionTemplate(transactions);
         }
     }
 }

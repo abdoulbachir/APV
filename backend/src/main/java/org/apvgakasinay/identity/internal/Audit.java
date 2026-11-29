@@ -19,7 +19,24 @@ class Audit {
         this.audit = audit;
     }
 
+    /** Records an event in a transaction of its own: a refusal or a failure, kept whatever becomes of the request. */
     void event(String type, Outcome outcome, Long accountId, Caller caller, Map<String, String> details) {
+        audit.record(of(type, outcome, accountId, caller, details));
+    }
+
+    /**
+     * Records the event of a change inside the transaction that makes the change: the record
+     * and what it describes are stored together or not at all. There must be a transaction.
+     */
+    void eventWithin(String type, Outcome outcome, Long accountId, Caller caller, Map<String, String> details) {
+        audit.recordWithin(of(type, outcome, accountId, caller, details));
+    }
+
+    void eventWithin(String type, Outcome outcome, Long accountId, Caller caller) {
+        eventWithin(type, outcome, accountId, caller, Map.of());
+    }
+
+    private static AuditEvent of(String type, Outcome outcome, Long accountId, Caller caller, Map<String, String> details) {
         AuditEvent event = AuditEvent.of(type, outcome).details(details);
         if (accountId != null) {
             event = event.account(accountId);
@@ -27,7 +44,7 @@ class Audit {
         if (caller != null) {
             event = event.request(caller.address(), caller.requestId());
         }
-        audit.record(event);
+        return event;
     }
 
     void event(String type, Outcome outcome, Long accountId, Caller caller) {

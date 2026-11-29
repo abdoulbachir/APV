@@ -193,6 +193,15 @@ Questions for the contract, reported and not decided here:
 4. **Retention of one-time credentials** (used, cancelled, expired) is not stated. They are kept.
 5. **The built-in password blocklist is a small starter list.** The contract's breached-password rule needs a real list, supplied as a local file through `APV_PASSWORD_BLOCKLIST_PATH`. Which list, and whether production should refuse to start without one, is an owner decision.
 
+### Where the audit record of a success is written (2026-11-28, after milestone 2B)
+
+Two statements above are changed by this, and nothing else in this document: "counters and audit records are written outside the main transaction" (implementation notes), and, in D1, "the sign-in stores its session before it answers or records anything".
+
+- **A1. The record of a success is written in the transaction of what it describes.** Written after it, the record could be lost with the work already committed: the request answered 500, and the error answer then stored the session the operation had changed in memory. A staff member was signed in, told it had failed, and the audit log held nothing. Now a sign-up, a password change, a set-password, a second factor, an enrolment and its confirmation and new recovery codes write their record inside their transaction, on the same connection, so the rule "no request holds two connections" is untouched. If the record cannot be written, nothing of the operation is stored. Counters, and the records of refusals and failures, stay outside, kept whatever becomes of the request.
+- **A2. The session is changed last.** Only after that transaction has committed, and nothing follows it but the session's own write. A request that is answered as an unexpected failure stores no change of its session at all and is sent no cookie.
+- **A3. A sign-in's session and its record are one transaction.** A sign-in changes no account; its record describes the session. The session, the pending sign-in of a staff account and the record of the success are written together: the session store joins the transaction it is called in (by default it opens one of its own for every write), and that is the only place it is called inside one. D1 holds as it was decided: when the session was ended meanwhile, that transaction fails, nothing of it is stored, the request is refused 403 `csrf_invalid` and recorded as `refused`. Rejected: writing the record first (D1 exists because the log once said "success" for a sign-in that did not happen), and writing it after the answer has started with a log line in its place when it fails (a session without its record).
+- **A4. What is left.** A session being ended, by a sign-out or because it was found revoked, is removed first and recorded after, as before: lost between the two, the request answers 500 with the session gone and no record. Sign-out was left as accepted. And a second factor, an enrolment confirmation or a password change can be recorded as a success and then fail to store its session: 500, nobody signed in by it.
+
 ## Alternatives considered
 
 | Alternative | Why not |

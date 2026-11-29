@@ -48,6 +48,8 @@ public class ApiExceptionHandler {
     @ExceptionHandler(Exception.class)
     ResponseEntity<Map<String, Object>> unexpected(Exception error, HttpServletRequest request, HttpServletResponse response) throws Exception {
         notOnceTheAnswerHasStarted(error, response);
+        // Said before the answer is written: what the request changed in its session is not stored with it (shared/RequestWork).
+        RequestWork.answersAsFailure();
         String unavailable = DatabaseUnavailable.reason(error);
         if (unavailable != null && !RequestWork.anythingRecorded()) {
             // Not an error of the application, and one line is enough: there may be many at once.

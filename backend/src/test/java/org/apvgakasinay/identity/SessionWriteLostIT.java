@@ -88,10 +88,10 @@ class SessionWriteLostIT extends IdentityIntegration {
         Browser.Answer answer = second.post("/api/auth/login", json("email", staff.email(), "password", PASSWORD));
         ConnectionCut.nowhere(jdbc);
 
-        // The pending sign-in was recorded before the session write was lost: that is why this is not a 503.
+        // The account was read under its lock in a transaction of its own before the session write was lost: that is why this is not a 503.
         assertFailedAsRecorded(answer, output, from);
-        assertThat(count("select count(*) from pending_sign_in where outcome is null")).isEqualTo(1);
-        // Nothing can reach it: the session that would have held its identifier was never stored.
+        // The pending sign-in is written in the same transaction as the session that names it: without the one, not the other.
+        assertThat(count("select count(*) from pending_sign_in where outcome is null")).isZero();
         assertError(second.post("/api/auth/mfa/verify", json("method", "totp", "code", code(staff.secret()))), 401, "unauthenticated");
         assertThat(signedInSessions()).isEqualTo(1);
     }
@@ -158,7 +158,8 @@ class SessionWriteLostIT extends IdentityIntegration {
         ConnectionCut.nowhere(jdbc);
 
         assertFailedAsRecorded(answer, output, from);
-        // The password did change. The session was issued for the account as it was before, so it no longer stands.
+        // The password did change, and the audit log says so. The session was issued for the account as it was before, so it no longer stands.
+        assertThat(count("select count(*) from audit_event where event_type = 'account.password_change' and outcome = 'success'")).isEqualTo(1);
         assertThat(browser.get("/api/me").status()).isEqualTo(401);
         Browser fresh = browser();
         assertThat(fresh.login("lost.change@example.org", PASSWORD).status()).isEqualTo(401);
@@ -177,8 +178,9 @@ class SessionWriteLostIT extends IdentityIntegration {
         ConnectionCut.nowhere(jdbc);
 
         assertFailedAsRecorded(answer, output, from);
-        // The code was used and the pending sign-in completed; the session never became a signed-in one.
+        // The code was used and the pending sign-in completed, and both are in the audit log; the session never became a signed-in one.
         assertThat(count("select count(*) from pending_sign_in where outcome = 'completed'")).isEqualTo(completedBefore + 1);
+        assertThat(count("select count(*) from audit_event where event_type = 'session.second_factor' and outcome = 'success'")).isEqualTo(1);
         assertThat(second.get("/api/me").status()).isEqualTo(401);
     }
 
@@ -196,8 +198,9 @@ class SessionWriteLostIT extends IdentityIntegration {
         ConnectionCut.nowhere(jdbc);
 
         assertFailedAsRecorded(answer, output, from);
-        // The second factor is active; the session was not signed in.
+        // The second factor is active, and the audit log says so; the session was not signed in.
         assertThat(count("select count(*) from account_totp where activated_at is not null")).isEqualTo(1);
+        assertThat(count("select count(*) from audit_event where event_type = 'mfa.enroll_confirm' and outcome = 'success'")).isEqualTo(1);
         assertThat(browser.get("/api/me").status()).isEqualTo(401);
     }
 
@@ -216,29 +219,4 @@ class SessionWriteLostIT extends IdentityIntegration {
         assertThat(browser.csrf()).isNotBlank();
     }
 
-    @Test
-    void p2_aSignInWhoseAuditRecordIsLostAfterItsAnswerHasStartedIsAnsweredWhole(CapturedOutput output) {
-        Browser browser = browser();
-        assertThat(register(browser, "lost.record@example.org", PASSWORD).status()).isEqualTo(202);
-        browser.csrf();
-        int from = output.getAll().length();
-
-        // A sign-in stores its session, which sends the first bytes of its answer, and only then records its success.
-        ConnectionCut.at(jdbc, "audit_event", "insert", "new.event_type = 'session.sign_in'");
-        Browser.Answer answer = browser.post("/api/auth/login", json("email", "lost.record@example.org", "password", PASSWORD));
-        ConnectionCut.nowhere(jdbc);
-
-        // The status that left is true, and so is the body that follows it: the person is signed in.
-        assertThat(answer.status()).as(answer.body()).isEqualTo(200);
-        assertValid("LoginResult", answer);
-        assertThat(answer.json().get("status").asText()).isEqualTo("authenticated");
-        assertThat(browser.get("/api/me").status()).isEqualTo(200);
-        // The log holds what the audit table could not: one error line, no stack trace.
-        List<String> lines = output.getAll().substring(from).lines().toList();
-        List<String> errors = lines.stream().filter(line -> line.contains(" ERROR ")).toList();
-        assertThat(errors).hasSize(1);
-        assertThat(errors.get(0)).contains("session.sign_in").contains("Database connection lost (SQLSTATE 57P01)")
-                .contains("request " + answer.header("X-Request-Id"));
-        assertThat(lines).as("no stack trace").noneMatch(line -> line.startsWith("\tat ") || line.startsWith("Caused by: "));
-    }
 }

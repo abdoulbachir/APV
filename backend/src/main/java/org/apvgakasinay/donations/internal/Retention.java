@@ -4,8 +4,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.Period;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.apvgakasinay.donations.internal.DonationRepository.EvidenceRow;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,6 +56,16 @@ public class Retention {
     public List<Long> privateDetailsDue(int atMost) {
         Instant now = clock.now();
         return gifts.privateDetailsDue(now.minus(DETAILS_AFTER_REJECTION), confirmedBefore(now), atMost);
+    }
+
+    /**
+     * Of these storage keys, those no stored screenshot has: there is no row with the key, or
+     * its row says the screenshot is deleted. A file under such a key belongs to nothing.
+     */
+    @Transactional(readOnly = true)
+    public List<String> ofNoScreenshot(List<String> storageKeys) {
+        Set<String> stored = new HashSet<>(gifts.storedEvidenceKeys(storageKeys));
+        return storageKeys.stream().filter(key -> !stored.contains(key)).toList();
     }
 
     /** Deletes the screenshot of one gift whose time has come. Returns whether it did. */

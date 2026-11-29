@@ -11,9 +11,6 @@ import java.util.Map;
 import java.util.Optional;
 import org.apvgakasinay.audit.AuditService.Outcome;
 import org.apvgakasinay.shared.ApiException;
-import org.apvgakasinay.shared.DatabaseUnavailable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -24,15 +21,21 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * Not transactional as a whole, on purpose. Hashing a password takes tens of milliseconds and
  * megabytes of memory; it is done while holding no database connection. Only the few statements
- * that must succeed or fail together run in a transaction, and rate-limit counters and audit
- * records are written outside it, so they are kept whatever the outcome and no request ever
- * needs two connections at once.
+ * that must succeed or fail together run in a transaction. Rate-limit counters, and the audit
+ * records of refusals and failures, are written outside it, so they are kept whatever the
+ * outcome and no request ever needs two connections at once.
+ *
+ * The audit record of a success is different: it is written in the same transaction as what it
+ * describes. An account is never changed without its record, and since the session is changed
+ * only after that transaction has committed, a session is never established or continued on
+ * the strength of a change whose record is missing. A sign-in changes no account; what its
+ * record describes is the session, so it is written in the transaction that stores the session
+ * ({@link Sessions#withTheSession}).
  */
 @Component
 public class IdentityService {
 
     static final Duration ENROLLMENT_WINDOW = Duration.ofMinutes(60);
-    private static final Logger LOG = LoggerFactory.getLogger(IdentityService.class);
 
     /**
      * The outcome of a successful password check. {@code attempted} is the keyed hash under
@@ -107,14 +110,14 @@ public class IdentityService {
         String normalizedPassword = policy.accept("password", password, context(email, displayName));
         String hash = hasher.hash(normalizedPassword);
         Instant now = clock.now();
-        Optional<Long> created = transaction.execute(status -> {
+        transaction.execute(status -> {
             Optional<Long> id = accounts.insertIfAbsent(Keys.accountPublicId(), email, email.toLowerCase(Locale.ROOT),
                     displayName, locale, "donor", true, now);
             id.ifPresent(accountId -> accounts.setPassword(accountId, hash, now));
+            // Whether an account was created is recorded here and nowhere the requester can see.
+            audit.eventWithin("account.sign_up", Outcome.SUCCESS, id.orElse(null), caller, Map.of("created", String.valueOf(id.isPresent())));
             return id;
         });
-        // Whether an account was created is recorded here and nowhere the requester can see.
-        audit.event("account.sign_up", Outcome.SUCCESS, created.orElse(null), caller, Map.of("created", String.valueOf(created.isPresent())));
     }
 
     /**
@@ -122,7 +125,7 @@ public class IdentityService {
      * account that is not activated all end in the same refusal after the same work.
      *
      * On success the session of this request has been changed in memory and nothing more: it
-     * is stored, and the sign-in recorded, by {@link #confirmSignIn}.
+     * is stored, and the sign-in recorded with it, by {@link #confirmSignIn}.
      */
     public SignIn login(String email, String password, HttpServletRequest request, HttpServletResponse response, Caller caller) {
         String normalizedEmail = email.toLowerCase(Locale.ROOT);
@@ -162,6 +165,7 @@ public class IdentityService {
                 accounts.setActivation(locked.id(), false, null);
                 accounts.raiseSecurityVersion(locked.id());
                 sessions.endAllOf(locked, null);
+                audit.eventWithin("account.enrollment_window_closed", Outcome.REFUSED, locked.id(), caller);
                 return new Checked(locked, false, true);
             }
             if (upgraded != null) {
@@ -169,9 +173,6 @@ public class IdentityService {
             }
             return new Checked(locked, hasFactor, false);
         });
-        if (checked != null && checked.windowClosed()) {
-            audit.event("account.enrollment_window_closed", Outcome.REFUSED, account.id(), caller);
-        }
         if (checked == null || checked.windowClosed()) {
             audit.event("session.sign_in", Outcome.FAILURE, account == null ? null : account.id(), caller, Map.of("email_hash", attempted));
             throw invalidCredentials();
@@ -190,7 +191,8 @@ public class IdentityService {
     }
 
     /**
-     * Completes a sign-in: stores the session, and only then records the sign-in as a success.
+     * Completes a sign-in: stores the session and, in the same transaction, the record of the
+     * sign-in as a success and the pending sign-in of a staff account.
      *
      * Verifying a password takes time, and the session the request arrived with can be ended
      * meanwhile, by a sign-out sent at the same moment. A session that no longer exists
@@ -199,32 +201,18 @@ public class IdentityService {
      * csrf_invalid, because the token it sent belonged to a session that is gone. Nobody is
      * signed in, no cookie is issued, and the audit log says refused, not success.
      *
-     * Storing the session sends the start of the answer. The record of the success is the one
-     * thing written after that; when it cannot be written the answer is finished all the same
-     * and an error line stands in for the record.
+     * One transaction for the three: the session is stored exactly when its record is. When
+     * either cannot be written, neither is, nobody is signed in and the browser's cookie is
+     * left as it was. Storing the session sends the start of the answer, and nothing is
+     * written after it.
      */
     public void confirmSignIn(SignIn signIn, HttpServletRequest request, HttpServletResponse response, Caller caller) {
+        sessions.withTheSession(() -> audit.eventWithin("session.sign_in", Outcome.SUCCESS, signIn.account().id(), caller,
+                Map.of("state", signIn.state().code(), "email_hash", signIn.attempted())));
         if (!sessions.storeNow(request, response)) {
             audit.event("session.sign_in", Outcome.REFUSED, signIn.account().id(), caller,
                     Map.of("reason", "session_ended", "email_hash", signIn.attempted()));
             throw sessionEnded();
-        }
-        try {
-            audit.event("session.sign_in", Outcome.SUCCESS, signIn.account().id(), caller,
-                    Map.of("state", signIn.state().code(), "email_hash", signIn.attempted()));
-        } catch (RuntimeException unrecorded) {
-            // The session is stored and the first bytes of the answer, its status and the cookie,
-            // have left: neither can be taken back. Failing now would cut the answer short and
-            // change nothing of that. So the answer is finished, and this line says what the
-            // audit log could not be given.
-            String unavailable = DatabaseUnavailable.reasonEvenWhileCommitting(unrecorded);
-            if (unavailable != null) {
-                LOG.error("Audit record not written for session.sign_in success, state {}, account {}: {}, request {}",
-                        signIn.state().code(), signIn.account().id(), unavailable, caller.requestId());
-            } else {
-                LOG.error("Audit record not written for session.sign_in success, state {}, account {}, request {}",
-                        signIn.state().code(), signIn.account().id(), caller.requestId(), unrecorded);
-            }
         }
     }
 
@@ -292,6 +280,7 @@ public class IdentityService {
             accounts.setPassword(locked.id(), newHash, now);
             accounts.raiseSecurityVersion(locked.id());
             sessions.endAllOf(locked, session.getId());
+            audit.eventWithin("account.password_change", Outcome.SUCCESS, locked.id(), caller, Map.of("sessions_ended", "others"));
             return accounts.findById(locked.id()).orElseThrow();
         });
         if (updated == null) {
@@ -299,8 +288,8 @@ public class IdentityService {
             Sessions.end(request);
             throw unauthenticated();
         }
+        // The last thing, with the change and its record already stored: nothing after this can fail but the session's own write.
         sessions.establish(request, response, updated, SessionState.AUTHENTICATED, identity.signedInAt());
-        audit.event("account.password_change", Outcome.SUCCESS, updated.id(), caller, Map.of("sessions_ended", "others"));
     }
 
     /**
@@ -334,13 +323,13 @@ public class IdentityService {
             accounts.setActivation(locked.id(), true, needsEnrollment ? now.plus(ENROLLMENT_WINDOW) : null);
             accounts.raiseSecurityVersion(locked.id());
             sessions.endAllOf(locked, null);
+            audit.eventWithin("credential.redeem", Outcome.SUCCESS, locked.id(), caller, Map.of("purpose", pending.purpose(), "sessions_ended", "all"));
             return true;
         }));
         if (!redeemed) {
             audit.event("credential.redeem", Outcome.REFUSED, account.id(), caller);
             throw credentialInvalid();
         }
-        audit.event("credential.redeem", Outcome.SUCCESS, account.id(), caller, Map.of("purpose", pending.purpose(), "sessions_ended", "all"));
     }
 
     private void refuseIfThrottled(Throttle.Limit limit, String key, Long accountId, Caller caller, String attempted) {

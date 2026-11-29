@@ -22,8 +22,6 @@ import org.springframework.security.web.authentication.session.SessionAuthentica
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Everything that changes a session, in one place.
@@ -69,11 +67,8 @@ public class Sessions {
     private final SecurityContextRepository contexts;
     private final SessionStore store;
     private final AccountRepository accounts;
-    private final TransactionTemplate transaction;
 
-    public Sessions(CsrfTokenRepository csrfTokens, SecurityContextRepository contexts, SessionStore store, AccountRepository accounts,
-                    PlatformTransactionManager transactions) {
-        this.transaction = new TransactionTemplate(transactions);
+    public Sessions(CsrfTokenRepository csrfTokens, SecurityContextRepository contexts, SessionStore store, AccountRepository accounts) {
         this.accounts = accounts;
         this.rotateIdentifier = new ChangeSessionIdAuthenticationStrategy();
         this.csrfTokens = csrfTokens;
@@ -151,8 +146,9 @@ public class Sessions {
             // The budget of five wrong codes lives in the database, under a random identifier
             // only this session knows, so it is counted exactly across requests and instances.
             byte[] pendingId = Keys.random(32);
-            // In a transaction, as every write of a request is: that is where it is noted as done (shared/RequestWork).
-            transaction.executeWithoutResult(status -> accounts.insertPending(pendingId, account.id(), deadline));
+            // Written with the session that names it, in one transaction: a pending sign-in exists
+            // exactly when the session that can use it is stored, and never by itself.
+            withTheSession(() -> accounts.insertPending(pendingId, account.id(), deadline));
             session.setAttribute(PENDING_ID, java.util.HexFormat.of().formatHex(pendingId));
         } else {
             session.removeAttribute(PENDING_ID);
@@ -170,6 +166,16 @@ public class Sessions {
     }
 
     /**
+     * Hands over something to be written in the same transaction as this request's session,
+     * when the change this request is making to it is stored ({@link WatchedSessions}): the
+     * record of what the session becomes. It must join that transaction. If the session is not
+     * stored, it is not written either.
+     */
+    public void withTheSession(Runnable written) {
+        WatchedSessions.withTheSession(written);
+    }
+
+    /**
      * Writes this request's session to the store now, and says whether it is there.
      *
      * The session store normally writes a session when the answer starts to leave, which is
@@ -177,7 +183,9 @@ public class Sessions {
      * of a successful JSON answer here makes that write happen first. It fails in one known
      * way: the session's row was deleted while this request was running, so its attributes
      * have nothing to belong to. Then nothing has been sent, the session is dropped from this
-     * request, and the caller refuses. Any other failure is an error like any other.
+     * request, and the caller refuses. Any other failure is an error like any other. Whichever
+     * way it fails, nothing of it is stored: neither the session nor what was handed over to be
+     * written with it ({@link #withTheSession}).
      *
      * Only for operations whose successful answer is 200 with a JSON body.
      *

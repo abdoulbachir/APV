@@ -58,6 +58,20 @@ class ApiExceptionHandlerTest {
         }
     }
 
+    /** Finding S1 of the re-check: what reads this is the session store, which then stores no change of the session. */
+    @Test
+    void anUnexpectedFailureIsSaidSoBeforeItsAnswerIsWritten() throws Exception {
+        assertThat(RequestWork.answeredAsFailure()).isFalse();
+        handler.unexpected(new IllegalStateException("anything"), request, response);
+        assertThat(RequestWork.answeredAsFailure()).isTrue();
+    }
+
+    @Test
+    void aRefusalIsNotAFailure() {
+        handler.clientError(ApiException.of(HttpStatus.UNAUTHORIZED, "invalid_credentials", "Invalid credentials"), request, response);
+        assertThat(RequestWork.answeredAsFailure()).isFalse();
+    }
+
     @Test
     void onceTheRequestHasRecordedWorkTheSameFailuresAreNeverAnsweredUnavailable() throws Exception {
         RequestWork.recorded();

@@ -2,12 +2,17 @@ package org.apvgakasinay.donations.internal;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Component;
 
@@ -75,6 +80,36 @@ class EvidenceStore {
         } catch (IOException failure) {
             throw new UncheckedIOException("a screenshot could not be deleted", failure);
         }
+    }
+
+    /**
+     * The keys of the files that were last written before the instant, partial files a stopped
+     * server left behind included. Only what this class itself puts in the directory is looked
+     * at: regular files, one level down. Empty when no directory is configured or it is not there yet.
+     */
+    List<String> writtenBefore(Instant instant) {
+        if (root == null || !Files.isDirectory(root)) {
+            return List.of();
+        }
+        List<String> keys = new ArrayList<>();
+        try (DirectoryStream<Path> levels = Files.newDirectoryStream(root)) {
+            for (Path level : levels) {
+                if (!Files.isDirectory(level, LinkOption.NOFOLLOW_LINKS)) {
+                    continue;
+                }
+                try (DirectoryStream<Path> files = Files.newDirectoryStream(level)) {
+                    for (Path file : files) {
+                        if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
+                                && Files.getLastModifiedTime(file, LinkOption.NOFOLLOW_LINKS).toInstant().isBefore(instant)) {
+                            keys.add(level.getFileName() + "/" + file.getFileName());
+                        }
+                    }
+                }
+            }
+        } catch (IOException failure) {
+            throw new UncheckedIOException("the evidence directory could not be listed", failure);
+        }
+        return keys;
     }
 
     private Path path(String key) {
