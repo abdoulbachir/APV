@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 import jsQR from 'jsqr';
 import { PNG } from 'pngjs';
 
@@ -85,7 +85,9 @@ export function decodeQrPng(buffer) {
 
 // ---------------------------------------------------------------- browser
 let browser;
-export async function launch() { browser ??= await chromium.launch(); return browser; }
+const ENGINES = { chromium, firefox, webkit };
+export const ENGINE = process.env.APV_BROWSER ?? 'chromium';
+export async function launch() { browser ??= await ENGINES[ENGINE].launch(); return browser; }
 export async function closeBrowser() { await browser?.close(); }
 
 /** Everything the run must never see in a URL, a referrer, the console, storage or a log. */
