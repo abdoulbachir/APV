@@ -1,0 +1,15 @@
+/* Team managing screens. They reuse the staff panel styles of the donation review screens. */
+.team-roster { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
+.team-roster li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: var(--border-thin) solid var(--border-soft); border-radius: var(--radius-xs); }
+.team-roster-main { display: grid; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
+.team-roster-main small { color: var(--text-muted); }
+.team-roster-actions, .team-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.team-link-button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--touch); text-decoration: none; }
+.team-check { display: grid; grid-template-columns: auto 1fr; gap: var(--space-3); align-items: start; }
+.team-check input { width: 1.25rem; height: 1.25rem; margin-top: .2rem; }
+.team-attest { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--border-thin) solid var(--accent); border-radius: var(--radius-xs); }
+.team-attest p { margin: 0; }
+.team-photo-preview { width: 10rem; height: 10rem; object-fit: cover; border-radius: var(--radius-md); border: var(--border-thin) solid var(--border-soft); }
+.donation-action textarea { width: 100%; font: inherit; padding: var(--space-3); border: var(--border-thin) solid var(--control-border); border-radius: var(--radius-xs); background: var(--surface-card); color: var(--text-main); }
+.team-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.team-roster-actions button:disabled { opacity: .4; }

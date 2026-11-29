@@ -9,12 +9,12 @@ const en = {
     meta: { homeTitle: 'APV-GAKASINAY — Help moves between us' },
     nav: { home: 'Home', explore: 'Explore', how: 'How it works', give: 'Give today', signIn: 'Sign in', account: 'My account', language: 'Language', english: 'EN', french: 'FR', openMenu: 'Open menu', closeMenu: 'Close menu' },
     home: {
-      eyebrow: 'The future is ours to change',
+      eyebrow: 'Aide au Parent Vulnérable',
       headlineLead: 'A future',
       headlineAccent: 'we build together.',
-      purpose: 'A trusted circle of friends turning small acts of generosity into extraordinary human impact—with every dollar visible.',
+      purpose: 'We help mothers and fathers in Niger who are struggling to provide for their children. Help a parent, and a whole family moves forward, with every dollar visible.',
       activeCases: 'Purpose into action',
-      activeIntro: 'One person. One clear need. A future we can help change together.',
+      activeIntro: 'One parent. One clear need. A family we can help together.',
       viewCase: 'Step into Mariam’s story',
       deadlineLabel: 'Support by',
       generalFund: 'Ready for what comes next',
@@ -27,8 +27,8 @@ const en = {
       howEyebrow: 'Generosity, reimagined',
       howTitle: 'Human support. Verifiable movement. Nothing hidden.',
       steps: [
-        { number: '01', title: 'Meet the person', text: 'Understand the moment they are moving through and what support can unlock.' },
-        { number: '02', title: 'Give in your own app', text: 'Use Zelle, PayPal, Cash App or Apple Cash. This site never touches your payment.' },
+        { number: '01', title: 'Meet the parent', text: 'Understand what a mother or a father is facing, and what your support can change for their children.' },
+        { number: '02', title: 'Give in your own app', text: 'Send your gift with one of the payment methods shown, then report it here. This site never touches your payment.' },
         { number: '03', title: 'Follow every dollar', text: 'Confirmed gifts and delivered funds become part of a living public record.' },
       ],
     },
@@ -68,7 +68,7 @@ const en = {
       noLedger: 'No money activity has been recorded yet.',
     },
     common: { loading: 'Gathering the latest numbers…', retry: 'Try again', errorTitle: 'We could not load this page', errorBody: 'The connection did not come through. Please try once more.', emptyCases: 'There are no active cases right now.', usd: 'USD' },
-    footer: { line: 'Gifts are not tax-deductible.', note: 'A small circle with a public record.', language: 'Language' },
+    footer: { line: 'Gifts are not tax-deductible.', note: 'Helping vulnerable parents in Niger, with a public record.', language: 'Language' },
 } as const;
 
 // Widen translated strings, but enforce the same nested keys and tuple shape.
@@ -84,12 +84,12 @@ const fr = {
     meta: { homeTitle: 'APV-GAKASINAY — L’aide circule entre nous' },
     nav: { home: 'Accueil', explore: 'Découvrir', how: 'Comment ça marche', give: 'Donner maintenant', signIn: 'Connexion', account: 'Mon compte', language: 'Langue', english: 'EN', french: 'FR', openMenu: 'Ouvrir le menu', closeMenu: 'Fermer le menu' },
     home: {
-      eyebrow: 'L’avenir nous appartient',
+      eyebrow: 'Aide au Parent Vulnérable',
       headlineLead: 'Un avenir',
       headlineAccent: 'à bâtir ensemble.',
-      purpose: 'Un cercle de confiance transforme de petits gestes de générosité en un impact humain extraordinaire, avec une trace claire de chaque dollar.',
+      purpose: 'Nous aidons des mères et des pères du Niger qui peinent à subvenir aux besoins de leurs enfants. Aider un parent, c’est faire avancer toute une famille, avec une trace claire de chaque dollar.',
       activeCases: 'Transformer l’intention en action',
-      activeIntro: 'Une personne. Un besoin clair. Un avenir que nous pouvons aider à changer ensemble.',
+      activeIntro: 'Un parent. Un besoin clair. Une famille que nous pouvons aider ensemble.',
       viewCase: 'Entrer dans l’histoire de Mariam',
       deadlineLabel: 'Soutenir avant le',
       generalFund: 'Prêt pour la suite',
@@ -102,8 +102,8 @@ const fr = {
       howEyebrow: 'La générosité réinventée',
       howTitle: 'Un soutien humain. Des mouvements vérifiables. Rien de caché.',
       steps: [
-        { number: '01', title: 'Rencontrez la personne', text: 'Comprenez ce qu’elle traverse et ce que votre soutien peut rendre possible.' },
-        { number: '02', title: 'Donnez dans votre application', text: 'Utilisez Zelle, PayPal, Cash App ou Apple Cash. Ce site ne touche jamais à votre paiement.' },
+        { number: '01', title: 'Rencontrez le parent', text: 'Comprenez ce que traverse une mère ou un père, et ce que votre soutien peut changer pour ses enfants.' },
+        { number: '02', title: 'Donnez dans votre application', text: 'Envoyez votre don par l’un des moyens de paiement indiqués, puis déclarez-le ici. Ce site ne touche jamais à votre paiement.' },
         { number: '03', title: 'Suivez chaque dollar', text: 'Les dons confirmés et les fonds remis rejoignent un registre public vivant.' },
       ],
     },
@@ -143,7 +143,7 @@ const fr = {
       noLedger: 'Aucun mouvement d’argent n’a encore été enregistré.',
     },
     common: { loading: 'Nous rassemblons les derniers chiffres…', retry: 'Réessayer', errorTitle: 'Impossible de charger cette page', errorBody: 'La connexion n’a pas abouti. Veuillez réessayer.', emptyCases: 'Il n’y a aucun cas actif pour le moment.', usd: 'USD' },
-    footer: { line: 'Les dons ne sont pas déductibles des impôts.', note: 'Un petit cercle avec un registre public.', language: 'Langue' },
+    footer: { line: 'Les dons ne sont pas déductibles des impôts.', note: 'Aider les parents vulnérables du Niger, avec un registre public.', language: 'Langue' },
 } as const satisfies Translation;
 
 export const translations = { en, fr } as const;
