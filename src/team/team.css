@@ -9,7 +9,7 @@
 .team-check input { width: 1.25rem; height: 1.25rem; margin-top: .2rem; }
 .team-attest { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--border-thin) solid var(--accent); border-radius: var(--radius-xs); }
 .team-attest p { margin: 0; }
-.team-photo-preview { width: 10rem; height: 10rem; object-fit: cover; border-radius: var(--radius-md); border: var(--border-thin) solid var(--border-soft); }
+.team-photo-preview { width: 10rem; height: 10rem; border-radius: var(--radius-md); border: var(--border-thin) solid var(--border-soft); }
 .donation-action textarea { width: 100%; font: inherit; padding: var(--space-3); border: var(--border-thin) solid var(--control-border); border-radius: var(--radius-xs); background: var(--surface-card); color: var(--text-main); }
 .team-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .team-roster-actions button:disabled { opacity: .4; }

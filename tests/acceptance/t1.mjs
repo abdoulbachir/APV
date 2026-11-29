@@ -14,7 +14,8 @@ assert.ok(owner, 'development super administrator not found in the backend log')
 const staff = { email: owner[1], password: secret('password', owner[2]), secret: secret('authenticator secret', owner[3]) };
 const team = async () => (await (await fetch(api + '/team')).json()).members;
 const picture = shade => { const image = new PNG({ width: 420, height: 360 }); for (let i = 0; i < image.data.length; i += 4) { image.data[i] = shade; image.data[i + 1] = (i / 4) % 255; image.data[i + 2] = 90; image.data[i + 3] = 255; } return { name: 'photo.png', mimeType: 'image/png', buffer: PNG.sync.write(image) }; };
-const loaded = (page, selector) => page.waitForFunction(s => { const i = document.querySelector(s); return i && i.complete && i.naturalWidth > 0; }, selector, { timeout: 15000 });
+const loaded = (page, selector) => page.waitForFunction(s => { const i = document.querySelector(s); return i && (i.tagName === 'CANVAS' ? i.dataset.state === 'shown' : i.complete && i.naturalWidth > 0); }, selector, { timeout: 15000 });
+const shot = page => page.locator('.team-photo-preview').evaluate(c => c.toDataURL());
 const tag = Date.now().toString(36); const NAME = `Zeinab <b>Test</b> ${tag}`;
 const posts = (P, t) => P.log.responses.filter(r => r.at >= t && r.method === 'POST').map(r => `${r.path.replace('/api', '')} ${r.status}`);
 
@@ -77,7 +78,7 @@ await check('t-photo', ENV, 'Scenarios 6a.15 and 6a.16: for a published member t
   assert.match(await admin.locator('.team-attest').innerText(), /is an adult, agreed to appear on the public About page with the name, the title and the text shown, and agreed to show this photo/);
   await box.check(); t = Date.now(); await admin.locator('button', { hasText: /^Upload$/ }).click(); await admin.locator('text=Photo stored.').waitFor({ timeout: 20000 });
   const sent = S.log.requests.filter(r => r.at >= t && r.method === 'POST' && r.path.endsWith('/photo')); assert.equal(sent.length, 1);
-  await loaded(admin, '.team-photo-preview'); assert.match(await admin.locator('.team-photo-preview').getAttribute('src'), /^\/api\/admin\/team\/members\/[^/]+\/photo/);
+  await loaded(admin, '.team-photo-preview'); assert.ok(S.log.responses.some(r => r.at >= t && r.method === 'GET' && /^\/api\/admin\/team\/members\/[^/]+\/photo$/.test(r.path) && r.status === 200), 'the photo was not read from the staff route');
   const mine = (await team()).find(m => m.name === NAME); assert.ok(mine.photo, 'the photo is not public'); firstUrl = mine.photo.url; assert.equal((await fetch('http://127.0.0.1:8080' + firstUrl)).status, 200);
   assert.ok(mine.photo.width <= 800 && mine.photo.height <= 800);
   // The next picture: the box is unticked again, and a request without the header is refused by the server.
@@ -87,11 +88,11 @@ await check('t-photo', ENV, 'Scenarios 6a.15 and 6a.16: for a published member t
   return 'first upload without the tick: 0 requests; with it: 1 request, photo public';
 });
 await check('t-replace', ENV, 'Replacing the photo of a published member in one step: a new public address, the old one answers 404 at once, the screen shows the new picture, and the member stays published', async () => {
-  await admin.locator('.team-attest input').check(); const before = await admin.locator('.team-photo-preview').evaluate(i => { const c = document.createElement('canvas'); c.width = 8; c.height = 8; c.getContext('2d').drawImage(i, 0, 0, 8, 8); return c.toDataURL(); });
+  await admin.locator('.team-attest input').check(); const before = await shot(admin);
   await admin.locator('button', { hasText: 'Replace the photo' }).click(); await admin.locator('text=Photo stored.').waitFor({ timeout: 20000 }); await loaded(admin, '.team-photo-preview');
   const mine = (await team()).find(m => m.name === NAME); assert.ok(mine?.photo, 'the member or its photo left the public list'); assert.notEqual(mine.photo.url, firstUrl);
   assert.equal((await fetch('http://127.0.0.1:8080' + firstUrl)).status, 404); assert.equal((await fetch('http://127.0.0.1:8080' + mine.photo.url)).status, 200);
-  await sleep(300); const after = await admin.locator('.team-photo-preview').evaluate(i => { const c = document.createElement('canvas'); c.width = 8; c.height = 8; c.getContext('2d').drawImage(i, 0, 0, 8, 8); return c.toDataURL(); });
+  const after = await shot(admin);
   assert.notEqual(after, before, 'the screen still shows the previous picture'); firstUrl = mine.photo.url;
 });
 await check('t-order', ENV, 'Scenario 4.10: moving a member in the list changes the public order', async () => {

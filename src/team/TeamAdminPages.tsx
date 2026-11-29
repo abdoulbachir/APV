@@ -6,7 +6,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { readTeamToken, teamAdmin, TeamError, type Member, type MemberText } from '../api/team-client';
-import { teamPaths } from '../api/generated/identity-api';
 import { Guard } from '../identity/IdentityPages';
 import { useIdentitySession } from '../identity/SessionProvider';
 import { useI18n } from '../i18n/I18nContext';
@@ -208,15 +207,42 @@ function OneMember() {
 type SectionProps = { member: Member; onChanged: (member: Member) => void; reload: () => Promise<void> };
 const conflict = (error: TeamError | null) => error?.code === 'team_state_conflict' || error?.code === 'team_member_not_found';
 
+/**
+ * The stored photo, fetched from the staff route with the session each time it is shown and drawn
+ * on a canvas: never a stored copy, and never the picture the browser kept for the same address
+ * after a replacement. (The content policy allows pictures from this site only, so the fetched
+ * bytes cannot be shown through a blob address.)
+ */
+function StaffPhoto({ member }: { member: Member }) {
+  const { locale } = useI18n(); const c = teamCopy(locale);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [state, setState] = useState<'loading' | 'shown' | 'failed'>('loading');
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const bitmap = await createImageBitmap(await teamAdmin.photo(member.id, locale));
+        const target = canvas.current; if (!alive || !target) { bitmap.close(); return; }
+        const side = 320; target.width = side; target.height = side;
+        const scale = Math.max(side / bitmap.width, side / bitmap.height); const w = bitmap.width * scale, h = bitmap.height * scale;
+        target.getContext('2d')?.drawImage(bitmap, (side - w) / 2, (side - h) / 2, w, h); bitmap.close(); setState('shown');
+      } catch { if (alive) setState('failed'); }
+    })();
+    return () => { alive = false; };
+  }, [member.id, locale]);
+  return <>
+    <canvas ref={canvas} className="team-photo-preview" role="img" aria-label={fill(c.photo.current, { name: member.name })} data-state={state} hidden={state === 'failed'} />
+    {state === 'failed' && <p role="alert">{c.photo.failed}</p>}
+  </>;
+}
+
 function PhotoSection({ member, onChanged, reload }: SectionProps) {
   const { locale } = useI18n(); const c = teamCopy(locale);
   const { busy, error, run, clear } = useAction();
   const [file, setFile] = useState<File | null>(null);
   const [attested, setAttested] = useState(false);
   const [note, setNote] = useState(''); const [local, setLocal] = useState('');
-  const [failed, setFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => { setFailed(false); }, [member.photo?.uploadedAt]);
   useEffect(() => { if (conflict(error)) void reload(); }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
   // The statement is for one picture: choosing another, or sending one, unticks it.
   const choose = (next: File | null) => { setFile(next); setAttested(false); setLocal(''); setNote(''); clear(); };
@@ -236,14 +262,10 @@ function PhotoSection({ member, onChanged, reload }: SectionProps) {
     const done = await run(token => teamAdmin.deletePhoto(member.id, token, locale));
     if (done) { setNote(c.photo.removed); onChanged(done.value); }
   }
-  const source = '/api' + teamPaths.getTeamMemberPhoto.replace('{memberId}', encodeURIComponent(member.id));
   return <div className="donation-action"><fieldset disabled={busy}>
     <legend>{c.photo.title}</legend>
     {member.photo ? <>
-      {failed ? <p role="alert">{c.photo.failed}</p>
-        // Shown from the staff route with the session, never from a stored copy; remounted when the photo changes.
-        : <img key={member.photo.uploadedAt} className="team-photo-preview" src={`${source}#${encodeURIComponent(member.photo.uploadedAt)}`} alt={fill(c.photo.current, { name: member.name })}
-            width={member.photo.width} height={member.photo.height} onError={() => setFailed(true)} />}
+      <StaffPhoto key={member.photo.uploadedAt} member={member} />
       <p className="donation-note">{member.photo.public ? c.photo.isPublic : c.photo.isPrivate}</p>
     </> : <p>{c.photo.none}</p>}
     <div className="identity-field"><label htmlFor="team-photo-file">{c.photo.choose}</label>
