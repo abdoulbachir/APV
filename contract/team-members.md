@@ -46,6 +46,7 @@ One rule for the name, the title, the short text and the description of the phot
 - Unicode NFC, no leading or trailing white space, and no payment card number, exactly as DL 3.3 says of every text field.
 - No control character, which includes a line break and a tab.
 - No character that changes the direction of text or hides it: U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069. A name is shown beside other names and beside the page's own words; these characters can make one text read as another.
+- No character that shows as nothing and lets one name look like another: U+200B, U+FEFF, U+00AD, U+2060 to U+2064, U+180E, U+034F, and the Hangul fillers U+115F, U+1160, U+3164, U+FFA0. ZWNJ and ZWJ (U+200C, U+200D) and the variation selectors stay allowed: names in Persian and Indic scripts, and emoji, need them. (Owner decision of 2026-11-29.)
 - Refused with 400, the field named as it is written in the body (`title.fr`), code `invalid_format`. Nothing is removed or repaired silently: what is stored is what was typed.
 - Markup is not refused, because refusing it is not what protects a reader. `<b>` and `&amp;` are stored and returned as the characters they are, and every client shows every one of these fields **as text, never as HTML** (section 11). A value that looks like markup is harmless there and stays what its author typed.
 

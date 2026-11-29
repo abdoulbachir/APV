@@ -47,6 +47,24 @@ class SignUpSignInIT extends IdentityIntegration {
         assertThat(account.get("permissions").toString()).isEqualTo("[\"account.read_own\",\"account.change_password\"]");
     }
 
+    /** Owner decision of 2026-11-29: a key named twice is refused, naming it, before any password is looked at. */
+    @Test
+    void aSignUpOrSignInNamingAKeyTwiceIsRefused() {
+        Browser browser = browser();
+        browser.csrf();
+        Browser.Answer signUp = browser.post("/api/auth/register", "{\"email\":\"one@example.org\",\"email\":\"two@example.org\",\"password\":\""
+                + PASSWORD + "\",\"displayName\":\"Sample Person\"}");
+        assertError(signUp, 400, "validation_error");
+        assertThat(signUp.json().at("/error/fields/0/name").asText()).isEqualTo("email");
+        assertThat(signUp.fieldCode()).isEqualTo("invalid_value");
+        assertThat(count("select count(*) from account")).isZero();
+
+        Browser.Answer signIn = browser.post("/api/auth/login", "{\"email\":\"one@example.org\",\"password\":\"x\",\"password\":\"" + PASSWORD + "\"}");
+        assertError(signIn, 400, "validation_error");
+        assertThat(signIn.json().at("/error/fields/0/name").asText()).isEqualTo("password");
+        assertThat(count("select count(*) from audit_event where event_type = 'session.sign_in'")).isZero();
+    }
+
     @Test
     void a1_2_and_1_8_signUpForAnExistingAddressGivesTheSameAnswerAndChangesNothing() {
         Browser first = browser();

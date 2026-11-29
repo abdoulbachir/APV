@@ -61,7 +61,10 @@ info:
       changes the session.
     - **Request bodies.** Where an operation defines a body: JSON only,
       `Content-Type: application/json`, at most 16 KiB, and a property that is not in the
-      schema is refused with field code `unknown_field`, never silently ignored. Where an
+      schema is refused with field code `unknown_field`, never silently ignored. An object
+      that names a key twice is refused with 400 `validation_error`, the key named (with dots
+      below the top level, `title.en`), field code `invalid_value`: nothing is recorded and no
+      `Idempotency-Key` is used. Where an
       operation defines no body (`POST /auth/logout`, `POST /auth/mfa/enroll`): send none,
       with no `Content-Type` needed; a non-empty body is refused with 400.
     - **Session states.** Each identity operation lists the states it accepts in

@@ -155,6 +155,8 @@ The report form says, before anything is typed: the site never asks for a card n
 
 Text fields: Unicode NFC; no control characters; no leading or trailing white space (the frontend trims, the server refuses with `invalid_format`, as for email addresses). A text value that is a payment card number (13 to 19 digits once spaces and dashes are removed, with a valid check digit) is refused with field code `card_number` and is not stored or logged: the site never holds one. **[M2A design]**
 
+Names (`payerName` and `display.publicName`): also no character that changes the direction of text (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) and no character that shows as nothing (U+200B, U+FEFF, U+00AD, U+2060 to U+2064, U+180E, U+034F, U+115F, U+1160, U+3164, U+FFA0), the same characters as `team-members.md` 1.3. ZWNJ, ZWJ (U+200C, U+200D) and the variation selectors stay allowed. Such a name is refused with 400 `invalid_format` on the field as written (`display.publicName`), never stripped or repaired; a card number is still refused as `card_number`. Why: a public name is shown beside other names, and a payer name is what the possible-duplicate hint (6.2) matches on, so an invisible character would hide a duplicate. **[Owner decision of 2026-11-29]**
+
 The body is JSON, at most 16 KiB, and an unknown property is refused with `unknown_field` (I&S 9.3). A report cannot carry a state, a confirmed amount, an account, a permission or an identifier of its own.
 
 ### 3.4 How the donor appears
@@ -375,7 +377,7 @@ For money that arrived without a report: handed over in person, or sent by someo
 |---|---|
 | `caseCode`, `amount`, `receivedOn`, `providerReference` | As in 6.3. `amount` is what was received. |
 | `method` | Either a payment method identifier (active or not), or, for a way that is not a method record, a short description such as "cash, in person" (2 to 80 characters). Exactly one of the two. |
-| `payerName` | Who the money came from. Private. |
+| `payerName` | Who the money came from. Private. The name rule of 3.3 applies: no direction character and no character that shows as nothing, 400 `invalid_format`, never repaired. **[Owner decision of 2026-11-29]** |
 | `display` | As in 3.4. For `named`, the super administrator attests that the person agreed to show that name. |
 | `note` | Required, private: why this gift is entered by staff. At most 500 characters. |
 | `reentryOf` | Optional: the gift this one replaces (8.3). |

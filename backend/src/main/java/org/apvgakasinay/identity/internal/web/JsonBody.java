@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
+import org.apvgakasinay.shared.JsonBodies;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -31,11 +32,14 @@ final class JsonBody {
         byte[] bytes = request.getAttribute(BeforeCsrfFilter.BODY) instanceof byte[] cached ? cached : new byte[0];
         Map<String, Object> parsed;
         try {
-            Object value = json.readValue(bytes, Object.class);
+            // A key named twice is refused here, naming it (shared/JsonBodies).
+            Object value = JsonBodies.read(json, bytes);
             if (!(value instanceof Map<?, ?> object)) {
                 throw new IllegalArgumentException();
             }
             parsed = (Map<String, Object>) object;
+        } catch (ApiException keyNamedTwice) {
+            throw keyNamedTwice;
         } catch (RuntimeException notAnObject) {
             throw ApiException.invalid("body", "invalid_type", "The request body must be a JSON object");
         }

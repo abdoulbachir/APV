@@ -40,6 +40,37 @@ class TeamTextAndAuditIT extends TeamIntegration {
         assertThat(roster().header("Content-Type")).startsWith("application/json");
     }
 
+    /** Owner decision of 2026-11-29: characters that show as nothing are refused like the direction characters. */
+    @Test
+    void t8_3_invisibleCharactersAreRefusedInEveryField() {
+        for (String character : List.of("\u200B", "\uFEFF", "\u00AD", "\u2060", "\u2061", "\u2062", "\u2063", "\u2064", "\u180E",
+                "\u034F", "\u115F", "\u1160", "\u3164", "\uFFA0")) {
+            String text = "Ab" + character + "cd";
+            assertFieldError(create(memberBody(text, text("Founder", "Fondatrice"), null, null)), "name", "invalid_format");
+            assertFieldError(create(memberBody("A Person", text("Founder", text), null, null)), "title.fr", "invalid_format");
+            assertFieldError(create(memberBody("A Person", text("Founder", "Fondatrice"), text(text, "Court."), null)), "bio.en", "invalid_format");
+            assertFieldError(create(memberBody("A Person", text("Founder", "Fondatrice"), null, text("Portrait.", text))), "photoAlt.fr", "invalid_format");
+        }
+        assertThat(count("select count(*) from team_member")).isZero();
+        // Still allowed: ZWNJ and ZWJ, which Persian and Indic names and emoji need, and a variation selector.
+        for (String name : List.of("می\u200Cخواهم", "क्\u200Dष", "Ana \u2764\uFE0F")) {
+            Browser.Answer created = create(memberBody(name, text("Founder", "Fondatrice"), null, null));
+            assertThat(created.status()).as(created.body()).isEqualTo(201);
+            assertThat(created.json().get("name").asText()).isEqualTo(name);
+        }
+    }
+
+    /** Owner decision of 2026-11-29: a key named twice is refused, naming it, at step 7, and nothing is created. */
+    @Test
+    void aKeyNamedTwiceIsRefused() {
+        String twice = "{\"name\":\"First Name\",\"name\":\"Second Name\",\"title\":{\"en\":\"Founder\",\"fr\":\"Fondatrice\"},\"bio\":null,\"photoAlt\":null}";
+        assertFieldError(ownerBrowser().post("/api/admin/team/members", twice), "name", "invalid_value");
+        String nested = "{\"name\":\"A Person\",\"title\":{\"en\":\"Founder\",\"en\":\"Treasurer\",\"fr\":\"Fondatrice\"},\"bio\":null,\"photoAlt\":null}";
+        assertFieldError(ownerBrowser().post("/api/admin/team/members", nested), "title.en", "invalid_value");
+        assertThat(count("select count(*) from team_member")).isZero();
+        assertThat(count("select count(*) from audit_event where event_type like 'team.%'")).isZero();
+    }
+
     @Test
     void t8_3_t8_4_directionCharactersAreRefusedInEveryField() {
         for (String character : List.of("‮", "⁦", "‏", "؜", "‪", "⁩", "‎")) {

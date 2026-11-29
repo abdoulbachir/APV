@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
+import org.apvgakasinay.shared.JsonBodies;
+import org.apvgakasinay.shared.NameCharacters;
 import org.apvgakasinay.shared.ApiOperation;
 import org.apvgakasinay.team.internal.TeamText;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,16 +24,13 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Text follows one rule everywhere (1.3): Unicode NFC, no surrounding white space, no control
  * character (a line break and a tab included), no character that changes the direction of text
- * or hides it, and never a payment card number. Nothing is repaired: what is stored is what was
+ * or hides it, no character that shows as nothing, and never a payment card number. Nothing is repaired: what is stored is what was
  * typed, or the request is refused with the field named as it is written in the body.
  */
 final class TeamRequest {
 
     static final Pattern MEMBER_ID = Pattern.compile("^mem_[A-Za-z0-9]{22}$");
     static final String ATTESTATION_HEADER = "X-Photo-Consent-Attested";
-
-    /** U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069. */
-    private static final Set<Integer> DIRECTION = directionCharacters();
 
     private final String prefix;
     private final Map<String, Object> values;
@@ -41,28 +40,20 @@ final class TeamRequest {
         this.values = values;
     }
 
-    private static Set<Integer> directionCharacters() {
-        Set<Integer> points = new HashSet<>(List.of(0x061C, 0x200E, 0x200F));
-        for (int point = 0x202A; point <= 0x202E; point++) {
-            points.add(point);
-        }
-        for (int point = 0x2066; point <= 0x2069; point++) {
-            points.add(point);
-        }
-        return Collections.unmodifiableSet(points);
-    }
-
     @SuppressWarnings("unchecked")
     static TeamRequest read(HttpServletRequest request, JsonMapper json, Set<String> allowed) {
         // The pipeline read the body once, at step 3, and handed its bytes over.
         byte[] bytes = request.getAttribute(ApiOperation.BODY_ATTRIBUTE) instanceof byte[] cached ? cached : new byte[0];
         Map<String, Object> parsed;
         try {
-            Object value = json.readValue(bytes, Object.class);
+            // A key named twice is refused here, naming it (shared/JsonBodies).
+            Object value = JsonBodies.read(json, bytes);
             if (!(value instanceof Map<?, ?> object)) {
                 throw new IllegalArgumentException();
             }
             parsed = (Map<String, Object>) object;
+        } catch (ApiException keyNamedTwice) {
+            throw keyNamedTwice;
         } catch (RuntimeException notAnObject) {
             throw ApiException.invalid("body", "invalid_type", "The request body must be a JSON object");
         }
@@ -221,10 +212,11 @@ final class TeamRequest {
     }
 
     private static boolean refusedCharacter(String text) {
+        // The direction and invisible characters: one list with a donor's names (shared/NameCharacters).
+        if (NameCharacters.refused(text)) {
+            return true;
+        }
         return text.codePoints().anyMatch(point -> {
-            if (DIRECTION.contains(point)) {
-                return true;
-            }
             int type = Character.getType(point);
             return type == Character.CONTROL || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR
                     || type == Character.SURROGATE || type == Character.UNASSIGNED;

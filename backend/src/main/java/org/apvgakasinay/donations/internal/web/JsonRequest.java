@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
+import org.apvgakasinay.shared.JsonBodies;
+import org.apvgakasinay.shared.NameCharacters;
 import org.apvgakasinay.shared.ApiOperation;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -46,11 +48,14 @@ final class JsonRequest {
         byte[] bytes = request.getAttribute(ApiOperation.BODY_ATTRIBUTE) instanceof byte[] cached ? cached : new byte[0];
         Map<String, Object> parsed;
         try {
-            Object value = json.readValue(bytes, Object.class);
+            // A key named twice is refused here, naming it (shared/JsonBodies).
+            Object value = JsonBodies.read(json, bytes);
             if (!(value instanceof Map<?, ?> object)) {
                 throw new IllegalArgumentException();
             }
             parsed = (Map<String, Object>) object;
+        } catch (ApiException keyNamedTwice) {
+            throw keyNamedTwice;
         } catch (RuntimeException notAnObject) {
             throw ApiException.invalid("body", "invalid_type", "The request body must be a JSON object");
         }
@@ -126,6 +131,20 @@ final class JsonRequest {
      * @param lines true for a note, which may hold line breaks; every other control character is refused everywhere
      */
     String text(String name, int min, int max, boolean required, boolean lines) {
+        return text(name, min, max, required, lines, false);
+    }
+
+    /**
+     * A donor's name: {@code payerName} and {@code display.publicName} of a report (3.3). The text
+     * rule, and no character that turns the direction of text or shows as nothing, the same list
+     * as the team's names (owner decision of 2026-11-29). Refused at the same step as the other
+     * {@code invalid_format} refusals: a card number is still {@code card_number} first.
+     */
+    String name(String name, int min, int max, boolean required) {
+        return text(name, min, max, required, false, true);
+    }
+
+    private String text(String name, int min, int max, boolean required, boolean lines, boolean aName) {
         String field = prefix + name;
         Object value = values.get(name);
         if (value == null) {
@@ -145,7 +164,8 @@ final class JsonRequest {
         if (length == 0 && required) {
             throw ApiException.invalid(field, "required", field + " is required");
         }
-        if (!text.equals(text.strip()) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text, lines)) {
+        if (!text.equals(text.strip()) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text, lines)
+                || aName && NameCharacters.refused(text)) {
             throw ApiException.invalid(field, "invalid_format", field + " has surrounding white space, control characters or is not normalized");
         }
         if (length < min) {

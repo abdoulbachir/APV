@@ -68,7 +68,7 @@ class GivingController {
         long amount = body.amount("amount");
         String detailsId = body.matching("paymentDetailsId", JsonRequest.DETAILS_ID, true);
         java.time.LocalDate paidOn = body.date("paidOn");
-        String payerName = body.text("payerName", 2, 80, true);
+        String payerName = body.name("payerName", 2, 80, true);
         String paymentReference = body.text("paymentReference", 1, 64, false);
         String contact = body.text("contact", 3, 120, false);
         Display display = display(body);
@@ -85,7 +85,7 @@ class GivingController {
     static Display display(JsonRequest body) {
         JsonRequest display = body.object("display", DISPLAY, true);
         String mode = display.oneOf("mode", DISPLAY_MODES);
-        String publicName = display.text("publicName", 2, 60, mode.equals("named"));
+        String publicName = display.name("publicName", 2, 60, mode.equals("named"));
         return new Display(mode, mode.equals("named") ? publicName : null);
     }
 
