@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
 import org.apvgakasinay.shared.JsonBodies;
+import org.apvgakasinay.shared.NameCharacters;
 import org.apvgakasinay.shared.ApiOperation;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -130,6 +131,20 @@ final class JsonRequest {
      * @param lines true for a note, which may hold line breaks; every other control character is refused everywhere
      */
     String text(String name, int min, int max, boolean required, boolean lines) {
+        return text(name, min, max, required, lines, false);
+    }
+
+    /**
+     * A donor's name: {@code payerName} and {@code display.publicName} of a report (3.3). The text
+     * rule, and no character that turns the direction of text or shows as nothing, the same list
+     * as the team's names (owner decision of 2026-11-29). Refused at the same step as the other
+     * {@code invalid_format} refusals: a card number is still {@code card_number} first.
+     */
+    String name(String name, int min, int max, boolean required) {
+        return text(name, min, max, required, false, true);
+    }
+
+    private String text(String name, int min, int max, boolean required, boolean lines, boolean aName) {
         String field = prefix + name;
         Object value = values.get(name);
         if (value == null) {
@@ -149,7 +164,8 @@ final class JsonRequest {
         if (length == 0 && required) {
             throw ApiException.invalid(field, "required", field + " is required");
         }
-        if (!text.equals(text.strip()) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text, lines)) {
+        if (!text.equals(text.strip()) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text, lines)
+                || aName && NameCharacters.refused(text)) {
             throw ApiException.invalid(field, "invalid_format", field + " has surrounding white space, control characters or is not normalized");
         }
         if (length < min) {

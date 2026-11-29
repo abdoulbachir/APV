@@ -254,6 +254,43 @@ class ReportingIT extends DonationIntegration {
         reported(send(report));
     }
 
+    /**
+     * Owner decision of 2026-11-29: a donor's names hold no character that turns the direction of
+     * text or shows as nothing, the same list as the team's names. Refused, never repaired, and
+     * never written to the log; a card number is still named as one first.
+     */
+    @Test
+    @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+    void d2_10a_aDonorsNamesHoldNoDirectionOrInvisibleCharacter(org.springframework.boot.test.system.CapturedOutput output) {
+        String details = zelle();
+        int from = output.getAll().length();
+        // U+202E turns the text around; U+200B shows as nothing; U+3164 is a blank that counts as a letter.
+        List<String> refused = List.of("Quillon\u202EMardsby", "Quillon\u200BMardsby", "Quillon\u3164Mardsby");
+        for (String name : refused) {
+            Map<String, Object> report = reportOf("HELP-904", 5000, details);
+            report.put("payerName", name);
+            assertField(send(report), "payerName", "invalid_format");
+            Map<String, Object> named = reportOf("HELP-904", 5000, details);
+            named.put("display", map("mode", "named", "publicName", name));
+            assertField(send(named), "display.publicName", "invalid_format");
+        }
+        Map<String, Object> card = reportOf("HELP-904", 5000, details);
+        card.put("payerName", "4111 1111 1111 1111");
+        assertField(send(card), "payerName", "card_number");
+        assertThat(count("select count(*) from donation")).isZero();
+        assertThat(count("select count(*) from idempotency_record")).isZero();
+        assertThat(output.getAll().substring(from)).doesNotContain("Quillon").doesNotContain("Mardsby");
+
+        // ZWJ, which Indic names need, and ZWNJ stay allowed in both fields, stored as typed.
+        String zwj = "क्\u200Dष Sample";
+        Map<String, Object> allowed = reportOf("HELP-904", 5000, details);
+        allowed.put("payerName", "می\u200Cخواهم Sample");
+        allowed.put("display", map("mode", "named", "publicName", zwj));
+        reported(send(allowed));
+        assertThat(jdbc.sql("select public_name from donation").query(String.class).single()).isEqualTo(zwj);
+        assertThat(jdbc.sql("select payer_name from donation").query(String.class).single()).isEqualTo("می\u200Cخواهم Sample");
+    }
+
     @Test
     void d2_11_textIsNotTrimmedByTheServerAndHoldsNoControlCharacter() {
         String details = zelle();

@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
 import org.apvgakasinay.shared.JsonBodies;
+import org.apvgakasinay.shared.NameCharacters;
 import org.apvgakasinay.shared.ApiOperation;
 import org.apvgakasinay.team.internal.TeamText;
 import tools.jackson.databind.json.JsonMapper;
@@ -31,36 +32,12 @@ final class TeamRequest {
     static final Pattern MEMBER_ID = Pattern.compile("^mem_[A-Za-z0-9]{22}$");
     static final String ATTESTATION_HEADER = "X-Photo-Consent-Attested";
 
-    /** U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069. */
-    private static final Set<Integer> DIRECTION = directionCharacters();
-
-    /**
-     * Characters that show as nothing and make one name look like another (owner decision of
-     * 2026-11-29): U+200B, U+FEFF, U+00AD, U+2060 to U+2064, U+180E, U+034F, and the Hangul
-     * fillers U+115F, U+1160, U+3164, U+FFA0, which count as letters. ZWNJ and ZWJ (U+200C,
-     * U+200D) and the variation selectors stay allowed: names in Persian or Indic scripts and
-     * emoji need them.
-     */
-    private static final Set<Integer> INVISIBLE = Set.of(0x200B, 0xFEFF, 0x00AD, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0x180E, 0x034F,
-            0x115F, 0x1160, 0x3164, 0xFFA0);
-
     private final String prefix;
     private final Map<String, Object> values;
 
     private TeamRequest(String prefix, Map<String, Object> values) {
         this.prefix = prefix;
         this.values = values;
-    }
-
-    private static Set<Integer> directionCharacters() {
-        Set<Integer> points = new HashSet<>(List.of(0x061C, 0x200E, 0x200F));
-        for (int point = 0x202A; point <= 0x202E; point++) {
-            points.add(point);
-        }
-        for (int point = 0x2066; point <= 0x2069; point++) {
-            points.add(point);
-        }
-        return Collections.unmodifiableSet(points);
     }
 
     @SuppressWarnings("unchecked")
@@ -235,10 +212,11 @@ final class TeamRequest {
     }
 
     private static boolean refusedCharacter(String text) {
+        // The direction and invisible characters: one list with a donor's names (shared/NameCharacters).
+        if (NameCharacters.refused(text)) {
+            return true;
+        }
         return text.codePoints().anyMatch(point -> {
-            if (DIRECTION.contains(point) || INVISIBLE.contains(point)) {
-                return true;
-            }
             int type = Character.getType(point);
             return type == Character.CONTROL || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR
                     || type == Character.SURROGATE || type == Character.UNASSIGNED;

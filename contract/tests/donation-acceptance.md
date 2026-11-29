@@ -42,6 +42,7 @@ These tests depend on owner decisions (`../M2A-review.md`). Where a scenario res
 | 2.8 | Report naming details superseded 24 h ago or more | 409 `payment_details_changed`; nothing recorded | |
 | 2.9 | Report with a body over 16 KiB; wrong `Content-Type`; an unknown property | 413; 415; 400 `unknown_field` | |
 | 2.10 | Report whose `payerName` or another text field is a payment card number (valid check digit) | 400 `card_number`; not stored, not logged | |
+| 2.10a | Report whose `payerName` or `display.publicName` holds a direction character (U+202E) or a character that shows as nothing (U+200B, U+3164); and one whose names hold ZWJ or ZWNJ | 400 `invalid_format` on the field as written, not stored, not logged, a card number still `card_number`; the ZWJ and ZWNJ names are accepted and stored as typed | Owner decision of 2026-11-29 |
 | 2.11 | Report with a leading or trailing space in a text field | 400 `invalid_format` | |
 | 2.12 | `paidOn` more than 90 days ago, and more than one day in the future | 400 `out_of_range` both | |
 | 2.13 | Report while fully signed in | 201; the gift is linked to the account (visible only in the review detail's `linkedAccount`) | |
