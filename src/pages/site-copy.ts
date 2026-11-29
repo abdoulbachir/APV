@@ -13,9 +13,9 @@ const copy = {
       title: 'About us', eyebrow: 'Who we are',
       lead: 'Help a parent, and you help a whole family.',
       body: [
-        'APV stands for Aide au Parent Vulnérable: help for the vulnerable parent. Gakasinay means help in one of Niger’s languages. We support mothers and fathers in Niger who are carrying more than anyone should have to carry alone.',
+        'APV stands for Aide au Parent Vulnérable: help for the vulnerable parent. We support mothers and fathers in Niger who are carrying more than anyone should have to carry alone.',
         'Behind every parent in difficulty there are children. When a single mother can feed her family again, or a father gets back on his feet, the children are the first to feel it. That is why we start with the parent.',
-        'It began simply. Abdoul Bachir Zabeirou saw how many families in Niger were struggling and decided not to look away. With his brother Salim he started doing what two people can, and four families had been helped before this site existed. It was built so that anyone who shares that wish can help too.',
+        'It began simply. Abdoul Bachir Zabeirou saw how many families in Niger were struggling and decided not to look away. With his brother Salim he started doing what two people can. This site exists so that anyone who shares that wish can help too.',
         'Each case is one parent and one clear need. Every confirmed gift and every amount delivered is shown in a public record anyone can read. The site does not take payments: you send your gift directly with one of the methods shown, then report it here, and it is listed once the organisers have verified it by hand.',
         'APV-GAKASINAY makes the final decision on how funds are used. Gifts are not tax-deductible.',
       ],
@@ -39,9 +39,9 @@ const copy = {
       title: 'À propos', eyebrow: 'Qui nous sommes',
       lead: 'Aider un parent, c’est aider toute une famille.',
       body: [
-        'APV signifie Aide au Parent Vulnérable, et gakasinay veut dire « aide » dans l’une des langues du Niger. Nous soutenons des mères et des pères du Niger qui portent plus que ce qu’une personne devrait porter seule.',
+        'APV signifie Aide au Parent Vulnérable. Nous soutenons des mères et des pères du Niger qui portent plus que ce qu’une personne devrait porter seule.',
         'Derrière chaque parent en difficulté, il y a des enfants. Quand une mère seule peut de nouveau nourrir sa famille, ou qu’un père se relève, ce sont les enfants qui le ressentent en premier. C’est pourquoi nous commençons par le parent.',
-        'Tout a commencé simplement. Abdoul Bachir Zabeirou a vu combien de familles souffraient au Niger et a décidé de ne pas détourner le regard. Avec son frère Salim, il a commencé à faire ce que deux personnes peuvent faire, et quatre familles avaient déjà été aidées avant l’existence de ce site. Il a été créé pour que toute personne qui partage ce souhait puisse aider à son tour.',
+        'Tout a commencé simplement. Abdoul Bachir Zabeirou a vu combien de familles souffraient au Niger et a décidé de ne pas détourner le regard. Avec son frère Salim, il a commencé à faire ce que deux personnes peuvent faire. Ce site existe pour que toute personne qui partage ce souhait puisse aider à son tour.',
         'Chaque cas, c’est un parent et un besoin clair. Chaque don confirmé comme chaque montant remis figure dans un registre public que tout le monde peut consulter. Le site n’encaisse aucun paiement : vous envoyez votre don directement par l’un des moyens indiqués, puis vous le déclarez ici, et il apparaît une fois vérifié manuellement par les organisateurs.',
         'APV-GAKASINAY décide en dernier ressort de l’utilisation des fonds. Les dons ne sont pas déductibles des impôts.',
       ],
