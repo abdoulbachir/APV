@@ -84,12 +84,12 @@ A `link` value is an `https` address without user name or password, at most 200 
 
 - Recipient details are public by nature: a donor must see them before paying. They are the organisers' own payment handles, published on purpose (**owner decision 5** asks the owner to choose handles they accept to publish).
 - The response is `Cache-Control: no-store`. A cached copy of superseded recipient details would send money to the wrong place, so no cache may keep one. **[M2A design]**
-- An empty list means giving is not open on this site yet. The frontend then explains that gifts cannot be reported at the moment; it does not show a report form. `Case.acceptingDonations` keeps its milestone 0 meaning and does not change because no method exists.
+- An empty list means giving is not open on this site yet. The frontend then explains that gifts cannot be reported at the moment; it does not show a report form. It still shows "Other" (2.3). `Case.acceptingDonations` keeps its milestone 0 meaning and does not change because no method exists.
 - The request is rate-limited by client address (section 12).
 
 ### 2.3 "Other"
 
-**[Approved]** "Other" is not a payment method record. It leads to the contact page and creates no report: no request of this contract is sent. **[Approved, 2026-11-28]** The frontend does not show it until the contact form exists; from then on it offers it after the listed methods, always. What the contact page says until then is **owner decision 13**.
+**[Approved]** "Other" is not a payment method record. It leads to the contact page and creates no report: no request of this contract is sent. **[Approved, 2026-11-28]** Now that the site has a contact page (with no form yet), the giving page shows "Other" after the listed methods, and also when no method is active, where it is the one way offered (2.2: there is still no report form). It is a link to the contact page and nothing more. What the contact page says is **owner decision 13**. This replaces the decision taken earlier the same day not to show "Other" until the contact form exists.
 
 ### 2.4 Details that changed while the donor was paying
 
