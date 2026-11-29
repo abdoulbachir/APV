@@ -152,6 +152,10 @@ await check('4.16a', ENV, 'Tab A on X\'s challenge; the same browser becomes pen
 });
 
 // 10.7 with real tabs: the change is announced between tabs
+// The sign-ins and token reads of this script share one address and fixed windows: the independent
+// review of 9134338 showed the earlier timeout here was a 429 from those limits. Start this part with
+// fresh counters so the check measures the tabs, not the address budget.
+resetThrottle(DB);
 await quiet('POST', '/api/auth/logout'); await page.goto(origin + '/sign-in'); await staffSignIn(page, X);
 const tab2 = await P.open('/account'); await waitHeading(tab2, 'My account'); await waitForm(tab2);
 await page.goto(origin + '/account/password'); await waitHeading(page, 'Change password'); await waitForm(page); await page.locator('#newPassword').fill('typed but never submitted 1');

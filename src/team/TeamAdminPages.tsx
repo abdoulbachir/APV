@@ -18,7 +18,11 @@ const PERMISSION = 'team.manage';
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');
 const asError = (caught: unknown) => caught instanceof TeamError ? caught : new TeamError('network_error', '', 0);
 function errorMessage(c: TeamCopy, error: TeamError): string {
-  if (error.code === 'validation_error') return fill(c.errors.validation_error, { fields: error.fields.map(f => `${f.name} (${c.fieldCodes[f.code] ?? f.code})`).join(', ') || '?' });
+  if (error.code === 'validation_error') {
+    // Fields are named by their label on the screen, not by their name in the request.
+    const labels: Record<string, string> = { name: c.form.name, 'title.en': c.form.titleEn, 'title.fr': c.form.titleFr, 'bio.en': c.form.bioEn, 'bio.fr': c.form.bioFr, 'photoAlt.en': c.form.altEn, 'photoAlt.fr': c.form.altFr };
+    return fill(c.errors.validation_error, { fields: error.fields.map(f => `${labels[f.name] ?? f.name} (${c.fieldCodes[f.code] ?? f.code})`).join(', ') || '?' });
+  }
   return c.errors[error.code] ?? c.errors.generic;
 }
 

@@ -25,7 +25,8 @@ function GateFallback({snapshot}:{snapshot:SessionSnapshot}){
  const t=useCopy();
  const {refresh}=useIdentitySession();
  if(snapshot.reading.status==='checking')return <Panel title={t.checking}><p role="status">{t.checking}</p></Panel>;
- if(snapshot.reading.status==='unavailable')return <Panel title={t.login}><p role="alert">{t.tryAgain}</p><button className="identity-primary" type="button" onClick={()=>void refresh()}>{t.retry}</button></Panel>;
+ // A refusal for too many requests is said as such: it is not a session that could not be checked.
+ if(snapshot.reading.status==='unavailable')return <Panel title={t.login}><p role="alert">{snapshot.reading.error.code==='rate_limited'?t.rate_limited:t.tryAgain}</p><button className="identity-primary" type="button" onClick={()=>void refresh()}>{t.retry}</button></Panel>;
  return <Navigate replace to={destinations[snapshot.reading.status]}/>;
 }
 export function Guard({allowed,children}:{allowed:readonly SessionState[];children:(account:Account|null)=>ReactNode}){
