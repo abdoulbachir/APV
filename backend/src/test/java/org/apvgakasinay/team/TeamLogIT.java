@@ -19,6 +19,9 @@ import org.springframework.test.context.TestPropertySource;
  */
 @ExtendWith({org.apvgakasinay.support.RestoreLogLevels.class, OutputCaptureExtension.class})
 @TestPropertySource(properties = {
+        // A context of its own: one shared with another class that turns levels up would be reused after
+        // RestoreLogLevels has put them back, and that class would then capture nothing.
+        "apv.test.context=team-log",
         "logging.level.org.apvgakasinay=TRACE",
         "logging.level.org.springframework.security=TRACE",
         "logging.level.org.springframework.session=TRACE",
