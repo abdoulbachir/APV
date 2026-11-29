@@ -89,6 +89,18 @@ test('prepare a form before accepting secrets: token first, then state discovery
  assert.deepEqual(await mod.prepareIdentityForm(client,'en'),{csrf:{headerName:'X-CSRF-TOKEN',token:fresh},session:{status:'authenticated',account}});
  assert.deepEqual(calls.map(x=>x.path),['/api/auth/csrf','/api/me']);
 });
+test('two tabs preparing at once read the token one after the other, so the second joins the session the first created',async()=>{
+ // Node has the same Web Locks API as the browsers: the lock is shared by everything in this process, as by the tabs of one site.
+ assert.equal(typeof navigator.locks?.request,'function');
+ const events=[];
+ const client=mod.createIdentityClient(async(path)=>{
+  if(path==='/api/auth/csrf'){events.push('start');await new Promise(r=>setTimeout(r,30));events.push('end');return csrf(fresh);}
+  return anonymous();
+ });
+ const [a,b]=await Promise.all([mod.prepareIdentityForm(client,'en'),mod.prepareIdentityForm(client,'en')]);
+ assert.deepEqual(events,['start','end','start','end']);
+ assert.equal(a.csrf.token,fresh);assert.equal(b.csrf.token,fresh);
+});
 test('wrong secret and origin refusal do not sign out or replay',async()=>{
  for(const [code,status] of [['invalid_credentials',401],['mfa_code_invalid',401],['forbidden',403],['registration_closed',403]]){
   const {client,calls}=scripted([failure(code,status)]);

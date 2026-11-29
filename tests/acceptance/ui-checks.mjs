@@ -85,7 +85,7 @@ export async function fields(page, label, expected) {
   const problems = [];
   const found = await page.evaluate(() => [...document.querySelectorAll('.identity-panel input')].map(e => {
     const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() }); const allowed = e.dispatchEvent(paste);
-    return { id: e.id, type: e.type, autocomplete: e.autocomplete, label: document.querySelector(`label[for="${e.id}"]`)?.textContent ?? null, paste: allowed && !e.onpaste && !e.readOnly, required: e.required };
+    return { id: e.id, type: e.type, autocomplete: e.getAttribute('autocomplete') ?? '', label: document.querySelector(`label[for="${e.id}"]`)?.textContent ?? null, paste: allowed && !e.onpaste && !e.readOnly, required: e.required };
   }));
   for (const [id, autocomplete] of Object.entries(expected)) {
     const f = found.find(x => x.id === id); if (!f) { problems.push(`${label}: no field ${id}`); continue; }

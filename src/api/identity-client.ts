@@ -114,12 +114,25 @@ export async function readIdentitySession(client:IdentityClient,locale:Locale):P
  }
 }
 
+// Tabs of this site share one cookie. After a sign-out every open tab prepares its form at once,
+// and with no session left each GET /auth/csrf would create its own anonymous session: the
+// browser keeps the last cookie, and the other tabs hold tokens of sessions that are gone. Their
+// next submission is then refused as out of date. Reading the token one tab at a time lets the
+// first read create the session and the others receive that same session's token. Where the
+// browser has no Web Locks the read goes ahead as before.
+const tokenLock='apv-csrf-token';
+async function oneTabAtATime<T>(read:()=>Promise<T>):Promise<T> {
+ const locks=typeof navigator==='undefined'?undefined:navigator.locks;
+ if(!locks || typeof locks.request!=='function')return read();
+ return locks.request(tokenLock,read);
+}
+
 // This is an in-memory form context, not a credential to persist. Acquire it
 // before accepting a secret, then submit with that SAME token. Reacquiring a
 // token silently on submit could send a password/code to a different session.
 export type PreparedIdentityForm = { csrf:CsrfToken; session:IdentitySession };
 export async function prepareIdentityForm(client:IdentityClient,locale:Locale):Promise<PreparedIdentityForm> {
- const csrf=await client.read('getCsrfToken',locale);
+ const csrf=await oneTabAtATime(()=>client.read('getCsrfToken',locale));
  const session=await readIdentitySession(client,locale);
  return {csrf,session};
 }

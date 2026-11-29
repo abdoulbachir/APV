@@ -33,7 +33,10 @@ await check('header-signed-in',ENV,'After a real sign-in the header reads "My ac
   return 'GET /me after sign-in: the session store, then the account screen preparing its form; none from the header';
 });
 await check('header-public-in-app',ENV,'Going to a public page inside the application keeps "My account" without a further GET /me',async()=>{
-  t=Date.now(); await page.locator('.site-header .brand').click(); await settle(page); assert.equal(new URL(page.url()).pathname,'/'); assert.equal(await header(),'My account -> /account'); assert.deepEqual(meSince(t),[]);
+  t=Date.now(); await page.locator('.site-header .brand').click(); await page.waitForLoadState('networkidle'); await sleep(300);
+  // Leaving the account screens unmounts the session provider, whose clean-up marks the page suspended. On a public page
+  // that mark hides nothing (it applies only to .identity-session-content), so this check does not wait for it to clear.
+  assert.equal(await page.locator('.identity-session-content').count(),0); assert.equal(new URL(page.url()).pathname,'/'); assert.equal(await header(),'My account -> /account'); assert.deepEqual(meSince(t),[]);
 });
 await check('header-public-load',ENV,'Loading a public page afresh while signed in: "My account", one GET /me, no cookie set by it',async()=>{
   t=Date.now(); await page.goto(origin+'/cases'); await settle(page); assert.equal(await header(),'My account -> /account'); assert.deepEqual(meSince(t),[200]);
