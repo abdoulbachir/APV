@@ -243,6 +243,9 @@ function PhotoSection({ member, onChanged, reload }: SectionProps) {
   const [attested, setAttested] = useState(false);
   const [note, setNote] = useState(''); const [local, setLocal] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  // Counts the photos stored from this screen: the picture is read again after each one. The upload
+  // time in the answer cannot serve for this, two uploads in the same second carry the same one.
+  const [version, setVersion] = useState(0);
   useEffect(() => { if (conflict(error)) void reload(); }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
   // The statement is for one picture: choosing another, or sending one, unticks it.
   const choose = (next: File | null) => { setFile(next); setAttested(false); setLocal(''); setNote(''); clear(); };
@@ -255,7 +258,7 @@ function PhotoSection({ member, onChanged, reload }: SectionProps) {
     const done = await run(token => teamAdmin.uploadPhoto(member.id, file, member.published && attested, token, locale));
     // Whatever the answer, the statement given for this upload is not kept for another.
     setAttested(false);
-    if (done) { setFile(null); if (input.current) input.current.value = ''; setNote(c.photo.uploaded); onChanged(done.value); }
+    if (done) { setFile(null); if (input.current) input.current.value = ''; setNote(c.photo.uploaded); setVersion(v => v + 1); onChanged(done.value); }
   }
   async function remove() {
     setLocal(''); setNote('');
@@ -265,7 +268,7 @@ function PhotoSection({ member, onChanged, reload }: SectionProps) {
   return <div className="donation-action"><fieldset disabled={busy}>
     <legend>{c.photo.title}</legend>
     {member.photo ? <>
-      <StaffPhoto key={member.photo.uploadedAt} member={member} />
+      <StaffPhoto key={version} member={member} />
       <p className="donation-note">{member.photo.public ? c.photo.isPublic : c.photo.isPrivate}</p>
     </> : <p>{c.photo.none}</p>}
     <div className="identity-field"><label htmlFor="team-photo-file">{c.photo.choose}</label>

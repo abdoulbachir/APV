@@ -88,12 +88,15 @@ await check('t-photo', ENV, 'Scenarios 6a.15 and 6a.16: for a published member t
   return 'first upload without the tick: 0 requests; with it: 1 request, photo public';
 });
 await check('t-replace', ENV, 'Replacing the photo of a published member in one step: a new public address, the old one answers 404 at once, the screen shows the new picture, and the member stays published', async () => {
+  const staffBytes = () => admin.evaluate(async id => { const r = await fetch(`/api/admin/team/members/${id}/photo`, { cache: 'no-store' }); const d = await crypto.subtle.digest('SHA-256', await r.arrayBuffer()); return r.status + ' ' + [...new Uint8Array(d)].slice(0, 6).map(x => x.toString(16).padStart(2, '0')).join(''); }, memberUrl.split('/').pop());
+  const bytesBefore = await staffBytes();
   await admin.locator('.team-attest input').check(); const before = await shot(admin);
   await admin.locator('button', { hasText: 'Replace the photo' }).click(); await admin.locator('text=Photo stored.').waitFor({ timeout: 20000 }); await loaded(admin, '.team-photo-preview');
   const mine = (await team()).find(m => m.name === NAME); assert.ok(mine?.photo, 'the member or its photo left the public list'); assert.notEqual(mine.photo.url, firstUrl);
   assert.equal((await fetch('http://127.0.0.1:8080' + firstUrl)).status, 404); assert.equal((await fetch('http://127.0.0.1:8080' + mine.photo.url)).status, 200);
-  const after = await shot(admin);
-  assert.notEqual(after, before, 'the screen still shows the previous picture'); firstUrl = mine.photo.url;
+  const bytesAfter = await staffBytes(); assert.notEqual(bytesAfter, bytesBefore, `the staff route still serves the previous file (${bytesBefore})`);
+  const after = await shot(admin); const reads = S.log.responses.filter(r => r.method === 'GET' && /\/photo$/.test(r.path)).length;
+  assert.notEqual(after, before, `the screen still shows the previous picture (staff bytes ${bytesBefore} -> ${bytesAfter}, ${reads} photo reads so far, canvas state ${await admin.locator('.team-photo-preview').getAttribute('data-state')})`); firstUrl = mine.photo.url;
 });
 await check('t-order', ENV, 'Scenario 4.10: moving a member in the list changes the public order', async () => {
   await admin.locator('a', { hasText: 'Back to the team' }).click(); await admin.locator('.team-roster li').first().waitFor({ timeout: 15000 });
