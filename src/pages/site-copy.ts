@@ -1,19 +1,10 @@
-// Wording and content of the About and Contact pages. Fixed content: nothing here is read from the
-// server, and nothing a visitor types is sent anywhere. The wording needs the owner's approval; no
+// Wording of the About and Contact pages. The members of the About page come from the server
+// (GET /team); no name is written in the code. Nothing a visitor types is sent anywhere. The wording needs the owner's approval; no
 // sentence may call the initiative a charity or say that a gift is tax-deductible.
 import type { Locale } from '../api/public-types';
 
 /** The public address of the organisers. It is published on purpose. */
 export const CONTACT_EMAIL = 'info@apv.life';
-
-type Text = Record<Locale, string>;
-/** A member shown on the About page. `photo` is an imported picture; `bio` is shown when given. Each person agreed to appear. */
-export interface Member { name: string; role: Text; bio?: Text; photo?: string }
-
-export const MEMBERS: Member[] = [
-  { name: 'Abdoul Bachir Zabeirou', role: { en: 'Founder', fr: 'Fondateur' } },
-  { name: 'Salim Zabeirou', role: { en: 'Co-founder', fr: 'Cofondateur' } },
-];
 
 const copy = {
   en: {
@@ -26,8 +17,8 @@ const copy = {
         'The site does not take payments. A gift is sent directly with one of the methods shown, then reported here; it is listed only after the organisers have verified it by hand.',
         'APV-GAKASINAY makes the final decision on how funds are used. Gifts are not tax-deductible.',
       ],
-      team: 'The people behind it', contactLead: 'A question about a case or a gift?', contactLink: 'Contact us',
-      photoOf: 'Portrait of {name}',
+      team: 'The people behind it', retry: 'Try again', contactLead: 'A question about a case or a gift?', contactLink: 'Contact us',
+      teamUnavailable: 'The team could not be loaded.',
     },
     contact: {
       title: 'Contact us', eyebrow: 'Reach the organisers',
@@ -50,8 +41,8 @@ const copy = {
         'Le site n’encaisse aucun paiement. Un don est envoyé directement par l’un des moyens indiqués, puis déclaré ici ; il n’apparaît qu’après vérification manuelle par les organisateurs.',
         'APV-GAKASINAY décide en dernier ressort de l’utilisation des fonds. Les dons ne sont pas déductibles des impôts.',
       ],
-      team: 'Les personnes derrière l’initiative', contactLead: 'Une question sur un cas ou un don ?', contactLink: 'Nous contacter',
-      photoOf: 'Portrait de {name}',
+      team: 'Les personnes derrière l’initiative', retry: 'Réessayer', contactLead: 'Une question sur un cas ou un don ?', contactLink: 'Nous contacter',
+      teamUnavailable: 'L’équipe n’a pas pu être chargée.',
     },
     contact: {
       title: 'Nous contacter', eyebrow: 'Joindre les organisateurs',

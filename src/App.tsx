@@ -8,6 +8,7 @@ import { AboutPage, ContactPage } from './pages/SitePages';
 import { IdentityRoutes, SignInPage, SignUpPage, ChallengePage, AccountPage, EnrollmentPreparationPage, SetPasswordPage, ChangePasswordPage, RecoveryCodesPage } from './identity/IdentityPages';
 import { GivingPage, StatusPage } from './donations/DonationPages';
 import { ReviewQueuePage, GiftPage, ManualEntryPage } from './donations/AdminDonationPages';
+import { TeamListPage, TeamNewPage, TeamMemberPage } from './team/TeamAdminPages';
 
 const router = createBrowserRouter([
   { element: <Layout />, errorElement: <RouteErrorState />, children: [
@@ -30,6 +31,9 @@ const router = createBrowserRouter([
       { path: '/admin/donations', element: <ReviewQueuePage /> },
       { path: '/admin/donations/new', element: <ManualEntryPage /> },
       { path: '/admin/donations/:donationId', element: <GiftPage /> },
+      { path: '/admin/team', element: <TeamListPage /> },
+      { path: '/admin/team/new', element: <TeamNewPage /> },
+      { path: '/admin/team/:memberId', element: <TeamMemberPage /> },
     ] },
     { path: '*', element: <MissingState /> },
   ] },
