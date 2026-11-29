@@ -152,6 +152,10 @@ await check('4.16a', ENV, 'Tab A on X\'s challenge; the same browser becomes pen
 });
 
 // 10.7 with real tabs: the change is announced between tabs
+// The sign-ins and token reads of this script share one address and fixed windows: the independent
+// review of 9134338 showed the earlier timeout here was a 429 from those limits. Start this part with
+// fresh counters so the check measures the tabs, not the address budget.
+resetThrottle(DB);
 await quiet('POST', '/api/auth/logout'); await page.goto(origin + '/sign-in'); await staffSignIn(page, X);
 const tab2 = await P.open('/account'); await waitHeading(tab2, 'My account'); await waitForm(tab2);
 await page.goto(origin + '/account/password'); await waitHeading(page, 'Change password'); await waitForm(page); await page.locator('#newPassword').fill('typed but never submitted 1');
@@ -159,7 +163,14 @@ await signOut(tab2);
 await check('10.7', ENV, 'Another tab signs out: this tab leaves the private screen for the sign-in screen without being used, and what was typed is gone', async () => {
   await waitHeading(page, 'Sign in', 8000); assert.equal(pathOf(page), '/sign-in'); assert.ok(!(await page.locator('body').innerText()).includes(X.email)); assert.equal(await page.locator('#newPassword').count(), 0);
 });
-await staffSignIn(tab2, Y);
+// Diagnostics for a sign-in that timed out here twice on 2026-11-28 without explanation: when it
+// fails, say what the tab showed, what was answered, and the state of the sign-in counters.
+const tDebug = Date.now();
+try { await staffSignIn(tab2, Y); } catch (e) {
+  console.log('DEBUG url', tab2.url()); console.log('DEBUG tab2 text', (await tab2.locator('main').innerText()).replace(/\n+/g, ' | ').slice(0, 600));
+  console.log('DEBUG trail', JSON.stringify(P.log.responses.filter(r => r.at >= tDebug - 8000).map(r => `${r.at - tDebug} ${r.method} ${r.path} ${r.status} ${r.body?.error?.code ?? ''}`)));
+  try { console.log('DEBUG throttle', psql(DB, "select coalesce(string_agg(scope || '=' || attempts, ', '), 'none') from auth_throttle")); } catch (x) { console.log('DEBUG throttle unreadable', String(x.message).slice(0, 200)); }
+  console.log('DEBUG page1', page.url(), (await page.locator('main').innerText()).replace(/\n+/g, ' | ').slice(0, 300)); throw e; }
 await check('10.7', ENV, 'Another tab signs in as another account: this tab shows that account\'s state without being used', async () => {
   await waitHeading(page, 'My account', 8000); assert.match(await page.locator('dl.identity-account').innerText(), new RegExp(Y.email.replace(/\./g, '\\.'))); assert.ok(!(await page.locator('body').innerText()).includes(X.email));
 });

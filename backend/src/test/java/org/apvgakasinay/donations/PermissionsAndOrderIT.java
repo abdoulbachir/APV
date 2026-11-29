@@ -123,7 +123,7 @@ class PermissionsAndOrderIT extends DonationIntegration {
         String details = zelle();
         Staff owner = owner();
         assertThat(owner.browser().get("/api/me").json().get("permissions").toString())
-                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"donations.confirm\"]");
+                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"donations.confirm\",\"team.manage\"]");
 
         // A session that still owes its second factor has no permission at all.
         Browser pending = pending(owner);

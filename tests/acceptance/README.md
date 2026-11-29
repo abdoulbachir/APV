@@ -41,6 +41,8 @@ Run the scripts in that order and one at a time: `b2` to `b4` continue with the 
 | `m2.mjs`, `m2b.mjs` | Milestone 2B in the dev profile: report, receipt, screenshot, status, review, confirm, refund, reject and reopen, manual entry; then presentation, keyboard, lost answer, stale token, double press, card-shaped value, access, a staff session lost mid-review. Results and limits: `docs/m2b-acceptance-evidence.md` |
 | `m2p.mjs` | Milestone 2B under production rules: the fund on a real database, giving closed until the operator activates a method, report over HTTPS, review, an administrator without the permission, leak search. Run after `b1`. |
 | `n1.mjs` | B | Review defect N1: simultaneous reports and status lookups beyond the pool size are answered promptly. Run after `m2p.mjs`. |
+| `t1p.mjs` | B | Team of the About page under production rules. Run after `b1.mjs`. |
+| `t1.mjs` | A | Team of the About page, About and Contact pages, "Another way" on the giving page. |
 | `r2.mjs` | R2 and R3: a sign-out carrying two session cookies ends only the caller's session; a malformed session cookie is an unknown cookie. Deterministic. Exit 1 on a defect. |
 | `r1.mjs` | R1: sign-out racing a password change, 150 rounds; clears the counters itself. Exit 1 if a 204 sign-out leaves the new cookie signed in. |
 | `lib.mjs`, `ui-checks.mjs` | Browser profiles with full observation, fault injection on real requests, TOTP, QR decoding, presentation checks |

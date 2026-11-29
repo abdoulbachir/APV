@@ -12,6 +12,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { formatMoney, formatDate } from '../utils/format';
 import { LoadingState } from '../components/States';
 import { donationCopy } from './copy';
+import { siteCopy } from '../pages/site-copy';
 import './donations.css';
 
 type Method = DonationOperations['listPaymentMethods']['response']['methods'][number];
@@ -118,6 +119,7 @@ export function GivingPage() {
 
   if (list.length === 0) return <div className="donation-wrap"><section className="identity-panel">
     <p className="identity-eyebrow">{c.give.title}</p><h1>{c.give.title}</h1><p>{c.give.notOpen}</p>
+    <p className="donation-other"><strong>{c.give.other}</strong> {c.give.otherNote} <Link to="/contact">{c.give.otherLink}</Link></p>
     <Link to="/cases">{t.nav.explore}</Link>
   </section></div>;
 
@@ -164,6 +166,8 @@ export function GivingPage() {
           <span>{m.labels[locale]}</span>
         </label>)}
       </fieldset>
+      {/* "Another way" is not a payment method: it sends no report and leads to the contact page (lifecycle 2.3). */}
+      <p className="donation-other"><strong>{c.give.other}</strong> {c.give.otherNote} <Link to="/contact">{c.give.otherLink}</Link></p>
       {chosen && <Recipient method={chosen} readAt={fresh?.at ?? firstRead} />}
 
       <div className="identity-field"><label htmlFor="amount">{c.give.amount}</label>
@@ -285,7 +289,7 @@ function StatusResult({ status }: { status: Status }) {
       <p>{status.rejectionReason ? c.status[`reason_${status.rejectionReason}` as const] : c.status.reason_other}</p>
     </>}
     {status.evidenceAttached && <p className="donation-note">{c.status.evidenceAttached}</p>}
-    <p className="donation-note">{c.status.contact}</p>
+    <p className="donation-note">{c.status.contact} <Link to="/contact">{siteCopy(locale).nav.contact}</Link></p>
   </div>;
 }
 

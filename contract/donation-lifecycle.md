@@ -240,7 +240,8 @@ A 204 that is **lost in transit** is different: the token was spent and the scre
   - it touches only files the storage service itself wrote, recognised by their place and their name; anything else in the directory is left alone and reported in one warning;
   - a file whose row says the screenshot is deleted is deleted at once, and so is a partial file: neither is a stored screenshot;
   - a file the database does not know is moved to a holding area inside the private directory and deleted only after 7 days there; until then it is put back by the next run if the database has come to know it, or by hand;
-  - it refuses to hold many files at once: when the database has no screenshot row at all, or the unknown files are more than 2 and more than a tenth of the stored files, it changes nothing, logs an error and tries again the next day. Only the operator, on the server, lets one such run pass;
+  - it refuses to hold many files at once: when the database has no screenshot row at all, or the unknown files are more than 2 and more than a tenth of the stored files, it changes nothing, logs an error and tries again the next day. Only the operator, on the server, lets one such run pass. The tenth is taken of every file that looks stored, the unknown ones included: with 200 live screenshots, up to 22 unknown files are held;
+  - it never moves a file through a link: if the holding area, or a directory in it, is not a real directory, the run holds nothing, logs an error and is audited as refused, and no operator can let it pass;
   - a file younger than one hour, or whose row is still being committed, is never looked at;
   - every run that removed, held, put back or spared a file writes one audit record with counts.
 

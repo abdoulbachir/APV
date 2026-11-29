@@ -20,7 +20,8 @@ public class ApvApplication {
     public static void main(String[] args) throws Exception {
         if (args.length > 0 && args[0].equals("operator")) {
             // The staff commands of the identity module, and the payment-method commands the donations module adds.
-            System.exit(OperatorMode.run(args.length > 1 ? args[1] : "", org.apvgakasinay.donations.DonationOperatorConfiguration.class));
+            System.exit(OperatorMode.run(args.length > 1 ? args[1] : "", org.apvgakasinay.donations.DonationOperatorConfiguration.class,
+                    org.apvgakasinay.team.TeamOperatorConfiguration.class));
         }
         if (args.length > 0 && args[0].equals("blocklist")) {
             System.exit(org.apvgakasinay.identity.BlocklistTool.run(java.util.Arrays.copyOfRange(args, 1, args.length), System.out));

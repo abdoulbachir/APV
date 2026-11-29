@@ -43,6 +43,17 @@ class ArchitectureTest {
     static final ArchRule donationsInternalsArePrivate = internalsOf("donations");
 
     @ArchTest
+    static final ArchRule teamInternalsArePrivate = internalsOf("team");
+
+    @ArchTest
+    static final ArchRule noOtherModuleKnowsTheTeam = noClasses()
+            .that().resideInAnyPackage("org.apvgakasinay.site..", "org.apvgakasinay.cases..", "org.apvgakasinay.ledger..",
+                    "org.apvgakasinay.media..", "org.apvgakasinay.identity..", "org.apvgakasinay.audit..", "org.apvgakasinay.donations..",
+                    "org.apvgakasinay.shared..")
+            .should().dependOnClassesThat().resideInAPackage("org.apvgakasinay.team..")
+            .because("the team module builds on the others; none of them knows it exists, and a member is not an account");
+
+    @ArchTest
     static final ArchRule publicModulesDoNotKnowDonations = noClasses()
             .that().resideInAnyPackage("org.apvgakasinay.site..", "org.apvgakasinay.cases..", "org.apvgakasinay.ledger..",
                     "org.apvgakasinay.media..", "org.apvgakasinay.identity..", "org.apvgakasinay.audit..")
@@ -91,12 +102,25 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule noMutationEndpoints = noMethods()
             .that().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
-            .and().areDeclaredInClassesThat().resideOutsideOfPackages("org.apvgakasinay.identity..", "org.apvgakasinay.donations..")
+            .and().areDeclaredInClassesThat().resideOutsideOfPackages("org.apvgakasinay.identity..", "org.apvgakasinay.donations..",
+                    "org.apvgakasinay.team..")
             .should().beAnnotatedWith(PostMapping.class)
             .orShould().beAnnotatedWith(PutMapping.class)
             .orShould().beAnnotatedWith(PatchMapping.class)
             .orShould().beAnnotatedWith(DeleteMapping.class)
-            .because("only the identity and donations modules have operations that change something; every other module is read-only");
+            .because("only the identity, donations and team modules have operations that change something; every other module is read-only");
+
+    @ArchTest
+    static final ArchRule everyTeamAdministrationOperationRunsThroughTheOrderOfChecks = com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods()
+            .that().areDeclaredInClassesThat().resideInAPackage("org.apvgakasinay.team..")
+            .and().areDeclaredInClassesThat().haveSimpleNameEndingWith("AdminController")
+            .and().areAnnotatedWith(org.springframework.web.bind.annotation.GetMapping.class)
+            .or().areAnnotatedWith(PostMapping.class)
+            .and().areDeclaredInClassesThat().resideInAPackage("org.apvgakasinay.team..")
+            .should().beAnnotatedWith(org.apvgakasinay.shared.ApiOperation.class)
+            .andShould().beDeclaredInClassesThat().haveSimpleNameEndingWith("AdminController")
+            .because("a team operation that changes something, or reads what is not public, outside the pipeline of "
+                    + "identity-and-security.md 4.3 would skip its checks; the public read is GET only and lives apart");
 
     @ArchTest
     static final ArchRule everyDonationOperationRunsThroughTheOrderOfChecks = com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods()

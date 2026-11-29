@@ -154,8 +154,8 @@ class IdentitySecurityConfiguration {
                         .addHeaderWriter(new StaticHeadersWriter("Cross-Origin-Resource-Policy", "same-origin")))
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/site", "/api/stats", "/api/cases", "/api/cases/**", "/media/public/**").permitAll()
-                        .requestMatchers(HttpMethod.HEAD, "/api/site", "/api/stats", "/api/cases", "/api/cases/**", "/media/public/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/site", "/api/stats", "/api/cases", "/api/cases/**", "/api/team", "/media/public/**").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/site", "/api/stats", "/api/cases", "/api/cases/**", "/api/team", "/media/public/**").permitAll()
                         .requestMatchers("/api/auth/csrf", "/api/auth/options", "/api/auth/register", "/api/auth/login",
                                 "/api/auth/logout", "/api/auth/set-password").permitAll()
                         .requestMatchers("/api/auth/mfa/verify", "/api/auth/mfa/enroll", "/api/auth/mfa/confirm").access(awaitingSecondFactor)
@@ -165,6 +165,8 @@ class IdentitySecurityConfiguration {
                         .requestMatchers(HttpMethod.HEAD, "/api/giving/methods").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/donations", "/api/donations/evidence", "/api/donations/status").permitAll()
                         .requestMatchers("/api/admin/donations", "/api/admin/donations/**").access(fullySignedIn)
+                        // The team of the About page: read by anyone, managed by staff only (contract/team-members.md, 7.1).
+                        .requestMatchers("/api/admin/team/**").access(fullySignedIn)
                         // Deny by default: a path with no rule above is refused.
                         .anyRequest().denyAll())
                 .formLogin(form -> form.disable())

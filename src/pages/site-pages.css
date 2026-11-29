@@ -1,0 +1,24 @@
+/* About and Contact pages. */
+.site-page { display: grid; gap: var(--space-9); padding-block: var(--space-10); max-width: 56rem; }
+.site-page h1 { font-family: var(--font-display); font-size: var(--font-size-section); line-height: var(--line-snug); letter-spacing: var(--tracking-tight); margin: 0; }
+.site-page h2 { font-family: var(--font-display); font-size: 1.375rem; margin: 0 0 var(--space-3); }
+.site-page-lead { margin: var(--space-4) 0 0; color: var(--text-muted); font-size: 1.25rem; max-width: 40rem; }
+.site-page-text { display: grid; gap: var(--space-4); max-width: 42rem; }
+.site-page-text p { margin: 0; }
+.site-page-text h2:not(:first-child) { margin-top: var(--space-5); }
+.site-page-next { margin: 0; color: var(--text-muted); }
+.site-page a { color: var(--accent); text-underline-offset: var(--space-1); }
+
+.member-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--space-6); }
+.member-card { display: grid; justify-items: start; gap: var(--space-2); padding: var(--space-6); background: var(--surface-card); border: 1px solid var(--border-soft); border-radius: var(--radius-md); }
+.member-card h3 { margin: var(--space-3) 0 0; font-size: 1.125rem; overflow-wrap: anywhere; }
+.member-card p { margin: 0; }
+.member-role { color: var(--accent); font-size: var(--font-size-sm); font-weight: 750; letter-spacing: var(--tracking-wide); text-transform: uppercase; }
+.member-bio { color: var(--text-muted); }
+.member-photo { width: 6rem; height: 6rem; border-radius: var(--radius-round); object-fit: cover; }
+.member-initials { display: grid; place-items: center; background: var(--surface-page); border: 2px solid var(--accent); color: var(--text-main); font-family: var(--font-display); font-size: 1.75rem; font-weight: 750; }
+
+.contact-card { display: grid; justify-items: start; gap: var(--space-4); padding: var(--space-6); background: var(--surface-card); border: 1px solid var(--border-soft); border-radius: var(--radius-md); max-width: 42rem; }
+.contact-card p { margin: 0; }
+.contact-address { font-size: 1.375rem; font-weight: 750; overflow-wrap: anywhere; }
+.footer-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }

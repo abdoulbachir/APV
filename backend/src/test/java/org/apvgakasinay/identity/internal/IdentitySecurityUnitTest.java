@@ -194,7 +194,7 @@ class IdentitySecurityUnitTest {
         List<String> own = List.of("account.read_own", "account.change_password", "donations.read_own");
         List<String> staff = List.of("cases.manage", "case_updates.post", "donation_reports.read");
         List<String> owner = List.of("donations.confirm", "funds.transfer", "payment_methods.manage", "staff.manage",
-                "contact_messages.read", "audit.read");
+                "contact_messages.read", "audit.read", "team.manage");
         assertThat(Permissions.planned(null, false)).isEmpty();
         assertThat(Permissions.planned("donor", false)).containsExactlyInAnyOrderElementsOf(own);
         List<String> admin = new ArrayList<>(own);
@@ -208,9 +208,10 @@ class IdentitySecurityUnitTest {
         for (String role : List.of("donor", "admin")) {
             assertThat(Permissions.operational(role, true)).containsExactly("account.read_own", "account.change_password");
         }
-        // donations.confirm became operational with the donation review endpoints (donation-lifecycle.md, 6.1).
+        // donations.confirm became operational with the donation review endpoints (donation-lifecycle.md, 6.1),
+        // team.manage with the operations that manage the team of the About page (team-members.md, 7.1).
         assertThat(Permissions.operational("super_admin", true))
-                .containsExactly("account.read_own", "account.change_password", "donations.confirm");
+                .containsExactly("account.read_own", "account.change_password", "donations.confirm", "team.manage");
         assertThat(Permissions.operational(null, false)).isEmpty();
     }
 

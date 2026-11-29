@@ -55,7 +55,7 @@ class PaymentMethodOperatorIT {
             System.setIn(new ByteArrayInputStream(typed.getBytes(StandardCharsets.UTF_8)));
             System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
             // Exactly what the application's entry point does for "operator <command>".
-            int exit = OperatorMode.run(command, DonationOperatorConfiguration.class);
+            int exit = OperatorMode.run(command, DonationOperatorConfiguration.class, org.apvgakasinay.team.TeamOperatorConfiguration.class);
             return exit + "\n" + printed.toString(StandardCharsets.UTF_8);
         } finally {
             System.setIn(originalIn);
@@ -164,5 +164,18 @@ class PaymentMethodOperatorIT {
         // The command made this database real for good, like every operator command.
         assertThat(one("select database_real::text from identity_guard")).isEqualTo("true");
         assertThat(run("payment-method-nothing", "")).startsWith("2\n").contains("Unknown command").contains("payment-method-create");
+    }
+
+    /**
+     * The team photo sweep's command is in the same operator command (contract/team-members.md,
+     * the guarded sweep): it starts with the team's configuration and, with no photo directory
+     * configured, refuses and changes nothing.
+     */
+    @Test
+    @Order(10)
+    void theTeamPhotoSweepCommandStartsInTheOperatorCommandAndRefusesWithoutADirectory() throws Exception {
+        String refused = run("team-photo-sweep", "");
+        assertThat(refused).startsWith("1\n").contains("no team photo directory is configured");
+        assertThat(one("select count(*)::text from audit_event where event_type = 'team.photo_sweep'")).isEqualTo("0");
     }
 }

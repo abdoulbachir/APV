@@ -11,7 +11,11 @@ public final class ApiPaths {
         return path.equals("/api/me") || path.startsWith("/api/auth/");
     }
 
-    /** Giving and donation review (contract/donation-lifecycle.md): payment methods, reports, evidence, status, staff review. */
+    /**
+     * Giving and donation review (contract/donation-lifecycle.md): payment methods, reports,
+     * evidence, status, staff review. Every path under /api/admin is here, whichever module
+     * serves it: the team's administration too (contract/team-members.md, 7.3).
+     */
     public static boolean isDonations(String path) {
         return path.equals("/api/donations") || path.startsWith("/api/donations/") || path.startsWith("/api/giving/")
                 || path.equals("/api/admin") || path.startsWith("/api/admin/");
