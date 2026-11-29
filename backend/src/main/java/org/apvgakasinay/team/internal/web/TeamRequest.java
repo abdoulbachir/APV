@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
+import org.apvgakasinay.shared.JsonBodies;
 import org.apvgakasinay.shared.ApiOperation;
 import org.apvgakasinay.team.internal.TeamText;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>Text follows one rule everywhere (1.3): Unicode NFC, no surrounding white space, no control
  * character (a line break and a tab included), no character that changes the direction of text
- * or hides it, and never a payment card number. Nothing is repaired: what is stored is what was
+ * or hides it, no character that shows as nothing, and never a payment card number. Nothing is repaired: what is stored is what was
  * typed, or the request is refused with the field named as it is written in the body.
  */
 final class TeamRequest {
@@ -32,6 +33,16 @@ final class TeamRequest {
 
     /** U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069. */
     private static final Set<Integer> DIRECTION = directionCharacters();
+
+    /**
+     * Characters that show as nothing and make one name look like another (owner decision of
+     * 2026-11-29): U+200B, U+FEFF, U+00AD, U+2060 to U+2064, U+180E, U+034F, and the Hangul
+     * fillers U+115F, U+1160, U+3164, U+FFA0, which count as letters. ZWNJ and ZWJ (U+200C,
+     * U+200D) and the variation selectors stay allowed: names in Persian or Indic scripts and
+     * emoji need them.
+     */
+    private static final Set<Integer> INVISIBLE = Set.of(0x200B, 0xFEFF, 0x00AD, 0x2060, 0x2061, 0x2062, 0x2063, 0x2064, 0x180E, 0x034F,
+            0x115F, 0x1160, 0x3164, 0xFFA0);
 
     private final String prefix;
     private final Map<String, Object> values;
@@ -58,11 +69,14 @@ final class TeamRequest {
         byte[] bytes = request.getAttribute(ApiOperation.BODY_ATTRIBUTE) instanceof byte[] cached ? cached : new byte[0];
         Map<String, Object> parsed;
         try {
-            Object value = json.readValue(bytes, Object.class);
+            // A key named twice is refused here, naming it (shared/JsonBodies).
+            Object value = JsonBodies.read(json, bytes);
             if (!(value instanceof Map<?, ?> object)) {
                 throw new IllegalArgumentException();
             }
             parsed = (Map<String, Object>) object;
+        } catch (ApiException keyNamedTwice) {
+            throw keyNamedTwice;
         } catch (RuntimeException notAnObject) {
             throw ApiException.invalid("body", "invalid_type", "The request body must be a JSON object");
         }
@@ -222,7 +236,7 @@ final class TeamRequest {
 
     private static boolean refusedCharacter(String text) {
         return text.codePoints().anyMatch(point -> {
-            if (DIRECTION.contains(point)) {
+            if (DIRECTION.contains(point) || INVISIBLE.contains(point)) {
                 return true;
             }
             int type = Character.getType(point);

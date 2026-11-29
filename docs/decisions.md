@@ -130,3 +130,9 @@ The members shown on the About page come from the database and are managed in th
 
 A member is published only with a recorded attestation that the person agreed to appear, and with a separate one for the photo. Unpublishing or deleting removes the member and its photo from public reach at once, within the limits `contract/media-and-privacy.md` section 4 states for every public picture.
 
+## Approved on 2026-11-29: text rules
+
+| Topic | Approved decision |
+|---|---|
+| Invisible characters in team member texts | Refused in the name, the title, the short text and the photo description: U+200B, U+FEFF, U+00AD, U+2060 to U+2064, U+180E, U+034F, U+115F, U+1160, U+3164, U+FFA0. Answered like the other characters of `contract/team-members.md` 1.3: 400, the field named, `invalid_format`, nothing repaired. ZWNJ, ZWJ and the variation selectors stay allowed. |
+
