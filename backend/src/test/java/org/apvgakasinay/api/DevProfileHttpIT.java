@@ -46,6 +46,41 @@ class DevProfileHttpIT {
         return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationContext context;
+
+    /**
+     * The development seed of the team (contract/team-members.md, development data): two
+     * fictional members, published, one with a generated photo that the public route serves.
+     * Run again here because other test classes empty the shared database between contexts.
+     */
+    @Test
+    void theDevelopmentSeedPublishesTwoFictionalMembersOneWithAPhoto() throws Exception {
+        jdbc.sql("truncate table team_member_photo, team_member, team_photo_token, team_photo_discarded restart identity cascade").update();
+        java.util.Collection<org.springframework.boot.ApplicationRunner> runners = context.getBeansOfType(org.springframework.boot.ApplicationRunner.class).values();
+        // The development accounts first: the seeded publications are attested by the development owner.
+        runners.stream().filter(runner -> runner.getClass().getSimpleName().startsWith("DevAccountSeeder")).findFirst().orElseThrow().run(null);
+        org.springframework.boot.ApplicationRunner seeder = runners.stream()
+                .filter(runner -> runner.getClass().getSimpleName().startsWith("DevTeamSeeder")).findFirst().orElseThrow();
+        seeder.run(null);
+
+        HttpResponse<String> team = call("GET", "/api/team");
+        assertThat(team.statusCode()).isEqualTo(200);
+        assertThat(Contract.get().violations("TeamMemberList", team.body())).isEmpty();
+        com.fasterxml.jackson.databind.JsonNode members = org.apvgakasinay.support.Json.parse(team.body()).get("members");
+        assertThat(members).hasSize(2);
+        assertThat(members.get(0).get("name").asText()).isEqualTo("Amina Sample");
+        assertThat(members.get(1).get("photo").isNull()).isTrue();
+        String url = members.get(0).at("/photo/url").asText();
+        HttpResponse<byte[]> photo = client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + url)).GET().build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(photo.statusCode()).isEqualTo(200);
+        assertThat(photo.headers().firstValue("Content-Type")).hasValue("image/png");
+        // Seeded again, nothing is added: it creates nothing when a member exists.
+        seeder.run(null);
+        assertThat(jdbc.sql("select count(*) from team_member").query(Long.class).single()).isEqualTo(2);
+    }
+
     @Test
     void theSevenEndpointsAnswerOverHttpWithTheSampleDataLoadedAtStartup() throws Exception {
         String[][] endpoints = {

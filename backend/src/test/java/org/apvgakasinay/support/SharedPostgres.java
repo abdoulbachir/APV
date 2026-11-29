@@ -29,6 +29,24 @@ public final class SharedPostgres {
         // never runs by itself during the tests: the tests that cover it call it.
         registry.add("apv.donations.evidence-root", () -> EVIDENCE.toString());
         registry.add("apv.donations.retention-initial-delay", () -> "PT24H");
+        // The same for the team's photos and their daily sweep.
+        registry.add("apv.team.photo-root", () -> TEAM_PHOTOS.toString());
+        registry.add("apv.team.sweep-initial-delay", () -> "PT24H");
+    }
+
+    private static final java.nio.file.Path TEAM_PHOTOS = directory("apv-test-team-photos");
+
+    /** The directory the application stores the team's photos in during the tests. */
+    public static java.nio.file.Path teamPhotoRoot() {
+        return TEAM_PHOTOS;
+    }
+
+    private static java.nio.file.Path directory(String prefix) {
+        try {
+            return java.nio.file.Files.createTempDirectory(prefix);
+        } catch (java.io.IOException failure) {
+            throw new IllegalStateException(failure);
+        }
     }
 
     private static final java.nio.file.Path EVIDENCE = evidenceDirectory();

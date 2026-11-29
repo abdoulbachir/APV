@@ -112,6 +112,8 @@ class ProductionProfileIT {
         assertThat(context.getBeanNamesForType(FixtureImporter.class)).isEmpty();
         assertThat(context.getBeanDefinitionNames()).noneMatch(name -> name.toLowerCase().contains("fixture"));
         assertThat(context.getBeanDefinitionNames()).noneMatch(name -> name.toLowerCase().contains("devmedia"));
+        assertThat(context.getBeanDefinitionNames()).noneMatch(name -> name.toLowerCase().contains("devfixturepictures"));
+        assertThat(context.getBeanDefinitionNames()).noneMatch(name -> name.toLowerCase().contains("devteamseeder"));
     }
 
     @Test
@@ -124,7 +126,10 @@ class ProductionProfileIT {
                 .containsExactly("FUND/fund/active");
         assertThat(jdbc.sql("select count(*) from ledger_entry").query(Long.class).single()).isZero();
         assertThat(jdbc.sql("select version from flyway_schema_history order by installed_rank desc limit 1").query(String.class).single())
-                .isEqualTo("7");
+                .isEqualTo("8");
+        // Scenario 11.4 of contract/tests/team-acceptance.md: no member, no photo, no token. Real people are entered in the browser.
+        assertThat(jdbc.sql("select (select count(*) from team_member) + (select count(*) from team_member_photo) + (select count(*) from team_photo_token)")
+                .query(Long.class).single()).isZero();
         assertThat(jdbc.sql("select data_origin from organization_settings").query(String.class).single()).isEqualTo("real");
         assertThat(jdbc.sql("select version()").query(String.class).single()).startsWith("PostgreSQL 18.");
         // The six approved categories and the default timezone come from the migration.

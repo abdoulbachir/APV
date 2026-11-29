@@ -41,9 +41,10 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
     @Test
     void a5_2_noRouteExistsWithoutADeclaredAccessRule() {
         List<String> publicRead = List.of("/api/site", "/api/stats", "/api/cases", "/api/cases/{code}", "/api/cases/{code}/updates",
-                "/api/cases/{code}/donors", "/api/cases/{code}/ledger");
+                "/api/cases/{code}/donors", "/api/cases/{code}/ledger", "/api/team");
         int identity = 0;
         int donations = 0;
+        int team = 0;
         for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : mappings.getHandlerMethods().entrySet()) {
             boolean declaredIdentity = Arrays.stream(entry.getValue().getMethod().getAnnotations())
                     .map(Annotation::annotationType).anyMatch(type -> type.getSimpleName().equals("IdentityOperation"));
@@ -60,6 +61,11 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
                 if (declaredIdentity) {
                     identity++;
                     assertThat(pattern.equals("/api/me") || pattern.startsWith("/api/auth/")).as(pattern).isTrue();
+                } else if (declared != null && pattern.startsWith("/api/admin/team/")) {
+                    // The team of the About page (contract/team-members.md, 7.1): staff only, team.manage.
+                    team++;
+                    assertThat(declared.access()).as(pattern).isEqualTo(org.apvgakasinay.shared.ApiOperation.Access.SIGNED_IN);
+                    assertThat(declared.permission()).as(pattern).isEqualTo("team.manage");
                 } else if (declared != null) {
                     donations++;
                     boolean review = pattern.equals("/api/admin/donations") || pattern.startsWith("/api/admin/donations/");
@@ -70,14 +76,16 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
                             ? org.apvgakasinay.shared.ApiOperation.Access.SIGNED_IN : org.apvgakasinay.shared.ApiOperation.Access.ANY);
                     assertThat(declared.permission()).as(pattern).isEqualTo(review ? "donations.confirm" : "");
                 } else {
-                    boolean developmentPictures = pattern.startsWith("/media/public/");
-                    assertThat(publicRead.contains(pattern) || developmentPictures).as("route with no declared rule: " + pattern).isTrue();
+                    boolean publicPictures = pattern.startsWith("/media/public/");
+                    assertThat(publicRead.contains(pattern) || publicPictures).as("route with no declared rule: " + pattern).isTrue();
                     assertThat(entry.getKey().getMethodsCondition().getMethods().toString()).as(pattern).isEqualTo("[GET]");
                 }
             }
         }
         assertThat(identity).as("the twelve identity operations").isEqualTo(12);
         assertThat(donations).as("the fifteen giving and donation review operations: four and eleven").isEqualTo(15);
+        // Ten: the photo's read and upload share one path, with two methods.
+        assertThat(team).as("the ten operations that manage the team").isEqualTo(10);
     }
 
     @Test
@@ -95,7 +103,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         Browser.Answer ownerAccount = owner.browser().get("/api/me");
         assertValid("Account", ownerAccount);
         assertThat(ownerAccount.json().get("permissions").toString())
-                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"donations.confirm\"]");
+                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"donations.confirm\",\"team.manage\"]");
         assertThat(admin.browser().get("/api/me").json().at("/mfa/required").asBoolean()).isTrue();
         assertThat(admin.browser().get("/api/me").json().at("/mfa/recoveryCodesRemaining").asInt()).isEqualTo(10);
         assertThat(owner.browser().get("/api/me").json().get("role").asText()).isEqualTo("super_admin");

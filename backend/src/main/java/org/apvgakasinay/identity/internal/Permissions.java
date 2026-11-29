@@ -15,14 +15,16 @@ public final class Permissions {
 
     /**
      * Permissions that work with the endpoints that exist today. {@code donations.confirm} became
-     * operational with the donation review endpoints (contract/donation-lifecycle.md, 6.1).
+     * operational with the donation review endpoints (contract/donation-lifecycle.md, 6.1), and
+     * {@code team.manage} with the operations that manage the team of the About page
+     * (contract/team-members.md, 7.1).
      */
-    public static final List<String> OPERATIONAL = List.of("account.read_own", "account.change_password", "donations.confirm");
+    public static final List<String> OPERATIONAL = List.of("account.read_own", "account.change_password", "donations.confirm", "team.manage");
 
     private static final List<String> EVERY_ACCOUNT = List.of("account.read_own", "account.change_password", "donations.read_own");
     private static final List<String> STAFF = List.of("cases.manage", "case_updates.post", "donation_reports.read");
     private static final List<String> SUPER_ADMIN = List.of("donations.confirm", "funds.transfer", "payment_methods.manage",
-            "staff.manage", "contact_messages.read", "audit.read");
+            "staff.manage", "contact_messages.read", "audit.read", "team.manage");
 
     private Permissions() {
     }
