@@ -8,7 +8,7 @@ Three containers: PostgreSQL, the backend, and a web container (Caddy) that serv
 
 ## Before the first start
 
-1. **The breached-password list.** The backend refuses to start without it under production rules. Build it once as `docs/backend-password-blocklist.md` describes (a download of a few tens of gigabytes) and put the `.bin` file and its `.manifest` in one folder on this machine.
+1. **The breached-password list.** The backend refuses to start without it under production rules. Build it once as `docs/backend-password-blocklist.md` describes (a download of a few tens of gigabytes) and put the `.bin` file and its `.manifest` in one folder on this machine. For a short private test you can instead make a synthetic list of the required size with `deploy/test/make-test-blocklist.sh <folder>` (about 2 GB, Java 21 needed): it refuses only five known passwords, so it is for this test site only, never for a real deployment. The script prints the three `.env` lines to use. With Docker Desktop, put the list in a folder Docker shares (your home folder is, `/tmp` is not), or the backend cannot mount it.
 2. **The name testers will type.** It must be the same for everyone and must reach this machine: a name in your home DNS, a public name, or the machine's address on the home network (for example `192.168.1.20`; it must not change while testing). The backend accepts sign-in only from that exact origin.
 3. **Settings.** From the repository root:
 
@@ -59,8 +59,11 @@ The first operator command marks the database as real, for ever.
 
 ## What testers will see
 
-- No cases: this database holds no fictional data, and none can be loaded into it. Public pages are empty until case administration exists (a later milestone).
-- "Create an account" is closed: the backend cannot verify email addresses yet. Donor accounts cannot be created on this site; test sign-in with staff accounts.
+- **No cases**, only the general fund, which a migration creates on every database. This database holds no fictional data and none can be loaded into it. Cases appear when case administration exists (milestone 4).
+- **Gifts to the general fund** work as on the real site once a payment method is active: a visitor reports a gift with a screenshot, keeps the tracking code, and staff review it at `/admin/donations`. Staff can also record a gift by hand.
+- **Payment methods** are set with the operator commands of `backend/README.md` (`payment-method-create`, `payment-method-publish-details`, `payment-method-activate`), until their screens exist (milestone 5). On a test site use invented recipient details, and answer the eligibility questions of `payment-method-activate` with "test site".
+- **The team on the About page** is managed by staff at `/admin/team`, photos included. Screenshots and photos are kept in the `apv-test-evidence` and `apv-test-team-photos` volumes.
+- "Create an account" is closed: the backend cannot verify email addresses yet. Donor accounts cannot be created on this site; visitors give without one.
 - Sessions end after 30 minutes without activity for staff.
 
 ## Known limits of this setup
@@ -84,4 +87,4 @@ dc down -v --rmi local
 rm deploy/test/.env
 ```
 
-This deletes the database, the certificates and the images. The breached-password list is yours to keep or delete. Remove the test root certificate from the devices.
+This deletes the database, the screenshots and team photos, the certificates and the images. The breached-password list is yours to keep or delete. Remove the test root certificate from the devices.

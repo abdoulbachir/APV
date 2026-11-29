@@ -44,14 +44,34 @@ services:
       APV_TRUSTED_PROXIES: 172.31.250.10
       APV_PASSWORD_BLOCKLIST_PATH: /var/lib/apv/blocklist/${APV_BLOCKLIST_FILE:?Set it in deploy/test/.env}
       APV_PASSWORD_BLOCKLIST_SHA256: ${APV_PASSWORD_BLOCKLIST_SHA256:-}
+      # Gift screenshots and team photos: two separate private folders, as the backend requires.
+      APV_EVIDENCE_ROOT: /var/lib/apv/evidence
+      APV_TEAM_PHOTO_ROOT: /var/lib/apv/team-photos
     volumes:
       - ${APV_BLOCKLIST_DIR:?Set it in deploy/test/.env}:/var/lib/apv/blocklist:ro
+      - apv-test-evidence:/var/lib/apv/evidence
+      - apv-test-team-photos:/var/lib/apv/team-photos
     depends_on:
       postgres:
         condition: service_healthy
+      storage:
+        condition: service_completed_successfully
     # No port is published: the browser reaches the backend only through the web container.
     networks: [inside]
     restart: unless-stopped
+
+  storage:
+    # Runs once before the backend: a new volume belongs to root, and the backend runs as 10001.
+    # It gives both folders to that user, readable by nobody else, and exits.
+    build:
+      context: ../../backend
+    user: "0:0"
+    entrypoint: ["sh", "-c", "chown 10001:10001 /var/lib/apv/evidence /var/lib/apv/team-photos && chmod 700 /var/lib/apv/evidence /var/lib/apv/team-photos"]
+    volumes:
+      - apv-test-evidence:/var/lib/apv/evidence
+      - apv-test-team-photos:/var/lib/apv/team-photos
+    network_mode: none
+    restart: "no"
 
   web:
     build:
@@ -83,3 +103,5 @@ networks:
 volumes:
   apv-test-postgres:
   apv-test-web:
+  apv-test-evidence:
+  apv-test-team-photos:
