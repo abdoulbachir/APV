@@ -12,6 +12,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { formatMoney, formatDate } from '../utils/format';
 import { LoadingState } from '../components/States';
 import { donationCopy } from './copy';
+import { siteCopy } from '../pages/site-copy';
 import './donations.css';
 
 type Method = DonationOperations['listPaymentMethods']['response']['methods'][number];
@@ -285,7 +286,7 @@ function StatusResult({ status }: { status: Status }) {
       <p>{status.rejectionReason ? c.status[`reason_${status.rejectionReason}` as const] : c.status.reason_other}</p>
     </>}
     {status.evidenceAttached && <p className="donation-note">{c.status.evidenceAttached}</p>}
-    <p className="donation-note">{c.status.contact}</p>
+    <p className="donation-note">{c.status.contact} <Link to="/contact">{siteCopy(locale).nav.contact}</Link></p>
   </div>;
 }
 
