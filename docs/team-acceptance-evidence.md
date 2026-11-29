@@ -34,3 +34,13 @@ In `b3.mjs` (production rules), a staff sign-in in a tab that had just signed ou
 - Concurrency on the team operations, the rate limits of decision 6, the limit of 24 members, the picture decoder's refusals, the team photo sweep and its operator command, the link finding L1 of the evidence sweep.
 - Keyboard-only use of the team screens, a screen reader, browsers other than Chromium.
 - Anything under a lost database connection.
+
+## After the independent review at 9134338 (2026-11-29)
+
+The review did not accept `9134338`: T1 (medium), team answers written whole to the log at TRACE, unpublished members' texts included; L2 and L3 (low), reads following links in the photo directories, and the two photo roots allowed to be the same directory. The backend fixed all three (`feature/team-backend` at `e144e8d`).
+
+The same review answered the open question of the joint run: the sign-in that did not reach the second-factor screen was refused 429 by the per-address limits (30 sign-ins in a fixed 15-minute window, 120 token reads a minute), which the backend does not log as errors. `b3.mjs` now resets the counters before that part.
+
+Frontend changes from the same review: a field the server refuses on the team screens is named by its label; a session check refused with 429 says "too many requests". One of my commits (`c097e1b`) referred to a key that does not exist and broke the build: CI's frontend job failed on it. My type-check had used the root `tsconfig.json`, which checks no file; the project's check is `tsc -b`. Fixed in `8c4e840`.
+
+Whole harness at `8c4e840`: 143 PASS, 2 PARTIAL (10.15, 10.16), 0 FAIL; both backend logs without identifier-shaped text or ERROR lines. Results: `tests/acceptance/results-2026-11-29-team-fixes.json`. CI green at `8c4e840`. The harness does not run the backend at TRACE and does not plant links, so T1, L2 and L3 themselves rest on the backend's tests until the re-check.
