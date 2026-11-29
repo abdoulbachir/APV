@@ -375,6 +375,11 @@ public class TeamService {
     }
 
     private record Removed(Detail detail, String storageKey) {
+
+        @Override
+        public String toString() {
+            return "Removed[not shown]";
+        }
     }
 
     /**
@@ -442,6 +447,11 @@ public class TeamService {
     }
 
     private record Uploaded(Detail detail, String previousKey) {
+
+        @Override
+        public String toString() {
+            return "Uploaded[not shown]";
+        }
     }
 
     /** The upload's transaction: everything is read again under the member's lock, and decided again. */

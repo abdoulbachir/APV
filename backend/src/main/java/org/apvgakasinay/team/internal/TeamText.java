@@ -7,4 +7,10 @@ package org.apvgakasinay.team.internal;
  * contract/team-members.md 1.3.
  */
 public record TeamText(String name, String titleEn, String titleFr, String bioEn, String bioFr, String altEn, String altFr) {
+
+    /** Never the text itself, in any log (contract/team-members.md, section 9). */
+    @Override
+    public String toString() {
+        return "TeamText[not shown]";
+    }
 }

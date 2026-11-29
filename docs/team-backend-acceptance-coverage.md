@@ -125,7 +125,7 @@ Test classes: `team/TeamPublicReadIT`, `TeamManagementIT`, `TeamPhotoIT`, `TeamP
 | # | Status | Executable tests and notes |
 |---|---|---|
 | 9.1, 9.2, 9.5, 9.6 | Covered | `t9_1_t9_2_t9_5_t9_6_...`: one record per change with keys from an allowlist per event; the published name at publication, at renaming a published member and at a replacement; no name of a member never published |
-| 9.3 | Partly | Same test: no title, short text or description in the audit log or in the log of the run. That they are in no other table is not searched |
+| 9.3 | Covered | `TeamLogIT.t9_3_t1_...`: a whole journey at TRACE (unpublished member created, edited, given a photo; a published member given a photo, replaced, read publicly, removed; roster; order), and the whole log searched for the unpublished member's name and every title, short text and description of both: none is there. Every team answer and request type prints `…[not shown]` (independent acceptance at 9134338, T1). `TeamTextAndAuditIT.t9_1_...` covers the audit log. That the texts are in no other table is not searched |
 | 9.4 | Covered | Same test: "Still Hidden" and "Other Person" are in no record |
 | 9.7, 9.8 | Covered | `t9_7_t9_8_...` |
 | 9.9 | Covered | `TeamDatabaseLostIT`: the connection lost at the record of a publication, a creation, a replacement and a deletion stores none of the change, and the answer is 503 `unavailable` because nothing was recorded |
@@ -159,3 +159,12 @@ Test classes: `team/TeamPublicReadIT`, `TeamManagementIT`, `TeamPhotoIT`, `TeamP
 | Nothing asks the database after an answer has started | Every answer is built inside the transaction; the staff photo and the public photo are read from disk after it and before the answer | `TeamDatabaseLostIT.everyTeamAnswerIsComplete...`; the check after every test |
 | 503 only when the request recorded nothing | The upload's first look at the member is a read-only transaction; the counters do not count as work | `TeamDatabaseLostIT`, `TeamPhotoIT.t6_11_...` |
 | A file and its row are reconciled | `media/GuardedSweep`, the guards of the evidence sweep in one implementation; `TeamPhotoSweep` for the photo directory, with discarded keys removed at once | `team/internal/TeamPhotoFilesIT`: own files only, a refused run with no photo row, an unknown file held and then deleted, the photo of a deleted member removed at once when its removal had failed, a file whose row is still being committed left alone, an upload whose commit was lost, the operator command |
+
+## Independent acceptance at 9134338: T1, L2, L3
+
+| Finding | What changed | Executable tests (each fails on `9134338`) |
+|---|---|---|
+| T1: the team answers were written whole to the log at TRACE | Every team view (`TeamViews`), the request text (`TeamText`), the rows (`TeamRepository.Member`, `Photo`) and the service's own result records print `…[not shown]`, the public answer included, as identity and donation answers already did | `team/TeamLogIT` |
+| L2: a read followed a link in a photo directory | `media/StoredFiles.read` never follows a link: a file that is a link, or lies under a two-character directory that is one, is answered as missing with one warning line; `exists` says the same; `delete` removes a link itself but nothing under a linked directory. One class, so the team and evidence directories both | `TeamPhotoIT.l2_...` (two), `donations/internal/EvidenceHoldingAreaIT.l2_...` |
+| L3: the two photo directories could be one, or nested | `TeamSettings` refuses to start, in the server and the operator command, when `APV_TEAM_PHOTO_ROOT` and `APV_EVIDENCE_ROOT` are the same directory (written with a trailing slash, with `..`, or through a link) or one is inside the other | `team/internal/TeamSettingsTest` |
+

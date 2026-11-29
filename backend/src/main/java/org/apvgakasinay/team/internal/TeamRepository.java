@@ -38,10 +38,20 @@ class TeamRepository {
         boolean hasPhotoAlt() {
             return altEn != null;
         }
+
+        @Override
+        public String toString() {
+            return "Member[not shown]";
+        }
     }
 
     /** The stored photo of a member, and its public token while it is public. */
     record Photo(String storageKey, String format, int width, int height, int bytes, byte[] sha256, Instant uploadedAt, String publicToken) {
+
+        @Override
+        public String toString() {
+            return "Photo[not shown]";
+        }
     }
 
     private static final String MEMBER = """

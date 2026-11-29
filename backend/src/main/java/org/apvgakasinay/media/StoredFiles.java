@@ -21,6 +21,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * A private directory of the storage service, holding the files of one kind of picture under
@@ -41,6 +43,7 @@ public class StoredFiles {
     private static final Pattern DAY = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Logger LOG = LoggerFactory.getLogger(StoredFiles.class);
 
     private final Path root;
     /** Keys of files whose row is not committed yet, and of partial files being written: this process's own work in progress. */
@@ -83,10 +86,19 @@ public class StoredFiles {
         }
     }
 
-    /** The stored file, or empty when it is not there. */
+    /**
+     * The stored file, or empty when it is not there. A file that is a link, or lies under a
+     * two-character directory that is one, is never read: it is answered as missing, with one
+     * warning line. Reading through a link would serve whatever the link points at.
+     */
     public Optional<byte[]> read(String key) {
-        try {
-            return Optional.of(Files.readAllBytes(path(key)));
+        Path file = path(key);
+        if (!throughNoLink(file)) {
+            LOG.warn("A stored file is a link, or lies under one, and was not read: the storage service never follows a link");
+            return Optional.empty();
+        }
+        try (java.io.InputStream in = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+            return Optional.of(in.readAllBytes());
         } catch (NoSuchFileException gone) {
             return Optional.empty();
         } catch (IOException failure) {
@@ -94,15 +106,30 @@ public class StoredFiles {
         }
     }
 
-    /** True when a file is stored under this key, in its place (not in the holding area). */
+    /** True when a file is stored under this key, in its place (not in the holding area), and not through a link. */
     public boolean exists(String key) {
-        return Files.isRegularFile(path(key), LinkOption.NOFOLLOW_LINKS);
+        Path file = path(key);
+        return realOrAbsent(file.getParent()) && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS);
     }
 
-    /** Deletes the stored file. Deleting one that is already gone is not an error. */
+    /** True when the place of a file goes through no link: its directory is a real one, and the file, if any, is not a link. */
+    private static boolean throughNoLink(Path file) {
+        return realOrAbsent(file.getParent()) && !Files.isSymbolicLink(file);
+    }
+
+    /**
+     * Deletes the stored file. Deleting one that is already gone is not an error. A link in its
+     * place is removed itself, never what it points at; under a two-character directory that is
+     * a link nothing is deleted, with one warning line.
+     */
     public void delete(String key) {
+        Path file = path(key);
+        if (!realOrAbsent(file.getParent())) {
+            LOG.warn("A stored file lies under a link and was not deleted: the storage service never follows a link");
+            return;
+        }
         try {
-            Files.deleteIfExists(path(key));
+            Files.deleteIfExists(file);
         } catch (IOException failure) {
             throw new UncheckedIOException("a screenshot could not be deleted", failure);
         }
