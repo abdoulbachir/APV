@@ -66,7 +66,7 @@ class EvidenceFilesIT extends DonationIntegration {
     @Autowired
     private DonationClock donationClock;
     @Autowired
-    private DonationSettings settings;
+    private org.apvgakasinay.media.PictureDecoder decoder;
     @Autowired
     private DonationMaintenance maintenance;
 
@@ -436,7 +436,7 @@ class EvidenceFilesIT extends DonationIntegration {
         String details = zelle();
         aStoredScreenshot(details, 5000);
         Reported gift = report("HELP-904", 6000, details);
-        EvidenceService upload = new EvidenceService(gifts, store, keys, brakes, audit, donationClock, settings, sweepingBeforeItCommits());
+        EvidenceService upload = new EvidenceService(gifts, store, keys, brakes, audit, donationClock, decoder, sweepingBeforeItCommits());
 
         upload.attach(gift.uploadToken(), new ByteArrayInputStream(Pictures.png(120, 120)), new ApiCaller(null, 0, "203.0.113.9", "0123456789abcdef"));
 
@@ -506,7 +506,7 @@ class EvidenceFilesIT extends DonationIntegration {
     @Test
     void e1_anUploadWhoseCommitWasLostOnTheWayBackKeepsTheFileOfItsStoredRow() throws Exception {
         Reported gift = report("HELP-904", 5000, zelle());
-        EvidenceService upload = new EvidenceService(gifts, store, keys, brakes, audit, donationClock, settings, losingTheConnectionAtCommit(true));
+        EvidenceService upload = new EvidenceService(gifts, store, keys, brakes, audit, donationClock, decoder, losingTheConnectionAtCommit(true));
 
         assertThatThrownBy(() -> upload.attach(gift.uploadToken(), new ByteArrayInputStream(Pictures.png(120, 120)),
                 new ApiCaller(null, 0, "203.0.113.9", "0123456789abcdef"))).isInstanceOf(CommitOutcomeUnknown.class);
@@ -524,7 +524,7 @@ class EvidenceFilesIT extends DonationIntegration {
         String details = zelle();
         aStoredScreenshot(details, 5000);
         Reported gift = report("HELP-904", 6000, details);
-        EvidenceService upload = new EvidenceService(gifts, store, keys, brakes, audit, donationClock, settings, losingTheConnectionAtCommit(false));
+        EvidenceService upload = new EvidenceService(gifts, store, keys, brakes, audit, donationClock, decoder, losingTheConnectionAtCommit(false));
 
         assertThatThrownBy(() -> upload.attach(gift.uploadToken(), new ByteArrayInputStream(Pictures.png(120, 120)),
                 new ApiCaller(null, 0, "203.0.113.9", "0123456789abcdef"))).isInstanceOf(CommitOutcomeUnknown.class);

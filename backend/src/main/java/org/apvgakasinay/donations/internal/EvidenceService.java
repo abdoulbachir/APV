@@ -3,14 +3,10 @@ package org.apvgakasinay.donations.internal;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import org.apvgakasinay.donations.internal.DonationRepository.Tracked;
+import org.apvgakasinay.media.PictureDecoder;
+import org.apvgakasinay.media.PictureEncoding;
 import org.apvgakasinay.shared.ApiCaller;
 import org.apvgakasinay.shared.ApiException;
 import org.apvgakasinay.shared.ApiOperation;
@@ -38,7 +34,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 public class EvidenceService {
 
-    private static final long DECODE_SECONDS = 15;
     private static final byte[] NO_SECRET = new byte[32];
 
     private final DonationRepository gifts;
@@ -47,31 +42,24 @@ public class EvidenceService {
     private final Brakes brakes;
     private final DonationAudit audit;
     private final DonationClock clock;
-    private final DonationSettings settings;
+    private final PictureDecoder decoder;
     private final TransactionTemplate transaction;
-    private final Semaphore decoders;
-    private final ExecutorService decoding = Executors.newCachedThreadPool(runnable -> {
-        Thread thread = new Thread(runnable, "evidence-decoder");
-        thread.setDaemon(true);
-        return thread;
-    });
 
     EvidenceService(DonationRepository gifts, EvidenceStore store, DonationKeys keys, Brakes brakes, DonationAudit audit,
-                    DonationClock clock, DonationSettings settings, PlatformTransactionManager transactions) {
+                    DonationClock clock, PictureDecoder decoder, PlatformTransactionManager transactions) {
         this.gifts = gifts;
         this.store = store;
         this.keys = keys;
         this.brakes = brakes;
         this.audit = audit;
         this.clock = clock;
-        this.settings = settings;
+        this.decoder = decoder;
         this.transaction = new TransactionTemplate(transactions);
-        this.decoders = new Semaphore(settings.decodeConcurrency(), true);
     }
 
-    /** The places for pictures being decoded at once. Seen by the tests of the decode budget. */
+    /** The places for pictures being decoded at once, on the whole site. Seen by the tests of the decode budget. */
     Semaphore decoders() {
-        return decoders;
+        return decoder.permits();
     }
 
     /**
@@ -159,45 +147,15 @@ public class EvidenceService {
         }
     }
 
-    /** At most a fixed number of pictures are decoded at once, each within a time limit, never on the request's own thread. */
+    /** At most a fixed number of pictures are decoded at once on the whole site, each within a time limit (media/PictureDecoder). */
     private EvidenceImages.Encoded decode(byte[] sent, Tracked gift, ApiCaller caller) {
-        boolean free;
         try {
-            free = decoders.tryAcquire(settings.decodeWaitMillis(), TimeUnit.MILLISECONDS);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            free = false;
-        }
-        if (!free) {
+            PictureEncoding.Encoded encoded = decoder.reencode(sent, EvidenceImages.MAX_SIDE, EvidenceImages.MIN_SHORTER_SIDE);
+            return new EvidenceImages.Encoded(encoded.bytes(), encoded.format(), encoded.width(), encoded.height());
+        } catch (PictureDecoder.Busy busy) {
             throw brakes.decodersBusy(caller);
-        }
-        // The decoder gives its place back itself, when it has really finished: a picture that
-        // ran past the time limit still counts against the bound until its work ends.
-        Future<EvidenceImages.Encoded> work;
-        try {
-            work = decoding.submit(() -> {
-                try {
-                    return EvidenceImages.reencode(sent);
-                } finally {
-                    decoders.release();
-                }
-            });
-        } catch (RuntimeException notStarted) {
-            decoders.release();
-            throw notStarted;
-        }
-        try {
-            return work.get(DECODE_SECONDS, TimeUnit.SECONDS);
-        } catch (ExecutionException failed) {
-            if (failed.getCause() instanceof EvidenceImages.Invalid) {
-                throw contentRefused(gift, caller);
-            }
-            throw new IllegalStateException("a picture could not be processed", failed.getCause());
-        } catch (TimeoutException tooSlow) {
+        } catch (PictureEncoding.Invalid invalid) {
             throw contentRefused(gift, caller);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw Brakes.unavailable(5);
         }
     }
 

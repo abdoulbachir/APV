@@ -1,18 +1,12 @@
 package org.apvgakasinay.donations.internal;
 
 import java.time.Duration;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import org.apvgakasinay.audit.AuditService;
 import org.apvgakasinay.audit.AuditService.AuditEvent;
 import org.apvgakasinay.audit.AuditService.Outcome;
-import org.apvgakasinay.donations.internal.EvidenceStore.Held;
-import org.apvgakasinay.donations.internal.EvidenceStore.Inventory;
+import org.apvgakasinay.media.GuardedSweep;
 import org.apvgakasinay.shared.DatabaseUnavailable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,174 +53,23 @@ import org.springframework.stereotype.Component;
  * holding area therefore never keeps a screenshot past the period the contract gives it.
  */
 @Component
-public class EvidenceSweep {
+public class EvidenceSweep extends GuardedSweep {
 
     private static final Logger LOG = LoggerFactory.getLogger(EvidenceSweep.class);
     /** A file is left alone this long after it was written: an upload writes its file before its row. */
-    static final Duration GRACE = Duration.ofHours(1);
+    static final Duration GRACE = GuardedSweep.GRACE;
     /** Who the audit record names when the daily task ran the sweep. */
     static final String TASK = "retention-task";
 
-    /** Why a run would hold nothing, or null when it would go on. */
-    public enum Refusal {
-        /** The database has no screenshot row at all, and there are files it does not know. */
-        NO_EVIDENCE_ROWS("no_evidence_rows"),
-        /** The files the database does not know are more than the bound. */
-        OVER_BOUND("over_bound");
-
-        private final String code;
-
-        Refusal(String code) {
-            this.code = code;
-        }
-    }
-
-    /**
-     * What a run found and did, in counts.
-     *
-     * @param refusal        why the unknown files were spared, or null
-     * @param stored         stored-screenshot files in the directory, of any age
-     * @param bound          how many unknown files a run may hold
-     * @param held           unknown files moved to the holding area by this run
-     * @param spared         unknown files left where they were because the run was refused
-     * @param deletedMarked  files deleted because their row says the screenshot is deleted
-     * @param deletedPartial partial files deleted
-     * @param expired        held files deleted because their time in the holding area was over
-     * @param putBack        held files moved back because the database knows them as stored
-     * @param holding        files in the holding area when the run ended
-     * @param foreign        entries the storage service did not write, left alone
-     */
-    public record Result(Refusal refusal, int stored, long bound, int held, int spared, int deletedMarked, int deletedPartial,
-                         int expired, int putBack, int holding, int foreign) {
-
-        /** True when the run changed or spared a file: such a run is recorded. */
-        public boolean worthRecording() {
-            return held + spared + deletedMarked + deletedPartial + expired + putBack > 0;
-        }
-    }
-
-    /** What a run would meet, without changing anything. For the operator who is about to override a refusal. */
-    public record Preview(Refusal refusal, int stored, int unknown, long bound, long rows, int holding, int foreign) {
-    }
-
-    private final EvidenceStore store;
-    private final EvidenceRows rows;
     private final AuditService audit;
-    private final DonationClock clock;
-    private final DonationSettings settings;
 
     EvidenceSweep(EvidenceStore store, EvidenceRows rows, AuditService audit, DonationClock clock, DonationSettings settings) {
-        this.store = store;
-        this.rows = rows;
+        super(store, rows, clock::now, () -> new Bounds(settings.sweepSharePercent(), settings.sweepFloor(), settings.sweepHoldDays()));
         this.audit = audit;
-        this.clock = clock;
-        this.settings = settings;
     }
 
-    /** What the directory and the database look like to a run that started now. */
-    private record Found(Inventory inventory, List<String> unknown, List<String> marked, Map<String, Boolean> known, long rows, long bound,
-                         Refusal refusal) {
-    }
-
-    private Found look() {
-        Inventory inventory = store.inventory(clock.now().minus(GRACE));
-        List<String> asked = new ArrayList<>(inventory.storedOld());
-        inventory.held().forEach(held -> asked.add(held.key()));
-        Map<String, Boolean> known = rows.known(asked);
-        List<String> unknown = inventory.storedOld().stream().filter(key -> !known.containsKey(key)).toList();
-        List<String> marked = inventory.storedOld().stream().filter(key -> Boolean.TRUE.equals(known.get(key))).toList();
-        long count = rows.count();
-        long bound = Math.max(settings.sweepFloor(), (long) inventory.stored() * settings.sweepSharePercent() / 100);
-        Refusal refusal = unknown.isEmpty() ? null
-                : count == 0 ? Refusal.NO_EVIDENCE_ROWS
-                : unknown.size() > bound ? Refusal.OVER_BOUND
-                : null;
-        return new Found(inventory, unknown, marked, known, count, bound, refusal);
-    }
-
-    /** What a run would meet now. Nothing is changed. */
-    public Preview preview() {
-        Found found = look();
-        return new Preview(found.refusal(), found.inventory().stored(), found.unknown().size(), found.bound(), found.rows(),
-                found.inventory().held().size(), found.inventory().foreign());
-    }
-
-    /** One run of the daily task. */
-    public Result run() {
-        return run(null, null);
-    }
-
-    /**
-     * One run that an operator lets pass although it would be refused.
-     *
-     * @param accepted the number of unknown files the operator agreed to have held, read from
-     *                 the preview. The refusal is lifted only if the run finds exactly that
-     *                 many: if the directory changed meanwhile, it is refused like any other.
-     */
-    public Result runAccepting(int accepted, String operator) {
-        return run(accepted, operator);
-    }
-
-    private Result run(Integer accepted, String operator) {
-        if (!store.available()) {
-            return new Result(null, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-        }
-        Found found = look();
-        boolean overridden = found.refusal() != null && accepted != null && accepted == found.unknown().size();
-        Refusal refusal = overridden ? null : found.refusal();
-        LocalDate today = LocalDate.ofInstant(clock.now(), ZoneOffset.UTC);
-
-        // Certain, whatever the rest: the database itself says these screenshots are deleted, and a partial file never was one.
-        int deletedMarked = 0;
-        for (String key : found.marked()) {
-            store.delete(key);
-            deletedMarked++;
-        }
-        int deletedPartial = 0;
-        for (String key : found.inventory().partialOld()) {
-            store.delete(key);
-            deletedPartial++;
-        }
-
-        // The holding area. A held file the database has come to know goes back, or goes for good, as its row says.
-        int putBack = 0;
-        int expired = 0;
-        int holding = 0;
-        for (Held held : found.inventory().held()) {
-            Boolean deleted = found.known().get(held.key());
-            if (Boolean.FALSE.equals(deleted) && store.putBack(held)) {
-                putBack++;
-            } else if (Boolean.TRUE.equals(deleted)) {
-                store.deleteHeld(held);
-                deletedMarked++;
-            } else if (deleted == null && refusal == null && today.isAfter(held.since().plusDays(settings.sweepHoldDays()))) {
-                store.deleteHeld(held);
-                expired++;
-            } else {
-                holding++;
-            }
-        }
-
-        // The files the database does not know: held, unless the run is refused.
-        int heldNow = 0;
-        int spared = 0;
-        if (refusal == null) {
-            for (String key : found.unknown()) {
-                store.hold(key, today);
-                heldNow++;
-            }
-            holding += heldNow;
-        } else {
-            spared = found.unknown().size();
-        }
-
-        Result result = new Result(refusal, found.inventory().stored(), found.bound(), heldNow, spared, deletedMarked, deletedPartial,
-                expired, putBack, holding, found.inventory().foreign());
-        report(result, overridden, operator);
-        return result;
-    }
-
-    private void report(Result result, boolean overridden, String operator) {
+    @Override
+    protected void report(Result result, boolean overridden, String operator) {
         if (result.foreign() > 0) {
             // One line for all of them, and no name: what they are is for whoever put them there to say.
             LOG.warn("Evidence directory: {} entries that the storage service did not write were left alone", result.foreign());
@@ -234,7 +77,7 @@ public class EvidenceSweep {
         if (result.refusal() != null) {
             LOG.error("Evidence sweep refused: {}. {} files the database does not know were spared and nothing was held or removed from the "
                             + "holding area. It will try again at its next run; an operator can let one run pass with \"operator evidence-sweep\".",
-                    result.refusal() == Refusal.NO_EVIDENCE_ROWS
+                    result.refusal() == Refusal.NO_ROWS
                             ? "the database has no screenshot row at all"
                             : "more than the bound of " + result.bound() + " of the " + result.stored() + " stored files",
                     result.spared());
@@ -259,7 +102,7 @@ public class EvidenceSweep {
         details.put("holding", String.valueOf(result.holding()));
         details.put("foreign", String.valueOf(result.foreign()));
         if (result.refusal() != null) {
-            details.put("reason", result.refusal().code);
+            details.put("reason", result.refusal() == Refusal.NO_ROWS ? "no_evidence_rows" : "over_bound");
         }
         if (overridden) {
             details.put("override", "true");

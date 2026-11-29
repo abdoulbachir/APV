@@ -51,7 +51,7 @@ public class EvidenceCommands implements OperatorCommandSet {
             print(sweep.run(), out);
             return 0;
         }
-        out.println(seen.refusal() == EvidenceSweep.Refusal.NO_EVIDENCE_ROWS
+        out.println(seen.refusal() == EvidenceSweep.Refusal.NO_ROWS
                 ? "The daily task refuses: this database has no screenshot row at all."
                 : "The daily task refuses: " + seen.unknown() + " is more than the bound of " + seen.bound() + ".");
         out.println("Check first that this is the right database for this directory. If the files were restored before their rows, restore the rows.");
