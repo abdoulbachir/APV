@@ -11,10 +11,12 @@ const copy = {
     nav: { about: 'About', contact: 'Contact' },
     about: {
       title: 'About us', eyebrow: 'Who we are',
-      lead: 'A small circle with a public record.',
+      lead: 'Help a parent, and you help a whole family.',
       body: [
-        'APV-GAKASINAY supports people in need, one case at a time. Each case is published with its goal, and every confirmed gift and every amount delivered is shown in a public record anyone can read.',
-        'The site does not take payments. A gift is sent directly with one of the methods shown, then reported here; it is listed only after the organisers have verified it by hand.',
+        'APV stands for Aide au Parent Vulnérable: help for the vulnerable parent. We support mothers and fathers in Niger who are carrying more than anyone should have to carry alone.',
+        'Behind every parent in difficulty there are children. When a single mother can feed her family again, or a father gets back on his feet, the children are the first to feel it. That is why we start with the parent.',
+        'It began simply. Abdoul Bachir Zabeirou saw how many families in Niger were struggling and decided not to look away. With his brother Salim he started doing what two people can. This site exists so that anyone who shares that wish can help too.',
+        'Each case is one parent and one clear need. Every confirmed gift and every amount delivered is shown in a public record anyone can read. The site does not take payments: you send your gift directly with one of the methods shown, then report it here, and it is listed once the organisers have verified it by hand.',
         'APV-GAKASINAY makes the final decision on how funds are used. Gifts are not tax-deductible.',
       ],
       team: 'The people behind it', retry: 'Try again', contactLead: 'A question about a case or a gift?', contactLink: 'Contact us',
@@ -35,10 +37,12 @@ const copy = {
     nav: { about: 'À propos', contact: 'Contact' },
     about: {
       title: 'À propos', eyebrow: 'Qui nous sommes',
-      lead: 'Un petit cercle avec un registre public.',
+      lead: 'Aider un parent, c’est aider toute une famille.',
       body: [
-        'APV-GAKASINAY soutient des personnes dans le besoin, un cas à la fois. Chaque cas est publié avec son objectif, et chaque don confirmé comme chaque montant remis figure dans un registre public que tout le monde peut consulter.',
-        'Le site n’encaisse aucun paiement. Un don est envoyé directement par l’un des moyens indiqués, puis déclaré ici ; il n’apparaît qu’après vérification manuelle par les organisateurs.',
+        'APV signifie Aide au Parent Vulnérable. Nous soutenons des mères et des pères du Niger qui portent plus que ce qu’une personne devrait porter seule.',
+        'Derrière chaque parent en difficulté, il y a des enfants. Quand une mère seule peut de nouveau nourrir sa famille, ou qu’un père se relève, ce sont les enfants qui le ressentent en premier. C’est pourquoi nous commençons par le parent.',
+        'Tout a commencé simplement. Abdoul Bachir Zabeirou a vu combien de familles souffraient au Niger et a décidé de ne pas détourner le regard. Avec son frère Salim, il a commencé à faire ce que deux personnes peuvent faire. Ce site existe pour que toute personne qui partage ce souhait puisse aider à son tour.',
+        'Chaque cas, c’est un parent et un besoin clair. Chaque don confirmé comme chaque montant remis figure dans un registre public que tout le monde peut consulter. Le site n’encaisse aucun paiement : vous envoyez votre don directement par l’un des moyens indiqués, puis vous le déclarez ici, et il apparaît une fois vérifié manuellement par les organisateurs.',
         'APV-GAKASINAY décide en dernier ressort de l’utilisation des fonds. Les dons ne sont pas déductibles des impôts.',
       ],
       team: 'Les personnes derrière l’initiative', retry: 'Réessayer', contactLead: 'Une question sur un cas ou un don ?', contactLink: 'Nous contacter',
