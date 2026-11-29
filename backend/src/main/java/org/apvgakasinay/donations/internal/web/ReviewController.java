@@ -101,7 +101,7 @@ class ReviewController {
         if ((methodId == null) == (methodDescription == null)) {
             throw ApiException.invalid("method", "invalid_value", "method takes exactly one of id and description");
         }
-        String payerName = body.text("payerName", 2, 80, true);
+        String payerName = body.name("payerName", 2, 80, true);
         GivingController.Display display = GivingController.display(body);
         String note = body.text("note", 1, 500, true, true);
         String reentryOf = body.matching("reentryOf", JsonRequest.DONATION_ID, false);

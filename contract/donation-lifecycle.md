@@ -377,7 +377,7 @@ For money that arrived without a report: handed over in person, or sent by someo
 |---|---|
 | `caseCode`, `amount`, `receivedOn`, `providerReference` | As in 6.3. `amount` is what was received. |
 | `method` | Either a payment method identifier (active or not), or, for a way that is not a method record, a short description such as "cash, in person" (2 to 80 characters). Exactly one of the two. |
-| `payerName` | Who the money came from. Private. |
+| `payerName` | Who the money came from. Private. The name rule of 3.3 applies: no direction character and no character that shows as nothing, 400 `invalid_format`, never repaired. **[Owner decision of 2026-11-29]** |
 | `display` | As in 3.4. For `named`, the super administrator attests that the person agreed to show that name. |
 | `note` | Required, private: why this gift is entered by staff. At most 500 characters. |
 | `reentryOf` | Optional: the gift this one replaces (8.3). |

@@ -65,6 +65,23 @@ class ManualEntryIT extends DonationIntegration {
         assertThat(listed.at("/items/0/caseCode").asText()).isEqualTo("FUND");
     }
 
+    /** Owner decision of 2026-11-29: the payer name of an entry follows the name rule of 3.3, as a reported one does. */
+    @Test
+    void d5_1_thePayerNameHoldsNoDirectionOrInvisibleCharacter() {
+        Staff owner = owner();
+        for (String name : List.of("Quillon\u200BMardsby", "Quillon\u202EMardsby")) {
+            Map<String, Object> entry = cash("FUND", 1000);
+            entry.put("payerName", name);
+            assertFieldError(enter(owner, entry), "payerName", "invalid_format");
+        }
+        assertThat(count("select count(*) from donation")).isZero();
+
+        Map<String, Object> entry = cash("FUND", 1000);
+        entry.put("payerName", "می\u200Cخواهم Sample");
+        entered(enter(owner, entry));
+        assertThat(jdbc.sql("select payer_name from donation").query(String.class).single()).isEqualTo("می\u200Cخواهم Sample");
+    }
+
     @Test
     void d5_2_d5_3_theMethodIsExactlyOneOfARecordOrADescriptionAndTheReasonIsRequired() {
         zelle();
