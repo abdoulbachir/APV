@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
@@ -239,11 +240,51 @@ public class StoredFiles {
     }
 
     /**
+     * Why files could not be held today without going through a link, or null when they can:
+     * the holding area, its directory for the day and the directories the keys need there are
+     * each a real directory inside this one, or do not exist yet. Nothing is ever moved, written
+     * or put back through a link: a file moved through one would land where nothing brings it
+     * back.
+     */
+    public String holdingAreaProblem(LocalDate day, Collection<String> keys) {
+        if (root == null) {
+            return null;
+        }
+        Path area = root.resolve(HOLDING_AREA);
+        if (!realOrAbsent(area)) {
+            return "the holding area is not a real directory inside this directory (it is a link or a file)";
+        }
+        Path ofTheDay = area.resolve(day.toString());
+        if (!realOrAbsent(ofTheDay)) {
+            return "the holding area's directory for " + day + " is not a real directory (it is a link or a file)";
+        }
+        for (String key : keys) {
+            Path level = ofTheDay.resolve(key.substring(0, 2));
+            if (!realOrAbsent(level)) {
+                return "a directory of the holding area for " + day + " is not a real directory (it is a link or a file)";
+            }
+        }
+        return null;
+    }
+
+    /** True when the path does not exist, or is a directory and not a link. */
+    private static boolean realOrAbsent(Path directory) {
+        if (!Files.exists(directory, LinkOption.NOFOLLOW_LINKS)) {
+            return true;
+        }
+        return Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(directory);
+    }
+
+    /**
      * Moves a stored file to the holding area, under the day given. It stays inside the private
-     * directory, under the name it had, and is no longer read as a screenshot.
+     * directory, under the name it had, and is no longer read as a screenshot. Never through a
+     * link ({@link #holdingAreaProblem}).
      */
     public void hold(String key, LocalDate day) {
         Path target = heldPath(new Held(day, key));
+        if (holdingAreaProblem(day, List.of(key)) != null) {
+            throw new IllegalStateException("a file is never moved through a link");
+        }
         try {
             createPrivately(target.getParent());
             Files.move(path(key), target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
@@ -252,10 +293,13 @@ public class StoredFiles {
         }
     }
 
-    /** Moves a held file back to its place. False, and nothing moved, when a file is already there. */
+    /**
+     * Moves a held file back to its place. False, and nothing moved, when a file is already there,
+     * or when its place is under a link instead of a real directory.
+     */
     public boolean putBack(Held held) {
         Path target = path(held.key());
-        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
+        if (Files.exists(target, LinkOption.NOFOLLOW_LINKS) || !realOrAbsent(target.getParent())) {
             return false;
         }
         try {
@@ -308,8 +352,12 @@ public class StoredFiles {
         return resolved;
     }
 
+    /** Makes the directory when it is missing. One that exists must be a real directory: never a link, never followed. */
     private static void createPrivately(Path directory) throws IOException {
-        if (Files.isDirectory(directory)) {
+        if (Files.isSymbolicLink(directory)) {
+            throw new IOException("a directory of the storage service is a link, and is never followed");
+        }
+        if (Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)) {
             return;
         }
         try {

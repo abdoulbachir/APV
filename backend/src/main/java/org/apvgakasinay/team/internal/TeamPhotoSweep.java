@@ -41,7 +41,10 @@ public class TeamPhotoSweep extends GuardedSweep {
         if (result.foreign() > 0) {
             LOG.warn("Team photo directory: {} entries that the storage service did not write were left alone", result.foreign());
         }
-        if (result.refusal() != null) {
+        if (result.refusal() == Refusal.HOLDING_AREA_UNSAFE) {
+            LOG.error("Team photo sweep refused: {}. Nothing was held and nothing in the holding area was touched; a file is never moved through a link. "
+                    + "It will try again at its next run, once the holding area is a real directory again.", result.problem());
+        } else if (result.refusal() != null) {
             LOG.error("Team photo sweep refused: {}. {} files the database does not know were spared and nothing was held or removed from the "
                             + "holding area. It will try again at its next run; an operator can let one run pass with \"operator team-photo-sweep\".",
                     result.refusal() == Refusal.NO_ROWS
@@ -68,7 +71,11 @@ public class TeamPhotoSweep extends GuardedSweep {
         details.put("holding", String.valueOf(result.holding()));
         details.put("foreign", String.valueOf(result.foreign()));
         if (result.refusal() != null) {
-            details.put("reason", result.refusal() == Refusal.NO_ROWS ? "no_photo_rows" : "over_bound");
+            details.put("reason", switch (result.refusal()) {
+                case NO_ROWS -> "no_photo_rows";
+                case OVER_BOUND -> "over_bound";
+                case HOLDING_AREA_UNSAFE -> "holding_area_unsafe";
+            });
         }
         if (overridden) {
             details.put("override", "true");

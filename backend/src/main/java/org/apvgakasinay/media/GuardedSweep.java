@@ -69,7 +69,12 @@ public abstract class GuardedSweep {
         /** The database has no row of this kind of file at all, and there are files it does not know. */
         NO_ROWS,
         /** The files the database does not know are more than the bound. */
-        OVER_BOUND
+        OVER_BOUND,
+        /**
+         * The holding area, or a directory in it, is a link or a file instead of a real directory:
+         * a file held now would be moved out through it. No override lets such a run pass.
+         */
+        HOLDING_AREA_UNSAFE
     }
 
     /**
@@ -88,16 +93,16 @@ public abstract class GuardedSweep {
      * @param foreign        entries the storage service did not write, left alone
      */
     public record Result(Refusal refusal, int stored, long bound, int held, int spared, int deletedMarked, int deletedPartial,
-                         int expired, int putBack, int holding, int foreign) {
+                         int expired, int putBack, int holding, int foreign, String problem) {
 
-        /** True when the run changed or spared a file: such a run is recorded. */
+        /** True when the run changed or spared a file, or found the holding area unsafe: such a run is recorded. */
         public boolean worthRecording() {
-            return held + spared + deletedMarked + deletedPartial + expired + putBack > 0;
+            return held + spared + deletedMarked + deletedPartial + expired + putBack > 0 || refusal == Refusal.HOLDING_AREA_UNSAFE;
         }
     }
 
     /** What a run would meet, without changing anything. For the operator who is about to override a refusal. */
-    public record Preview(Refusal refusal, int stored, int unknown, long bound, long rows, int holding, int foreign) {
+    public record Preview(Refusal refusal, int stored, int unknown, long bound, long rows, int holding, int foreign, String problem) {
     }
 
     private final StoredFiles store;
@@ -114,7 +119,7 @@ public abstract class GuardedSweep {
 
     /** What the directory and the database look like to a run that started now. */
     private record Found(Inventory inventory, List<String> unknown, List<String> marked, Map<String, Boolean> known, long rows, long bound,
-                         Refusal refusal) {
+                         Refusal refusal, String problem) {
     }
 
     private Found look() {
@@ -126,19 +131,22 @@ public abstract class GuardedSweep {
         List<String> unknown = inventory.storedOld().stream().filter(key -> !known.containsKey(key)).toList();
         List<String> marked = inventory.storedOld().stream().filter(key -> Boolean.TRUE.equals(known.get(key))).toList();
         long count = rows.count();
+        // The share is of every file that looks stored, the unknown ones included.
         long bound = Math.max(bounds.floor(), (long) inventory.stored() * bounds.sharePercent() / 100);
-        Refusal refusal = unknown.isEmpty() ? null
+        String problem = store.holdingAreaProblem(LocalDate.ofInstant(clock.get(), ZoneOffset.UTC), unknown);
+        Refusal refusal = problem != null ? Refusal.HOLDING_AREA_UNSAFE
+                : unknown.isEmpty() ? null
                 : count == 0 ? Refusal.NO_ROWS
                 : unknown.size() > bound ? Refusal.OVER_BOUND
                 : null;
-        return new Found(inventory, unknown, marked, known, count, bound, refusal);
+        return new Found(inventory, unknown, marked, known, count, bound, refusal, problem);
     }
 
     /** What a run would meet now. Nothing is changed. */
     public Preview preview() {
         Found found = look();
         return new Preview(found.refusal(), found.inventory().stored(), found.unknown().size(), found.bound(), found.rows(),
-                found.inventory().held().size(), found.inventory().foreign());
+                found.inventory().held().size(), found.inventory().foreign(), found.problem());
     }
 
     /** One run of the daily task. */
@@ -159,10 +167,12 @@ public abstract class GuardedSweep {
 
     private Result run(Integer accepted, String operator) {
         if (!store.available()) {
-            return new Result(null, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            return new Result(null, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, null);
         }
         Found found = look();
-        boolean overridden = found.refusal() != null && accepted != null && accepted == found.unknown().size();
+        // An operator can let a run pass that would hold many files; never one whose holding area is unsafe.
+        boolean overridden = found.refusal() != null && found.refusal() != Refusal.HOLDING_AREA_UNSAFE && accepted != null
+                && accepted == found.unknown().size();
         Refusal refusal = overridden ? null : found.refusal();
         LocalDate today = LocalDate.ofInstant(clock.get(), ZoneOffset.UTC);
 
@@ -211,7 +221,7 @@ public abstract class GuardedSweep {
         }
 
         Result result = new Result(refusal, found.inventory().stored(), found.bound(), heldNow, spared, deletedMarked, deletedPartial,
-                expired, putBack, holding, found.inventory().foreign());
+                expired, putBack, holding, found.inventory().foreign(), refusal == Refusal.HOLDING_AREA_UNSAFE ? found.problem() : null);
         report(result, overridden, operator);
         return result;
     }

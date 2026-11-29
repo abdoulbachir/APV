@@ -211,6 +211,30 @@ class TeamPhotoFilesIT extends TeamIntegration {
         assertThat(heldToday(kept)).exists();
     }
 
+    /** The same guard as the evidence directory's (finding L1 of the sweep guard re-check): a file is never moved through a link. */
+    @Test
+    void aHoldingAreaThatIsALinkHoldsNothing(CapturedOutput output) throws Exception {
+        anOldPhoto("Known Photo");
+        Path unknown = anUnknownFile(Duration.ofHours(3));
+        Path elsewhere = Files.createTempDirectory("apv-not-the-photo-directory");
+        Files.createSymbolicLink(PHOTOS.resolve("held"), elsewhere);
+        int from = output.getAll().length();
+        try {
+            maintenance.daily();
+
+            assertThat(unknown).exists();
+            try (Stream<Path> all = Files.walk(elsewhere)) {
+                assertThat(all.filter(Files::isRegularFile).toList()).isEmpty();
+            }
+            assertThat(output.getAll().substring(from).lines().filter(line -> line.contains(" ERROR ")).toList())
+                    .singleElement().asString().contains("Team photo sweep refused").contains("not a real directory");
+            assertThat(lastSweep("reason")).isEqualTo("holding_area_unsafe");
+        } finally {
+            Files.delete(PHOTOS.resolve("held"));
+            Files.delete(elsewhere);
+        }
+    }
+
     @Test
     void theOperatorLetsOneRefusedRunPass() throws Exception {
         List<Path> files = List.of(anUnknownFile(Duration.ofDays(3)), anUnknownFile(Duration.ofDays(3)), anUnknownFile(Duration.ofDays(3)));

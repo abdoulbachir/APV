@@ -51,6 +51,12 @@ public class EvidenceCommands implements OperatorCommandSet {
             print(sweep.run(), out);
             return 0;
         }
+        if (seen.refusal() == EvidenceSweep.Refusal.HOLDING_AREA_UNSAFE) {
+            out.println("The daily task refuses: " + seen.problem() + ".");
+            out.println("Nothing can be held until the holding area is a real directory: a file is never moved through a link. "
+                    + "Replace it with a directory, and move back what it pointed at if anything was held there. Nothing was changed.");
+            return 1;
+        }
         out.println(seen.refusal() == EvidenceSweep.Refusal.NO_ROWS
                 ? "The daily task refuses: this database has no screenshot row at all."
                 : "The daily task refuses: " + seen.unknown() + " is more than the bound of " + seen.bound() + ".");
