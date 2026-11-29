@@ -453,15 +453,6 @@ class DonationRepository {
                 .param("now", Timestamp.from(now)).param("id", donationId).update() == 1;
     }
 
-    /** Of these storage keys, those of a screenshot that is stored: a row has the key and does not say it is deleted. */
-    List<String> storedEvidenceKeys(List<String> storageKeys) {
-        if (storageKeys.isEmpty()) {
-            return List.of();
-        }
-        return jdbc.sql("select storage_key from donation_evidence where deleted_at is null and storage_key in (:keys)")
-                .param("keys", storageKeys).query(String.class).list();
-    }
-
     long evidenceBytesStored() {
         return jdbc.sql("select coalesce(sum(bytes), 0) from donation_evidence where deleted_at is null").query(Long.class).single();
     }

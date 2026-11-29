@@ -236,6 +236,15 @@ A 204 that is **lost in transit** is different: the token was spent and the scre
 - **Metadata.** Re-encoding from pixels drops everything else the file carried: location, device, dates, colour profiles, text chunks, thumbnails, and anything appended to it. The orientation a JPEG states in its EXIF block is applied to the pixels before it is dropped. A PNG is stored as its pixels are: an orientation stated inside a PNG is dropped without being applied. A screenshot carries none. (As implemented in 2B.)
 - **Malware.** The stored file is produced by the server, so a file built to be two things at once does not survive. No antivirus engine is added in milestone 2. What remains is a fault in the picture decoder itself, bounded by: content sniffing before decoding, the pixel limit, a time limit, at most two decodes at once, and a Java runtime kept up to date.
 - **Where.** In the storage service's private area, on the persistent files volume, outside anything the web server or the public picture route can reach, under a random key that is never derived from the gift, the donor or the file. The database holds the key, the format, the dimensions, the size, a SHA-256 of the stored file and the instants of upload and deletion. No file-system path leaves the storage service.
+- **Files that are left by themselves.** A row and its file are written, and removed, one after the other, so a failure between the two can leave a file that is no stored screenshot. A daily task clears them, and is built so that it can never clear the screenshots (owner decision of 2026-11-28, after the independent re-check of 2B):
+  - it touches only files the storage service itself wrote, recognised by their place and their name; anything else in the directory is left alone and reported in one warning;
+  - a file whose row says the screenshot is deleted is deleted at once, and so is a partial file: neither is a stored screenshot;
+  - a file the database does not know is moved to a holding area inside the private directory and deleted only after 7 days there; until then it is put back by the next run if the database has come to know it, or by hand;
+  - it refuses to hold many files at once: when the database has no screenshot row at all, or the unknown files are more than 2 and more than a tenth of the stored files, it changes nothing, logs an error and tries again the next day. Only the operator, on the server, lets one such run pass;
+  - a file younger than one hour, or whose row is still being committed, is never looked at;
+  - every run that removed, held, put back or spared a file writes one audit record with counts.
+
+  The three numbers are configuration. Evidence deleted under 14.1 or by a privacy request never enters the holding area, so nothing is kept there past the period of 14.1.
 - **Backups** of the files volume contain evidence. Their protection and how long they are kept are deployment matters (milestone 6); the retention of 14.1 is honest only if backups older than it are not kept indefinitely.
 
 ### 4.4 Who may read it, and how it is served
@@ -579,6 +588,7 @@ Every event below is written to `audit_event` (I&S 10.1), in the transaction of 
 | Evidence attached; evidence refused | Gift; for a refusal, the kind of reason |
 | Evidence read | Gift, actor |
 | Evidence deleted | Gift, actor or the retention task, reason |
+| A run of the daily task over the evidence directory that removed, held, put back or spared a file (4.3) | Counts only: files stored, held, spared, deleted, put back, left alone; whether it was refused and why; whether an operator let it pass. Never a file name or a storage key. |
 | Gift confirmed | Gift, actor, reported and confirmed amount, reported and confirmed case, ledger entry, how it is listed, whether the amount or the case differs from the report |
 | Gift rejected; gift reopened | Gift, actor, reason |
 | Gift entered by staff | Gift, actor, case, amount, method, ledger entry, the gift it re-enters if any |
@@ -607,6 +617,7 @@ How long private data is kept is the owner's decision. **[Approved, decision 15]
 | Amounts, cases, dates, method and details version, state, decisions, ledger entries, audit records, a public name the donor agreed to show | For ever | They are the financial record |
 
 - A daily task applies the periods and writes an audit record for each deletion and erasure.
+- A screenshot deleted under this section is deleted, not set aside: its file is removed with the deletion, and if that failed, by the next daily run, at once. The holding area of 4.3 is only for files the database does not know, and never holds a screenshot this section has deleted.
 - Reopening a rejected gift restarts its period.
 - A correction within the period uses the details; after erasure a correction is still possible, and the reviewer relies on the provider's records.
 - The tracking code keeps working after erasure: the status page never showed private details.

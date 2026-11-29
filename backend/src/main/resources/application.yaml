@@ -88,3 +88,12 @@ apv:
       queue: ${APV_BRAKE_REPORT_QUEUE:300}
       evidence-bytes: ${APV_BRAKE_EVIDENCE_BYTES:2147483648}
       decodes: ${APV_BRAKE_DECODES:2}
+    # The daily sweep of the evidence directory (EvidenceSweep). It moves a file the database does
+    # not know to a holding area, and refuses to do so for many files at once.
+    sweep:
+      # One run may hold this share of the stored files, in percent (0 to 100)...
+      share-percent: ${APV_EVIDENCE_SWEEP_SHARE_PERCENT:10}
+      # ...and always this many files, however few are stored.
+      floor: ${APV_EVIDENCE_SWEEP_FLOOR:2}
+      # Days a file stays in the holding area before it is deleted (1 to 30).
+      hold-days: ${APV_EVIDENCE_HOLD_DAYS:7}
