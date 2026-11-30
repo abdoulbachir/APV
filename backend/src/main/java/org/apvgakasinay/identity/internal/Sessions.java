@@ -46,6 +46,14 @@ public class Sessions {
     public static final String ABSOLUTE_DEADLINE = "apv.absoluteDeadline";
     static final String PENDING_ID = "apv.pendingSignIn";
     static final String BOUND_ID = "apv.boundSessionId";
+    /** Session attribute: true on a donor's session that ticked "stay signed in" (donor-accounts.md 4). */
+    static final String STAY_SIGNED_IN = "apv.staySignedIn";
+    /**
+     * Request attribute: the absolute deadline, in epoch seconds, of a stay-signed-in session whose
+     * identifier this request issued. The session cookie written with it carries {@code Max-Age}
+     * until that deadline ({@code SessionCookie}); every other cookie is a session cookie.
+     */
+    public static final String COOKIE_DEADLINE = "apv.identity.cookieDeadline";
     /** Request attribute: the identifier of the session this request resolved when it arrived. */
     static final String ARRIVED_WITH = "apv.identity.arrivedWith";
 
@@ -54,12 +62,15 @@ public class Sessions {
     static final Duration PENDING = Duration.ofMinutes(10);
     static final Duration DONOR_IDLE = Duration.ofHours(2);
     static final Duration DONOR_ABSOLUTE = Duration.ofHours(24);
+    /** A donor who ticked "stay signed in": approved by the owner on 2026-11-30 (owner question 3). */
+    static final Duration DONOR_STAY_IDLE = Duration.ofDays(7);
+    static final Duration DONOR_STAY_ABSOLUTE = Duration.ofDays(30);
     static final Duration STAFF_IDLE = Duration.ofMinutes(30);
     static final Duration STAFF_ABSOLUTE = Duration.ofHours(12);
 
     /** What a session says about who it belongs to. Null fields never occur: an anonymous session has no identity at all. */
     public record Identity(long accountId, long securityVersion, SessionState state, Instant signedInAt, Instant absoluteDeadline,
-                           boolean boundToThisIdentifier) {
+                           boolean boundToThisIdentifier, boolean staySignedIn) {
     }
 
     private final SessionAuthenticationStrategy rotateIdentifier;
@@ -87,7 +98,8 @@ public class Sessions {
                 SessionState.of(session.getAttribute(STATE)),
                 Instant.ofEpochSecond((Long) session.getAttribute(SIGNED_IN_AT)),
                 Instant.ofEpochSecond((Long) session.getAttribute(ABSOLUTE_DEADLINE)),
-                session.getId().equals(session.getAttribute(BOUND_ID)));
+                session.getId().equals(session.getAttribute(BOUND_ID)),
+                Boolean.TRUE.equals(session.getAttribute(STAY_SIGNED_IN)));
     }
 
     /** Gives a brand-new session the short life of an anonymous one. It holds only the CSRF token. */
@@ -102,16 +114,24 @@ public class Sessions {
      * Moves the session to a state for an account.
      *
      * @param signedInAt the instant of the password step; the absolute deadline of a full session is measured from it
+     * @param staySignedIn whether the person ticked "stay signed in". It has an effect only on a
+     *                     donor's fully signed-in session; a staff session, and a pending one, are
+     *                     the sessions they always were (donor-accounts.md 4)
      */
-    public void establish(HttpServletRequest request, HttpServletResponse response, Account account, SessionState state, Instant signedInAt) {
+    public void establish(HttpServletRequest request, HttpServletResponse response, Account account, SessionState state, Instant signedInAt,
+                          boolean staySignedIn) {
         Duration idle;
         Instant deadline;
+        boolean stays = staySignedIn && !account.isStaff() && state == SessionState.AUTHENTICATED;
         if (state.pending()) {
             idle = PENDING;
             deadline = signedInAt.plus(PENDING);
         } else if (account.isStaff()) {
             idle = STAFF_IDLE;
             deadline = signedInAt.plus(STAFF_ABSOLUTE);
+        } else if (stays) {
+            idle = DONOR_STAY_IDLE;
+            deadline = signedInAt.plus(DONOR_STAY_ABSOLUTE);
         } else {
             idle = DONOR_IDLE;
             deadline = signedInAt.plus(DONOR_ABSOLUTE);
@@ -142,6 +162,14 @@ public class Sessions {
         session.setAttribute(STATE, state.code());
         session.setAttribute(SIGNED_IN_AT, signedInAt.getEpochSecond());
         session.setAttribute(ABSOLUTE_DEADLINE, deadline.getEpochSecond());
+        if (stays) {
+            session.setAttribute(STAY_SIGNED_IN, Boolean.TRUE);
+            // The cookie this request writes for the new identifier lives until the absolute deadline.
+            request.setAttribute(COOKIE_DEADLINE, deadline.getEpochSecond());
+        } else {
+            session.removeAttribute(STAY_SIGNED_IN);
+            request.removeAttribute(COOKIE_DEADLINE);
+        }
         if (state.pending()) {
             // The budget of five wrong codes lives in the database, under a random identifier
             // only this session knows, so it is counted exactly across requests and instances.

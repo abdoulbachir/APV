@@ -32,6 +32,16 @@ public final class SharedPostgres {
         // The same for the team's photos and their daily sweep.
         registry.add("apv.team.photo-root", () -> TEAM_PHOTOS.toString());
         registry.add("apv.team.sweep-initial-delay", () -> "PT24H");
+        // And for the profile pictures (contract/donor-accounts.md 6).
+        registry.add("apv.identity.picture-root", () -> PROFILE_PICTURES.toString());
+        registry.add("apv.identity.picture-sweep-initial-delay", () -> "PT24H");
+    }
+
+    private static final java.nio.file.Path PROFILE_PICTURES = directory("apv-test-profile-pictures");
+
+    /** The directory the application stores profile pictures in during the tests. */
+    public static java.nio.file.Path profilePictureRoot() {
+        return PROFILE_PICTURES;
     }
 
     private static final java.nio.file.Path TEAM_PHOTOS = directory("apv-test-team-photos");

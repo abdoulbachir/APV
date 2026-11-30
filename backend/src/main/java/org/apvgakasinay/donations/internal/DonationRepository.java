@@ -426,6 +426,110 @@ class DonationRepository {
                 .param("listing", listing).param("now", Timestamp.from(now)).param("id", id).update();
     }
 
+    // ------------------------------------------------------------------ a donor's own gifts (contract/donor-accounts.md 2, 3, 5)
+
+    /**
+     * One gift as its owner may see it: what the status page shows, the corrections and how it is
+     * listed. No private detail is selected: no payer name, contact, payment reference, public
+     * name, note, secret or staff identity.
+     */
+    record Mine(long id, String reference, String origin, String state, String linkedBy, String caseCode, Long reportedAmount,
+                Instant recordedAt, Instant decidedAt, Long confirmedAmount, String confirmedCaseCode, Long netAmount, String rejectionReason,
+                String listing, String reentryOfReference, boolean evidenceAttached) {
+    }
+
+    /** One refund or reversal of a gift, without its reason or provider reference. */
+    record MineCorrection(long donationId, String kind, long amount, Instant at) {
+    }
+
+    private static final String MINE = """
+            select d.id, d.reference, d.origin, d.state, d.linked_by,
+                   coalesce(d.reported_case_code, d.confirmed_case_code) as case_code, d.reported_amount_cents,
+                   coalesce(d.reported_at, d.created_at) as recorded_at, d.decided_at, d.confirmed_amount_cents, d.confirmed_case_code,
+                   (select e.amount_cents - e.corrected_cents from ledger_entry_detail e where e.id = d.ledger_entry_id) as net_cents,
+                   d.rejection_reason, d.listing,
+                   (select o.reference from donation o where o.id = d.reentry_of) as reentry_of_reference,
+                   exists (select 1 from donation_evidence v where v.donation_id = d.id and v.deleted_at is null) as evidence_attached
+              from donation d
+            """;
+
+    private static Mine mine(ResultSet rs, int row) throws SQLException {
+        return new Mine(rs.getLong("id"), rs.getString("reference"), rs.getString("origin"), rs.getString("state"), rs.getString("linked_by"),
+                rs.getString("case_code"), rs.getObject("reported_amount_cents", Long.class), instant(rs, "recorded_at"),
+                instant(rs, "decided_at"), rs.getObject("confirmed_amount_cents", Long.class), rs.getString("confirmed_case_code"),
+                rs.getBigDecimal("net_cents") == null ? null : rs.getBigDecimal("net_cents").longValueExact(), rs.getString("rejection_reason"),
+                rs.getString("listing"),
+                rs.getString("reentry_of_reference"), rs.getBoolean("evidence_attached"));
+    }
+
+    /** The account's gifts, newest first: the instant of the report, or of the entry for a re-entry; then the reference. */
+    List<Mine> mine(long accountId, int limit, long offset) {
+        return jdbc.sql(MINE + """
+                         where d.account_id = :account
+                         order by coalesce(d.reported_at, d.created_at) desc, d.reference collate "C" desc
+                         limit :limit offset :offset
+                        """)
+                .param("account", accountId).param("limit", limit).param("offset", offset).query(DonationRepository::mine).list();
+    }
+
+    long countMine(long accountId) {
+        return jdbc.sql("select count(*) from donation where account_id = :account").param("account", accountId).query(Long.class).single();
+    }
+
+    Optional<Mine> mineById(long id) {
+        return jdbc.sql(MINE + " where d.id = :id").param("id", id).query(DonationRepository::mine).optional();
+    }
+
+    /** The refunds and reversals of these gifts, oldest first. */
+    List<MineCorrection> corrections(java.util.Collection<Long> donationIds) {
+        if (donationIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        select donation_id, kind, amount_cents, recorded_at from donation_correction
+                         where donation_id in (:ids) order by recorded_at, id
+                        """)
+                .param("ids", donationIds)
+                .query((rs, row) -> new MineCorrection(rs.getLong("donation_id"), rs.getString("kind"), rs.getLong("amount_cents"),
+                        instant(rs, "recorded_at")))
+                .list();
+    }
+
+    /** Locks these gifts' rows, in the order of their identifiers, and returns the account each is linked to (null for none). */
+    java.util.Map<Long, Long> lockLinks(List<Long> ids) {
+        java.util.Map<Long, Long> links = new java.util.LinkedHashMap<>();
+        jdbc.sql("select id, account_id from donation where id in (:ids) order by id for update").param("ids", ids)
+                .query((rs, row) -> links.put(rs.getLong("id"), rs.getObject("account_id", Long.class))).list();
+        return links;
+    }
+
+    /** Links guest gifts to an account by a claim. Only a gift linked to nobody changes. */
+    int claim(List<Long> ids, long accountId, Instant now) {
+        return jdbc.sql("""
+                        update donation set account_id = :account, linked_by = 'claim', linked_at = :now, updated_at = :now
+                         where id in (:ids) and account_id is null
+                        """)
+                .param("account", accountId).param("now", Timestamp.from(now)).param("ids", ids).update();
+    }
+
+    /** The confirmed gifts of an account that are listed by name, locked, for a deletion that hides the names. */
+    List<Gift> lockNamedOf(long accountId) {
+        return jdbc.sql(GIFT + " where d.account_id = :account and d.state = 'confirmed' and d.listing = 'named' order by d.id for update of d")
+                .param("account", accountId).query(DonationRepository::gift).list();
+    }
+
+    /** Unlinks every gift of a deleted account. They stay counted and listed as they are. */
+    int unlinkAll(long accountId, Instant now) {
+        return jdbc.sql("update donation set account_id = null, linked_by = null, linked_at = null, updated_at = :now where account_id = :account")
+                .param("account", accountId).param("now", Timestamp.from(now)).update();
+    }
+
+    /** The account a gift is linked to, with the gift's row locked; empty for no such gift. The inner value is null for a guest gift. */
+    Optional<Optional<Long>> lockAccountOf(String publicId) {
+        return jdbc.sql("select account_id from donation where public_id = :id for update")
+                .param("id", publicId).query((rs, row) -> Optional.ofNullable(rs.getObject("account_id", Long.class))).optional();
+    }
+
     // ------------------------------------------------------------------ evidence
 
     Optional<EvidenceRow> evidence(long donationId) {

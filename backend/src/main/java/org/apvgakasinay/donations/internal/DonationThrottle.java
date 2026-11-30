@@ -50,6 +50,8 @@ public class DonationThrottle implements AddressLimiter {
     static final Limit EVIDENCE_BY_ADDRESS = new Limit("evidence.address", Duration.ofHours(1), 12, null);
     static final Limit STATUS_BY_ADDRESS = new Limit("status.address", Duration.ofMinutes(15), 10, null);
     static final Limit STATUS_WRONG_BY_REFERENCE = new Limit("status.reference", Duration.ofHours(1), 10, Duration.ofMinutes(15));
+    /** Claims with a wrong code, per account (contract/donor-accounts.md 3): 10 in an hour, then 15 minutes. */
+    static final Limit CLAIM_WRONG_BY_ACCOUNT = new Limit("claim.account", Duration.ofHours(1), 10, Duration.ofMinutes(15));
     public static final Limit STAFF_READS_BY_ACCOUNT = new Limit("staff.read.account", Duration.ofMinutes(1), 300, null);
     public static final Limit STAFF_WRITES_BY_ACCOUNT = new Limit("staff.write.account", Duration.ofMinutes(1), 60, null);
 

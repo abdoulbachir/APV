@@ -44,7 +44,7 @@ class SignUpSignInIT extends IdentityIntegration {
         assertThat(account.get("id").asText()).matches("acc_[A-Za-z0-9]{22}");
         assertThat(account.at("/mfa/required").asBoolean()).isFalse();
         assertThat(account.at("/mfa/recoveryCodesRemaining").isNull()).isTrue();
-        assertThat(account.get("permissions").toString()).isEqualTo("[\"account.read_own\",\"account.change_password\"]");
+        assertThat(account.get("permissions").toString()).isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.delete_own\",\"account.picture\",\"donations.read_own\"]");
     }
 
     /** Owner decision of 2026-11-29: a key named twice is refused, naming it, before any password is looked at. */

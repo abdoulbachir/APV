@@ -65,6 +65,17 @@ public class CaseRepository {
         this.jdbc = jdbc;
     }
 
+    /** The titles of the cases with these codes, drafts included: a gift's case is never a draft, but nothing is assumed. */
+    public java.util.Map<String, String[]> titles(java.util.Collection<String> canonicalCodes) {
+        java.util.Map<String, String[]> titles = new java.util.HashMap<>();
+        if (canonicalCodes.isEmpty()) {
+            return titles;
+        }
+        jdbc.sql("select code, title_en, title_fr from aid_case where code in (:codes)").param("codes", canonicalCodes)
+                .query((rs, row) -> titles.put(rs.getString("code"), new String[] {rs.getString("title_en"), rs.getString("title_fr")})).list();
+        return titles;
+    }
+
     public Optional<CaseRow> findPublicByCode(String canonicalCode) {
         return jdbc.sql(PUBLIC_CASES + " and c.code = :code").param("code", canonicalCode).query(CaseRepository::caseRow).optional();
     }

@@ -86,9 +86,9 @@ class PermissionsAndOrderIT extends DonationIntegration {
         assertThat(count("select count(*) from audit_event where event_type = 'staff.permission_refused' and outcome = 'refused'"
                 + " and details ->> 'permission' = 'donations.confirm'")).isEqualTo(66);
         assertThat(count("select count(distinct details ->> 'operation') from audit_event where event_type = 'staff.permission_refused'")).isEqualTo(11);
-        // Neither is told the permission exists for them.
-        assertThat(donor.get("/api/me").json().get("permissions").toString()).doesNotContain("donations");
-        assertThat(admin.browser().get("/api/me").json().get("permissions").toString()).doesNotContain("donations");
+        // Neither is told the permission exists for them. (Both hold donations.read_own, their own gifts, since contract 0.7.0.)
+        assertThat(donor.get("/api/me").json().get("permissions").toString()).doesNotContain("donations.confirm");
+        assertThat(admin.browser().get("/api/me").json().get("permissions").toString()).doesNotContain("donations.confirm");
     }
 
     @Test
@@ -123,7 +123,7 @@ class PermissionsAndOrderIT extends DonationIntegration {
         String details = zelle();
         Staff owner = owner();
         assertThat(owner.browser().get("/api/me").json().get("permissions").toString())
-                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"donations.confirm\",\"team.manage\"]");
+                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\"]");
 
         // A session that still owes its second factor has no permission at all.
         Browser pending = pending(owner);

@@ -49,7 +49,10 @@ class ReviewController {
     private final OperationBoundary boundary;
     private final JsonMapper json;
 
-    ReviewController(ReviewService review, OperationBoundary boundary, JsonMapper json) {
+    private final org.apvgakasinay.identity.ProfilePictures pictures;
+
+    ReviewController(ReviewService review, OperationBoundary boundary, JsonMapper json, org.apvgakasinay.identity.ProfilePictures pictures) {
+        this.pictures = pictures;
         this.review = review;
         this.boundary = boundary;
         this.json = json;
@@ -222,6 +225,20 @@ class ReviewController {
         String listing = body.oneOf("listing", Set.of("anonymous", "hidden"));
         ApiCaller caller = ApiCaller.of(request);
         return boundary.staffWrite(caller, () -> review.restrictListing(id, listing, caller));
+    }
+
+    /** Removes the profile picture shown beside a gift (contract/donor-accounts.md 6.5, owner question 5b, approved). */
+    @PostMapping("/{donationId}/picture/delete")
+    @ApiOperation(access = Access.SIGNED_IN, permission = PERMISSION, body = Body.JSON)
+    ResponseEntity<Void> removePicture(@PathVariable String donationId, HttpServletRequest request) {
+        String id = id(donationId);
+        JsonRequest body = JsonRequest.read(request, json, Set.of("reason"));
+        String reason = body.oneOf("reason", Set.of("offensive", "impersonation", "other"));
+        ApiCaller caller = ApiCaller.of(request);
+        String removed = boundary.staffWrite(caller, () -> review.removePicture(id, reason, caller));
+        // The file goes once the removal has committed; if it cannot go now, the daily sweep removes it.
+        pictures.removeFile(removed);
+        return ResponseEntity.noContent().build();
     }
 
     private static String id(String donationId) {

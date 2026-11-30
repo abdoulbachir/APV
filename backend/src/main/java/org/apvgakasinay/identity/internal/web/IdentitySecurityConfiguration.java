@@ -70,15 +70,41 @@ class IdentitySecurityConfiguration {
 
     /** One cookie. The secure, host-only form is mandatory outside the dev and test profiles (checked at start-up). */
     @Bean
-    CookieSerializer sessionCookie(IdentityProperties properties) {
-        DefaultCookieSerializer cookie = new DefaultCookieSerializer();
+    CookieSerializer sessionCookie(IdentityProperties properties, IdentityClock clock) {
+        DefaultCookieSerializer cookie = new SessionCookie(clock);
         cookie.setCookieName(properties.cookieName());
         cookie.setUseSecureCookie(properties.cookieSecure());
         cookie.setUseHttpOnlyCookie(true);
         cookie.setSameSite("Lax");
         cookie.setCookiePath("/");
-        // No Domain, and no Max-Age: a session cookie whose lifetime the server decides.
+        // No Domain, and no Max-Age: a session cookie whose lifetime the server decides. The one
+        // exception is a donor's stay-signed-in session (SessionCookie, donor-accounts.md 4).
         return cookie;
+    }
+
+    /**
+     * The session cookie as I&S 4.2 describes it. A cookie written for the new identifier of a
+     * donor's stay-signed-in session carries {@code Max-Age} until that session's absolute deadline,
+     * so it survives closing the browser; every other cookie is a session cookie, and the cookie
+     * that withdraws a session is unchanged. The server decides expiry in both cases.
+     */
+    static final class SessionCookie extends DefaultCookieSerializer {
+
+        private final IdentityClock clock;
+
+        SessionCookie(IdentityClock clock) {
+            this.clock = clock;
+        }
+
+        @Override
+        public void writeCookieValue(CookieValue value) {
+            String written = value.getCookieValue();
+            if (written != null && !written.isEmpty() && value.getRequest() != null
+                    && value.getRequest().getAttribute(Sessions.COOKIE_DEADLINE) instanceof Long deadline) {
+                value.setCookieMaxAge((int) Math.max(1, Math.min(Integer.MAX_VALUE, deadline - clock.now().getEpochSecond())));
+            }
+            super.writeCookieValue(value);
+        }
     }
 
     /** The session cookie is read through a resolver that ignores values that are not identifiers. */
@@ -160,6 +186,8 @@ class IdentitySecurityConfiguration {
                                 "/api/auth/logout", "/api/auth/set-password").permitAll()
                         .requestMatchers("/api/auth/mfa/verify", "/api/auth/mfa/enroll", "/api/auth/mfa/confirm").access(awaitingSecondFactor)
                         .requestMatchers("/api/me", "/api/auth/change-password", "/api/auth/mfa/recovery-codes").access(fullySignedIn)
+                        // The signed-in person's own data (contract/donor-accounts.md): gifts, claims, deletion, picture.
+                        .requestMatchers("/api/me/**").access(fullySignedIn)
                         // Giving is open to every session state (contract/donation-lifecycle.md, 11.1); review is staff only.
                         .requestMatchers(HttpMethod.GET, "/api/giving/methods").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/api/giving/methods").permitAll()

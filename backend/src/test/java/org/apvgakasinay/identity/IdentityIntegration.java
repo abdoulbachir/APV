@@ -97,7 +97,8 @@ public abstract class IdentityIntegration {
         jdbc.sql("""
                 truncate table spring_session_retired, spring_session_attributes, spring_session, pending_sign_in, auth_throttle, audit_event, one_time_credential,
                                account_recovery_code, account_totp, account_password, account, identity_guard,
-                               team_member_photo, team_member, team_photo_token, team_photo_discarded
+                               team_member_photo, team_member, team_photo_token, team_photo_discarded,
+                               account_picture, account_picture_token, account_picture_discarded
                 restart identity cascade
                 """).update();
         jdbc.sql("insert into identity_guard default values").update();
@@ -156,16 +157,21 @@ public abstract class IdentityIntegration {
         return copy;
     }
 
-    private static final java.util.Map<String, String> SUCCESS_SCHEMAS = java.util.Map.of(
-            "GET /api/me", "Account",
-            "GET /api/auth/csrf", "CsrfToken",
-            "GET /api/auth/options", "AuthOptions",
-            "POST /api/auth/register", "RegistrationAccepted",
-            "POST /api/auth/login", "LoginResult",
-            "POST /api/auth/mfa/verify", "SignedIn",
-            "POST /api/auth/mfa/enroll", "MfaEnrollment",
-            "POST /api/auth/mfa/confirm", "MfaRecoveryCodes",
-            "POST /api/auth/mfa/recovery-codes", "MfaRecoveryCodes");
+    private static final java.util.Map<String, String> SUCCESS_SCHEMAS = java.util.Map.ofEntries(
+            java.util.Map.entry("GET /api/me", "Account"),
+            java.util.Map.entry("GET /api/auth/csrf", "CsrfToken"),
+            java.util.Map.entry("GET /api/auth/options", "AuthOptions"),
+            java.util.Map.entry("POST /api/auth/register", "RegistrationAccepted"),
+            java.util.Map.entry("POST /api/auth/login", "LoginResult"),
+            java.util.Map.entry("POST /api/auth/mfa/verify", "SignedIn"),
+            java.util.Map.entry("POST /api/auth/mfa/enroll", "MfaEnrollment"),
+            java.util.Map.entry("POST /api/auth/mfa/confirm", "MfaRecoveryCodes"),
+            java.util.Map.entry("POST /api/auth/mfa/recovery-codes", "MfaRecoveryCodes"),
+            java.util.Map.entry("GET /api/me/donations", "MyDonationPage"),
+            java.util.Map.entry("POST /api/me/donations/claim", "MyDonation"),
+            java.util.Map.entry("GET /api/me/picture", "ProfilePicture"),
+            java.util.Map.entry("POST /api/me/picture", "ProfilePicture"),
+            java.util.Map.entry("POST /api/me/picture/settings", "ProfilePicture"));
 
     /**
      * Scenarios 9.1 and 9.9, applied to everything every test did: each identity answer is
@@ -175,7 +181,7 @@ public abstract class IdentityIntegration {
     void everyIdentityAnswerMatchesTheContract() {
         for (Browser.Answer answer : List.copyOf(Browser.RECORDED)) {
             String path = answer.path().replaceAll("\\?.*", "");
-            if (!path.equals("/api/me") && !path.startsWith("/api/auth/")) {
+            if (!path.equals("/api/me") && !path.startsWith("/api/me/") && !path.startsWith("/api/auth/")) {
                 continue;
             }
             String what = answer.method() + " " + path + " -> " + answer.status() + " " + answer.body();
@@ -185,6 +191,8 @@ public abstract class IdentityIntegration {
                 assertThat(contract.violations("Error", answer.body())).as(what).isEmpty();
             } else if (answer.status() == 204) {
                 assertThat(answer.body()).as(what).isEmpty();
+            } else if (path.equals("/api/me/picture/file")) {
+                assertThat(answer.header("Content-Type")).as(what).startsWith("image/");
             } else {
                 String schema = SUCCESS_SCHEMAS.get(answer.method() + " " + path);
                 assertThat(schema).as("no schema known for " + what).isNotNull();

@@ -46,6 +46,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         int identity = 0;
         int donations = 0;
         int team = 0;
+        int own = 0;
         for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : mappings.getHandlerMethods().entrySet()) {
             boolean declaredIdentity = Arrays.stream(entry.getValue().getMethod().getAnnotations())
                     .map(Annotation::annotationType).anyMatch(type -> type.getSimpleName().equals("IdentityOperation"));
@@ -61,7 +62,13 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
             for (String pattern : entry.getKey().getPatternValues()) {
                 if (declaredIdentity) {
                     identity++;
-                    assertThat(pattern.equals("/api/me") || pattern.startsWith("/api/auth/")).as(pattern).isTrue();
+                    assertThat(pattern.equals("/api/me") || pattern.equals("/api/me/delete") || pattern.startsWith("/api/auth/")).as(pattern).isTrue();
+                } else if (declared != null && pattern.startsWith("/api/me/")) {
+                    // The signed-in person's own gifts and picture (contract/donor-accounts.md 2, 3, 6).
+                    own++;
+                    assertThat(declared.access()).as(pattern).isEqualTo(org.apvgakasinay.shared.ApiOperation.Access.SIGNED_IN);
+                    assertThat(declared.permission()).as(pattern)
+                            .isEqualTo(pattern.startsWith("/api/me/donations") ? "donations.read_own" : "account.picture");
                 } else if (declared != null && pattern.startsWith("/api/admin/team/")) {
                     // The team of the About page (contract/team-members.md, 7.1): staff only, team.manage.
                     team++;
@@ -83,37 +90,41 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
                 }
             }
         }
-        assertThat(identity).as("the twelve identity operations").isEqualTo(12);
-        assertThat(donations).as("the fifteen giving and donation review operations: four and eleven").isEqualTo(15);
+        assertThat(identity).as("the twelve identity operations, and deleting an account").isEqualTo(13);
+        assertThat(donations).as("the fifteen giving and donation review operations, and removing a donor's picture").isEqualTo(16);
+        // Seven: the picture's read and upload share one path, with two methods.
+        assertThat(own).as("the signed-in person's gifts, claim and picture").isEqualTo(7);
         // Ten: the photo's read and upload share one path, with two methods.
         assertThat(team).as("the ten operations that manage the team").isEqualTo(10);
     }
 
     @Test
     void a5_3_everyRoleGetsExactlyTheOperationalPermissions() {
-        String expected = "[\"account.read_own\",\"account.change_password\"]";
+        // Contract 0.7.0 (donor-accounts.md 1): a donor alone may delete their account.
+        String donorExpected = "[\"account.read_own\",\"account.change_password\",\"account.delete_own\",\"account.picture\",\"donations.read_own\"]";
+        String adminExpected = "[\"account.read_own\",\"account.change_password\",\"account.picture\",\"donations.read_own\"]";
         Browser donor = donor("sample.donor@example.org");
         Staff admin = staff("sample.admin@example.org", "admin");
         Staff owner = staff("sample.owner@example.org", "super_admin");
         for (Browser browser : List.of(donor, admin.browser())) {
             Browser.Answer me = browser.get("/api/me");
             assertValid("Account", me);
-            assertThat(me.json().get("permissions").toString()).isEqualTo(expected);
+            assertThat(me.json().get("permissions").toString()).isEqualTo(browser == donor ? donorExpected : adminExpected);
         }
         // Operational since the donation review endpoints exist, for a super administrator only (donation-lifecycle.md, 6.1).
         Browser.Answer ownerAccount = owner.browser().get("/api/me");
         assertValid("Account", ownerAccount);
         assertThat(ownerAccount.json().get("permissions").toString())
-                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"donations.confirm\",\"team.manage\"]");
+                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\"]");
         assertThat(admin.browser().get("/api/me").json().at("/mfa/required").asBoolean()).isTrue();
         assertThat(admin.browser().get("/api/me").json().at("/mfa/recoveryCodesRemaining").asInt()).isEqualTo(10);
         assertThat(owner.browser().get("/api/me").json().get("role").asText()).isEqualTo("super_admin");
 
-        // An administrator with the disbursement permission: still exactly the two, after signing in again.
+        // An administrator with the disbursement permission: still exactly those of an administrator, after signing in again.
         staffAdministration.setCanDisburse(admin.email(), true, "test-operator");
         Browser again = pending(admin);
         assertThat(again.post("/api/auth/mfa/verify", json("method", "totp", "code", code(admin.secret()))).status()).isEqualTo(200);
-        assertThat(again.get("/api/me").json().get("permissions").toString()).isEqualTo(expected);
+        assertThat(again.get("/api/me").json().get("permissions").toString()).isEqualTo(adminExpected);
     }
 
     @Test

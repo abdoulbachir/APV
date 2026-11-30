@@ -34,6 +34,7 @@ public class LedgerRepository {
               from donation_listing l
               join ledger_entry_detail d on d.id = l.ledger_entry_id
               left join public_media avatar on avatar.id = l.avatar_media_id
+              left join public_donor_picture account_picture on account_picture.ledger_entry_id = l.ledger_entry_id
              where d.case_id = :caseId
             """ + LISTED;
 
@@ -102,7 +103,9 @@ public class LedgerRepository {
 
     /**
      * The name is selected only for a named donation, and the picture only for a named donation
-     * whose donor agreed to show it: private values never leave the database.
+     * whose donor agreed to show it: private values never leave the database. The picture of the
+     * account a gift is linked to (contract/donor-accounts.md 6.3, the view public_donor_picture)
+     * comes before a sample picture of the fixtures, and only it has a description.
      */
     public List<PublicDonorResponse> donors(long caseId, PageRequest page) {
         return jdbc.sql("""
@@ -111,7 +114,11 @@ public class LedgerRepository {
                                d.amount_cents - d.corrected_cents as net_cents,
                                d.effective_at,
                                case when l.visibility = 'named' and l.avatar_consent then avatar.token end as avatar_token,
-                               avatar.format as avatar_format
+                               avatar.format as avatar_format,
+                               case when l.visibility = 'named' then account_picture.token end as account_token,
+                               account_picture.format as account_format,
+                               account_picture.description as account_alt,
+                               account_picture.description_language as account_alt_language
                         """ + LISTED_DONORS + """
                          order by d.effective_at desc, l.public_id desc
                          limit :limit offset :offset
@@ -119,12 +126,17 @@ public class LedgerRepository {
                 .param("caseId", caseId)
                 .param("limit", page.pageSize())
                 .param("offset", page.offset())
-                .query((rs, row) -> new PublicDonorResponse(
-                        rs.getString("public_id"),
-                        rs.getString("shown_name"),
-                        exact(rs, "net_cents"),
-                        timestamp(rs, "effective_at"),
-                        MediaPath.of(rs.getString("avatar_token"), rs.getString("avatar_format"), MediaPath.THUMBNAIL)))
+                .query((rs, row) -> {
+                    String accountToken = rs.getString("account_token");
+                    return accountToken != null
+                            ? new PublicDonorResponse(rs.getString("public_id"), rs.getString("shown_name"), exact(rs, "net_cents"),
+                                    timestamp(rs, "effective_at"),
+                                    MediaPath.of(accountToken, rs.getString("account_format").equals("jpeg") ? "jpg" : "png", MediaPath.THUMBNAIL),
+                                    rs.getString("account_alt"), rs.getString("account_alt_language"))
+                            : new PublicDonorResponse(rs.getString("public_id"), rs.getString("shown_name"), exact(rs, "net_cents"),
+                                    timestamp(rs, "effective_at"),
+                                    MediaPath.of(rs.getString("avatar_token"), rs.getString("avatar_format"), MediaPath.THUMBNAIL), null, null);
+                })
                 .list();
     }
 

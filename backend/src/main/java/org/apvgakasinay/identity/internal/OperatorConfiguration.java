@@ -16,7 +16,9 @@ import org.springframework.context.annotation.Import;
  */
 @EnableAutoConfiguration
 @Import({IdentityProperties.class, OperatorConfiguration.RequiredConfiguration.class, IdentityClock.class, AccountRepository.class, SessionStore.class, Audit.class, StaffAdministration.class,
-        OperatorCommands.class, DatabasePurpose.class})
+        OperatorCommands.class, DatabasePurpose.class,
+        // The sweep of the profile picture directory, and the operator's way to let one refused run pass.
+        PictureSettings.class, PictureStore.class, PictureRows.class, PictureSweep.class, PictureCommands.class})
 @ComponentScan(basePackageClasses = AuditService.class)
 public class OperatorConfiguration {
 
