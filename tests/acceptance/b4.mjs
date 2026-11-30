@@ -1,7 +1,7 @@
 // Env B, part 4: the four refused sign-ins, one whole staff journey inspected for leaks (URLs, referrers,
 // console, storage, server logs, audit rows, process list), backend outage and recovery.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto'; import { spawn, execFileSync } from 'node:child_process';
-import { ROOT, EVIDENCE, assert, check, psql, resetThrottle, operator, freshTotp, profile, closeBrowser, secret, secrets, findSecrets, sleep, trail,
+import { reachAccount, ROOT, EVIDENCE, assert, check, psql, resetThrottle, operator, freshTotp, profile, closeBrowser, secret, secrets, findSecrets, sleep, trail,
   waitHeading, waitForm, fill, submit, settle, pathOf, signIn, signOut, fieldError, noticeText, alertText } from './lib.mjs';
 
 const ENV = 'B: production rules, HTTPS', DB = 'apv-m1b-accept-prod', origin = 'https://localhost:8443';
@@ -51,7 +51,7 @@ const pw1 = secret('password', 'Jc7 pewter-lagoon sparrow 5128'), pw2 = secret('
 await page.goto(origin + '/auth/set-password'); await waitHeading(page, 'Set or reset your password'); await waitForm(page);
 await fill(page, { credential: resetCredential, newPassword: pw1 }); await submit(page); await settle(page); assert.equal(pathOf(page), '/sign-in');
 await check('7.7', ENV, 'A password reset credential keeps the second factor: after redemption the account signs in with the new password and its existing authenticator', async () => {
-  await signIn(page, X.email, pw1); await waitHeading(page, 'Verify your identity'); await waitForm(page); await fill(page, { code: await freshTotp(X.secret) }); await submit(page); await waitHeading(page, 'My account');
+  await signIn(page, X.email, pw1); await waitHeading(page, 'Verify your identity'); await waitForm(page); await fill(page, { code: await freshTotp(X.secret) }); await submit(page); await reachAccount(page);
 });
 await page.goto(origin + '/account/recovery-codes'); await waitHeading(page, 'Generate new recovery codes'); await waitForm(page);
 await fill(page, { currentPassword: pw1, code: await freshTotp(X.secret) }); await submit(page); await waitHeading(page, 'Save your recovery codes');

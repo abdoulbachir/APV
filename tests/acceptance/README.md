@@ -43,6 +43,9 @@ Run the scripts in that order and one at a time: `b2` to `b4` continue with the 
 | `n1.mjs` | B | Review defect N1: simultaneous reports and status lookups beyond the pool size are answered promptly. Run after `m2p.mjs`. |
 | `t1p.mjs` | B | Team of the About page under production rules. Run after `b1.mjs`. |
 | `t1.mjs` | A | Team of the About page, About and Contact pages, "Another way" on the giving page. |
+| `u1.mjs` | A | The owner's second manual round: pages open at the top, every form problem shown at once, the fund page and its entries, recent supporters (fund, cases, home), sign-in destination and staff dashboard, review search by reference, a hidden private screen kept. Run after `m2b.mjs`. |
+
+Any script runs in Firefox or WebKit with `APV_BROWSER=firefox` or `APV_BROWSER=webkit` (Chromium by default). WebKit on Linux needs `libwoff1` and `libavif16`.
 | `r2.mjs` | R2 and R3: a sign-out carrying two session cookies ends only the caller's session; a malformed session cookie is an unknown cookie. Deterministic. Exit 1 on a defect. |
 | `r1.mjs` | R1: sign-out racing a password change, 150 rounds; clears the counters itself. Exit 1 if a 204 sign-out leaves the new cookie signed in. |
 | `lib.mjs`, `ui-checks.mjs` | Browser profiles with full observation, fault injection on real requests, TOTP, QR decoding, presentation checks |

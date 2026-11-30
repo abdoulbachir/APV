@@ -1,7 +1,7 @@
 // Env B, part 1: production rules over HTTPS. Operator provisioning, credential redemption,
 // enrollment with the real QR, recovery codes, sign-out, second-factor challenge, replay.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
-import { ROOT, EVIDENCE, assert, check, record, psql, resetThrottle, operator, freshTotp, wrongTotp, totpAt, decodeQrPng, profile, closeBrowser, secret, sleep,
+import { reachAccount, ROOT, EVIDENCE, assert, check, record, psql, resetThrottle, operator, freshTotp, wrongTotp, totpAt, decodeQrPng, profile, closeBrowser, secret, sleep,
   waitHeading, waitForm, fill, submit, settle, pathOf, signIn, signOut, fieldError, alertText, noticeText, heading } from './lib.mjs';
 
 const ENV = 'B: production rules, HTTPS';
@@ -201,7 +201,9 @@ await fill(page, { code: good }); await submit(page); await settle(page);
 await check('6.6', ENV, 'Staff with a second factor: sign-in answers mfa_required; a correct code after four wrong ones gives authenticated with an account', async () => {
   const verify = me.posts(t0).find(r => r.path === '/api/auth/mfa/verify');
   assert.equal(verify.status, 200); assert.equal(verify.body.status, 'authenticated'); assert.equal(verify.body.account.email, S.email);
-  assert.equal(pathOf(page), '/account'); assert.match(await page.locator('dl.identity-account').innerText(), new RegExp(S.email.replace('.', '\\.')));
+  // Signed in: the staff dashboard, or the page that sent this tab to sign in (Chromium keeps it when the same address is loaded again).
+  assert.ok(['/admin', '/account'].includes(pathOf(page)), pathOf(page)); await reachAccount(page);
+  assert.match(await page.locator('dl.identity-account').innerText(), new RegExp(S.email.replace('.', '\\.')));
 });
 // replay of the code just accepted, inside its own validity window
 await waitForm(page); await signOut(page); await signIn(page, S.email, S.password); await waitForm(page);

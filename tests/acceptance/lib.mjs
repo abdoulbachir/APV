@@ -214,8 +214,23 @@ export async function provisionStaff(p, page, command, email, name, password) {
   return { email, name, password, secret: sec, codes };
 }
 /** Full staff sign-in through the UI. */
+/**
+ * After a sign-in the site goes back to the page that asked for it, or else to the home page
+ * (donors) or the staff dashboard. Wait for that landing, then go to the account page the way a
+ * person would, by its link.
+ */
+export async function reachAccount(page, timeout = 15000) {
+  await page.waitForFunction(() => {
+    const p = location.pathname, h = document.querySelector('.identity-panel h1')?.textContent;
+    if (p === '/account') return h === 'My account';
+    if (/^\/(sign-in|sign-up|auth\/)/.test(p)) return false;
+    return document.querySelector('.header-account')?.getAttribute('href') === '/account';
+  }, null, { timeout });
+  if (new URL(page.url()).pathname !== '/account') await page.locator('.header-account').click();
+  await waitHeading(page, 'My account', timeout);
+}
 export async function staffSignIn(page, account) {
   await signIn(page, account.email, account.password); await waitHeading(page, 'Verify your identity'); await waitForm(page);
-  await fill(page, { code: await freshTotp(account.secret) }); await submit(page); await waitHeading(page, 'My account'); await waitForm(page);
+  await fill(page, { code: await freshTotp(account.secret) }); await submit(page); await reachAccount(page); await waitForm(page);
 }
 export const sessionIdOf = async p => Buffer.from((await p.cookie()).value, 'base64').toString();

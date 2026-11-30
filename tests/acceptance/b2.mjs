@@ -1,7 +1,7 @@
 // Env B, part 2: one enrolled super administrator. Regeneration, password change across three
 // browsers, signed-in refusals, token lifetime, idle/absolute/pending expiry, fifth wrong code.
 import fs from 'node:fs'; import path from 'node:path';
-import { ROOT, EVIDENCE, assert, check, psql, resetThrottle, freshTotp, wrongTotp, profile, closeBrowser, secret, sleep, trail, staffSignIn, sessionIdOf,
+import { reachAccount, ROOT, EVIDENCE, assert, check, psql, resetThrottle, freshTotp, wrongTotp, profile, closeBrowser, secret, sleep, trail, staffSignIn, sessionIdOf,
   waitHeading, waitForm, fill, submit, settle, pathOf, signIn, signOut, fieldError, noticeText, heading } from './lib.mjs';
 
 const ENV = 'B: production rules, HTTPS';
@@ -102,8 +102,8 @@ await check('1.6', ENV, 'Sign-in with the old password after the change, and wit
 await B.close(); await C.close();
 
 // --- 3.14 fully signed in, calling the anonymous-only operations
-await check('3.14', ENV, 'Fully signed in: /sign-in, /sign-up and /auth/set-password in the UI lead to the account; forced POSTs with a valid token answer 409 already_signed_in; the session is unchanged', async () => {
-  for (const p of ['/sign-in', '/sign-up', '/auth/set-password']) { await a.goto(origin + p); await waitHeading(a, 'My account'); assert.equal(pathOf(a), '/account'); }
+await check('3.14', ENV, 'Fully signed in: /sign-in, /sign-up and /auth/set-password in the UI lead to the staff dashboard; forced POSTs with a valid token answer 409 already_signed_in; the session is unchanged', async () => {
+  for (const p of ['/sign-in', '/sign-up', '/auth/set-password']) { await a.goto(origin + p); await a.waitForFunction(() => location.pathname === '/admin' && !!document.querySelector('.staff-dashboard h1')); }
   const before = (await A.cookie()).value;
   const answers = await a.evaluate(async bodies => {
     const out = [];
@@ -120,7 +120,7 @@ await check('3.14', ENV, 'Fully signed in: /sign-in, /sign-up and /auth/set-pass
 });
 
 // --- 4.4 / 4.17 token lifetime and where it lives
-await waitForm(a); await signOut(a);
+await a.goto(origin + '/account'); await waitHeading(a, 'My account'); await waitForm(a); await signOut(a);
 await check('4.4', ENV, 'A token fetched before sign-in is refused after sign-in (403 csrf_invalid); a fresh token is accepted', async () => {
   const early = await a.evaluate(async () => (await (await fetch('/api/auth/csrf', { cache: 'no-store' })).json()).token);
   await a.goto(origin + '/sign-in'); await staffSignIn(a, S);
@@ -191,7 +191,7 @@ await check('6.19', ENV, 'After five wrong codes the account can still sign in n
   await a.locator('button.identity-link', { hasText: 'Use a recovery code instead' }).click();
   let t = Date.now(); await fill(a, { code: oldCodes[5] }); await submit(a); await settle(a); assert.equal(A.posts(t)[0].status, 401);
   await a.locator('button.identity-link', { hasText: 'Use an authenticator code instead' }).click();
-  await fill(a, { code: await freshTotp(S.secret) }); await submit(a); await waitHeading(a, 'My account');
+  await fill(a, { code: await freshTotp(S.secret) }); await submit(a); await reachAccount(a);
 });
 fs.writeFileSync(path.join(EVIDENCE, 'b2-observations.json'), JSON.stringify({ external: A.log.external, violations: A.log.violations, pageErrors: A.log.pageErrors, console: A.log.console.slice(0, 80) }, null, 1));
 await A.close(); await closeBrowser();

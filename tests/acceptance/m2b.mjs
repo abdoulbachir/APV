@@ -3,7 +3,7 @@
 // Run after m2.mjs, against the same servers.
 import fs from 'node:fs';
 import path from 'node:path';
-import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, waitHeading, waitForm, signIn, staffSignIn, staleTokenOnce, loseAnswerOnce, sleep } from './lib.mjs';
+import { reachAccount, assert, check, EVIDENCE, psql, profile, closeBrowser, secret, waitHeading, waitForm, signIn, staffSignIn, staleTokenOnce, loseAnswerOnce, sleep } from './lib.mjs';
 import { sweep, keyboard } from './ui-checks.mjs';
 const ENV = 'A: dev profile, HTTP preview', origin = 'http://127.0.0.1:4173', DB = process.env.M2_DB ?? 'apv-m1b-accept-dev';
 const log = fs.readFileSync(path.join(EVIDENCE, 'backend-dev.log'), 'utf8');
@@ -50,9 +50,9 @@ await check('m2-double-submit', ENV, 'Pressing the button twice sends one report
   await page.evaluate(() => { const b = document.querySelector('.identity-panel form button[type=submit]'); b.click(); b.click(); }); await page.locator('.donation-tracking').waitFor({ timeout: 15000 });
   assert.equal(sent(D, t), 1); assert.equal(gifts('Double Press Donor'), 1);
 });
-await check('m2-card-number', ENV, 'A card-shaped value in a text field: refused, the field is named with the reason, nothing stored', async () => {
+await check('m2-card-number', ENV, 'A card-shaped value in a text field: refused by the page before anything is sent (the server refuses it too: backend 2.10), the field says why, nothing stored or logged', async () => {
   await open(); await fillIn(24, '4111 1111 1111 1111'); const t = Date.now(); await submit(); await page.locator('.identity-panel [role=alert]').waitFor({ timeout: 15000 });
-  assert.deepEqual(posts(D, t), [400]); assert.match(await page.locator('.donation-problems').innerText(), /card number/); assert.equal(Number(psql(DB, "select count(*) from donation where payer_name like '4111%'")), 0);
+  await sleep(300); assert.deepEqual(posts(D, t), []); assert.equal(sent(D, t), 0); assert.match(await page.locator('#payerName-error').innerText(), /card number/); assert.equal(await page.locator('#payerName').getAttribute('aria-invalid'), 'true'); assert.equal(Number(psql(DB, "select count(*) from donation where payer_name like '4111%'")), 0);
   assert.ok(!fs.readFileSync(path.join(EVIDENCE, 'backend-dev.log'), 'utf8').includes('4111 1111 1111 1111'), 'the value is in the backend log');
 });
 await check('m2-french-phone', ENV, 'In French at 390 px: the form, the receipt and the status are in French with no sideways scroll', async () => {
@@ -68,7 +68,7 @@ await check('m2-french-phone', ENV, 'In French at 390 px: the form, the receipt 
 
 const N = await profile(origin); const dn = await N.context.newPage();
 await check('m2-donor-account', ENV, 'A signed-in donor account at the review pages: told it cannot review; the API answers 403 forbidden', async () => {
-  await dn.goto(origin + '/sign-in'); await signIn(dn, d[1], secret('password', d[2])); await waitHeading(dn, 'My account');
+  await dn.goto(origin + '/sign-in'); await signIn(dn, d[1], secret('password', d[2])); await reachAccount(dn);
   assert.equal(await dn.locator('a', { hasText: 'Review gifts' }).count(), 0);
   await dn.goto(origin + '/admin/donations'); await dn.locator('text=cannot review gifts').waitFor({ timeout: 15000 });
   const r = await dn.evaluate(async () => { const x = await fetch('/api/admin/donations'); return [x.status, (await x.json()).error.code]; }); assert.deepEqual(r, [403, 'forbidden']);
@@ -94,7 +94,7 @@ await check('m2-provider-reference', ENV, 'One payment is counted once: a report
   const total = (await stats()).received;
   await admin.goto(origin + '/admin/donations/new'); await admin.locator('#caseCode').waitFor({ timeout: 15000 });
   await admin.locator('#caseCode').fill('FUND'); await admin.locator('#amount').fill('23'); await admin.locator('#receivedOn').fill(new Date().toISOString().slice(0, 10));
-  await admin.locator('#methodId').fill(method); await admin.locator('#payerName').fill('Same Payment Again'); await admin.locator('#providerReference').fill(ref); await admin.locator('#note').fill('Joint run: same payment entered by hand');
+  await admin.locator('#methodId').selectOption(method); await admin.locator('#payerName').fill('Same Payment Again'); await admin.locator('#providerReference').fill(ref); await admin.locator('#note').fill('Joint run: same payment entered by hand');
   await admin.locator('.donation-action button.identity-primary').click(); await admin.locator('.donation-action [role=alert]').waitFor({ timeout: 15000 });
   assert.match(await admin.locator('.donation-action [role=alert]').innerText(), /already recorded/); assert.equal((await stats()).received, total); assert.equal(gifts('Same Payment Again'), 0);
   return `method ${method}; 409 duplicate_payment_reference`;
