@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.5.0
+  version: 0.6.0
   summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2) and the team of the About page.
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
@@ -9,7 +9,8 @@ info:
     Two groups of endpoints:
 
     - **Public read** (tags Site, Cases, Case history). No authentication, which is what the
-      empty root `security` list states. Unchanged from version 0.2.0.
+      empty root `security` list states. Unchanged from version 0.2.0, except for one added
+      operation in version 0.6.0: `GET /donors/recent`, the recent donors of all cases.
     - **Identity** (tags Authentication, Account). Sign-up, sign-in, the signed-in person's own
       account, and the second factor for staff. Operations that need a signed-in session say
       so with the `sessionCookie` security requirement.
@@ -21,6 +22,10 @@ info:
     Version 0.5.0 adds the team of the About page: one more public read (tag Team) and the
     operations by which a super administrator manages it (tag Team administration). Their
     rules are in `contract/team-members.md`.
+
+    Version 0.6.0 adds `GET /donors/recent`, the most recent publicly listed donors of all
+    cases and the general fund, for the home page (owner request of 2026-11-29). A new public
+    read; nothing else changes. Its rules are in `contract/media-and-privacy.md`, section 6.
 
     ## Conventions
 
@@ -566,6 +571,50 @@ paths:
                 totalPages: 4
         '400': { $ref: '#/components/responses/ValidationError' }
         '404': { $ref: '#/components/responses/CaseNotFound' }
+        '405': { $ref: '#/components/responses/MethodNotAllowed' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /donors/recent:
+    get:
+      tags: [Site]
+      operationId: listRecentDonors
+      summary: The most recent publicly listed donors of all cases and the general fund, newest first.
+      description: |
+        For the moving row of recent supporters on the home page. Exactly what the donor lists
+        of the cases already show, and nothing more: the union of `GET /cases/{code}/donors`
+        over every case that is not a draft and the general fund, newest first. A gift appears
+        here exactly when it appears in its case's list, with the same `id`, name and date, so
+        the same rules decide: confirmed, visibility `named` or `anonymous` (never `hidden`),
+        and a net amount above zero after every refund and reversal. A later change of how a
+        gift is shown (`contract/donation-lifecycle.md`, 8.4) applies here at once.
+
+        No amount and no picture, by the owner's choice (2026-11-29): the row names who gave
+        and to what, not how much. Nothing private is in it: no payer name, contact, reference,
+        account or amount.
+
+        Ordered by `date` descending, then `id` descending by code point. `date` is the moment
+        the gift was confirmed, the date the case's donor list shows. `items` is empty when no
+        gift is listed anywhere.
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/RecentLimit'
+      responses:
+        '200':
+          description: The most recent listed donors.
+          headers:
+            Content-Language: { $ref: '#/components/headers/ContentLanguage' }
+            Vary: { $ref: '#/components/headers/Vary' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecentDonorList' }
+              example:
+                items:
+                  - { id: D3, name: null, caseCode: HELP-901, caseTitle: School supplies for a new term, date: '2026-11-06T12:00:00Z' }
+                  - { id: D2, name: Sample Donor Two, caseCode: HELP-901, caseTitle: School supplies for a new term, date: '2026-11-05T12:00:00Z' }
+                  - { id: D1, name: Sample Donor One, caseCode: FUND, caseTitle: General fund, date: '2026-11-01T12:00:00Z' }
+                  - { id: D5, name: Sample Donor Five, caseCode: HELP-903, caseTitle: A bus pass to reach work, date: '2026-10-10T12:00:00Z' }
+        '400': { $ref: '#/components/responses/ValidationError' }
         '405': { $ref: '#/components/responses/MethodNotAllowed' }
         '429': { $ref: '#/components/responses/RateLimited' }
         '500': { $ref: '#/components/responses/InternalError' }
@@ -2532,6 +2581,11 @@ components:
       name: pageSize
       in: query
       schema: { type: integer, minimum: 1, maximum: 48, default: 12 }
+    RecentLimit:
+      name: limit
+      in: query
+      description: How many donors to return. An integer from 1 to 20; anything else is refused with 400 like `pageSize`.
+      schema: { type: integer, minimum: 1, maximum: 20, default: 12 }
   headers:
     NoStore:
       description: Always `no-store`. The response must not be kept by any cache, and has no `ETag`.
@@ -4454,6 +4508,39 @@ components:
         pageSize: { $ref: '#/components/schemas/PageSizeValue' }
         totalItems: { $ref: '#/components/schemas/TotalItems' }
         totalPages: { $ref: '#/components/schemas/TotalPages' }
+    RecentDonor:
+      x-audience: public
+      description: One gift of a case's public donor list, with the case it went to. No amount and no picture.
+      type: object
+      additionalProperties: false
+      required: [id, name, caseCode, caseTitle, date]
+      properties:
+        id:
+          description: The same listing identifier as in `GET /cases/{code}/donors`. Not an account identifier.
+          type: string
+        name:
+          description: Null for an anonymous donation.
+          type: [string, 'null']
+        caseCode:
+          description: Canonical upper-case code of the case. `FUND` for the general fund.
+          type: string
+          pattern: '^[A-Z]{2,8}(-[0-9]{1,6})?$'
+        caseTitle:
+          description: The case's title in the language of the response; for `FUND`, the fund's title.
+          type: string
+        date:
+          description: The same date as in the case's donor list. Later corrections do not change it.
+          $ref: '#/components/schemas/Timestamp'
+    RecentDonorList:
+      x-audience: public
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/RecentDonor' }
     PublicDonorPage:
       x-audience: public
       type: object

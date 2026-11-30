@@ -1,4 +1,4 @@
-// Generated from contract/openapi.yaml (v0.5.0). Do not edit.
+// Generated from contract/openapi.yaml (v0.6.0). Do not edit.
 // Run: cd contract && npm run generate:types
 // Runtime constraints (patterns, numeric bounds, etc.) are enforced by contract tests.
 
@@ -44,6 +44,8 @@ export type HistoryCounts = { "updates": number; "donors": number; "ledger": num
 export type CaseDetail = { "case": Case; "financials": CaseFinancials; "photos": Array<CasePhoto>; "updates": Array<CaseUpdate>; "donors": Array<PublicDonor>; "ledger": Array<LedgerEntry>; "counts": HistoryCounts; "asOf": Timestamp; };
 export type CasePage = { "items": Array<Case>; "page": PageNumber; "pageSize": PageSizeValue; "totalItems": TotalItems; "totalPages": TotalPages; };
 export type CaseUpdatePage = { "items": Array<CaseUpdate>; "page": PageNumber; "pageSize": PageSizeValue; "totalItems": TotalItems; "totalPages": TotalPages; };
+export type RecentDonor = { "id": string; "name": string | null; "caseCode": string; "caseTitle": string; "date": Timestamp; };
+export type RecentDonorList = { "items": Array<RecentDonor>; };
 export type PublicDonorPage = { "items": Array<PublicDonor>; "page": PageNumber; "pageSize": PageSizeValue; "totalItems": TotalItems; "totalPages": TotalPages; };
 export type LedgerEntryPage = { "items": Array<LedgerEntry>; "page": PageNumber; "pageSize": PageSizeValue; "totalItems": TotalItems; "totalPages": TotalPages; };
 export type PageNumber = number;
@@ -59,6 +61,7 @@ export interface PublicReadOperations {
   listCaseUpdates: { response: CaseUpdatePage; query: { "page"?: number; "pageSize"?: number; }; path: { "code": string; }; };
   listCaseDonors: { response: PublicDonorPage; query: { "page"?: number; "pageSize"?: number; }; path: { "code": string; }; };
   listCaseLedger: { response: LedgerEntryPage; query: { "page"?: number; "pageSize"?: number; }; path: { "code": string; }; };
+  listRecentDonors: { response: RecentDonorList; query: { "limit"?: number; }; path: {  }; };
   listTeamMembers: { response: TeamMemberList; query: {  }; path: {  }; };
 }
 
@@ -70,5 +73,6 @@ export const publicReadPaths = {
   listCaseUpdates: "/cases/{code}/updates",
   listCaseDonors: "/cases/{code}/donors",
   listCaseLedger: "/cases/{code}/ledger",
+  listRecentDonors: "/donors/recent",
   listTeamMembers: "/team",
 } as const;
