@@ -173,7 +173,7 @@ function CaseView({ code, fund }: { code: string; fund: boolean }) {
         <div className="donors-section">
           <div className="content-heading" data-motion="reveal" id="donors"><p className="section-number">04 /</p><h2>{t.casePage.donors}</h2></div>
           <DonorTicker items={donors.map(donor => ({ id: donor.id, name: donor.name }))} anonymous={t.casePage.anonymous} label={f.moving} pause={f.pause} play={f.play} />
-          {donors.length ? <ul className="donor-list" data-motion="reveal">{donors.map(donor => <li key={donor.id}>{donor.avatarUrl && donor.name ? <img className="donor-dot" src={imageSource(donor.avatarUrl)} alt="" /> : <span className="donor-dot" aria-hidden="true" />}<div><strong>{donor.name ?? t.casePage.anonymous}</strong><time dateTime={donor.date}>{formatDate(donor.date, locale)}</time></div><b>{formatMoney(donor.amount, locale)}</b></li>)}</ul> : <p className="empty-note">{t.casePage.noDonors}</p>}
+          {donors.length ? <ul className="donor-list" data-motion="reveal">{donors.map(donor => <li key={donor.id}>{donor.avatarUrl && donor.name ? <img className="donor-dot" src={imageSource(donor.avatarUrl)} alt={donor.avatarAlt ?? ''} lang={donor.avatarAltLanguage} /> : <span className="donor-dot" aria-hidden="true" />}<div><strong>{donor.name ?? t.casePage.anonymous}</strong><time dateTime={donor.date}>{formatDate(donor.date, locale)}</time></div><b>{formatMoney(donor.amount, locale)}</b></li>)}</ul> : <p className="empty-note">{t.casePage.noDonors}</p>}
           {historyButton(donorHistory)}<p className="list-note">{t.casePage.donorsNote}</p>
         </div>
         <div className="ledger-section">

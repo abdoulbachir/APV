@@ -66,4 +66,9 @@ export const donationAdmin = {
   refund: (id: string, body: Op['refundDonation']['request'], key: string, token: string, locale: Locale) => post<DonationDetail>(withId(donationPaths.refundDonation, id), body, token, locale, key),
   restrictListing: (id: string, body: Op['restrictDonationListing']['request'], token: string, locale: Locale) => post<DonationDetail>(withId(donationPaths.restrictDonationListing, id), body, token, locale),
   deleteEvidence: (id: string, token: string, locale: Locale) => post<DonationDetail>(withId(donationPaths.deleteDonationEvidence, id), null, token, locale),
+  /** Removes the picture of the account this gift is linked to; the account is never named (donor-accounts 6.5). Answered 204. */
+  async removePicture(id: string, reason: Op['removeDonorPicture']['request']['reason'], token: string, locale: Locale): Promise<void> {
+    const response = await send(base + withId(donationPaths.removeDonorPicture, id), { method: 'POST', headers: { ...common(locale), 'X-CSRF-TOKEN': token, 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) });
+    if (!response.ok) throw await failure(response);
+  },
 };

@@ -1,0 +1,23 @@
+/* The donor account screens of milestone 3. They sit in the identity panel and reuse its fields. */
+.account-wrap .identity-panel { max-width: 46rem; }
+.account-section, .account-delete, .account-choice { display: grid; gap: var(--space-3); border: 0; padding: 0; margin: 0; min-width: 0; }
+.account-section { padding-top: var(--space-4); border-top: 1px solid var(--border-soft); }
+.account-section legend, .account-choice legend { font-weight: 700; padding: 0; margin-bottom: var(--space-2); }
+.account-subheading { font-size: var(--font-size-lg, 1.25rem); margin: var(--space-4) 0 0; }
+.account-check { display: grid; grid-template-columns: auto 1fr; gap: var(--space-3); align-items: start; }
+.account-check input { width: 1.25rem; height: 1.25rem; margin-top: .2rem; }
+.account-hint { color: var(--text-muted); }
+.account-gifts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.account-gift { display: grid; gap: var(--space-2); padding: var(--space-4); border: 1px solid var(--border-soft); border-radius: var(--radius-xs); }
+.account-gift p, .account-gift dl { margin: 0; }
+.account-gift-head { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); justify-content: space-between; align-items: baseline; }
+.account-gift dl div { display: flex; gap: var(--space-2); }
+.account-gift dt { font-weight: 700; }
+.account-gift dd { margin: 0; }
+.account-gift-lines { margin: 0; padding-inline-start: 1.1rem; display: grid; gap: var(--space-1); color: var(--text-muted); }
+.account-state { font-size: var(--font-size-xs); font-weight: 700; padding: .15rem .6rem; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.account-pages { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
+.account-pages button { min-height: var(--touch); padding: 0 var(--space-4); border: 1px solid var(--control-border); border-radius: 999px; background: transparent; color: var(--text-main); }
+.account-picture { width: 8rem; height: 8rem; border-radius: var(--radius-xs); border: 1px solid var(--border-soft); background: var(--surface-page); }
+.account-picture-state { margin: 0; font-weight: 700; }
+.account-danger { min-height: var(--touch); padding: 0 var(--space-5); border: 2px solid var(--field-invalid); border-radius: 999px; background: transparent; color: var(--field-invalid); font-weight: 700; justify-self: start; }

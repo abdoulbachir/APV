@@ -284,6 +284,7 @@ function Gift() {
     {gift.state === 'rejected' && <ReopenForm c={c} gift={gift} onDone={accept} />}
     {gift.state === 'confirmed' && (gift.netAmount ?? 0) > 0 && <CorrectionForms key={'x' + done} c={c} gift={gift} onDone={accept} />}
     {gift.state === 'confirmed' && gift.display.mode !== 'hidden' && <ListingForm key={'l' + done} c={c} gift={gift} onDone={accept} />}
+    {gift.linkedAccount && gift.display.mode === 'named' && <PictureRemoval key={'p' + done} c={c} gift={gift} />}
 
     <h2>{c.detail.history}</h2>
     <ul className="donation-plain">{gift.history.map((entry, i) => <li key={i}>{date(entry.at)} · {c.history[entry.action]}{entry.by ? ` · ${entry.by.displayName}` : ''}</li>)}</ul>
@@ -291,6 +292,22 @@ function Gift() {
 }
 
 type FormProps = { c: Copy; gift: DonationDetail; onDone: (gift: DonationDetail) => void };
+
+/** Offered only where a picture can be shown: a gift listed by name and linked to an account. */
+function PictureRemoval({ c, gift }: { c: Copy; gift: DonationDetail }) {
+  const { locale } = useI18n(); const action = useAction({ reason: 'pictureReason' }); const { busy, error, run } = action;
+  const [removed, setRemoved] = useState(false);
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setRemoved(false); if (!action.check(event.currentTarget)) return;
+    const reason = text(new FormData(event.currentTarget), 'pictureReason') as 'offensive' | 'impersonation' | 'other';
+    const done = await run(async token => { await donationAdmin.removePicture(gift.id, reason, token, locale); return true; }); if (done) setRemoved(true);
+  }
+  return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}><legend>{c.picture.title}</legend><RequiredNote /><p>{c.picture.body}</p>
+    <Choice name="pictureReason" label={c.picture.reason} options={[['offensive', c.picture.offensive], ['impersonation', c.picture.impersonation], ['other', c.picture.other]]} />
+    <Problem c={c} error={error} action={action} />
+    {removed && <p className="identity-notice" role="status">{c.picture.done}</p>}
+    <button className="donation-secondary" type="submit">{busy ? c.busy : c.picture.submit}</button></fieldset></FieldsContext.Provider></form>;
+}
 
 function Evidence({ c, gift, onDone }: FormProps) {
   const { locale } = useI18n(); const { busy, error, run } = useAction();

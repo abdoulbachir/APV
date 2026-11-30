@@ -10,6 +10,7 @@ import { GivingPage, StatusPage } from './donations/DonationPages';
 import { ReviewQueuePage, GiftPage, ManualEntryPage } from './donations/AdminDonationPages';
 import { TeamListPage, TeamNewPage, TeamMemberPage } from './team/TeamAdminPages';
 import { DashboardPage } from './staff/Dashboard';
+import { DeleteAccountPage, MyGiftsPage, MyPicturePage } from './account/AccountPages';
 
 const router = createBrowserRouter([
   { element: <Layout />, errorElement: <RouteErrorState />, children: [
@@ -31,6 +32,9 @@ const router = createBrowserRouter([
       { path: '/auth/set-password', element: <SetPasswordPage /> },
       { path: '/account/password', element: <ChangePasswordPage /> },
       { path: '/account/recovery-codes', element: <RecoveryCodesPage /> },
+      { path: '/account/gifts', element: <MyGiftsPage /> },
+      { path: '/account/picture', element: <MyPicturePage /> },
+      { path: '/account/delete', element: <DeleteAccountPage /> },
       { path: '/admin', element: <DashboardPage /> },
       { path: '/admin/donations', element: <ReviewQueuePage /> },
       { path: '/admin/donations/new', element: <ManualEntryPage /> },
