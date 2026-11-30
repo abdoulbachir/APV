@@ -25,13 +25,13 @@ await check('one-message',ENV,'A wrong password is reported once, on the passwor
   assert.equal(all.filter(x=>x===message).length,1); assert.equal(await page.locator('#password-error').getAttribute('role'),'alert'); assert.equal(await page.locator('.identity-panel [role=alert]').count(),1);
   assert.equal(await page.evaluate(()=>document.activeElement.id),'password'); assert.equal(await page.locator('#password-length').count(),0);
 });
-t=Date.now(); await signIn(page,email,password); await waitHeading(page,'My account');
-await check('header-signed-in',ENV,'After a real sign-in the header reads "My account" on the account page, and adds no GET /me of its own',async()=>{
+t=Date.now(); await signIn(page,email,password); await page.waitForFunction(()=>location.pathname==='/');
+await check('header-signed-in',ENV,'After a real sign-in a donor lands on the home page; the header reads "My account" and adds no GET /me of its own',async()=>{
   assert.equal(await header(),'My account -> /account');
-  // Two reads, as before the header existed: the session store after the sign-in, and the account screen preparing its form.
-  assert.deepEqual(meSince(t),[200,200]);
-  return 'GET /me after sign-in: the session store, then the account screen preparing its form; none from the header';
+  const reads=meSince(t); assert.ok(reads.length>=1&&reads.length<=2&&reads.every(s=>s===200),JSON.stringify(reads));
+  return `GET /me after sign-in: ${reads.length} (the session store${reads.length>1?', then the form it prepared':''}); none from the header`;
 });
+await page.locator('.header-account').click(); await waitHeading(page,'My account'); await waitForm(page); await settle(page);
 await check('header-public-in-app',ENV,'Going to a public page inside the application keeps "My account" without a further GET /me',async()=>{
   t=Date.now(); await page.locator('.site-header .brand').click(); await page.waitForLoadState('networkidle'); await sleep(300);
   // Leaving the account screens unmounts the session provider, whose clean-up marks the page suspended. On a public page

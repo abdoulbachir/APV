@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Link, Outlet } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { HeaderAccountLink } from './HeaderAccountLink';
 import { SITE_NAME } from '../config';
 import { useI18n } from '../i18n/I18nContext';
@@ -7,8 +7,26 @@ import { LanguageSwitch } from './LanguageSwitch';
 import { ThemeSwitch } from './ThemeSwitch';
 import { siteCopy } from '../pages/site-copy';
 
+/**
+ * A link inside the application opens the next page at its top, as a new page would. Back and
+ * forward (POP) keep the browser's own restoration, a link to a part of a page (#how) is left to
+ * that page, and a change of the query alone (filters, search) does not move the page.
+ */
+function ScrollOnNavigate() {
+  const { pathname, hash } = useLocation();
+  const type = useNavigationType();
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (type === 'POP' || hash) return;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
 export function Layout() {
   const { t, locale } = useI18n();
+  const { pathname, search } = useLocation();
   const site = siteCopy(locale);
   // On a phone the header is two rows: it leaves while the page is scrolled down and returns as soon
   // as it is scrolled up. The style sheet applies this at phone width only, and shows the header
@@ -27,6 +45,7 @@ export function Layout() {
   }, []);
   return (
     <div className="site-shell">
+      <ScrollOnNavigate />
       <a className="skip-link" href="#main" onClick={event => {
         const main = document.getElementById('main');
         if (!main) return;
@@ -53,8 +72,8 @@ export function Layout() {
         <div>
           <strong>{SITE_NAME}</strong>
           <p>{t.footer.note}</p>
-          <p className="footer-links"><Link className="footer-record-link" to="/#record">{t.redesign.publicRecord}</Link><Link className="footer-record-link" to="/about">{site.nav.about}</Link><Link className="footer-record-link" to="/contact">{site.nav.contact}</Link></p>
-          <p><Link to="/sign-in">{locale==='fr'?'Mon compte / Connexion':'My account / Sign in'}</Link></p>
+          <p className="footer-links"><Link className="footer-record-link" to="/#record">{t.redesign.publicRecord}</Link><Link className="footer-record-link" to="/about">{site.nav.about}</Link><Link className="footer-record-link" to="/contact">{site.nav.contact}</Link><Link className="footer-record-link" to="/track">{site.nav.track}</Link></p>
+          <p><Link to="/sign-in" state={{ from: pathname + search }}>{locale==='fr'?'Mon compte / Connexion':'My account / Sign in'}</Link></p>
         </div>
         <p className="tax-line">{t.footer.line}</p>
         <LanguageSwitch />

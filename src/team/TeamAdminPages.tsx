@@ -11,6 +11,7 @@ import { useIdentitySession } from '../identity/SessionProvider';
 import { useI18n } from '../i18n/I18nContext';
 import { formatDate } from '../utils/format';
 import { teamCopy, type TeamCopy } from './copy';
+import { RequiredMark, RequiredNote } from '../forms/Required';
 import '../donations/donations.css';
 import './team.css';
 
@@ -96,7 +97,7 @@ function TeamList() {
   }
 
   return <section className="donation-admin-panel">
-    <p className="identity-eyebrow"><Link to="/account">{c.account}</Link></p>
+    <p className="identity-eyebrow"><Link to="/admin">{c.dashboard}</Link></p>
     <h1>{c.list.title}</h1><p>{c.list.intro}</p>
     <Problem c={c} error={loadError ?? error} />
     {loadError && <button type="button" className="donation-secondary" onClick={() => void load()}>{c.retry}</button>}
@@ -150,13 +151,14 @@ function TextForm({ member, onSaved }: { member: Member | null; onSaved: (member
     const id = inputId(name); const problem = problems.get(name);
     const described = [hint ? id + '-hint' : null, problem ? id + '-error' : null].filter(Boolean).join(' ') || undefined;
     const shared = { id, name, required: options.required, maxLength: options.max, defaultValue: initial, lang: options.lang, dir: 'auto' as const, autoComplete: 'off', 'aria-invalid': problem ? true : undefined, 'aria-describedby': described };
-    return <div className="identity-field"><label htmlFor={id}>{label}</label>
+    return <div className="identity-field"><label htmlFor={id}>{label}{options.required && <RequiredMark />}</label>
       {options.long ? <textarea rows={4} {...shared} /> : <input {...shared} />}
       {hint && <small id={id + '-hint'}>{hint}</small>}
       {problem && <p className="identity-field-error" id={id + '-error'}>{problem}</p>}</div>;
   };
   return <form className="donation-action" onSubmit={onSubmit}><fieldset disabled={busy}>
     <legend>{c.form.texts}</legend>
+    <RequiredNote />
     {member?.published && <p className="donation-note">{c.form.publicNow}</p>}
     {field('name', c.form.name, c.form.nameHint, member?.name ?? '', { required: true, max: 80 })}
     {field('title.en', c.form.titleEn, c.form.titleHint, member?.title.en ?? '', { required: true, max: 60, lang: 'en' })}

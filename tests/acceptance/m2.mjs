@@ -115,7 +115,7 @@ await check('m2-manual-entry', ENV, 'Manual entry records a gift confirmed at on
   const total = (await stats()).received;
   await admin.goto(origin + '/admin/donations/new'); await admin.locator('#caseCode').waitFor({ timeout: 15000 });
   await admin.locator('#caseCode').fill('FUND'); await admin.locator('#amount').fill('12'); await admin.locator('#receivedOn').fill(new Date().toISOString().slice(0, 10));
-  await admin.locator('#methodDescription').fill('cash, in person'); await admin.locator('#payerName').fill('Hand Giver'); await admin.locator('#note').fill('Joint run: handed over in person');
+  await admin.locator('#methodId').selectOption('__other'); await admin.locator('#methodDescription').fill('cash, in person'); await admin.locator('#payerName').fill('Hand Giver'); await admin.locator('#note').fill('Joint run: handed over in person');
   await admin.locator('.donation-action button.identity-primary').click();
   await admin.waitForFunction(() => /Confirmed/.test(document.querySelector('.donation-state')?.textContent ?? ''), null, { timeout: 15000 });
   assert.match(await admin.locator('.donation-state').innerText(), /entered by staff/); assert.equal((await stats()).received, total + 1200);

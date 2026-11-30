@@ -12,6 +12,7 @@ export interface ApiClient {
   getUpdates(code:string,query:PageQuery,locale:Locale):Promise<PublicReadOperations['listCaseUpdates']['response']>;
   getDonors(code:string,query:PageQuery,locale:Locale):Promise<PublicReadOperations['listCaseDonors']['response']>;
   getLedger(code:string,query:PageQuery,locale:Locale):Promise<PublicReadOperations['listCaseLedger']['response']>;
+  getRecentDonors(limit:number,locale:Locale):Promise<PublicReadOperations['listRecentDonors']['response']>;
 }
 function params(query:CaseQuery|PageQuery){const p=new URLSearchParams();for(const [key,value] of Object.entries(query))if(value!==undefined&&value!=='')p.set(key,String(value));return p.size?'?'+p:'';}
 async function request<T>(path:string,locale:Locale):Promise<T>{
@@ -23,10 +24,12 @@ const casePath=(template:string,code:string)=>template.replace('{code}',encodeUR
 const realClient:ApiClient={
  getSite:l=>request(publicReadPaths.getSite,l),getStats:l=>request(publicReadPaths.getStats,l),getCases:(q,l)=>request(publicReadPaths.listCases+params(q),l),getCase:(c,l)=>request(casePath(publicReadPaths.getCase,c),l),
  getUpdates:(c,q,l)=>request(casePath(publicReadPaths.listCaseUpdates,c)+params(q),l),getDonors:(c,q,l)=>request(casePath(publicReadPaths.listCaseDonors,c)+params(q),l),getLedger:(c,q,l)=>request(casePath(publicReadPaths.listCaseLedger,c)+params(q),l),
+ getRecentDonors:(n,l)=>request(publicReadPaths.listRecentDonors+params({limit:n} as PageQuery),l),
 };
 async function loadMock(){return (await import('./mock-client')).mockClient;}
 // Direct compile-time mode check allows real builds to eliminate the entire mock import.
 export const api:ApiClient=import.meta.env.VITE_API_MODE==='mock'?{
  getSite:async l=>(await loadMock()).getSite(l),getStats:async l=>(await loadMock()).getStats(l),getCases:async(q,l)=>(await loadMock()).getCases(q,l),getCase:async(c,l)=>(await loadMock()).getCase(c,l),
- getUpdates:async(c,q,l)=>(await loadMock()).getUpdates(c,q,l),getDonors:async(c,q,l)=>(await loadMock()).getDonors(c,q,l),getLedger:async(c,q,l)=>(await loadMock()).getLedger(c,q,l)
+ getUpdates:async(c,q,l)=>(await loadMock()).getUpdates(c,q,l),getDonors:async(c,q,l)=>(await loadMock()).getDonors(c,q,l),getLedger:async(c,q,l)=>(await loadMock()).getLedger(c,q,l),
+ getRecentDonors:async(n,l)=>(await loadMock()).getRecentDonors(n,l)
 }:realClient;

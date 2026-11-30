@@ -3,6 +3,7 @@
 // its tracking code. All four operations take any session state and no account. Staff review and
 // correction screens are a later slice. No payment is ever taken here.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ErrorSummary, FieldError, invalidProps, length, looksLikeCardNumber, noProblems, type FieldErrors, type Problems } from '../forms/FieldErrors';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
 import { donations, newIdempotencyKey, DonationError } from '../api/donation-client';
@@ -13,6 +14,8 @@ import { formatMoney, formatDate } from '../utils/format';
 import { LoadingState } from '../components/States';
 import { donationCopy } from './copy';
 import { siteCopy } from '../pages/site-copy';
+import { dayIn, useOrganizationZone } from '../forms/dates';
+import { RequiredMark, RequiredNote } from '../forms/Required';
 import './donations.css';
 
 type Method = DonationOperations['listPaymentMethods']['response']['methods'][number];
@@ -21,8 +24,6 @@ type Status = DonationOperations['getDonationStatus']['response'];
 type Report = DonationOperations['reportDonation']['request'];
 
 const FUND = 'FUND';
-const today = () => new Date().toISOString().slice(0, 10);
-const addDays = (days: number) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 
 function CopyButton({ value, label, done }: { value: string; label: string; done: string }) {
   const [copied, setCopied] = useState(false);
@@ -55,6 +56,8 @@ export function GivingPage() {
   const caseParam = (params.get('case') ?? '').trim().toUpperCase();
   const target = caseParam && caseParam !== FUND ? caseParam : FUND;
   const methods = useAsync(() => donations.listMethods(locale), [locale]);
+  // The server judges the date against today where the organization is; the form uses the same day.
+  const zone = useOrganizationZone(locale);
   const idempotencyKey = useRef(newIdempotencyKey());
   // Read when the form opens, before anything is typed; read again only after the server refused it.
   const token = useRef<Promise<string> | null>(null);
@@ -63,6 +66,7 @@ export function GivingPage() {
   const [methodId, setMethodId] = useState<string | null>(null);
   const [mode, setMode] = useState<'named' | 'anonymous' | 'hidden'>('anonymous');
   const [error, setError] = useState<ApiError | null>(null);
+  const [problems, setProblems] = useState<Problems>(noProblems);
   const [busy, setBusy] = useState(false);
   // A second press in the same instant arrives before the disabled state is drawn; this stops it.
   const sending = useRef(false);
@@ -95,10 +99,10 @@ export function GivingPage() {
   </section></div>;
 
   async function send(body: Report) {
-    sending.current = true; setBusy(true); setError(null);
+    sending.current = true; setBusy(true); setError(null); setProblems(noProblems);
     try { setReceipt(await donations.report(body, idempotencyKey.current, await lease(), locale)); setPending(null); }
     catch (e) {
-      const problem = e instanceof ApiError ? e : new ApiError('network_error', '', 0); setError(problem);
+      const problem = e instanceof ApiError ? e : new ApiError('network_error', '', 0); setError(problem); setProblems(refusal(problem));
       // The refused report is not sent again. A new token is read for the next time the person submits.
       if (problem.code === 'csrf_invalid') { token.current = null; void lease().catch(() => undefined); }
     }
@@ -123,12 +127,54 @@ export function GivingPage() {
     <Link to="/cases">{t.nav.explore}</Link>
   </section></div>;
 
+  const labels: Record<string, string> = { method: c.fieldNames.paymentDetailsId, amount: c.fieldNames.amount, paidOn: c.fieldNames.paidOn, payerName: c.fieldNames.payerName,
+    paymentReference: c.fieldNames.paymentReference, contact: c.fieldNames.contact, display: c.fieldNames.display, publicName: c.fieldNames['display.publicName'] };
+  const n = (text: string, count: number) => text.replace('{n}', String(count));
+  /** Every problem the page can see before sending, all at once. The server checks again. */
+  function check(data: FormData): FieldErrors {
+    const found: FieldErrors = {}; const k = c.check;
+    const textOf = (name: string) => String(data.get(name) ?? '').trim();
+    if (!chosen) found.method = k.method;
+    const amountText = textOf('amount');
+    if (!amountText) found.amount = k.amountRequired;
+    else if (!/^\d+([.,]\d*)?$/.test(amountText)) found.amount = k.amountNumber;
+    else if (/[.,]\d{3,}$/.test(amountText)) found.amount = k.amountCents;
+    else { const cents = Math.round(Number(amountText.replace(',', '.')) * 100); if (cents < 1) found.amount = k.amountPositive; else if (cents > 10_000_000_000) found.amount = k.amountMax; }
+    const paidOn = textOf('paidOn');
+    if (!paidOn) found.paidOn = k.dateRequired; else if (paidOn > dayIn(zone, 1)) found.paidOn = k.dateLate; else if (paidOn < dayIn(zone, -90)) found.paidOn = k.dateEarly;
+    const textRule = (id: string, min: number, max: number, required: string | null) => {
+      const value = textOf(id);
+      if (!value) { if (required) found[id] = required; return; }
+      if (looksLikeCardNumber(value)) found[id] = k.card;
+      else if (length(value) < min) found[id] = n(k.min, min);
+      else if (length(value) > max) found[id] = n(k.max, max);
+    };
+    textRule('payerName', 2, 80, k.payerRequired);
+    textRule('paymentReference', 1, 64, null);
+    textRule('contact', 3, 120, null);
+    if (mode === 'named') textRule('publicName', 2, 60, k.publicRequired);
+    return found;
+  }
+  /** A refusal from the server, shown the same way: on its fields when it names them. */
+  function refusal(problem: ApiError): Problems {
+    const fields: FieldErrors = {};
+    if (problem instanceof DonationError) for (const f of problem.fields) {
+      const id = f.name === 'display.publicName' ? 'publicName' : f.name === 'paymentDetailsId' ? 'method' : f.name;
+      const said = c.fieldProblems[f.code] ?? c.fieldProblems.invalid_value;
+      if (id in labels) fields[id] = f.code === 'card_number' ? c.check.card : said.charAt(0).toUpperCase() + said.slice(1);
+    }
+    const named = Object.keys(fields).length > 0;
+    return { fields, general: named ? null : errorText(c, problem.code), shown: Date.now() };
+  }
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (busy || sending.current || !chosen) return;
+    event.preventDefault(); if (busy || sending.current) return;
     const form = event.currentTarget; const data = new FormData(form);
-    const dollars = Number(String(data.get('amount')).replace(',', '.'));
-    const amount = Math.round(dollars * 100);
-    if (!Number.isFinite(dollars) || amount < 1 || amount > 10_000_000_000) { setError(new ApiError('validation_error', '', 400)); return; }
+    const checked = check(data);
+    if (Object.keys(checked).length) { setError(null); setProblems({ fields: checked, general: null, shown: Date.now() }); return; }
+    setProblems(noProblems);
+    if (!chosen) return;
+    const amount = Math.round(Number(String(data.get('amount')).trim().replace(',', '.')) * 100);
     const body = {
       caseCode: target, amount, paymentDetailsId: chosen.detailsId,
       paidOn: String(data.get('paidOn')), payerName: String(data.get('payerName')).trim(),
@@ -153,16 +199,16 @@ export function GivingPage() {
     <p>{c.give.intro}</p>
     <p className="donation-switch">{target === FUND
       ? <Link to="/cases">{c.give.switchToCase}</Link>
-      : <Link to="/give">{c.give.switchToFund}</Link>}</p>
+      : <Link to="/give">{c.give.switchToFund}</Link>}
+      <span aria-hidden="true"> · </span><Link to="/track">{c.give.alreadyGave}</Link></p>
     {funded.data && <p className="donation-note" role="note">{c.give.overGoal}</p>}
     {changedPrompt}
-    {error && !pending && <div className="identity-error" role="alert" tabIndex={-1}><p>{errorText(c, error.code)}</p>
-      {error instanceof DonationError && error.fields.length > 0 && <ul className="donation-problems">{error.fields.map((f, i) =>
-        <li key={i}>{c.fieldNames[f.name] ?? f.name}: {c.fieldProblems[f.code] ?? c.fieldProblems.invalid_value}</li>)}</ul>}</div>}
-    <form onSubmit={onSubmit}><fieldset disabled={busy}>
-      <fieldset className="donation-methods"><legend>{c.give.chooseMethod}</legend>
-        {list.map(m => <label key={m.id} className="donation-method">
-          <input type="radio" name="method" value={m.id} checked={methodId === m.id} onChange={() => setMethodId(m.id)} />
+    {!pending && <ErrorSummary problems={problems} title={c.check.title} labels={labels} />}
+    <form onSubmit={onSubmit} noValidate><fieldset disabled={busy}>
+      <RequiredNote />
+      <fieldset className="donation-methods"><legend>{c.give.chooseMethod}<RequiredMark /></legend>
+        {list.map((m, i) => <label key={m.id} className="donation-method">
+          <input id={i === 0 ? 'method' : undefined} type="radio" name="method" required value={m.id} checked={methodId === m.id} onChange={() => setMethodId(m.id)} />
           <span>{m.labels[locale]}</span>
         </label>)}
       </fieldset>
@@ -170,33 +216,39 @@ export function GivingPage() {
       <p className="donation-other"><strong>{c.give.other}</strong> {c.give.otherNote} <Link to="/contact">{c.give.otherLink}</Link></p>
       {chosen && <Recipient method={chosen} readAt={fresh?.at ?? firstRead} />}
 
-      <div className="identity-field"><label htmlFor="amount">{c.give.amount}</label>
-        <input id="amount" name="amount" inputMode="decimal" required autoComplete="off" />
-        <small>{c.give.amountHint}</small></div>
+      <div className="identity-field"><label htmlFor="amount">{c.give.amount}<RequiredMark /></label>
+        <input id="amount" name="amount" inputMode="decimal" required autoComplete="off" {...invalidProps('amount', problems.fields, 'amount-hint')} />
+        <FieldError id="amount" fields={problems.fields} />
+        <small id="amount-hint">{c.give.amountHint}</small></div>
 
-      <div className="identity-field"><label htmlFor="paidOn">{c.give.paidOn}</label>
-        <input id="paidOn" name="paidOn" type="date" required defaultValue={today()} min={addDays(-90)} max={addDays(1)} /></div>
+      <div className="identity-field"><label htmlFor="paidOn">{c.give.paidOn}<RequiredMark /></label>
+        <input id="paidOn" name="paidOn" type="date" required defaultValue={dayIn(undefined)} min={dayIn(zone, -90)} max={dayIn(zone, 1)} {...invalidProps('paidOn', problems.fields)} />
+        <FieldError id="paidOn" fields={problems.fields} /></div>
 
-      <div className="identity-field"><label htmlFor="payerName">{c.give.payerName}</label>
-        <input id="payerName" name="payerName" required autoComplete="name" />
-        <small>{c.give.payerNameHint}</small></div>
+      <div className="identity-field"><label htmlFor="payerName">{c.give.payerName}<RequiredMark /></label>
+        <input id="payerName" name="payerName" required autoComplete="name" {...invalidProps('payerName', problems.fields, 'payerName-hint')} />
+        <FieldError id="payerName" fields={problems.fields} />
+        <small id="payerName-hint">{c.give.payerNameHint}</small></div>
 
       <div className="identity-field"><label htmlFor="paymentReference">{c.give.reference}</label>
-        <input id="paymentReference" name="paymentReference" autoComplete="off" />
-        <small>{c.give.referenceHint}</small></div>
+        <input id="paymentReference" name="paymentReference" autoComplete="off" {...invalidProps('paymentReference', problems.fields, 'paymentReference-hint')} />
+        <FieldError id="paymentReference" fields={problems.fields} />
+        <small id="paymentReference-hint">{c.give.referenceHint}</small></div>
 
       <div className="identity-field"><label htmlFor="contact">{c.give.contact}</label>
-        <input id="contact" name="contact" autoComplete="off" />
-        <small>{c.give.contactHint}</small></div>
+        <input id="contact" name="contact" autoComplete="off" {...invalidProps('contact', problems.fields, 'contact-hint')} />
+        <FieldError id="contact" fields={problems.fields} />
+        <small id="contact-hint">{c.give.contactHint}</small></div>
 
-      <fieldset className="donation-display"><legend>{c.give.display}</legend>
-        {(['named', 'anonymous', 'hidden'] as const).map(m => <label key={m} className="donation-method">
-          <input type="radio" name="display" value={m} checked={mode === m} onChange={() => setMode(m)} />
+      <fieldset className="donation-display"><legend>{c.give.display}<RequiredMark /></legend>
+        {(['named', 'anonymous', 'hidden'] as const).map((m, i) => <label key={m} className="donation-method">
+          <input id={i === 0 ? 'display' : undefined} type="radio" name="display" required value={m} checked={mode === m} onChange={() => setMode(m)} />
           <span>{c.give[m]}</span>
         </label>)}
-        {mode === 'named' && <div className="identity-field"><label htmlFor="publicName">{c.give.namedField}</label>
-          <input id="publicName" name="publicName" required maxLength={60} />
-          <small>{c.give.namedConsent}</small></div>}
+        {mode === 'named' && <div className="identity-field"><label htmlFor="publicName">{c.give.namedField}<RequiredMark /></label>
+          <input id="publicName" name="publicName" required maxLength={60} {...invalidProps('publicName', problems.fields, 'publicName-hint')} />
+          <FieldError id="publicName" fields={problems.fields} />
+          <small id="publicName-hint">{c.give.namedConsent}</small></div>}
       </fieldset>
 
       <button className="identity-primary" type="submit">{busy ? c.give.submitting : c.give.submit}</button>

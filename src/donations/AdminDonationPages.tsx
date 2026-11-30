@@ -7,12 +7,16 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { donationAdmin, readToken, DonationAdminError, type DonationDetail, type DonationPage } from '../api/donation-admin-client';
-import { newIdempotencyKey } from '../api/donation-client';
+import { donations, newIdempotencyKey } from '../api/donation-client';
 import { Guard } from '../identity/IdentityPages';
 import { useIdentitySession } from '../identity/SessionProvider';
 import { useI18n } from '../i18n/I18nContext';
 import { formatDate, formatMoney } from '../utils/format';
+import { ErrorSummary, FieldError, invalidProps, noProblems, type FieldErrors, type Problems } from '../forms/FieldErrors';
+import { donationCopy } from './copy';
 import { adminCopy } from './admin-copy';
+import { dayIn, useOrganizationZone } from '../forms/dates';
+import { RequiredMark, RequiredNote } from '../forms/Required';
 import './donations.css';
 
 type Copy = ReturnType<typeof adminCopy>;
@@ -22,7 +26,6 @@ const text = (data: FormData, name: string) => String(data.get(name) ?? '').trim
 const optional = (data: FormData, name: string) => { const value = text(data, name); return value ? { [name]: value } : {}; };
 /** Dollars typed by the reviewer to integer cents; NaN when it is not an amount. */
 const cents = (value: string) => { const n = Number(value.replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : NaN; };
-const today = () => new Date().toISOString().slice(0, 10);
 
 function errorMessage(c: Copy, error: DonationAdminError): string {
   if (error.code === 'validation_error') return fill(c.errors.validation_error, { fields: error.fields.map(f => `${f.name} (${f.code})`).join(', ') || '?' });
@@ -35,23 +38,59 @@ function errorMessage(c: Copy, error: DonationAdminError): string {
 const TokenContext = createContext<{ current: Promise<string> | null }>({ current: null });
 
 /** Runs one request at a time; an error that says the session changed makes the session re-read itself. */
-function useAction() {
+function useAction(ids: Record<string, string> = {}) {
   const { refresh } = useIdentitySession(); const lease = useContext(TokenContext);
+  const { locale } = useI18n();
   const [busy, setBusy] = useState(false); const working = useRef(false);
   const [error, setError] = useState<DonationAdminError | null>(null);
+  const [problems, setProblems] = useState<Problems>(noProblems);
+  const form = useRef<HTMLFormElement | null>(null);
+  /** The labels of the form's fields, for the summary. */
+  const labels = (): Record<string, string> => {
+    const found: Record<string, string> = {};
+    form.current?.querySelectorAll('label[for]').forEach(label => { found[label.getAttribute('for') ?? ''] = (label.textContent ?? '').trim(); });
+    return found;
+  };
+  const [shownLabels, setShownLabels] = useState<Record<string, string>>({});
+  /** Every empty required field and every date after its limit, all at once, before anything is sent. */
+  function check(target: HTMLFormElement, extra: FieldErrors = {}): boolean {
+    form.current = target; const k = adminCopy(locale).check; const found: FieldErrors = { ...extra };
+    target.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input[required], select[required]').forEach(field => {
+      if (!field.id || field.disabled || found[field.id]) return;
+      if (!field.value.trim()) found[field.id] = k.required;
+      else if (field instanceof HTMLInputElement && field.type === 'date' && field.max && field.value > field.max) found[field.id] = k.dateLate;
+    });
+    target.querySelectorAll<HTMLInputElement>('input[data-amount]').forEach(field => {
+      if (!field.id || found[field.id] || !field.value.trim()) return;
+      const value = field.value.trim();
+      if (!/^\d+([.,]\d{1,2})?$/.test(value)) found[field.id] = k.amount;
+      else if (Number(value.replace(',', '.')) <= 0) found[field.id] = k.amountPositive;
+    });
+    if (Object.keys(found).length === 0) { setProblems(noProblems); return true; }
+    setError(null); setShownLabels(labels()); setProblems({ fields: found, general: null, shown: Date.now() });
+    return false;
+  }
   async function run<T>(work: (token: string) => Promise<T>): Promise<T | undefined> {
     // The ref stops a second press that arrives before the disabled state is drawn.
     if (busy || working.current) return undefined;
-    working.current = true; setBusy(true); setError(null);
+    working.current = true; setBusy(true); setError(null); setProblems(noProblems);
     try { if (!lease.current) throw new DonationAdminError('csrf_invalid', '', 403); return await work(await lease.current); }
     catch (caught) {
       const problem = caught instanceof DonationAdminError ? caught : new DonationAdminError('network_error', '', 0);
       setError(problem);
+      // A refusal that names fields is shown on those fields, in words, never as raw names and codes.
+      const said = donationCopy(locale).fieldProblems; const fields: FieldErrors = {};
+      for (const f of problem.fields) {
+        const id = ids[f.name] ?? f.name;
+        const words = said[f.code] ?? said.invalid_value;
+        fields[id] = f.code === 'card_number' ? adminCopy(locale).check.card : words.charAt(0).toUpperCase() + words.slice(1);
+      }
+      if (Object.keys(fields).length) { setShownLabels(labels()); setProblems({ fields, general: null, shown: Date.now() }); }
       if (problem.status === 401 || problem.code === 'csrf_invalid') void refresh();
       return undefined;
     } finally { working.current = false; setBusy(false); }
   }
-  return { busy, error, run };
+  return { busy, error, run, check, problems, labels: shownLabels };
 }
 
 function Lease({ children }: { children: ReactNode }) {
@@ -66,18 +105,31 @@ function Staff({ children }: { children: () => ReactNode }) {
     : <div className="donation-wrap"><section className="identity-panel"><p role="alert">{c.noPermission}</p><Link to="/account">{c.nav.account}</Link></section></div>)}</Guard>;
 }
 
-function Field({ name, label, hint, type = 'text', required = false, defaultValue, max }: { name: string; label: string; hint?: string; type?: string; required?: boolean; defaultValue?: string; max?: string }) {
-  return <div className="identity-field"><label htmlFor={name}>{label}</label>
-    <input id={name} name={name} type={type} required={required} defaultValue={defaultValue} max={max} autoComplete="off" aria-describedby={hint ? name + '-hint' : undefined} />
+/** The problems of the form a field belongs to; each form provides its own. */
+const FieldsContext = createContext<FieldErrors>({});
+function Field({ name, label, hint, type = 'text', required = false, defaultValue, max, amount = false }: { name: string; label: string; hint?: string; type?: string; required?: boolean; defaultValue?: string; max?: string; amount?: boolean }) {
+  const fields = useContext(FieldsContext);
+  return <div className="identity-field"><label htmlFor={name}>{label}{required && <RequiredMark />}</label>
+    <input id={name} name={name} type={type} required={required} defaultValue={defaultValue} max={max} autoComplete="off" inputMode={amount ? 'decimal' : undefined} data-amount={amount ? '' : undefined} {...invalidProps(name, fields, hint ? name + '-hint' : undefined)} />
+    <FieldError id={name} fields={fields} />
     {hint && <small id={name + '-hint'}>{hint}</small>}</div>;
 }
-function Choice({ name, label, options, required = true }: { name: string; label: string; options: Array<[string, string]>; required?: boolean }) {
-  return <div className="identity-field"><label htmlFor={name}>{label}</label>
-    <select id={name} name={name} required={required} defaultValue="">
+function Choice({ name, label, options, required = true, defaultValue = '' }: { name: string; label: string; options: Array<[string, string]>; required?: boolean; defaultValue?: string }) {
+  const fields = useContext(FieldsContext);
+  return <div className="identity-field"><label htmlFor={name}>{label}{required && <RequiredMark />}</label>
+    <select id={name} name={name} required={required} defaultValue={defaultValue} {...invalidProps(name, fields)}>
       <option value="" disabled>—</option>{options.map(([value, shown]) => <option key={value} value={value}>{shown}</option>)}
-    </select></div>;
+    </select>
+    <FieldError id={name} fields={fields} /></div>;
 }
-function Problem({ c, error }: { c: Copy; error: DonationAdminError | null }) {
+/** A day the money moved: not after tomorrow where the organization is, as the server judges it. */
+function DayField({ name, label }: { name: string; label: string }) {
+  const { locale } = useI18n(); const zone = useOrganizationZone(locale);
+  return <Field name={name} label={label} type="date" required max={dayIn(zone, 1)} />;
+}
+/** A refusal: on its fields with a summary when it names fields, otherwise one sentence. */
+function Problem({ c, error, action }: { c: Copy; error: DonationAdminError | null; action?: { problems: Problems; labels: Record<string, string> } }) {
+  if (action && (action.problems.general || Object.keys(action.problems.fields).length)) return <ErrorSummary problems={action.problems} title={c.check.title} labels={action.labels} />;
   return error ? <p className="identity-error" role="alert">{errorMessage(c, error)}</p> : null;
 }
 
@@ -90,15 +142,24 @@ function Queue() {
   const [params, setParams] = useSearchParams();
   const status = (['reported', 'confirmed', 'rejected', 'all'] as const).find(s => s === params.get('status')) ?? 'reported';
   const page = Math.max(1, Number(params.get('page')) || 1);
+  const reference = params.get('reference') ?? '';
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [data, setData] = useState<DonationPage | null>(null);
   const [error, setError] = useState<DonationAdminError | null>(null);
   useEffect(() => { document.title = c.queue.title; }, [c]);
   useEffect(() => {
     let alive = true; setData(null); setError(null);
-    donationAdmin.list({ status, page }, locale).then(value => { if (alive) setData(value); },
+    donationAdmin.list({ status, page, ...(reference ? { reference } : {}) }, locale).then(value => { if (alive) setData(value); },
       caught => { if (alive) setError(caught instanceof DonationAdminError ? caught : new DonationAdminError('network_error', '', 0)); });
     return () => { alive = false; };
-  }, [status, page, locale]);
+  }, [status, page, reference, locale]);
+  /** A reference as a donor may write it: any case, spaces, the whole tracking code, O for 0, I or L for 1. */
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const typed = String(new FormData(event.currentTarget).get('reference') ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
+    if (!/^[0-9A-HJKMNP-TV-Z]{8}/.test(typed)) { setSearchError(c.queue.searchInvalid); return; }
+    setSearchError(null); setParams({ status: 'all', reference: typed.slice(0, 4) + '-' + typed.slice(4, 8) });
+  }
 
   return <section className="donation-admin-panel">
     <h1>{c.queue.title}</h1>
@@ -107,6 +168,16 @@ function Queue() {
       {(['reported', 'confirmed', 'rejected', 'all'] as const).map(s =>
         <button key={s} type="button" aria-pressed={status === s} onClick={() => setParams({ status: s })}>{c.queue[s]}</button>)}
     </nav>
+    <form className="donation-search" role="search" onSubmit={search} noValidate>
+      <div className="identity-field"><label htmlFor="reference">{c.queue.search}</label>
+        <input id="reference" name="reference" defaultValue={reference} key={reference} autoComplete="off" autoCapitalize="characters" spellCheck={false}
+          aria-invalid={searchError ? true : undefined} aria-describedby={searchError ? 'reference-error reference-hint' : 'reference-hint'} />
+        {searchError && <p id="reference-error" className="identity-field-error">{searchError}</p>}
+        <small id="reference-hint">{c.queue.searchHint}</small></div>
+      <p className="donation-search-actions"><button type="submit" className="donation-secondary">{c.queue.searchSubmit}</button>
+        {reference && <button type="button" className="identity-link" onClick={() => setParams({ status })}>{c.queue.searchClear}</button>}</p>
+    </form>
+    {reference && <p role="status">{fill(c.queue.searching, { reference })}</p>}
     <Problem c={c} error={error} />
     {!data && !error && <p role="status">{c.busy}</p>}
     {data && data.items.length === 0 && <p>{c.queue.empty}</p>}
@@ -128,7 +199,7 @@ function Queue() {
       <button type="button" disabled={page >= data.totalPages} onClick={() => setParams({ status, page: String(page + 1) })}>{c.queue.next}</button>
     </p>}
     <p><Link to="/admin/donations/new">{c.nav.enter}</Link></p>
-    <p><Link to="/account">{c.nav.account}</Link></p>
+    <p><Link to="/admin">{c.nav.dashboard}</Link></p>
   </section>;
 }
 
@@ -232,41 +303,41 @@ function Evidence({ c, gift, onDone }: FormProps) {
 }
 
 function ConfirmForm({ c, gift, onDone }: FormProps) {
-  const { locale } = useI18n(); const { busy, error, run } = useAction(); const key = useRef(newIdempotencyKey());
+  const { locale } = useI18n(); const action = useAction(); const { busy, error, run } = action; const key = useRef(newIdempotencyKey());
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const data = new FormData(event.currentTarget);
+    event.preventDefault(); if (!action.check(event.currentTarget)) return; const data = new FormData(event.currentTarget);
     const next = await run(token => donationAdmin.confirm(gift.id, {
       caseCode: text(data, 'caseCode').toUpperCase(), confirmedAmount: cents(text(data, 'confirmedAmount')), receivedOn: text(data, 'receivedOn'),
       listing: text(data, 'listing') as 'as_requested' | 'anonymous' | 'hidden', ...optional(data, 'providerReference'), ...optional(data, 'note'),
     }, key.current, token, locale));
     if (next) onDone(next);
   }
-  return <form className="donation-action" onSubmit={onSubmit}><fieldset disabled={busy}><legend>{c.confirm.title}</legend>
+  return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}><legend>{c.confirm.title}</legend><RequiredNote />
     <p className="donation-keep">{c.confirm.duty}</p>
-    <Field name="caseCode" label={c.confirm.caseCode} required />
-    <Field name="confirmedAmount" label={c.confirm.amount} required />
-    <Field name="receivedOn" label={c.confirm.receivedOn} type="date" required max={today()} />
+    <Field name="caseCode" label={c.confirm.caseCode} hint={c.confirm.caseCodeHint} required />
+    <Field name="confirmedAmount" label={c.confirm.amount} required amount />
+    <DayField name="receivedOn" label={c.confirm.receivedOn} />
     <Field name="providerReference" label={c.confirm.providerReference} />
-    <Choice name="listing" label={c.confirm.listing} options={[['as_requested', c.confirm.as_requested], ['anonymous', c.confirm.anonymous], ['hidden', c.confirm.hidden]]} />
+    <Choice name="listing" label={c.confirm.listing} defaultValue="as_requested" options={[['as_requested', c.confirm.as_requested], ['anonymous', c.confirm.anonymous], ['hidden', c.confirm.hidden]]} />
     <Field name="note" label={c.confirm.note} hint={c.confirm.noteHint} />
-    <Problem c={c} error={error} />
+    <Problem c={c} error={error} action={action} />
     <button className="identity-primary" type="submit">{busy ? c.busy : c.confirm.submit}</button>
-  </fieldset></form>;
+  </fieldset></FieldsContext.Provider></form>;
 }
 
 function RejectForm({ c, gift, onDone }: FormProps) {
-  const { locale } = useI18n(); const { busy, error, run } = useAction();
+  const { locale } = useI18n(); const action = useAction({ note: 'rejectNote' }); const { busy, error, run } = action;
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const data = new FormData(event.currentTarget);
+    event.preventDefault(); if (!action.check(event.currentTarget)) return; const data = new FormData(event.currentTarget);
     const next = await run(token => donationAdmin.reject(gift.id, { reason: text(data, 'reason') as 'not_received' | 'duplicate' | 'other', ...(text(data, 'rejectNote') ? { note: text(data, 'rejectNote') } : {}) }, token, locale));
     if (next) onDone(next);
   }
-  return <form className="donation-action" onSubmit={onSubmit}><fieldset disabled={busy}><legend>{c.reject.title}</legend>
+  return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}><legend>{c.reject.title}</legend><RequiredNote />
     <Choice name="reason" label={c.reject.reason} options={[['not_received', c.reasons.not_received], ['duplicate', c.reasons.duplicate], ['other', c.reasons.other]]} />
     <Field name="rejectNote" label={c.reject.note} hint={c.reject.noteHint} />
-    <Problem c={c} error={error} />
+    <Problem c={c} error={error} action={action} />
     <button className="donation-secondary" type="submit">{busy ? c.busy : c.reject.submit}</button>
-  </fieldset></form>;
+  </fieldset></FieldsContext.Provider></form>;
 }
 
 function ReopenForm({ c, gift, onDone }: FormProps) {
@@ -278,63 +349,70 @@ function ReopenForm({ c, gift, onDone }: FormProps) {
 /** The question comes first: did money go back? Two forms with different required fields (8.1). */
 function CorrectionForms({ c, gift, onDone }: FormProps) {
   const { locale } = useI18n(); const [kind, setKind] = useState<'reversal' | 'refund' | null>(null);
-  const reversal = useAction(); const refund = useAction(); const key = useRef(newIdempotencyKey());
+  const reversal = useAction({ amount: 'reversalAmount', reason: 'reversalReason', note: 'reversalNote' });
+  const refund = useAction({ amount: 'refundAmount', note: 'refundNote', providerReference: 'refundReference' }); const key = useRef(newIdempotencyKey());
   async function onReversal(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const data = new FormData(event.currentTarget);
+    event.preventDefault(); if (!reversal.check(event.currentTarget)) return; const data = new FormData(event.currentTarget);
     const next = await reversal.run(token => donationAdmin.reverse(gift.id, { amount: cents(text(data, 'reversalAmount')), reason: text(data, 'reversalReason') as 'duplicate_confirmation' | 'wrong_amount' | 'wrong_case' | 'not_received' | 'other', note: text(data, 'reversalNote') }, key.current, token, locale));
     if (next) onDone(next);
   }
   async function onRefund(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const data = new FormData(event.currentTarget);
+    event.preventDefault(); if (!refund.check(event.currentTarget)) return; const data = new FormData(event.currentTarget);
     const reference = text(data, 'refundReference');
     const next = await refund.run(token => donationAdmin.refund(gift.id, { amount: cents(text(data, 'refundAmount')), refundedOn: text(data, 'refundedOn'), note: text(data, 'refundNote'), ...(reference ? { providerReference: reference } : {}) }, key.current, token, locale));
     if (next) onDone(next);
   }
-  return <div className="donation-action"><fieldset className="donation-display"><legend>{c.correct.question}</legend>
+  return <div className="donation-action"><h2>{c.correct.title}</h2><p>{c.correct.intro}</p><fieldset className="donation-display"><legend>{c.correct.question}</legend>
       <label className="donation-method"><input type="radio" name="correction" checked={kind === 'reversal'} onChange={() => { setKind('reversal'); key.current = newIdempotencyKey(); }} /><span>{c.correct.reversalTitle}</span></label>
       <label className="donation-method"><input type="radio" name="correction" checked={kind === 'refund'} onChange={() => { setKind('refund'); key.current = newIdempotencyKey(); }} /><span>{c.correct.refundTitle}</span></label>
     </fieldset>
-    {kind === 'reversal' && <form onSubmit={onReversal}><fieldset disabled={reversal.busy}><p>{c.correct.reversalBody}</p>
-      <Field name="reversalAmount" label={c.correct.amount} required />
+    {kind === 'reversal' && <form onSubmit={onReversal} noValidate><FieldsContext.Provider value={reversal.problems.fields}><fieldset disabled={reversal.busy}><p>{c.correct.reversalBody}</p><RequiredNote />
+      <Field name="reversalAmount" label={c.correct.amount} required amount />
       <Choice name="reversalReason" label={c.correct.reason} options={[['duplicate_confirmation', c.reasons.duplicate_confirmation], ['wrong_amount', c.reasons.wrong_amount], ['wrong_case', c.reasons.wrong_case], ['not_received', c.reasons.not_received], ['other', c.reasons.other]]} />
       <Field name="reversalNote" label={c.correct.note} required />
-      <Problem c={c} error={reversal.error} />
-      <button className="identity-primary" type="submit">{reversal.busy ? c.busy : c.correct.submitReversal}</button></fieldset></form>}
-    {kind === 'refund' && <form onSubmit={onRefund}><fieldset disabled={refund.busy}><p>{c.correct.refundBody}</p>
-      <Field name="refundAmount" label={c.correct.amount} required />
-      <Field name="refundedOn" label={c.correct.refundedOn} type="date" required max={today()} />
+      <Problem c={c} error={reversal.error} action={reversal} />
+      <button className="identity-primary" type="submit">{reversal.busy ? c.busy : c.correct.submitReversal}</button></fieldset></FieldsContext.Provider></form>}
+    {kind === 'refund' && <form onSubmit={onRefund} noValidate><FieldsContext.Provider value={refund.problems.fields}><fieldset disabled={refund.busy}><p>{c.correct.refundBody}</p><RequiredNote />
+      <Field name="refundAmount" label={c.correct.amount} required amount />
+      <DayField name="refundedOn" label={c.correct.refundedOn} />
       <Field name="refundReference" label={c.correct.providerReference} />
       <Field name="refundNote" label={c.correct.note} required />
-      <Problem c={c} error={refund.error} />
-      <button className="identity-primary" type="submit">{refund.busy ? c.busy : c.correct.submitRefund}</button></fieldset></form>}
+      <Problem c={c} error={refund.error} action={refund} />
+      <button className="identity-primary" type="submit">{refund.busy ? c.busy : c.correct.submitRefund}</button></fieldset></FieldsContext.Provider></form>}
   </div>;
 }
 
 function ListingForm({ c, gift, onDone }: FormProps) {
-  const { locale } = useI18n(); const { busy, error, run } = useAction();
+  const { locale } = useI18n(); const action = useAction({ listing: 'restrict' }); const { busy, error, run } = action;
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const listing = text(new FormData(event.currentTarget), 'restrict') as 'anonymous' | 'hidden';
+    event.preventDefault(); if (!action.check(event.currentTarget)) return; const listing = text(new FormData(event.currentTarget), 'restrict') as 'anonymous' | 'hidden';
     const next = await run(token => donationAdmin.restrictListing(gift.id, { listing }, token, locale)); if (next) onDone(next);
   }
   const options: Array<[string, string]> = gift.display.mode === 'named' ? [['anonymous', c.listing.anonymous], ['hidden', c.listing.hidden]] : [['hidden', c.listing.hidden]];
-  return <form className="donation-action" onSubmit={onSubmit}><fieldset disabled={busy}><legend>{c.listing.title}</legend><p>{c.listing.body}</p>
-    <Choice name="restrict" label={c.listing.title} options={options} />
-    <Problem c={c} error={error} />
-    <button className="donation-secondary" type="submit">{busy ? c.busy : c.listing.submit}</button></fieldset></form>;
+  return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}><legend>{c.listing.title}</legend><RequiredNote /><p>{c.listing.body}</p>
+    <Choice name="restrict" label={c.listing.choice} options={options} />
+    <Problem c={c} error={error} action={action} />
+    <button className="donation-secondary" type="submit">{busy ? c.busy : c.listing.submit}</button></fieldset></FieldsContext.Provider></form>;
 }
 
 // ---------------------------------------------------------------- manual entry
 
 export function ManualEntryPage() { return <Staff>{() => <ManualEntry />}</Staff>; }
 
+const OTHER_WAY = '__other';
+
 function ManualEntry() {
   const { locale } = useI18n(); const c = adminCopy(locale); const navigate = useNavigate();
-  const { busy, error, run } = useAction(); const key = useRef(newIdempotencyKey());
+  const action = useAction({ 'method.id': 'methodId', 'method.description': 'methodDescription', method: 'methodId', 'display.publicName': 'publicName' });
+  const { busy, error, run } = action; const key = useRef(newIdempotencyKey());
   const [mode, setMode] = useState<'named' | 'anonymous' | 'hidden'>('anonymous');
+  // The active methods, by name. Money that came another way is described instead.
+  const [methods, setMethods] = useState<Awaited<ReturnType<typeof donations.listMethods>>['methods']>([]); const [way, setWay] = useState('');
+  useEffect(() => { let alive = true; donations.listMethods(locale).then(r => { if (alive) setMethods(r.methods); }, () => undefined); return () => { alive = false; }; }, [locale]);
   useEffect(() => { document.title = c.entry.title; }, [c]);
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const data = new FormData(event.currentTarget);
-    const methodId = text(data, 'methodId'); const description = text(data, 'methodDescription');
+    event.preventDefault(); if (!action.check(event.currentTarget)) return; const data = new FormData(event.currentTarget);
+    const methodId = way === OTHER_WAY ? '' : text(data, 'methodId'); const description = way === OTHER_WAY ? text(data, 'methodDescription') : '';
     const created = await run(token => donationAdmin.enter({
       caseCode: text(data, 'caseCode').toUpperCase(), amount: cents(text(data, 'amount')), receivedOn: text(data, 'receivedOn'),
       method: methodId ? { id: methodId } : { description }, payerName: text(data, 'payerName'),
@@ -346,22 +424,32 @@ function ManualEntry() {
   return <section className="donation-admin-panel">
     <p><Link to="/admin/donations">{c.nav.queue}</Link></p>
     <h1>{c.entry.title}</h1><p className="donation-keep">{c.entry.intro}</p>
-    <form className="donation-action" onSubmit={onSubmit}><fieldset disabled={busy}>
+    <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}>
+      <RequiredNote />
       <Field name="caseCode" label={c.entry.caseCode} required />
-      <Field name="amount" label={c.entry.amount} required />
-      <Field name="receivedOn" label={c.entry.receivedOn} type="date" required max={today()} />
-      <Field name="methodId" label={c.entry.methodId} hint={c.entry.methodHint} />
-      <Field name="methodDescription" label={c.entry.methodDescription} />
+      <Field name="amount" label={c.entry.amount} required amount />
+      <DayField name="receivedOn" label={c.entry.receivedOn} />
+      <div className="identity-field"><label htmlFor="methodId">{c.entry.methodId}<RequiredMark /></label>
+        <select id="methodId" name="methodId" required value={way} onChange={event => setWay(event.target.value)} {...invalidProps('methodId', action.problems.fields)}>
+          <option value="" disabled>—</option>
+          {methods.map(m => <option key={m.id} value={m.id}>{m.labels[locale]}</option>)}
+          <option value={OTHER_WAY}>{c.entry.otherWay}</option>
+        </select>
+        <FieldError id="methodId" fields={action.problems.fields} /></div>
+      {way === OTHER_WAY && <Field name="methodDescription" label={c.entry.methodDescription} required />}
       <Field name="payerName" label={c.entry.payerName} required />
       <Field name="providerReference" label={c.entry.providerReference} hint={c.entry.providerReferenceHint} />
-      <fieldset className="donation-display"><legend>{c.entry.display}</legend>
-        {(['named', 'anonymous', 'hidden'] as const).map(m => <label key={m} className="donation-method"><input type="radio" name="display" checked={mode === m} onChange={() => setMode(m)} /><span>{c.display[m]}</span></label>)}
+      <fieldset className="donation-display"><legend>{c.entry.display}<RequiredMark /></legend>
+        {(['named', 'anonymous', 'hidden'] as const).map(m => <label key={m} className="donation-method"><input type="radio" name="display" required checked={mode === m} onChange={() => setMode(m)} /><span>{c.display[m]}</span></label>)}
         {mode === 'named' && <Field name="publicName" label={c.entry.publicName} required />}
       </fieldset>
-      <Field name="note" label={c.entry.note} required />
-      <Field name="reentryOf" label={c.entry.reentryOf} />
-      <Problem c={c} error={error} />
+      <Field name="note" label={c.entry.note} hint={c.entry.noteHint} required />
+      <details className="donation-reentry"><summary>{c.entry.correcting}</summary>
+        <p>{c.entry.correctingBody}</p>
+        <Field name="reentryOf" label={c.entry.reentryOf} />
+      </details>
+      <Problem c={c} error={error} action={action} />
       <button className="identity-primary" type="submit">{busy ? c.busy : c.entry.submit}</button>
-    </fieldset></form>
+    </fieldset></FieldsContext.Provider></form>
   </section>;
 }

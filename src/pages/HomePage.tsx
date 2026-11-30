@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { fundCopy } from './fund-copy';
+import { RecentSupporters } from '../components/DonorTicker';
 import { Link, useLocation } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import { CaseCard } from '../components/CaseCard';
@@ -63,6 +65,7 @@ export function HomePage() {
       {additional.length > 0 && <div className="featured-grid">{additional.map(item => <CompactCaseCard key={item.code} item={item} categoryLabel={site.categories.find(c=>c.id===item.category)?.labels[locale]} />)}</div>}
       <div className="directory-entry"><Link className="action action-lime" to="/cases">{fill(t.directory.exploreAll, {count: String(cases.totalItems)})}<span aria-hidden="true">↗</span></Link></div>
     </section>
+    <RecentSupporters locale={locale} anonymous={t.casePage.anonymous} label={fundCopy(locale).moving} pause={fundCopy(locale).pause} play={fundCopy(locale).play} load={() => api.getRecentDonors(20, locale)} />
     <section className="transparency-section section-wrap" id="record" tabIndex={-1} aria-labelledby="record-heading">
       <header className="v2-heading" data-motion="reveal"><p className="eyebrow"><span />{t.redesign.publicRecord}</p><div><h2 id="record-heading">{t.redesign.transparency}</h2><p>{t.redesign.transparencyIntro}</p></div></header>
       <div className="transparency-grid">
@@ -72,7 +75,7 @@ export function HomePage() {
           <div className="record-row delivered-row"><span>{t.stats.delivered}</span><strong>{formatMoney(stats.delivered, locale)}</strong><div className="record-track"><span style={{width: Math.max(0, stats.delivered / barMax * 100) + '%'}} /></div></div>
           {deliveredRatio !== null && <p className="record-ratio"><strong>{percent.format(deliveredRatio)}</strong> {t.redesign.deliveredRatio}</p>}
         </div>
-        <div className="fund-panel" data-motion="reveal"><div className="fund-intro"><p className="eyebrow">{t.home.generalFund}</p><h3>{t.home.fundTitle}</h3>{fund ? <strong className="fund-value">{formatMoney(fund.financials.available, locale)}</strong> : <p>{t.redesign.unavailable}</p>}<p>{t.home.fundBalance}</p><p className="fund-explain">{t.home.fundBody}</p>{APP_CONFIG.sampleData && <p className="fund-preview">{t.home.fundSoon}</p>}</div>{fund && <dl className="fund-breakdown"><div><dt>{t.publicRead.fundDonations}</dt><dd>{formatMoney(fund.financials.externalDonations, locale)}</dd></div><div><dt>{t.publicRead.fundAllocated}</dt><dd>{formatMoney(fund.financials.transfersOut-fund.financials.transfersIn, locale)}</dd></div></dl>}<p className="fund-give"><Link className="action action-lime" to="/give">{t.home.fundGive}<span aria-hidden="true">↗</span></Link></p></div>
+        <div className="fund-panel" data-motion="reveal"><div className="fund-intro"><p className="eyebrow">{t.home.generalFund}</p><h3>{t.home.fundTitle}</h3>{fund ? <strong className="fund-value">{formatMoney(fund.financials.available, locale)}</strong> : <p>{t.redesign.unavailable}</p>}<p>{t.home.fundBalance}</p><p className="fund-explain">{t.home.fundBody}</p>{APP_CONFIG.sampleData && <p className="fund-preview">{t.home.fundSoon}</p>}</div>{fund && <dl className="fund-breakdown"><div><dt>{t.publicRead.fundDonations}</dt><dd>{formatMoney(fund.financials.externalDonations, locale)}</dd></div><div><dt>{t.publicRead.fundAllocated}</dt><dd>{formatMoney(fund.financials.transfersOut-fund.financials.transfersIn, locale)}</dd></div></dl>}<p className="fund-give"><Link className="action action-lime" to="/give">{t.home.fundGive}<span aria-hidden="true">↗</span></Link><Link className="fund-see" to="/fund#donors">{fundCopy(locale).seeWho}</Link></p></div>
       </div>
     </section>
     <section className="how-section section-wrap" id="how" tabIndex={-1} aria-labelledby="how-heading">

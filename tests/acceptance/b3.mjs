@@ -1,7 +1,7 @@
 // Env B, part 3: a second staff account (admin X) beside the super administrator (Y).
 // Stale token on every POST (4.14/4.15), lost answers after real processing (3.17), cross-tab (4.13, 4.16a, 10.7).
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
-import { ROOT, EVIDENCE, assert, check, record, psql, resetThrottle, operator, freshTotp, profile, closeBrowser, secret, sleep, trail, staleTokenOnce, loseAnswerOnce, staffSignIn,
+import { reachAccount, ROOT, EVIDENCE, assert, check, record, psql, resetThrottle, operator, freshTotp, profile, closeBrowser, secret, sleep, trail, staleTokenOnce, loseAnswerOnce, staffSignIn,
   waitHeading, waitForm, fill, submit, settle, pathOf, signIn, signOut, noticeText, heading } from './lib.mjs';
 
 const ENV = 'B: production rules, HTTPS', DB = 'apv-m1b-accept-prod', origin = 'https://localhost:8443';
@@ -51,14 +51,17 @@ await stale('enrollment confirmation', '/api/auth/mfa/confirm', 401, async () =>
     await startButton().click(); await page.locator('#code').waitFor(); X.secret = P.posts(t).find(r => r.path.endsWith('/enroll')).body.secret;
     await fill(page, { code: await freshTotp(X.secret) }); await submit(page); await waitHeading(page, 'Save your recovery codes');
     X.codes = await page.locator('ol.identity-codes code').allInnerTexts(); assert.equal(X.codes.length, 10);
-    await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click(); await waitHeading(page, 'My account');
+    await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click();
+    // The first sign-in ends on the staff dashboard; the sign-out below starts from the account page.
+    await page.waitForFunction(() => location.pathname === '/admin' && !!document.querySelector('.staff-dashboard h1'), null, { timeout: 15000 });
+    await reachAccount(page);
   });
 await waitForm(page);
 await stale('sign-out', '/api/auth/logout', 200, async () => { await page.locator('button.identity-primary', { hasText: 'Sign out' }).click(); },
   async t => { await waitForm(page); assert.equal(pathOf(page), '/account'); await signOut(page); assert.equal(P.posts(t)[0].status, 204); assert.equal(pathOf(page), '/sign-in'); });
 await signIn(page, X.email, X.password); await waitHeading(page, 'Verify your identity'); await waitForm(page);
 await stale('second-factor verification', '/api/auth/mfa/verify', 401, async () => { await fill(page, { code: await freshTotp(X.secret) }); await submit(page); },
-  async t => { await waitForm(page); assert.equal(pathOf(page), '/auth/mfa'); await fill(page, { code: await freshTotp(X.secret) }); await submit(page); await waitHeading(page, 'My account'); assert.equal(P.posts(t)[0].status, 200); });
+  async t => { await waitForm(page); assert.equal(pathOf(page), '/auth/mfa'); await fill(page, { code: await freshTotp(X.secret) }); await submit(page); await reachAccount(page); assert.equal(P.posts(t)[0].status, 200); });
 await page.goto(origin + '/account/password'); await waitHeading(page, 'Change password'); await waitForm(page);
 const x2 = secret('password', 'Lw3 juniper-slate lantern 82');
 await stale('password change', '/api/auth/change-password', 200, async () => { await fill(page, { currentPassword: X.password, newPassword: x2 }); await submit(page); },
@@ -82,7 +85,7 @@ async function lost(name, apiPath, opts, act, expect) {
   lostResults.push({ name, ok, detail, server: l.status, after: trail(P, t0).join(' , ') });
   console.log(`  lost ${name}: server ${l.status}; ${ok ? 'ok' : 'FAILED ' + detail}; then ${trail(P, t0).join(' , ')}`);
 }
-await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click(); await waitHeading(page, 'My account'); await waitForm(page);
+await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click(); await reachAccount(page); await waitForm(page);
 await lost('recovery-code regeneration', '/api/auth/mfa/recovery-codes', {}, async () => { await page.goto(origin + '/account/recovery-codes'); await waitForm(page); await fill(page, { currentPassword: X.password, code: await freshTotp(X.secret) }); await submit(page); },
   async l => { assert.equal(l.status, 200); assert.equal(await page.locator('ol.identity-codes').count(), 0); assert.match(await noticeText(page), /codes may have been created but could not be shown/); assert.equal(await page.evaluate(async () => (await fetch('/api/me', { cache: 'no-store' })).status), 200); });
 const x3 = secret('password', 'Tn6 ember-willow sextant 39');
@@ -94,7 +97,9 @@ await lost('sign-in (cookie arrived, body lost)', '/api/auth/login', { keepCooki
   async l => { assert.equal(l.status, 200); await waitHeading(page, 'Verify your identity'); assert.equal(pathOf(page), '/auth/mfa'); });
 await waitForm(page);
 await lost('second-factor verification', '/api/auth/mfa/verify', { keepCookie: true }, async () => { await fill(page, { code: await freshTotp(X.secret) }); await submit(page); },
-  async l => { assert.equal(l.status, 200); await waitHeading(page, 'My account'); assert.equal(pathOf(page), '/account'); });
+  // Signed in: back to the page that sent this tab to sign in (the password screen, left when the lost password change ended the session).
+  async l => { assert.equal(l.status, 200); await page.waitForFunction(() => location.pathname === '/account/password' && document.querySelector('.identity-panel h1')?.textContent === 'Change password', null, { timeout: 15000 }); });
+await reachAccount(page);
 await waitForm(page);
 await lost('sign-out', '/api/auth/logout', { keepCookie: false }, async () => { await page.locator('button.identity-primary', { hasText: 'Sign out' }).click(); },
   async l => { assert.equal(l.status, 204); assert.equal(pathOf(page), '/sign-in'); assert.ok(!(await page.locator('body').innerText()).includes(X.email)); });
@@ -125,7 +130,7 @@ async function quiet(method, apiPath, body) {
   const r = await P.context.request.fetch(origin + apiPath, { method, headers, ...(body ? { data: JSON.stringify(body) } : {}) });
   return { status: r.status(), body: await r.json().catch(() => null) };
 }
-await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click(); await waitHeading(page, 'My account');
+await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click(); await reachAccount(page);
 await page.goto(origin + '/account/password'); await waitHeading(page, 'Change password'); await waitForm(page);     // tab A shows X
 const yChanged = psql(DB, `select changed_at from account_password p join account a on a.id=p.account_id where a.email_normalized='${Y.email}'`);
 assert.equal((await quiet('POST', '/api/auth/logout')).status, 204);
@@ -172,7 +177,8 @@ try { await staffSignIn(tab2, Y); } catch (e) {
   try { console.log('DEBUG throttle', psql(DB, "select coalesce(string_agg(scope || '=' || attempts, ', '), 'none') from auth_throttle")); } catch (x) { console.log('DEBUG throttle unreadable', String(x.message).slice(0, 200)); }
   console.log('DEBUG page1', page.url(), (await page.locator('main').innerText()).replace(/\n+/g, ' | ').slice(0, 300)); throw e; }
 await check('10.7', ENV, 'Another tab signs in as another account: this tab shows that account\'s state without being used', async () => {
-  await waitHeading(page, 'My account', 8000); assert.match(await page.locator('dl.identity-account').innerText(), new RegExp(Y.email.replace(/\./g, '\\.'))); assert.ok(!(await page.locator('body').innerText()).includes(X.email));
+  // This tab had been sent to sign in from the password screen; it returns there, now as Y, without being used.
+  await waitHeading(page, 'Change password', 8000); assert.equal(pathOf(page), '/account/password'); assert.equal(await page.locator('#newPassword').inputValue(), ''); assert.ok(!(await page.locator('body').innerText()).includes(X.email));
 });
 // Not covered here: the identical pending state announced between two real tabs. A first attempt at that
 // journey did not complete (see docs/m1b-acceptance-evidence.md, finding 3, for the likely cause).

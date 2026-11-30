@@ -1,0 +1,10 @@
+.staff-dashboard { display: grid; gap: var(--space-5); }
+.staff-grid { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+.staff-card { display: grid; gap: var(--space-3); align-content: start; padding: var(--space-5); background: var(--surface-card); border: 1px solid var(--border-soft); border-radius: var(--radius-md); }
+.staff-card h2 { margin: 0; font-size: var(--font-size-lg, 1.25rem); }
+.staff-count strong { font-size: 2rem; margin-inline-end: var(--space-2); }
+.staff-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin: 0; }
+.staff-actions a:not(.identity-primary) { display: inline-flex; align-items: center; min-height: var(--touch); }
+.staff-actions .identity-primary { display: inline-flex; align-items: center; text-decoration: none; }
+.staff-later { color: var(--text-muted); }
+.staff-later ul { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }

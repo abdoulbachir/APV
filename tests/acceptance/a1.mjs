@@ -1,7 +1,7 @@
 // Env A: dev profile (open sign-up, fictional fixtures, disposable database) behind the project's
 // production preview server with its enforced HTTP policy. Donor journeys, public pages, presentation.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
-import { ROOT, EVIDENCE, assert, check, record, psql, resetThrottle, profile, closeBrowser, secret, sleep, trail, staleTokenOnce, loseAnswerOnce, totpAt, findSecrets,
+import { reachAccount, ROOT, EVIDENCE, assert, check, record, psql, resetThrottle, profile, closeBrowser, secret, sleep, trail, staleTokenOnce, loseAnswerOnce, totpAt, findSecrets,
   waitHeading, waitForm, fill, submit, settle, pathOf, signIn, signOut, fieldError, noticeText } from './lib.mjs';
 import { sweep, keyboard, fields, errorSemantics } from './ui-checks.mjs';
 
@@ -81,7 +81,7 @@ await check('1.1', ENV, 'Sign up with a new address in the real UI, then sign in
   const reg = P.posts(t0)[0]; assert.equal(reg.status, 202); assert.deepEqual(reg.body, { status: 'accepted' }); assert.equal(pathOf(page), '/sign-in'); assert.match(await noticeText(page), /account is ready\. Sign in/);
   assert.equal(P.log.responses.filter(r => r.at >= t0 && r.path === '/api/me').at(-1).status, 401);
   const t = Date.now(); await signIn(page, D2.email, D2.password); const login = P.posts(t)[0]; assert.equal(login.status, 200); assert.equal(login.body.status, 'authenticated'); assert.equal(login.body.account.email, D2.email);
-  await waitHeading(page, 'My account'); const m = P.log.responses.filter(r => r.path === '/api/me' && r.status === 200).at(-1).body;
+  await reachAccount(page); const m = P.log.responses.filter(r => r.path === '/api/me' && r.status === 200).at(-1).body;
   assert.equal(m.role, 'donor'); assert.equal(m.emailVerified, false); assert.match(await page.locator('dl.identity-account').innerText(), /Donor[\s\S]*Not verified/);
   const idle = (Date.parse(m.session.idleExpiresAt) - Date.now()) / 3600000, abs = (Date.parse(m.session.absoluteExpiresAt) - Date.now()) / 3600000;
   assert.ok(idle > 1.98 && idle <= 2.001, 'idle hours ' + idle); assert.ok(abs > 23.98 && abs <= 24.001, 'absolute hours ' + abs);
@@ -132,7 +132,7 @@ await check('dev-clock', ENV, 'Dev profile: a staff member can complete the chal
 });
 // Before the correction of finding 5 only a code for the fixture's instant was accepted.
 if (await page.locator('#code').count()) { await fill(page, { code: totpAt(admin[2], PINNED) }); await submit(page); }
-await waitHeading(page, 'My account'); await waitForm(page);
+await reachAccount(page); await waitForm(page);
 sweeps.push(await sweep(P, page, 'account (staff)', { allowSame: ['dev.owner@example.test', 'Dev'] }));
 await page.goto(origin + '/account/recovery-codes'); await waitHeading(page, 'Generate new recovery codes'); await waitForm(page);
 fieldChecks.push(await fields(page, 'recovery-code regeneration', { currentPassword: 'current-password', code: 'one-time-code' })); keys.push(await keyboard(page, 'recovery-code regeneration')); sweeps.push(await sweep(P, page, 'recovery-code regeneration')); await waitForm(page);

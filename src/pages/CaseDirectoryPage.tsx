@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { fundCopy } from './fund-copy';
 import { Link, useSearchParams, useLocation, useNavigationType } from 'react-router-dom';
 import { api } from '../api/client';
 import { APP_CONFIG, SITE_NAME } from '../config';
@@ -11,6 +12,7 @@ import { PAGE_SIZE, searchValid, sorts, type Sort } from '../utils/case-director
 
 export function CaseDirectoryPage() {
   const { t, locale } = useI18n();
+  const fund = fundCopy(locale);
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -105,6 +107,8 @@ export function CaseDirectoryPage() {
         <h1 ref={heading} tabIndex={-1}>{t.directory.title}</h1>
         <p>{t.directory.intro}</p>
       </header>
+      <aside className="fund-entry" aria-labelledby="fund-entry-title"><div><h2 id="fund-entry-title">{fund.entryTitle}</h2><p>{fund.entryBody}</p></div>
+        <p className="fund-entry-actions"><Link className="action action-lime" to="/give">{fund.entryGive}<span aria-hidden="true">↗</span></Link><Link to="/fund">{fund.entrySee}</Link></p></aside>
       <div className="directory-controls">
         <label className="directory-search"><span>{t.directory.search}</span><input type="search" value={query} placeholder={t.directory.searchPlaceholder} aria-invalid={!validQuery} onChange={e => change('q', e.target.value, true, true)} />{!validQuery && <small role="alert">{t.publicRead.tooLong}</small>}</label>
         {<label><span>{t.directory.category}</span><select value={category} onChange={e => change('category', e.target.value)}><option value="all">{t.directory.allCategories}</option>{categories.filter(c=>c.active||c.id===category).map(c => <option key={c.id} value={c.id}>{c.labels[locale]}</option>)}</select></label>}
@@ -126,7 +130,8 @@ export function CaseDirectoryPage() {
           {pageButtons.map((n,i) => <span className="directory-page-item" key={n}>{i > 0 && n - pageButtons[i-1] > 1 && <span aria-hidden="true">…</span>}<button type="button" aria-current={n === page ? 'page' : undefined} aria-label={fill(t.directory.page, {number: String(n)})} onClick={() => goPage(n)}>{n}</button></span>)}
           <button type="button" disabled={page === pages} onClick={() => goPage(page + 1)}>{t.directory.next}</button>
         </nav>}
-      </> : <div className="directory-empty"><h3>{t.directory.empty}</h3><button type="button" className="action action-outline" onClick={clear}>{t.directory.clear}</button></div>}
+      </> : !query && category === 'all' && total === 0 ? <div className="directory-empty"><h3>{fund.noneOpen}</h3><Link className="action action-lime" to="/give">{fund.entryGive}<span aria-hidden="true">↗</span></Link></div>
+        : <div className="directory-empty"><h3>{t.directory.empty}</h3><button type="button" className="action action-outline" onClick={clear}>{t.directory.clear}</button></div>}
     </section>
   );
 }

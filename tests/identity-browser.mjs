@@ -92,7 +92,8 @@ async function run(locale,theme,width){
   await page.locator('[name=password]').waitFor({state:'visible'});
   assert.equal(calls.filter(c=>c.method==='POST').length,before+1,'stale POST replayed');
   await fill('email','browser@example.invalid');await fill('password',fixtures.password);await submit();
-  await expectPath('/account');await page.locator('.identity-account').waitFor({state:'visible'});
+  // A donor who signs in from the sign-in page lands on the home page; the account page is one click away.
+  await expectPath('/');await go('/account','.identity-account');
   await go('/account/password','input[name=currentPassword]');
   wrong=true;await fill('currentPassword',fixtures.password);await fill('newPassword',fixtures.newPassword);await submit();
   await page.locator('[role=alert]').first().waitFor({state:'visible'});
@@ -111,13 +112,14 @@ async function run(locale,theme,width){
   role='admin';state='mfa_required';await go('/auth/mfa','[name=code]');
   wrong=true;await fill('code','012345');await submit();await page.locator('[role=alert]').first().waitFor({state:'visible'});
   assert.equal(await page.locator('[name=code]').inputValue(),'');
-  await fill('code','012345');await submit();await expectPath('/account');
+  await fill('code','012345');await submit();await expectPath('/admin');
   state='mfa_enrollment_required';await go('/auth/enroll','.identity-primary');
   await page.locator('.identity-primary').first().click();await page.locator('svg.identity-qr path').waitFor({state:'visible'});
   assert.equal(await page.locator('.identity-secret').textContent(),fixtures.secret);
   await fill('code','012345');await submit();await page.locator('.identity-codes').waitFor({state:'visible'});
   assert.equal(await page.locator('.identity-codes li').count(),10);
-  await page.locator('.identity-primary').click();await expectPath('/account');
+  // Staff land on the dashboard after their first sign-in too.
+  await page.locator('.identity-primary').click();await expectPath('/admin');
   assert.equal(await page.locator('.identity-codes').count(),0);
   await go('/account/recovery-codes','[name=currentPassword]');
   await fill('currentPassword',fixtures.password);await fill('code','012345');await submit();

@@ -61,9 +61,15 @@ export function SessionProvider({children,client}:{children:ReactNode;client?:Id
   const onMessage=(event:MessageEvent)=>{
    if(event.data===changeSignal)void refresh();
   };
+  // Hidden: cover the private screen (an app switcher shows nothing) but keep it, so a key or
+  // codes copied into another app are still there on return. Visible again: re-read /me first;
+  // the screen is uncovered only when it still belongs to the same authority.
   const onVisibility=()=>{
-   if(document.visibilityState==='hidden')suspend();
-   else void refresh();
+   if(document.visibilityState==='hidden'){document.documentElement.dataset.identitySuspended='true';return;}
+   void store.revalidate(localeRef.current).then(()=>{
+    const reading=store.getSnapshot().reading.status;
+    if(document.visibilityState!=='hidden' && reading!=='checking')delete document.documentElement.dataset.identitySuspended;
+   });
   };
   const onPageHide=()=>suspend();
   const onPageShow=(event:PageTransitionEvent)=>{if(event.persisted)void refresh();};
@@ -78,9 +84,12 @@ export function SessionProvider({children,client}:{children:ReactNode;client?:Id
    document.removeEventListener('visibilitychange',onVisibility);
    window.removeEventListener('pagehide',onPageHide);
    window.removeEventListener('pageshow',onPageShow);
-   suspend();
+   // Leaving the account screens: their private content is unmounted with them and the store
+   // forgets its leases. The cover is not left on the next page, where it would cover nothing.
+   store.suspend();
+   delete document.documentElement.dataset.identitySuspended;
   };
- },[refresh,suspend]);
+ },[refresh,suspend,store]);
  // The header learns the state from here while these screens are mounted (layout effect: before
  // the header's own effect decides whether it has to read).
  useLayoutEffect(()=>sessionProviderMounted(),[]);

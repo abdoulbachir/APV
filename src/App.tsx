@@ -1,7 +1,7 @@
 import { createBrowserRouter, RouterProvider } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { MissingState, RouteErrorState } from './components/States';
-import { CasePage } from './pages/CasePage';
+import { CasePage, FundPage } from './pages/CasePage';
 import { CaseDirectoryPage } from './pages/CaseDirectoryPage';
 import { HomePage } from './pages/HomePage';
 import { AboutPage, ContactPage } from './pages/SitePages';
@@ -9,12 +9,14 @@ import { IdentityRoutes, SignInPage, SignUpPage, ChallengePage, AccountPage, Enr
 import { GivingPage, StatusPage } from './donations/DonationPages';
 import { ReviewQueuePage, GiftPage, ManualEntryPage } from './donations/AdminDonationPages';
 import { TeamListPage, TeamNewPage, TeamMemberPage } from './team/TeamAdminPages';
+import { DashboardPage } from './staff/Dashboard';
 
 const router = createBrowserRouter([
   { element: <Layout />, errorElement: <RouteErrorState />, children: [
     { path: '/', element: <HomePage /> },
     { path: '/cases', element: <CaseDirectoryPage /> },
     { path: '/cases/:code', element: <CasePage /> },
+    { path: '/fund', element: <FundPage /> },
     { path: '/about', element: <AboutPage /> },
     { path: '/contact', element: <ContactPage /> },
     { path: '/give', element: <GivingPage /> },
@@ -28,6 +30,7 @@ const router = createBrowserRouter([
       { path: '/auth/set-password', element: <SetPasswordPage /> },
       { path: '/account/password', element: <ChangePasswordPage /> },
       { path: '/account/recovery-codes', element: <RecoveryCodesPage /> },
+      { path: '/admin', element: <DashboardPage /> },
       { path: '/admin/donations', element: <ReviewQueuePage /> },
       { path: '/admin/donations/new', element: <ManualEntryPage /> },
       { path: '/admin/donations/:donationId', element: <GiftPage /> },
