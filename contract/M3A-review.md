@@ -5,13 +5,13 @@ The contract for donor accounts: a signed-in donor's own gifts, claiming a guest
 - Baseline: `main` at `5062f73`.
 - Branch: `contract/m3-donor-accounts`.
 - Contract version: 0.7.0 (minor bump; see 1.4 for what changes in existing documents and schemas).
-- Status: **proposed**, for the owner's review. The scope is the owner's decision of 2026-11-30 (`../docs/decisions.md`). Section 2 holds the questions the owner still has to answer, each with a recommendation; the contract is written as recommended.
+- Status: **approved.** The scope is the owner's decision of 2026-11-30. On 2026-11-30 the owner accepted every recommendation of section 2 unchanged (option A of questions 1 to 4 and of 5a, 5b and 5c), and the residual risk of point 4 of section 3. The contract was written as recommended, so no rule changed. The summary is in `../docs/decisions.md`.
 
 Deliverables in this pull request:
 
 | File | What |
 |---|---|
-| `openapi.yaml` | 0.7.0: 9 new operations (8 for the signed-in person under `/me`, tag My account; 1 for the super administrator, proposed in question 5b), `staySignedIn` on sign-in, two optional fields on a public donor, 3 permissions, 3 error codes, their schemas and responses |
+| `openapi.yaml` | 0.7.0: 9 new operations (8 for the signed-in person under `/me`, tag My account; 1 for the super administrator, approved in question 5b), `staySignedIn` on sign-in, two optional fields on a public donor, 3 permissions, 3 error codes, their schemas and responses |
 | `donor-accounts.md` | The rules, in the style of `donation-lifecycle.md` and `team-members.md`, with the threat table (section 12) |
 | `tests/account-acceptance.md` | The acceptance scenarios the implementation must pass |
 | `tests/negative-*.json` | 10 wrong responses, 12 wrong requests and 6 damaged contracts that the checks must reject |
@@ -82,27 +82,33 @@ Consequences for the other side:
 
 ## 2. Questions for the owner
 
-Each has a recommendation, written into the contract. Changing an answer changes the marked rule only.
+**Accepted 2026-11-30: every recommendation, unchanged.** Each heading below is marked; the options are kept for the record.
 
 ### Question 1 — Sign-up in production
 
-*Not a new question; a reminder.* I&S 2.2 keeps public sign-up closed in production until the site can prove who owns an email address (owner decision 1 of 2026-11-25). Until then the only accounts in production are staff accounts, and nothing in this milestone reaches a donor there.
+*Accepted 2026-11-30: option A.* Not a new question; a reminder. I&S 2.2 keeps public sign-up closed in production until the site can prove who owns an email address (owner decision 1 of 2026-11-25). Until then the only accounts in production are staff accounts, and nothing in this milestone reaches a donor there.
 
 - **A recommended. Keep it closed until address proof exists.** Milestone 3 is built and tested with sign-up open in development and test, as milestone 1 was. Opening production is its own decision, with the email work it needs.
 - B. Open it after milestone 3B without address proof. Anyone could then pre-claim an address (I&S 2.2, "Preclaimed addresses"), and question 5b becomes urgent.
 
 ### Question 2 — What the owner sees of a gift
 
+*Accepted 2026-11-30: option A.*
+
 - **A recommended. What the status page shows, the corrections, and how it is listed (DA 2).** A claim then never shows more than the tracking code already did.
 - B. Also the donor's own payer name, contact and public name. Useful to the donor, but anyone who obtains a tracking code could claim the gift and read them.
 
 ### Question 3 — Lifetimes of "stay signed in"
+
+*Accepted 2026-11-30: option A.*
 
 - **A recommended. 7 days idle, 30 days absolute.** Thirty days is the longest NIST SP 800-63B allows between authentications at its lowest assurance level; a week unused asks again.
 - B. 30 days idle, 90 days absolute. Fewer sign-ins; a lost phone stays signed in for up to three months.
 - C. 24 hours idle, 7 days absolute. Little more than today's 24 hours.
 
 ### Question 4 — Names on gifts when an account is deleted
+
+*Accepted 2026-11-30: option A.*
 
 The owner said gifts stay counted and are unlinked. A gift listed by name keeps the name the donor typed for it, which DL 14.1 keeps for ever.
 
@@ -112,18 +118,18 @@ The owner said gifts stay counted and are unlinked. A gift listed by name keeps 
 
 ### Question 5 — Pictures
 
-**(a) Pictures in the recent-supporters row of the home page.** Today the owner's default is no picture.
+**(a) Pictures in the recent-supporters row of the home page.** *Accepted 2026-11-30: option A.* Today the owner's default is no picture.
 
 - **A recommended. No picture there in this milestone.** The row moves, is small, and is the first thing every visitor sees; the case pages show the picture. Revisit once removal (b) has been used for a while.
 - B. Show them, with `avatarUrl`, `avatarAlt` and `avatarAltLanguage` added to `RecentDonor` under the same conditions as the case list.
 
-**(b) Can staff remove a donor's picture.**
+**(b) Can staff remove a donor's picture.** *Accepted 2026-11-30: option A.*
 
 - **A recommended. Yes: the super administrator removes a picture, naming the gift it is shown beside (DA 6.5).** With a reason, audited; the account may upload another, which starts not shown; repeated abuse is handled by disabling the account with the operator command. The review screens never learn which account it is.
 - B. Yes, and every picture waits for approval before it can be shown. Nothing offensive is ever public, at the price of a review queue for one person.
 - C. No. Only the person and the deletion of the account remove a picture. With open sign-up, nothing then stops an offensive picture beside a named gift.
 
-**(c) Size and format.**
+**(c) Size and format.** *Accepted 2026-11-30: option A.*
 
 - **A recommended.** As sent: JPEG or PNG, at most 5 MiB and 40 million pixels (the limits of payment evidence), at least 128 pixels on the shorter side. Stored: re-encoded, scaled down to fit 256 by 256 pixels, never cropped, without metadata. 10 uploads an hour per account; 1 GiB of pictures in total.
 - B. The same with a centred square crop. Uniform pictures, but a crop can cut a face.
@@ -136,7 +142,7 @@ Not questions, but choices the owner or the reviewers may want to see.
 1. **Sign-up is closed in production** (question 1). This milestone matters to donors only once it is opened.
 2. **A stolen tracking code can be claimed before the donor claims it.** The donor then gets 409 and contacts the organisers, quoting the reference. The code was already the only proof of a guest gift; claiming does not change what it reveals (DA 2).
 3. **A deleted account's gifts can be claimed again** with their codes, by whoever holds them, including the same person under a new account.
-4. **A claimant can show their own picture beside another person's named gift** if they hold that gift's code and it is listed by name. Removal (5b) and "show less" (DL 8.4) repair it.
+4. **A claimant can show their own picture beside another person's named gift** if they hold that gift's code and it is listed by name. Removal (5b) and "show less" (DL 8.4) repair it. *Accepted by the owner on 2026-11-30 as a residual risk, removal under 5b being the remedy.*
 5. **No "sign out everywhere".** Changing the password ends every other session, of any lifetime.
 6. **The picture description is in one language**, which is named and never translated, like a name. Team photos need both languages because the organisers write them; a donor writes one.
 7. **Staff pictures beside case updates** wait for milestone 4; `CaseUpdate` will gain the same description fields then.

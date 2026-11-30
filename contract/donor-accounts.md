@@ -2,13 +2,13 @@
 
 Rules behind the operations of `openapi.yaml` version 0.7.0 tagged My account, and the changes milestone 3 makes to sign-in, the donor list and pictures. The frontend and the backend each implement against this document in milestone 3B. Nothing here is implemented yet.
 
-Status: **proposed** on 2026-11-30, for the owner's review in `M3A-review.md`. The scope is the owner's decision of 2026-11-30 (`../docs/decisions.md`); the open questions are marked **[Owner question N]** and the rule written under each is the recommendation.
+Status: **approved** on 2026-11-30. The scope is the owner's decision of 2026-11-30, and the owner accepted every recommendation of `M3A-review.md` unchanged the same day (`../docs/decisions.md`). The rules that answered an owner question are marked **[Approved, owner question N]**.
 
 Rule labels:
 
 - **[Approved]** decided by the owner, or a rule of an accepted contract, restated here.
 - **[M3A design]** technical design proposed in milestone 3A, to be implemented and verified in milestone 3B.
-- **[Owner question N]** an open question of `M3A-review.md`, written as recommended.
+- **[Approved, owner question N]** question N of `M3A-review.md`, answered by the owner on 2026-11-30 with the recommended option.
 
 "I&S" is `identity-and-security.md`. "DL" is `donation-lifecycle.md`. "M&P" is `media-and-privacy.md`. "Gift" and "donation" mean the same thing.
 
@@ -23,7 +23,7 @@ The site still never processes a payment (DL, introduction). Nothing here adds o
 | `POST /auth/login` with `staySignedIn` | Anyone signing in | None; has an effect for donors only | 4 |
 | `POST /me/delete` | Signed-in donor | `account.delete_own` | 5 |
 | `GET /me/picture`, `GET /me/picture/file`, `POST /me/picture`, `POST /me/picture/settings`, `POST /me/picture/delete` | Signed in | `account.picture` | 6 |
-| `POST /admin/donations/{donationId}/picture/delete` | Super administrator | `donations.confirm` | 6.5, **[Owner question 5b]** |
+| `POST /admin/donations/{donationId}/picture/delete` | Super administrator | `donations.confirm` | 6.5, **[Approved, owner question 5b]** |
 
 **[Approved]** The permissions are those of the I&S 1.2 matrix, now operational: `donations.read_own` for every role (a staff member who gave while signed in has gifts too), `account.picture` for every role, and `account.delete_own` for donors only, because staff cannot delete themselves (staff accounts stay the operator's, I&S 8.1). `GET /me` returns them from version 0.7.0.
 
@@ -98,7 +98,7 @@ This changes I&S 4.2 and 4.4, which said "There is no remember me". The new text
 
 **The choice.** **[Approved]** An opt-in box on the sign-in form, unticked by default, sent as `staySignedIn: true` on `POST /auth/login`. Absent means false. The sign-in form is the same for everyone (the role is not known before the password is checked), so the box is on it for everyone; for an administrator or a super administrator it has no effect at all: the session is the ordinary staff session, a session cookie with the lifetimes of I&S 4.4, as today. It never makes a pending second-factor session last longer either.
 
-**Lifetimes.** **[Owner question 3]** Proposed:
+**Lifetimes.** **[Approved, owner question 3]**
 
 | Session | Idle timeout | Absolute lifetime |
 |---|---|---|
@@ -139,7 +139,7 @@ Activity moves the idle deadline and never the absolute one; the absolute deadli
 **What happens, in one transaction.** **[M3A design]**
 
 1. Every gift linked to the account is unlinked. Gifts are never deleted (DL 1.1): each stays in every total, every ledger and every donor list exactly as before.
-2. **[Owner question 4]** With `hideNameOnGifts: true`, every linked gift that is listed by name is listed without the name from then on, the "show less" of DL 8.4, recorded as asked by the donor. With `false`, listings stay as they are: each name was agreed per gift, and DL 14.1 keeps a public name the donor agreed to show. The person must choose; the field has no default.
+2. **[Approved, owner question 4]** With `hideNameOnGifts: true`, every linked gift that is listed by name is listed without the name from then on, the "show less" of DL 8.4, recorded as asked by the donor. With `false`, listings stay as they are: each name was agreed per gift, and DL 14.1 keeps a public name the donor agreed to show. The person must choose; the field has no default.
 3. The picture is deleted with its file, and its public address answers 404 from the next request (section 6).
 4. The display name, the email address as typed and the normalized email are erased; the password hash is deleted. The normalized email is free at once: the address can sign up again. A new sign-up makes a new account with a new identifier; nothing of the old account returns, and its old gifts come back only by claiming them with their codes (section 3).
 5. Every session of the account ends, this one included, and the cookie is cleared. The answer is 204; the page fetches a new CSRF token.
@@ -167,7 +167,7 @@ Nothing else: no email, no display name, no picture, no session, no password.
 
 ### 6.1 Upload
 
-`POST /me/picture`, the picture as the body. **[Owner question 5c]** for the numbers:
+`POST /me/picture`, the picture as the body. **[Approved, owner question 5c]** for the numbers:
 
 | What | Limit |
 |---|---|
@@ -204,7 +204,7 @@ Then `avatarUrl` is the picture's address, and `avatarAlt` and `avatarAltLanguag
 
 The same picture appears beside every named gift of the account: there is no per-gift choice. A gift that is listed but not by name shows no picture.
 
-**[Owner question 5a]** `GET /donors/recent` shows no picture, as now: its schema is unchanged.
+**[Approved, owner question 5a]** `GET /donors/recent` shows no picture, as now: its schema is unchanged.
 
 **Milestone 4.** A staff member's picture beside the case updates they write (`CaseUpdate.authorAvatarUrl`) follows the same consent; the update schema will gain the same description fields then.
 
@@ -220,7 +220,7 @@ The same picture appears beside every named gift of the account: there is no per
 
 ### 6.5 Removal by the organisers
 
-**[Owner question 5b]** Open sign-up means anyone can upload a picture and show it beside their named gifts. Proposed: the super administrator can remove it.
+**[Approved, owner question 5b]** Open sign-up means anyone can upload a picture and show it beside their named gifts. The super administrator can remove it.
 
 `POST /admin/donations/{donationId}/picture/delete` with a reason (`offensive`, `impersonation`, `other`), permission `donations.confirm`. The super administrator names the gift the picture is shown beside, never an account: the review screens say only whether a gift is linked (`linkedAccount`), never to which account, and this operation keeps it so. The picture of the account linked to that gift is deleted, as by its owner, and the removal is audited with the actor, the gift and the reason. 404 `picture_not_found` when the gift is linked to no account or the account has no picture, alike; 404 `donation_not_found` when there is no such gift.
 
@@ -231,7 +231,7 @@ The account can upload another picture; it starts not shown (6.1). Repeated abus
 - It is never public before its owner described it and chose to show it.
 - It is public only beside the owner's own named gifts, never beside anything else in milestone 3.
 - Withdrawal has the limits of M&P 4: from the next request the server refuses it; caches may keep it for five minutes; saved copies are out of reach.
-- Someone who claims a gift with another person's tracking code (section 3) can put their picture beside that gift's name, if it is listed by name. The organisers can remove the picture (6.5) or show less of the gift (DL 8.4). `M3A-review.md` point 4.
+- Someone who claims a gift with another person's tracking code (section 3) can put their picture beside that gift's name, if it is listed by name. The organisers can remove the picture (6.5) or show less of the gift (DL 8.4). `M3A-review.md` point 4. **[Approved]** The owner accepted this residual risk on 2026-11-30, with removal under 6.5 as the remedy.
 
 ## 7. Permissions, session states and the order of checks
 
@@ -322,8 +322,8 @@ For the frontend, which owns their implementation. They extend I&S 11 and DL 16,
 | A stay-signed-in session becoming a staff session | Role change ends every session; a stay-signed-in lifetime is refused on a non-donor account | None known |
 | Deleting an account from an unattended signed-in browser | The current password is required, rate-limited | Someone who also knows the password |
 | A deleted account's data lingering | Erased in the deletion transaction; what remains is listed (section 5) | Backups until they age out; the financial record of each gift by DL 14 |
-| Offensive or misleading pictures | Not public until described and chosen to be shown; only beside the owner's named gifts; removal by the super administrator (proposed) | A picture is seen until someone notices and removes it |
-| A claimant putting a picture beside another person's named gift | The tracking code is the proof the owner accepted; removal; "show less" | Possible for whoever holds the code |
+| Offensive or misleading pictures | Not public until described and chosen to be shown; only beside the owner's named gifts; removal by the super administrator (6.5) | A picture is seen until someone notices and removes it |
+| A claimant putting a picture beside another person's named gift | The tracking code is the proof the owner accepted; removal; "show less" | Possible for whoever holds the code; accepted by the owner on 2026-11-30, removal (6.5) being the remedy |
 | Location or device data in a picture | Re-encoded, metadata dropped | What is visible in the picture itself |
 | A harmful file | Decoded with limits, re-encoded, served `nosniff` with a sandboxing policy | A fault in the picture decoder |
 | Secrets in logs | Bodies of these operations never logged; audit details from an allowlist | A future log line; covered by a leak test |

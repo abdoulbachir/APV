@@ -147,14 +147,27 @@ A member is published only with a recorded attestation that the person agreed to
 
 ## Approved on 2026-11-30: milestone 3, donor accounts (scope)
 
-The owner approved the scope of milestone 3 and asked for the contract first: no implementation until the contract is merged. Contract 0.7.0 on branch `contract/m3-donor-accounts`; rules in `contract/donor-accounts.md`; the open questions, each with a recommendation, in `contract/M3A-review.md`. Until the owner answers them, the rows below are the scope, not the details.
+The owner approved the scope of milestone 3 and asked for the contract first: no implementation until the contract is merged. Contract 0.7.0 on branch `contract/m3-donor-accounts`; rules in `contract/donor-accounts.md`; the questions, each with its recommendation, in `contract/M3A-review.md`. On 2026-11-30 the owner accepted every recommendation unchanged; the second table records them.
 
 | Topic | Approved decision |
 |---|---|
 | My gifts | A signed-in donor reads the gifts linked to their account (`donations.read_own`), newest first, paginated, with state, amount, case, date, reference, corrections and what still stands. Never another account's gifts; never staff-private fields. |
 | Claiming a guest gift | A signed-in donor links a guest gift by entering its tracking code. The code is the only proof: never a match by email or name (`contract/donation-lifecycle.md` 3.1). Only guest gifts; a gift already linked is refused without saying to whom; the same throttle family as tracking; an audit record; the tracking code keeps working afterwards. |
-| Stay signed in | Donors only, an opt-in box at sign-in. The lifetimes are proposed for the owner. Staff sessions stay as today: a session cookie, no remember-me. Replaces "There is no remember me" in `contract/identity-and-security.md` 4.4 and changes the cookie table of 4.2. |
+| Stay signed in | Donors only, an opt-in box at sign-in, with the lifetimes below. Staff sessions stay as today: a session cookie, no remember-me. Replaces "There is no remember me" in `contract/identity-and-security.md` 4.4 and changes the cookie table of 4.2. |
 | Deleting an account | Donors only; staff cannot delete themselves. Needs the current password. Gifts stay counted in every public total and ledger, unlinked from any account; name, email and picture removed; what remains for audit is stated; the email can register again. |
 | Profile pictures | For donors and staff: upload with the safe picture handling of payment screenshots and team photos (re-encoded, no metadata), a description for screen readers, and a consent to show it separate from being named (`contract/media-and-privacy.md` 6). Shown beside a named gift in a case's donor list; a staff member's beside case updates in milestone 4. |
 | Kept | Same origin, CSRF on every `POST`, the `Accept-Language` rules, no session identifier in any log at any level, no password or hash sent to another service. |
 | Completed cases | Already in the contract (`GET /cases?status=completed`); no change. The frontend builds that page now. |
+
+Answers to the questions of `contract/M3A-review.md`, approved on 2026-11-30, each the recommended option:
+
+| # | Topic | Approved decision |
+|---|---|---|
+| 1 | Sign-up in production | Stays closed until the site can prove who owns an email address (`contract/identity-and-security.md` 2.2). Milestone 3 is built and tested with sign-up open in development and test. |
+| 2 | What a donor sees of their own gift | Only what the tracking page shows, plus the corrections and how the gift is listed (`contract/donor-accounts.md` 2). Never the payer name, contact, payment reference, public name, notes, staff identity or tracking code. |
+| 3 | Stay signed in | 7 days idle, 30 days absolute, donors only. |
+| 4 | Names on gifts when an account is deleted | `hideNameOnGifts` is a required yes/no chosen by the donor, with no default. |
+| 5a | Pictures on the home page | No pictures on `GET /donors/recent` in this milestone. |
+| 5b | Removing a donor's picture | The super administrator can remove one by naming the gift it is shown beside, with an audited reason: `POST /admin/donations/{donationId}/picture/delete`. |
+| 5c | Picture limits | JPEG or PNG, at most 5 MiB and 40 million pixels, at least 128 pixels on the shorter side; stored scaled to fit 256 by 256, not cropped, without metadata; 10 uploads an hour per account. |
+| Residual risk | A stolen tracking code | Someone holding another person's tracking code can claim a named gift and show their own picture beside it. Accepted; removal under 5b is the remedy. |
