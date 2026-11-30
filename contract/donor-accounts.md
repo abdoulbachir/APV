@@ -198,7 +198,8 @@ The donor list shows a picture at about 40 pixels; 256 leaves room for sharp scr
 1. the gift is listed by name now (`named`, after any "show less");
 2. the gift is linked to an account (reported while signed in, or claimed);
 3. that account has a picture with `shown: true`, which implies a description;
-4. the account is not deleted.
+4. the account is not deleted;
+5. the account is not disabled. **[Approved, owner decision of 2026-11-30]** While the operator has disabled an account (I&S 8.1), its picture is on no public page and its address answers 404, as if it were not shown. When the account is enabled again and the picture is still marked `shown`, it is shown again, at the same address: its owner never withdrew it, so its token was not retired.
 
 Then `avatarUrl` is the picture's address, and `avatarAlt` and `avatarAltLanguage` carry its description. Otherwise `avatarUrl` is null and the other two are absent. They are new in 0.7.0 and optional in the schema, so that every answer of 0.6.0 stays valid; from 0.7.0 on they are present whenever `avatarUrl` shows an account's picture, which always has a description. The sample donor pictures of the development fixtures (milestone 0) belong to no account, have no description, and keep their answers unchanged: fixtures hold no accounts (I&S 10.2). An anonymous or hidden gift never shows a picture, whatever the account chose; a guest gift has none.
 

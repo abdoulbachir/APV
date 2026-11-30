@@ -10,8 +10,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The profile pictures on the public picture route (contract/donor-accounts.md 6.3,
- * media-and-privacy.md 2): a picture is served only while its owner shows it and the account
- * stands, under the token issued when it was last shown. Decided from the database at each
+ * media-and-privacy.md 2): a picture is served only while its owner shows it and the account is
+ * neither deleted nor disabled, under the token issued when it was last shown. Decided from the database at each
  * request, so a retired address answers 404 from the next request, like one that never existed.
  */
 @Component

@@ -152,12 +152,12 @@ comment on table account_picture_discarded is 'Storage keys of profile pictures 
 -- ------------------------------------------------------------------ 4. what the donor list reads
 
 -- The picture to show beside a confirmed gift: the picture of the account the gift is linked to,
--- while it is shown. Whether the gift is listed by name is the ledger's to decide (it reads its
+-- while it is shown and the account is neither deleted nor disabled (contract/donor-accounts.md 6.3). Whether the gift is listed by name is the ledger's to decide (it reads its
 -- own listing); this view says nothing about a gift that has no shown picture.
 create view public_donor_picture as
 select d.ledger_entry_id, p.public_token as token, p.format, p.description, p.description_language
   from donation d
-  join account a on a.id = d.account_id and a.deleted_at is null
+  join account a on a.id = d.account_id and a.deleted_at is null and a.enabled
   join account_picture p on p.account_id = a.id and p.public_token is not null
  where d.ledger_entry_id is not null;
 

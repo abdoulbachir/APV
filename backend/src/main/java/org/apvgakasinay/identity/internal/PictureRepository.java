@@ -104,12 +104,12 @@ public class PictureRepository {
                 .param("key", key).param("now", Timestamp.from(now)).update();
     }
 
-    /** The picture a public token names, while it is shown and its account stands. */
+    /** The picture a public token names, while it is shown and its account is neither deleted nor disabled (6.3). */
     Optional<Shown> shown(String token) {
         return jdbc.sql("""
                         select p.storage_key, p.format
                           from account_picture p
-                          join account a on a.id = p.account_id and a.deleted_at is null
+                          join account a on a.id = p.account_id and a.deleted_at is null and a.enabled
                           join account_picture_token t on t.token = p.public_token and t.retired_at is null
                          where p.public_token = :token
                         """)

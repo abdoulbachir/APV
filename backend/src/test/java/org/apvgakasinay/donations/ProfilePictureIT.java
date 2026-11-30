@@ -173,6 +173,31 @@ class ProfilePictureIT extends DonationIntegration {
         assertThat(donors("HELP-901").get(0).get("avatarUrl").isNull()).isTrue();
     }
 
+    /** Owner decision of 2026-11-30 (6.3, fifth condition): a disabled account's picture is on no public page. */
+    @Test
+    void aDisabledAccountsPictureIsHiddenAndShownAgainWhenItIsEnabled() {
+        String details = zelle();
+        Shown shown = donorWithAShownPictureBesideANamedGift(owner(), details);
+        assertThat(donors("HELP-901").get(0).get("avatarUrl").asText()).isEqualTo(shown.url());
+
+        staffAdministration.setEnabled("sample.donor@example.org", false, "test-operator");
+        JsonNode hidden = donors("HELP-901").get(0);
+        assertThat(hidden.get("name").asText()).isEqualTo("Sample Named");
+        assertThat(hidden.get("avatarUrl").isNull()).isTrue();
+        assertThat(hidden.has("avatarAlt")).isFalse();
+        assertThat(publicCase("HELP-901").at("/donors/0/avatarUrl").isNull()).isTrue();
+        assertThat(browser().get(shown.url()).status()).isEqualTo(404);
+        // Still marked shown: the owner never withdrew it, so its address was not retired.
+        assertThat(count("select count(*) from account_picture where shown_at is not null")).isEqualTo(1);
+        assertThat(count("select count(*) from account_picture_token where retired_at is not null")).isZero();
+
+        staffAdministration.setEnabled("sample.donor@example.org", true, "test-operator");
+        JsonNode again = donors("HELP-901").get(0);
+        assertThat(again.get("avatarUrl").asText()).isEqualTo(shown.url());
+        assertThat(again.get("avatarAlt").asText()).isEqualTo("Un visage souriant");
+        assertThat(browser().get(shown.url()).status()).isEqualTo(200);
+    }
+
     @Test
     void m5_9_m5_10_aNewPictureOrHidingItRetiresTheAddress() {
         String details = zelle();
