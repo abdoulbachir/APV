@@ -6,7 +6,7 @@ const copy = {
   en: {
     link: 'Manage team',
     noPermission: 'This account cannot manage the team.',
-    account: 'My account', back: 'Back to the team', loading: 'Loading…', retry: 'Try again',
+    account: 'My account', dashboard: 'Dashboard', back: 'Back to the team', loading: 'Loading…', retry: 'Try again',
     list: {
       title: 'Team', intro: 'The people shown on the public About page. Only published members are public.',
       add: 'Add a member', empty: 'No member yet.', limit: 'The team has its 24 members. Delete one to add another.',
@@ -17,7 +17,7 @@ const copy = {
       newTitle: 'Add a member', editTitle: 'Edit {name}', editHeading: 'Edit', texts: 'Name and texts',
       name: 'Name', nameHint: '2 to 80 characters. Shown as typed, never translated.',
       titleEn: 'Title, English', titleFr: 'Title, French', titleHint: 'What the person does in the initiative, such as Founder. 2 to 60 characters. Both languages are required.',
-      bioEn: 'Short text, English', bioFr: 'Short text, French', bioHint: 'Optional. One paragraph, 2 to 400 characters. Both languages or neither.',
+      bioEn: 'Short text, English', bioFr: 'Short text, French', bioHint: 'One paragraph, 2 to 400 characters. Both languages or neither.',
       altEn: 'Photo description, English', altFr: 'Photo description, French', altHint: 'For screen readers, 2 to 160 characters. Both languages or neither. Required before a photo can be public.',
       save: 'Save', create: 'Create member', saving: 'Saving…', saved: 'Saved.',
       publicNow: 'This member is published: a change is public as soon as it is saved.',
@@ -69,7 +69,7 @@ const copy = {
   fr: {
     link: 'Gérer l’équipe',
     noPermission: 'Ce compte ne peut pas gérer l’équipe.',
-    account: 'Mon compte', back: 'Retour à l’équipe', loading: 'Chargement…', retry: 'Réessayer',
+    account: 'Mon compte', dashboard: 'Tableau de bord', back: 'Retour à l’équipe', loading: 'Chargement…', retry: 'Réessayer',
     list: {
       title: 'Équipe', intro: 'Les personnes présentées sur la page publique À propos. Seuls les membres publiés sont publics.',
       add: 'Ajouter un membre', empty: 'Aucun membre pour l’instant.', limit: 'L’équipe compte ses 24 membres. Supprimez-en un pour en ajouter un autre.',
@@ -80,7 +80,7 @@ const copy = {
       newTitle: 'Ajouter un membre', editTitle: 'Modifier {name}', editHeading: 'Modifier', texts: 'Nom et textes',
       name: 'Nom', nameHint: '2 à 80 caractères. Affiché tel quel, jamais traduit.',
       titleEn: 'Titre, anglais', titleFr: 'Titre, français', titleHint: 'Ce que fait la personne dans l’initiative, par exemple Fondateur. 2 à 60 caractères. Les deux langues sont obligatoires.',
-      bioEn: 'Texte court, anglais', bioFr: 'Texte court, français', bioHint: 'Facultatif. Un paragraphe, 2 à 400 caractères. Les deux langues ou aucune.',
+      bioEn: 'Texte court, anglais', bioFr: 'Texte court, français', bioHint: 'Un paragraphe, 2 à 400 caractères. Les deux langues ou aucune.',
       altEn: 'Description de la photo, anglais', altFr: 'Description de la photo, français', altHint: 'Pour les lecteurs d’écran, 2 à 160 caractères. Les deux langues ou aucune. Obligatoire avant qu’une photo soit publique.',
       save: 'Enregistrer', create: 'Créer le membre', saving: 'Enregistrement…', saved: 'Enregistré.',
       publicNow: 'Ce membre est publié : une modification est publique dès son enregistrement.',

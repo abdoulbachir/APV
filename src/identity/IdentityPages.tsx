@@ -8,6 +8,7 @@ import { SessionProvider, SessionBoundary, useIdentitySession } from './SessionP
 import type { FormLease, SessionSnapshot } from './session-store';
 import { identityCopy } from './copy';
 import { makeAuthenticatorQr } from './local-qr';
+import { RequiredMark, RequiredNote } from '../forms/Required';
 import './identity.css';
 
 function useCopy(){return identityCopy(useI18n().locale);}
@@ -82,7 +83,7 @@ function FormError({error,secretOnField=false}:{error:IdentityError|null;secretO
 // The contract counts a password in Unicode code points after NFC normalization (identity-and-security 3).
 const MIN_PASSWORD_LENGTH=15;
 const passwordLength=(value:string)=>[...value.normalize('NFC')].length;
-function Field({name,label,type='text',autoComplete,hint,inputMode,error,minLength}:{name:string;label:string;type?:string;autoComplete?:string;hint?:string;inputMode?:'numeric'|'email';error:IdentityError|null;minLength?:number}){
+function Field({name,label,type='text',autoComplete,hint,inputMode,error,minLength,marked=true}:{name:string;label:string;type?:string;autoComplete?:string;hint?:string;inputMode?:'numeric'|'email';error:IdentityError|null;minLength?:number;marked?:boolean}){
  const t=useCopy();const field=error?.fields.find(x=>x.name===name);
  // Only the length is kept, never the value. It is read again after a refused submit, which empties the field.
  const input=useRef<HTMLInputElement>(null);const [length,setLength]=useState(0);
@@ -91,7 +92,7 @@ function Field({name,label,type='text',autoComplete,hint,inputMode,error,minLeng
  const secretError=((name==='password'||name==='currentPassword')&&error?.code==='invalid_credentials')||(name==='credential'&&error?.code==='credential_invalid')||(name==='code'&&error?.code==='mfa_code_invalid');
  const message=field?(t.fields[field.code as keyof typeof t.fields]??t.fields.invalid_value):secretError&&error?errorText(t,error.code):null;
  const desc=[hint?name+'-hint':null,short?name+'-length':null,message?name+'-error':null].filter(Boolean).join(' ')||undefined;
- return <div className="identity-field"><label htmlFor={name}>{label}</label><input ref={input} id={name} name={name} type={type} autoComplete={autoComplete} inputMode={inputMode} required aria-invalid={message||short?true:undefined} aria-describedby={desc} autoCapitalize="none" spellCheck={false} onInput={minLength?e=>setLength(passwordLength(e.currentTarget.value)):undefined}/>{hint&&<small id={name+'-hint'}>{hint}</small>}{short&&<p className="identity-field-length" id={name+'-length'}>{t.passwordTooShort.replace('{count}',String(length)).replace('{min}',String(minLength))}</p>}{message&&<p className="identity-field-error" id={name+'-error'} role={secretError?'alert':undefined}>{message}</p>}</div>;
+ return <div className="identity-field"><label htmlFor={name}>{label}{marked&&<RequiredMark/>}</label><input ref={input} id={name} name={name} type={type} autoComplete={autoComplete} inputMode={inputMode} required aria-invalid={message||short?true:undefined} aria-describedby={desc} autoCapitalize="none" spellCheck={false} onInput={minLength?e=>setLength(passwordLength(e.currentTarget.value)):undefined}/>{hint&&<small id={name+'-hint'}>{hint}</small>}{short&&<p className="identity-field-length" id={name+'-length'}>{t.passwordTooShort.replace('{count}',String(length)).replace('{min}',String(minLength))}</p>}{message&&<p className="identity-field-error" id={name+'-error'} role={secretError?'alert':undefined}>{message}</p>}</div>;
 }
 // Each screen owns its token lease. Revalidation remounts the guarded screen;
 // form values are never copied into router state or shared account state.
@@ -167,7 +168,7 @@ function LoginForm({lease}:{lease:FormLease}){
   clearSecret(form,'password');
   void submit('login',body,async()=>{setNotice(null);await refresh(true);});
  }
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><Field name="password" label={t.password} type="password" autoComplete="current-password" error={error}/><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:t.submitLogin}</button></fieldset></form>;
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><Field name="password" label={t.password} type="password" autoComplete="current-password" error={error}/><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:t.submitLogin}</button></fieldset></form>;
 }
 function LoginScreen(){
  const t=useCopy();const options=useOptions();
@@ -184,7 +185,7 @@ function RegisterForm({lease}:{lease:FormLease}){
   void submit('register',body,async()=>{setNotice('accepted');await refresh(true);navigate('/sign-in',{replace:true});});
  }
  if(error?.code==='registration_closed')return <p role="status">{t.closed}</p>;
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><Field name="displayName" label={t.name} autoComplete="name" error={error}/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><Field name="password" label={t.password} type="password" autoComplete="new-password" hint={t.passwordHint} minLength={MIN_PASSWORD_LENGTH} error={error}/><FormError error={error}/><button className="identity-primary" type="submit">{busy?t.busy:t.submitRegister}</button></fieldset></form>;
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="displayName" label={t.name} autoComplete="name" error={error}/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><Field name="password" label={t.password} type="password" autoComplete="new-password" hint={t.passwordHint} minLength={MIN_PASSWORD_LENGTH} error={error}/><FormError error={error}/><button className="identity-primary" type="submit">{busy?t.busy:t.submitRegister}</button></fieldset></form>;
 }
 function RegisterScreen(){
  const t=useCopy();const options=useOptions();
@@ -199,7 +200,7 @@ function ChallengeForm({lease}:{lease:FormLease}){
   clearSecret(form,'code');
   void submit('verifyMfa',recovery?{method:'recovery_code',code}:{method:'totp',code},async()=>{setNotice(null);await refresh(true);});
  }
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><Field key={String(recovery)} name="code" label={recovery?t.recovery:t.totp} autoComplete="one-time-code" inputMode={recovery?undefined:'numeric'} error={error}/><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:t.verify}</button><button type="button" className="identity-link" onClick={()=>setRecovery(v=>!v)}>{recovery?t.useTotp:t.useRecovery}</button></fieldset></form>;
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><Field key={String(recovery)} marked={false} name="code" label={recovery?t.recovery:t.totp} autoComplete="one-time-code" inputMode={recovery?undefined:'numeric'} error={error}/><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:t.verify}</button><button type="button" className="identity-link" onClick={()=>setRecovery(v=>!v)}>{recovery?t.useTotp:t.useRecovery}</button></fieldset></form>;
 }
 function LogoutForm({lease}:{lease:FormLease}){
  const t=useCopy();const {refresh,setNotice}=useIdentitySession();
@@ -266,12 +267,12 @@ function EnrollmentForm({lease,onCodes}:{lease:FormLease;onCodes:(lease:FormLeas
   e.preventDefault();const form=e.currentTarget;const code=textValue(new FormData(form),'code');clearSecret(form,'code');
   void submit('confirmMfaEnrollment',{code},async value=>{setEnrollment(null);await onCodes(lease,value);});
  }
- return <><p>{t.enrollIntro}</p>{enrollment?<><AuthenticatorQr uri={enrollment.otpauthUri}/><p className="identity-open-app"><a className="identity-secondary" href={enrollment.otpauthUri}>{t.openAuthenticator}</a><small>{t.openAuthenticatorHint}</small></p><p>{t.manualSecret}</p><code className="identity-secret">{enrollment.secret}</code><form ref={ref} onSubmit={confirm}><fieldset disabled={busy}><Field name="code" label={t.totp} autoComplete="one-time-code" inputMode="numeric" error={error}/><FormError error={error} secretOnField/><button type="submit" className="identity-primary">{busy?t.busy:t.confirmEnroll}</button><button type="button" className="identity-link" onClick={begin}>{t.restartEnroll}</button></fieldset></form></>:<><FormError error={error}/><button type="button" className="identity-primary" disabled={busy} onClick={begin}>{busy?t.busy:t.startEnroll}</button></>}</>;
+ return <><p>{t.enrollIntro}</p>{enrollment?<><AuthenticatorQr uri={enrollment.otpauthUri}/><p className="identity-open-app"><a className="identity-secondary" href={enrollment.otpauthUri}>{t.openAuthenticator}</a><small>{t.openAuthenticatorHint}</small></p><p>{t.manualSecret}</p><code className="identity-secret">{enrollment.secret}</code><form ref={ref} onSubmit={confirm}><fieldset disabled={busy}><Field name="code" marked={false} label={t.totp} autoComplete="one-time-code" inputMode="numeric" error={error}/><FormError error={error} secretOnField/><button type="submit" className="identity-primary">{busy?t.busy:t.confirmEnroll}</button><button type="button" className="identity-link" onClick={begin}>{t.restartEnroll}</button></fieldset></form></>:<><FormError error={error}/><button type="button" className="identity-primary" disabled={busy} onClick={begin}>{busy?t.busy:t.startEnroll}</button></>}</>;
 }
 export function EnrollmentPreparationPage(){
  const t=useCopy();const navigate=useNavigate();const receipt=useCodeReceipt();
  return <Guard allowed={['mfa_enrollment_required','authenticated']}>{account=>account?
-  receipt.visible?<RecoveryCodeDisplay receipt={receipt.visible} onDone={()=>{receipt.clear();navigate('/account',{replace:true});}}/>:
+  receipt.visible?<RecoveryCodeDisplay receipt={receipt.visible} onDone={()=>{navigate(homeFor(account),{replace:true});receipt.clear();}}/>:
   <Panel title={t.account}><Notice/><Link to="/account">{t.account}</Link>{account.mfa.enrolled&&<Link to="/account/recovery-codes">{t.regenerate}</Link>}</Panel>:
   <Panel title={t.enroll}><Notice/><Prepared>{lease=><><EnrollmentForm lease={lease} onCodes={receipt.accept}/><LogoutForm lease={lease}/></>}</Prepared></Panel>}</Guard>;
 }
@@ -286,7 +287,7 @@ function PasswordForm({lease,setup}:{lease:FormLease;setup:boolean}){
   if(setup)void submit('setPasswordWithCredential',{credential,newPassword},async()=>{setNotice('passwordSet');await refresh(true);navigate('/sign-in',{replace:true});});
   else void submit('changePassword',{currentPassword,newPassword},async()=>{setNotice('passwordChanged');await refresh(true);navigate('/account',{replace:true});});
  }
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}>{setup?
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/>{setup?
   <Field name="credential" label={t.credential} type="password" autoComplete="off" hint={t.credentialHint} error={error}/>:
   <Field name="currentPassword" label={t.currentPassword} type="password" autoComplete="current-password" error={error}/>}
   <Field name="newPassword" label={t.newPassword} type="password" autoComplete="new-password" hint={t.passwordHint} minLength={MIN_PASSWORD_LENGTH} error={error}/><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:setup?t.setPassword:t.changePassword}</button></fieldset></form>;
@@ -307,7 +308,7 @@ function RegenerateForm({lease,onCodes}:{lease:FormLease;onCodes:(lease:FormLeas
   clearSecret(form,'currentPassword');clearSecret(form,'code');
   void submit('regenerateRecoveryCodes',{currentPassword,code},value=>onCodes(lease,value));
  }
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><Field name="currentPassword" label={t.currentPassword} type="password" autoComplete="current-password" error={error}/><Field name="code" label={t.totp} autoComplete="one-time-code" inputMode="numeric" error={error}/><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:t.regenerate}</button></fieldset></form>;
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="currentPassword" label={t.currentPassword} type="password" autoComplete="current-password" error={error}/><Field name="code" label={t.totp} autoComplete="one-time-code" inputMode="numeric" error={error}/><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:t.regenerate}</button></fieldset></form>;
 }
 export function RecoveryCodesPage(){
  const t=useCopy();const navigate=useNavigate();const receipt=useCodeReceipt();

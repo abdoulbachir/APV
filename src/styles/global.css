@@ -491,7 +491,9 @@ p { margin-top: 0; }
   .ticker-toggle { display: none; }
 }
 /* The floating give button steps aside while the footer is in view. */
-.give-dock[data-hidden] { opacity: 0; pointer-events: none; transform: translate(-50%, var(--space-4)); transition: opacity .2s, transform .2s; }
+/* The floating give button steps aside while the footer is in view. Its entrance animation keeps its
+   end state ("both"), which would override these, so the animation is removed while it is hidden. */
+.give-dock[data-hidden] { animation: none; opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, var(--space-4)); transition: opacity .2s, transform .2s, visibility 0s .2s; }
 .fund-entry { display: grid; grid-template-columns: 1fr auto; gap: var(--space-3) var(--space-5); align-items: center; margin-block: var(--space-6); padding: var(--space-5); border: var(--border-thin) solid var(--border-soft); border-radius: var(--radius-md); background: var(--surface-card); }
 .fund-entry h2 { margin: 0; font-size: var(--font-size-lg, 1.4rem); }
 .fund-entry p { margin: var(--space-2) 0 0; color: var(--text-muted); }
@@ -501,3 +503,10 @@ p { margin-top: 0; }
 .fund-see { color: inherit; text-decoration: underline; min-height: var(--touch); display: inline-flex; align-items: center; }
 .home-supporters { padding-block: var(--space-6); }
 .screen-reader-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Required fields: a red asterisk after the label, explained once at the top of the form. */
+:root { --required-mark: #a3211a; }
+:root[data-theme="dark"] { --required-mark: #ffb4ab; }
+.required-mark { color: var(--required-mark); font-weight: 700; margin-inline-start: .2em; }
+.required-note { margin: 0 0 var(--space-3); font-size: var(--font-size-sm); color: var(--text-muted); }
+.required-note .required-mark { margin-inline: .1em; }

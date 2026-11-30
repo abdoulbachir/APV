@@ -14,6 +14,8 @@ import { formatMoney, formatDate } from '../utils/format';
 import { LoadingState } from '../components/States';
 import { donationCopy } from './copy';
 import { siteCopy } from '../pages/site-copy';
+import { dayIn, useOrganizationZone } from '../forms/dates';
+import { RequiredMark, RequiredNote } from '../forms/Required';
 import './donations.css';
 
 type Method = DonationOperations['listPaymentMethods']['response']['methods'][number];
@@ -22,8 +24,6 @@ type Status = DonationOperations['getDonationStatus']['response'];
 type Report = DonationOperations['reportDonation']['request'];
 
 const FUND = 'FUND';
-const today = () => new Date().toISOString().slice(0, 10);
-const addDays = (days: number) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 
 function CopyButton({ value, label, done }: { value: string; label: string; done: string }) {
   const [copied, setCopied] = useState(false);
@@ -56,6 +56,8 @@ export function GivingPage() {
   const caseParam = (params.get('case') ?? '').trim().toUpperCase();
   const target = caseParam && caseParam !== FUND ? caseParam : FUND;
   const methods = useAsync(() => donations.listMethods(locale), [locale]);
+  // The server judges the date against today where the organization is; the form uses the same day.
+  const zone = useOrganizationZone(locale);
   const idempotencyKey = useRef(newIdempotencyKey());
   // Read when the form opens, before anything is typed; read again only after the server refused it.
   const token = useRef<Promise<string> | null>(null);
@@ -139,7 +141,7 @@ export function GivingPage() {
     else if (/[.,]\d{3,}$/.test(amountText)) found.amount = k.amountCents;
     else { const cents = Math.round(Number(amountText.replace(',', '.')) * 100); if (cents < 1) found.amount = k.amountPositive; else if (cents > 10_000_000_000) found.amount = k.amountMax; }
     const paidOn = textOf('paidOn');
-    if (!paidOn) found.paidOn = k.dateRequired; else if (paidOn > addDays(1)) found.paidOn = k.dateLate; else if (paidOn < addDays(-90)) found.paidOn = k.dateEarly;
+    if (!paidOn) found.paidOn = k.dateRequired; else if (paidOn > dayIn(zone, 1)) found.paidOn = k.dateLate; else if (paidOn < dayIn(zone, -90)) found.paidOn = k.dateEarly;
     const textRule = (id: string, min: number, max: number, required: string | null) => {
       const value = textOf(id);
       if (!value) { if (required) found[id] = required; return; }
@@ -203,9 +205,10 @@ export function GivingPage() {
     {changedPrompt}
     {!pending && <ErrorSummary problems={problems} title={c.check.title} labels={labels} />}
     <form onSubmit={onSubmit} noValidate><fieldset disabled={busy}>
-      <fieldset className="donation-methods"><legend>{c.give.chooseMethod}</legend>
+      <RequiredNote />
+      <fieldset className="donation-methods"><legend>{c.give.chooseMethod}<RequiredMark /></legend>
         {list.map((m, i) => <label key={m.id} className="donation-method">
-          <input id={i === 0 ? 'method' : undefined} type="radio" name="method" value={m.id} checked={methodId === m.id} onChange={() => setMethodId(m.id)} />
+          <input id={i === 0 ? 'method' : undefined} type="radio" name="method" required value={m.id} checked={methodId === m.id} onChange={() => setMethodId(m.id)} />
           <span>{m.labels[locale]}</span>
         </label>)}
       </fieldset>
@@ -213,16 +216,16 @@ export function GivingPage() {
       <p className="donation-other"><strong>{c.give.other}</strong> {c.give.otherNote} <Link to="/contact">{c.give.otherLink}</Link></p>
       {chosen && <Recipient method={chosen} readAt={fresh?.at ?? firstRead} />}
 
-      <div className="identity-field"><label htmlFor="amount">{c.give.amount}</label>
+      <div className="identity-field"><label htmlFor="amount">{c.give.amount}<RequiredMark /></label>
         <input id="amount" name="amount" inputMode="decimal" required autoComplete="off" {...invalidProps('amount', problems.fields, 'amount-hint')} />
         <FieldError id="amount" fields={problems.fields} />
         <small id="amount-hint">{c.give.amountHint}</small></div>
 
-      <div className="identity-field"><label htmlFor="paidOn">{c.give.paidOn}</label>
-        <input id="paidOn" name="paidOn" type="date" required defaultValue={today()} min={addDays(-90)} max={addDays(1)} {...invalidProps('paidOn', problems.fields)} />
+      <div className="identity-field"><label htmlFor="paidOn">{c.give.paidOn}<RequiredMark /></label>
+        <input id="paidOn" name="paidOn" type="date" required defaultValue={dayIn(undefined)} min={dayIn(zone, -90)} max={dayIn(zone, 1)} {...invalidProps('paidOn', problems.fields)} />
         <FieldError id="paidOn" fields={problems.fields} /></div>
 
-      <div className="identity-field"><label htmlFor="payerName">{c.give.payerName}</label>
+      <div className="identity-field"><label htmlFor="payerName">{c.give.payerName}<RequiredMark /></label>
         <input id="payerName" name="payerName" required autoComplete="name" {...invalidProps('payerName', problems.fields, 'payerName-hint')} />
         <FieldError id="payerName" fields={problems.fields} />
         <small id="payerName-hint">{c.give.payerNameHint}</small></div>
@@ -237,12 +240,12 @@ export function GivingPage() {
         <FieldError id="contact" fields={problems.fields} />
         <small id="contact-hint">{c.give.contactHint}</small></div>
 
-      <fieldset className="donation-display"><legend>{c.give.display}</legend>
+      <fieldset className="donation-display"><legend>{c.give.display}<RequiredMark /></legend>
         {(['named', 'anonymous', 'hidden'] as const).map((m, i) => <label key={m} className="donation-method">
-          <input id={i === 0 ? 'display' : undefined} type="radio" name="display" value={m} checked={mode === m} onChange={() => setMode(m)} />
+          <input id={i === 0 ? 'display' : undefined} type="radio" name="display" required value={m} checked={mode === m} onChange={() => setMode(m)} />
           <span>{c.give[m]}</span>
         </label>)}
-        {mode === 'named' && <div className="identity-field"><label htmlFor="publicName">{c.give.namedField}</label>
+        {mode === 'named' && <div className="identity-field"><label htmlFor="publicName">{c.give.namedField}<RequiredMark /></label>
           <input id="publicName" name="publicName" required maxLength={60} {...invalidProps('publicName', problems.fields, 'publicName-hint')} />
           <FieldError id="publicName" fields={problems.fields} />
           <small id="publicName-hint">{c.give.namedConsent}</small></div>}

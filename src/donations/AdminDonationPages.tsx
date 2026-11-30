@@ -15,6 +15,8 @@ import { formatDate, formatMoney } from '../utils/format';
 import { ErrorSummary, FieldError, invalidProps, noProblems, type FieldErrors, type Problems } from '../forms/FieldErrors';
 import { donationCopy } from './copy';
 import { adminCopy } from './admin-copy';
+import { dayIn, useOrganizationZone } from '../forms/dates';
+import { RequiredMark, RequiredNote } from '../forms/Required';
 import './donations.css';
 
 type Copy = ReturnType<typeof adminCopy>;
@@ -24,7 +26,6 @@ const text = (data: FormData, name: string) => String(data.get(name) ?? '').trim
 const optional = (data: FormData, name: string) => { const value = text(data, name); return value ? { [name]: value } : {}; };
 /** Dollars typed by the reviewer to integer cents; NaN when it is not an amount. */
 const cents = (value: string) => { const n = Number(value.replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : NaN; };
-const today = () => new Date().toISOString().slice(0, 10);
 
 function errorMessage(c: Copy, error: DonationAdminError): string {
   if (error.code === 'validation_error') return fill(c.errors.validation_error, { fields: error.fields.map(f => `${f.name} (${f.code})`).join(', ') || '?' });
@@ -108,18 +109,23 @@ function Staff({ children }: { children: () => ReactNode }) {
 const FieldsContext = createContext<FieldErrors>({});
 function Field({ name, label, hint, type = 'text', required = false, defaultValue, max, amount = false }: { name: string; label: string; hint?: string; type?: string; required?: boolean; defaultValue?: string; max?: string; amount?: boolean }) {
   const fields = useContext(FieldsContext);
-  return <div className="identity-field"><label htmlFor={name}>{label}</label>
+  return <div className="identity-field"><label htmlFor={name}>{label}{required && <RequiredMark />}</label>
     <input id={name} name={name} type={type} required={required} defaultValue={defaultValue} max={max} autoComplete="off" inputMode={amount ? 'decimal' : undefined} data-amount={amount ? '' : undefined} {...invalidProps(name, fields, hint ? name + '-hint' : undefined)} />
     <FieldError id={name} fields={fields} />
     {hint && <small id={name + '-hint'}>{hint}</small>}</div>;
 }
 function Choice({ name, label, options, required = true, defaultValue = '' }: { name: string; label: string; options: Array<[string, string]>; required?: boolean; defaultValue?: string }) {
   const fields = useContext(FieldsContext);
-  return <div className="identity-field"><label htmlFor={name}>{label}</label>
+  return <div className="identity-field"><label htmlFor={name}>{label}{required && <RequiredMark />}</label>
     <select id={name} name={name} required={required} defaultValue={defaultValue} {...invalidProps(name, fields)}>
       <option value="" disabled>—</option>{options.map(([value, shown]) => <option key={value} value={value}>{shown}</option>)}
     </select>
     <FieldError id={name} fields={fields} /></div>;
+}
+/** A day the money moved: not after tomorrow where the organization is, as the server judges it. */
+function DayField({ name, label }: { name: string; label: string }) {
+  const { locale } = useI18n(); const zone = useOrganizationZone(locale);
+  return <Field name={name} label={label} type="date" required max={dayIn(zone, 1)} />;
 }
 /** A refusal: on its fields with a summary when it names fields, otherwise one sentence. */
 function Problem({ c, error, action }: { c: Copy; error: DonationAdminError | null; action?: { problems: Problems; labels: Record<string, string> } }) {
@@ -306,11 +312,11 @@ function ConfirmForm({ c, gift, onDone }: FormProps) {
     }, key.current, token, locale));
     if (next) onDone(next);
   }
-  return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}><legend>{c.confirm.title}</legend>
+  return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}><legend>{c.confirm.title}</legend><RequiredNote />
     <p className="donation-keep">{c.confirm.duty}</p>
     <Field name="caseCode" label={c.confirm.caseCode} hint={c.confirm.caseCodeHint} required />
     <Field name="confirmedAmount" label={c.confirm.amount} required amount />
-    <Field name="receivedOn" label={c.confirm.receivedOn} type="date" required max={today()} />
+    <DayField name="receivedOn" label={c.confirm.receivedOn} />
     <Field name="providerReference" label={c.confirm.providerReference} />
     <Choice name="listing" label={c.confirm.listing} defaultValue="as_requested" options={[['as_requested', c.confirm.as_requested], ['anonymous', c.confirm.anonymous], ['hidden', c.confirm.hidden]]} />
     <Field name="note" label={c.confirm.note} hint={c.confirm.noteHint} />
@@ -326,7 +332,7 @@ function RejectForm({ c, gift, onDone }: FormProps) {
     const next = await run(token => donationAdmin.reject(gift.id, { reason: text(data, 'reason') as 'not_received' | 'duplicate' | 'other', ...(text(data, 'rejectNote') ? { note: text(data, 'rejectNote') } : {}) }, token, locale));
     if (next) onDone(next);
   }
-  return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}><legend>{c.reject.title}</legend>
+  return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}><legend>{c.reject.title}</legend><RequiredNote />
     <Choice name="reason" label={c.reject.reason} options={[['not_received', c.reasons.not_received], ['duplicate', c.reasons.duplicate], ['other', c.reasons.other]]} />
     <Field name="rejectNote" label={c.reject.note} hint={c.reject.noteHint} />
     <Problem c={c} error={error} action={action} />
@@ -360,15 +366,15 @@ function CorrectionForms({ c, gift, onDone }: FormProps) {
       <label className="donation-method"><input type="radio" name="correction" checked={kind === 'reversal'} onChange={() => { setKind('reversal'); key.current = newIdempotencyKey(); }} /><span>{c.correct.reversalTitle}</span></label>
       <label className="donation-method"><input type="radio" name="correction" checked={kind === 'refund'} onChange={() => { setKind('refund'); key.current = newIdempotencyKey(); }} /><span>{c.correct.refundTitle}</span></label>
     </fieldset>
-    {kind === 'reversal' && <form onSubmit={onReversal} noValidate><FieldsContext.Provider value={reversal.problems.fields}><fieldset disabled={reversal.busy}><p>{c.correct.reversalBody}</p>
+    {kind === 'reversal' && <form onSubmit={onReversal} noValidate><FieldsContext.Provider value={reversal.problems.fields}><fieldset disabled={reversal.busy}><p>{c.correct.reversalBody}</p><RequiredNote />
       <Field name="reversalAmount" label={c.correct.amount} required amount />
       <Choice name="reversalReason" label={c.correct.reason} options={[['duplicate_confirmation', c.reasons.duplicate_confirmation], ['wrong_amount', c.reasons.wrong_amount], ['wrong_case', c.reasons.wrong_case], ['not_received', c.reasons.not_received], ['other', c.reasons.other]]} />
       <Field name="reversalNote" label={c.correct.note} required />
       <Problem c={c} error={reversal.error} action={reversal} />
       <button className="identity-primary" type="submit">{reversal.busy ? c.busy : c.correct.submitReversal}</button></fieldset></FieldsContext.Provider></form>}
-    {kind === 'refund' && <form onSubmit={onRefund} noValidate><FieldsContext.Provider value={refund.problems.fields}><fieldset disabled={refund.busy}><p>{c.correct.refundBody}</p>
+    {kind === 'refund' && <form onSubmit={onRefund} noValidate><FieldsContext.Provider value={refund.problems.fields}><fieldset disabled={refund.busy}><p>{c.correct.refundBody}</p><RequiredNote />
       <Field name="refundAmount" label={c.correct.amount} required amount />
-      <Field name="refundedOn" label={c.correct.refundedOn} type="date" required max={today()} />
+      <DayField name="refundedOn" label={c.correct.refundedOn} />
       <Field name="refundReference" label={c.correct.providerReference} />
       <Field name="refundNote" label={c.correct.note} required />
       <Problem c={c} error={refund.error} action={refund} />
@@ -383,7 +389,7 @@ function ListingForm({ c, gift, onDone }: FormProps) {
     const next = await run(token => donationAdmin.restrictListing(gift.id, { listing }, token, locale)); if (next) onDone(next);
   }
   const options: Array<[string, string]> = gift.display.mode === 'named' ? [['anonymous', c.listing.anonymous], ['hidden', c.listing.hidden]] : [['hidden', c.listing.hidden]];
-  return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}><legend>{c.listing.title}</legend><p>{c.listing.body}</p>
+  return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}><legend>{c.listing.title}</legend><RequiredNote /><p>{c.listing.body}</p>
     <Choice name="restrict" label={c.listing.choice} options={options} />
     <Problem c={c} error={error} action={action} />
     <button className="donation-secondary" type="submit">{busy ? c.busy : c.listing.submit}</button></fieldset></FieldsContext.Provider></form>;
@@ -419,10 +425,11 @@ function ManualEntry() {
     <p><Link to="/admin/donations">{c.nav.queue}</Link></p>
     <h1>{c.entry.title}</h1><p className="donation-keep">{c.entry.intro}</p>
     <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}>
+      <RequiredNote />
       <Field name="caseCode" label={c.entry.caseCode} required />
       <Field name="amount" label={c.entry.amount} required amount />
-      <Field name="receivedOn" label={c.entry.receivedOn} type="date" required max={today()} />
-      <div className="identity-field"><label htmlFor="methodId">{c.entry.methodId}</label>
+      <DayField name="receivedOn" label={c.entry.receivedOn} />
+      <div className="identity-field"><label htmlFor="methodId">{c.entry.methodId}<RequiredMark /></label>
         <select id="methodId" name="methodId" required value={way} onChange={event => setWay(event.target.value)} {...invalidProps('methodId', action.problems.fields)}>
           <option value="" disabled>—</option>
           {methods.map(m => <option key={m.id} value={m.id}>{m.labels[locale]}</option>)}
@@ -432,8 +439,8 @@ function ManualEntry() {
       {way === OTHER_WAY && <Field name="methodDescription" label={c.entry.methodDescription} required />}
       <Field name="payerName" label={c.entry.payerName} required />
       <Field name="providerReference" label={c.entry.providerReference} hint={c.entry.providerReferenceHint} />
-      <fieldset className="donation-display"><legend>{c.entry.display}</legend>
-        {(['named', 'anonymous', 'hidden'] as const).map(m => <label key={m} className="donation-method"><input type="radio" name="display" checked={mode === m} onChange={() => setMode(m)} /><span>{c.display[m]}</span></label>)}
+      <fieldset className="donation-display"><legend>{c.entry.display}<RequiredMark /></legend>
+        {(['named', 'anonymous', 'hidden'] as const).map(m => <label key={m} className="donation-method"><input type="radio" name="display" required checked={mode === m} onChange={() => setMode(m)} /><span>{c.display[m]}</span></label>)}
         {mode === 'named' && <Field name="publicName" label={c.entry.publicName} required />}
       </fieldset>
       <Field name="note" label={c.entry.note} hint={c.entry.noteHint} required />
