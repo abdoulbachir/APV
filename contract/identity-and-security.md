@@ -6,7 +6,7 @@ Two sentences of 4.3 were reworded on 2026-11-25 with the owner's approval, to s
 
 Contract version 0.5.0 (the team of the About page, accepted on 2026-11-28) adds one row to the matrix of 1.2, `team.manage`. Where 9.4 speaks of the seven public read endpoints, `GET /team` is an eighth of the same kind. Nothing else in this document changes; the rules are in `team-members.md`.
 
-Contract version 0.7.0 (donor accounts, milestone 3, proposed on 2026-11-30 for the owner's review) changes this document in the places marked **[0.7.0]**: the matrix of 1.2 (three permissions become operational, one is added), the ownership rules of 1.3, account deletion in 2.1, the cookie of 4.2, the lifetimes of 4.4 ("stay signed in" for donors, which replaces "there is no remember me"), 4.5, the events of 6.2, the counters of 7.1 and the audit of 10.1. The rules are in `donor-accounts.md`.
+Contract version 0.7.0 (donor accounts, milestone 3, approved on 2026-11-30: the owner accepted every recommendation of `M3A-review.md`) changes this document in the places marked **[0.7.0]**: the matrix of 1.2 (three permissions become operational, one is added), the ownership rules of 1.3, account deletion in 2.1, the cookie of 4.2, the lifetimes of 4.4 ("stay signed in" for donors, which replaces "there is no remember me"), 4.5, the events of 6.2, the counters of 7.1 and the audit of 10.1. The rules are in `donor-accounts.md`.
 
 Status: technically accepted at `b5ea149fb3e33380dd622ad734117a15051b4bfd`; owner policy decisions approved on 2026-11-25 (see `../docs/decisions.md`). This is an accepted design, not runtime evidence.
 
@@ -263,7 +263,7 @@ So, for a signed-in or pending session that has been lost:
 | Anonymous (CSRF token only) | 30 minutes | 2 hours |
 | Pending second factor | 10 minutes | 10 minutes |
 | Donor | 2 hours | 24 hours |
-| **[0.7.0]** Donor who ticked "stay signed in" (proposed values, owner question 3 of `M3A-review.md`) | 7 days | 30 days |
+| **[0.7.0]** Donor who ticked "stay signed in" (approved on 2026-11-30, owner question 3 of `M3A-review.md`) | 7 days | 30 days |
 | Administrator, super administrator | 30 minutes | 12 hours |
 
 Activity moves the idle deadline and never the absolute one. The absolute deadline is fixed at sign-in and checked on every request. `Account.session` reports both, and a pending result reports `pendingExpiresAt`.

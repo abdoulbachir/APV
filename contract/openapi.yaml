@@ -2457,7 +2457,7 @@ paths:
       operationId: removeDonorPicture
       x-session-state: [authenticated]
       x-permission: donations.confirm
-      summary: Remove the picture shown beside a gift. (Proposed; owner question 5b.)
+      summary: Remove the picture shown beside a gift. (Approved on 2026-11-30, owner question 5b.)
       description: |
         For a picture that should not be on the site. The super administrator names the gift
         it is shown beside, never the account: the review screens do not say which account a
@@ -4314,7 +4314,7 @@ components:
       properties:
         currentPassword: { $ref: '#/components/schemas/ExistingPassword' }
         hideNameOnGifts:
-          description: True lists every linked gift that shows a name without it from now on. Proposed; owner question 4.
+          description: True lists every linked gift that shows a name without it from now on. Approved on 2026-11-30, owner question 4.
           type: boolean
     PictureDescription:
       x-audience: shared

@@ -9,7 +9,7 @@ Where they run:
 
 "Same answer" means the same status and the same body apart from `requestId`. "A donor" is a fully signed-in account with the role `donor`; "another donor" is a second one in a second cookie jar. "The owner" is a fully signed-in super administrator. Every name in a test is fictional.
 
-These tests rest on the recommendations of `../M3A-review.md`. Where a scenario rests on an owner question, its row names it; it changes if the answer does.
+These tests rest on the owner's answers to `../M3A-review.md`, approved on 2026-11-30: the owner accepted every recommendation. Where a scenario rests on one of those answers, its row names the question.
 
 ## 1. My gifts
 
