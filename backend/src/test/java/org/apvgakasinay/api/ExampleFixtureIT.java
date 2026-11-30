@@ -69,7 +69,9 @@ class ExampleFixtureIT extends PostgresIntegration {
         // 0.5.0 adds the team of the About page: one more public read and its management, not
         // implemented yet. Additive again: the seven reads checked here are as they were.
         // 0.6.0 adds GET /donors/recent, a ninth public read; nothing else changes.
-        assertThat(contract.version()).isEqualTo("0.6.0");
+        // 0.7.0 adds donor accounts (milestone 3); the two new public donor fields are optional,
+        // so the answers of 0.6.0 stay valid until it is implemented.
+        assertThat(contract.version()).isEqualTo("0.7.0");
         assertThat(everyPublicResponse()).hasSize(2 + 2 * (10 + 16));
     }
 

@@ -1,4 +1,4 @@
-// Generated from contract/openapi.yaml (v0.6.0). Do not edit.
+// Generated from contract/openapi.yaml (v0.7.0). Do not edit.
 // Run: cd contract && npm run generate:types
 // Runtime constraints (patterns, numeric bounds, etc.) are enforced by contract tests.
 
@@ -12,6 +12,7 @@ export type PaymentMethodId = string;
 export type PaymentMethod = { "id": PaymentMethodId; "labels": LocalizedText; "position": number; "detailsId": PaymentDetailsId; "instructions": LocalizedText; "recipient": Array<RecipientField>; };
 export type PaymentMethodList = { "methods": Array<PaymentMethod>; };
 export type DonationState = "reported" | "confirmed" | "rejected";
+export type PictureDescription = { "text": string; "language": Locale; };
 export type TeamMemberName = string;
 export type TeamMemberTitle = { "en": string; "fr": string; };
 export type TeamMemberBio = { "en": string; "fr": string; };
@@ -29,7 +30,7 @@ export type CategoryId = string;
 export type Category = { "id": CategoryId; "labels": { "en": string; "fr": string; }; "position": number; "active": boolean; };
 export type CaseKind = "case" | "fund";
 export type PublicCaseStatus = "active" | "funded" | "delivered" | "closed";
-export type ErrorCode = "validation_error" | "case_not_found" | "not_found" | "rate_limited" | "internal_error" | "unavailable" | "unauthenticated" | "mfa_required" | "mfa_enrollment_required" | "invalid_credentials" | "mfa_code_invalid" | "credential_invalid" | "forbidden" | "csrf_invalid" | "method_not_allowed" | "unsupported_media_type" | "payload_too_large" | "already_signed_in" | "registration_closed" | "case_not_accepting" | "payment_details_changed" | "idempotency_key_reused" | "reporting_paused" | "evidence_token_invalid" | "evidence_invalid" | "evidence_not_found" | "donation_not_found" | "donation_state_conflict" | "duplicate_payment_reference" | "correction_exceeds_remaining" | "reentry_not_allowed" | "platform_limit_reached" | "team_member_not_found" | "team_photo_not_found" | "team_photo_invalid" | "team_state_conflict" | "team_attestation_required" | "team_member_incomplete" | "team_limit_reached";
+export type ErrorCode = "validation_error" | "case_not_found" | "not_found" | "rate_limited" | "internal_error" | "unavailable" | "unauthenticated" | "mfa_required" | "mfa_enrollment_required" | "invalid_credentials" | "mfa_code_invalid" | "credential_invalid" | "forbidden" | "csrf_invalid" | "method_not_allowed" | "unsupported_media_type" | "payload_too_large" | "already_signed_in" | "registration_closed" | "case_not_accepting" | "payment_details_changed" | "idempotency_key_reused" | "reporting_paused" | "evidence_token_invalid" | "evidence_invalid" | "evidence_not_found" | "donation_not_found" | "donation_state_conflict" | "duplicate_payment_reference" | "correction_exceeds_remaining" | "reentry_not_allowed" | "platform_limit_reached" | "team_member_not_found" | "team_photo_not_found" | "team_photo_invalid" | "team_state_conflict" | "team_attestation_required" | "team_member_incomplete" | "team_limit_reached" | "donation_already_linked" | "picture_not_found" | "picture_invalid";
 export type Error = { "error": { "code": ErrorCode; "message": string; "fields"?: Array<{ "name": string; "code": "required" | "invalid_type" | "invalid_value" | "out_of_range" | "too_long" | "too_short" | "invalid_format" | "unknown_field" | "compromised" | "same_as_current" | "card_number"; }>; "requestId"?: string; }; };
 export type Site = { "timezone": string; "currency": "USD"; "locales": Array<Locale>; "defaultLocale": Locale; "categories": Array<Category>; "fundCode": "FUND"; "pagination": { "defaultPageSize": number; "maxPageSize": number; }; };
 export type Stats = { "received": Cents; "delivered": Cents; "available": SignedCents; "peopleHelped": number; "asOf": Timestamp; };
@@ -37,7 +38,7 @@ export type Case = { "code": string; "kind": CaseKind; "status": PublicCaseStatu
 export type CaseFinancials = { "externalDonations": Cents; "transfersIn": Cents; "transfersOut": Cents; "allocated": SignedCents; "delivered": Cents; "available": SignedCents; "hasShortfall": boolean; };
 export type CasePhoto = { "id": string; "url": MediaPath; "thumbnailUrl": MediaPath; "alt": string; "altLanguage": Locale; "position": number; };
 export type CaseUpdate = { "id": string; "caseCode": string; "text": string; "textLanguage": Locale; "photoUrl": MediaPath | null; "photoAlt": string | null; "photoAltLanguage": Locale | null; "date": Timestamp; "author": string; "authorAvatarUrl": MediaPath | null; };
-export type PublicDonor = { "id": string; "name": string | null; "amount": MovementCents; "date": Timestamp; "avatarUrl": MediaPath | null; };
+export type PublicDonor = { "id": string; "name": string | null; "amount": MovementCents; "date": Timestamp; "avatarUrl": MediaPath | null; "avatarAlt"?: string; "avatarAltLanguage"?: Locale; };
 export type LedgerKind = "donation" | "donation_reversal" | "refund" | "transfer_in" | "transfer_out" | "transfer_in_reversal" | "transfer_out_reversal" | "disbursement" | "disbursement_reversal";
 export type LedgerEntry = { "id": string; "kind": LedgerKind; "amount": MovementCents; "allocatedDelta": SignedCents; "deliveredDelta": SignedCents; "date": Timestamp; "label": string; "corrects": string | null; "correctedBy": Array<string>; "correctedAmount": Cents; "netAmount": Cents; "counterpartCaseCode": string | null; };
 export type HistoryCounts = { "updates": number; "donors": number; "ledger": number; "photos": number; };

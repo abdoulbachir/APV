@@ -66,5 +66,15 @@
   {"name": "replacement attested by nobody", "operationId": "uploadTeamMemberPhoto", "patch": [{"op": "remove", "path": "/consent/attestedBy"}]},
   {"name": "replacement without the instant of its attestation", "operationId": "uploadTeamMemberPhoto", "patch": [{"op": "remove", "path": "/consent/attestedAt"}]},
   {"name": "replacement whose attestation is silent about the photo", "operationId": "uploadTeamMemberPhoto", "patch": [{"op": "remove", "path": "/consent/photo"}]},
-  {"name": "replaced photo served from another site", "operationId": "uploadTeamMemberPhoto", "patch": [{"op": "replace", "path": "/photo/url", "value": "https://example.com/portrait.jpg"}]}
+  {"name": "replaced photo served from another site", "operationId": "uploadTeamMemberPhoto", "patch": [{"op": "replace", "path": "/photo/url", "value": "https://example.com/portrait.jpg"}]},
+{"name": "a payer name in the owner's gifts", "operationId": "listMyDonations", "patch": [{"op": "add", "path": "/items/0/payerName", "value": "Sample Donor"}]},
+{"name": "a contact detail in the owner's gifts", "operationId": "listMyDonations", "patch": [{"op": "add", "path": "/items/0/contact", "value": "sample.donor@example.org"}]},
+{"name": "the public name in the owner's gifts", "operationId": "listMyDonations", "patch": [{"op": "add", "path": "/items/1/publicName", "value": "Sample Donor"}]},
+{"name": "the tracking code in the owner's gifts", "operationId": "listMyDonations", "patch": [{"op": "add", "path": "/items/1/trackingCode", "value": "7K4M-2QXD-9FTR-C3VZ-H8NW"}]},
+{"name": "who decided, in the owner's gifts", "operationId": "listMyDonations", "patch": [{"op": "add", "path": "/items/1/decidedBy", "value": {"id": "acc_7Yk2mQ9xT1bLw4RmN8cYp3", "displayName": "Sample Owner"}}]},
+{"name": "the reason of a correction in the owner's gifts", "operationId": "listMyDonations", "patch": [{"op": "add", "path": "/items/1/corrections/0/reason", "value": "Returned to the donor"}]},
+{"name": "a claim answer naming the other account", "operationId": "claimDonation", "patch": [{"op": "add", "path": "/linkedAccount", "value": "acc_7Yk2mQ9xT1bLw4RmN8cYp3"}]},
+{"name": "a profile picture on another site", "operationId": "getMyPicture", "patch": [{"op": "replace", "path": "/url", "value": "https://example.com/me.jpg"}]},
+{"name": "a profile picture larger than stored", "operationId": "getMyPicture", "patch": [{"op": "replace", "path": "/width", "value": 800}]},
+{"name": "the file name of a profile picture", "operationId": "getMyPicture", "patch": [{"op": "add", "path": "/fileName", "value": "IMG_2041.jpg"}]}
 ]

@@ -16,10 +16,10 @@ const fail = message => failures.push(message);
 //   credential a one-time secret; only from the operations listed below
 const AUDIENCES = ['public', 'shared', 'account', 'request', 'credential'];
 const PUBLIC_TAGS = ['Site', 'Cases', 'Case history', 'Team'];
-// Non-public operations: identity (M1), the donation lifecycle (M2) and managing the team of
-// the About page. All are no-store, declare x-session-state, and may serve account and
+// Non-public operations: identity (M1), the donation lifecycle (M2), managing the team of
+// the About page and the signed-in person's own data (M3). All are no-store, declare x-session-state, and may serve account and
 // credential schemas.
-const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration'];
+const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration', 'My account'];
 const SESSION_STATES = ['anonymous', 'mfa_required', 'mfa_enrollment_required', 'authenticated'];
 // Adding an operation that returns a secret means editing this list on purpose.
 const CREDENTIAL_OPERATIONS = ['getCsrfToken', 'beginMfaEnrollment', 'confirmMfaEnrollment', 'regenerateRecoveryCodes', 'reportDonation'];
@@ -208,6 +208,24 @@ function structuralRules(doc) {
     if (JSON.stringify(attestation.schema?.enum) !== '["true"]') bad('uploadTeamMemberPhoto: the attestation header has one value, true');
   }
   if (photoUpload && !photoUpload.responses['409']) bad('uploadTeamMemberPhoto: must document 409 for a missing attestation');
+
+  // A donor's own view of a gift shows what the tracking page shows, the corrections and how the
+  // gift is listed: never a detail about a person (donor-accounts.md 2). So a claim never shows
+  // more than the tracking code already did.
+  const ownGift = [...Object.keys(schemas.DonationStatus?.properties ?? {}),
+    'linkedBy', 'caseTitle', 'recordedAt', 'confirmedCaseTitle', 'corrections', 'listing', 'reentryOf'];
+  for (const property of Object.keys(schemas.MyDonation?.properties ?? {})) {
+    if (!ownGift.includes(property)) bad(`MyDonation: property "${property}" is not for the owner's view of a gift`);
+  }
+  // Deleting an account needs the current password; staying signed in is a choice, never assumed.
+  if (!schemas.DeleteAccountRequest?.required?.includes('currentPassword')) bad('DeleteAccountRequest must require currentPassword');
+  const stay = schemas.LoginRequest.properties.staySignedIn;
+  if (!stay || stay.type !== 'boolean' || schemas.LoginRequest.required.includes('staySignedIn')) bad('LoginRequest.staySignedIn must be an optional boolean');
+  // The picture description of a public donor comes with a picture only, so an answer without a
+  // picture is the answer of version 0.6.0.
+  if (['avatarAlt', 'avatarAltLanguage'].some(name => schemas.PublicDonor.required.includes(name) || !schemas.PublicDonor.properties[name])) {
+    bad('PublicDonor: avatarAlt and avatarAltLanguage are present only with a picture, so they exist and are not required');
+  }
 
   // The CSRF token is described consistently.
   if (schemas.CsrfToken.properties.headerName.const !== doc.components.parameters.CsrfHeader.name) bad('CsrfToken.headerName must equal the name of the CsrfHeader parameter');
