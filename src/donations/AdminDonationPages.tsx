@@ -18,6 +18,7 @@ import { adminCopy } from './admin-copy';
 import { dayIn, useOrganizationZone } from '../forms/dates';
 import { RequiredMark, RequiredNote } from '../forms/Required';
 import './donations.css';
+import { colon } from '../i18n/typography';
 
 type Copy = ReturnType<typeof adminCopy>;
 const PERMISSION = 'donations.confirm';
@@ -268,7 +269,7 @@ function Gift() {
       <p className="donation-note">{fill(c.detail.by, { name: gift.decision.by.displayName, date: date(gift.decision.at) })}</p></>}
 
     {gift.state === 'confirmed' && <><h2>{c.detail.money}</h2>
-      <p><strong>{c.detail.net}: {money(gift.netAmount)}</strong></p>
+      <p><strong>{c.detail.net}{colon(locale)}{money(gift.netAmount)}</strong></p>
       {gift.corrections.length > 0 && <><h3>{c.detail.corrections}</h3><ul className="donation-plain">{gift.corrections.map(correction =>
         <li key={correction.ledgerEntryId}>{c.kinds[correction.kind]} · {money(correction.amount)} · {date(correction.at)}{correction.reason ? ` · ${(c.reasons as Record<string, string>)[correction.reason] ?? correction.reason}` : ''}</li>)}</ul></>}</>}
 

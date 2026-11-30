@@ -47,7 +47,7 @@ for (const locale of ['en', 'fr']) {
     assert.equal(await summary.locator('li').count(), 4); assert.ok(await summary.evaluate(e => document.activeElement === e), 'the summary does not have the focus');
     const colours = await page.evaluate(() => { const e = document.querySelector('.identity-error'); const body = getComputedStyle(document.body).color; return { error: getComputedStyle(e).color, body }; });
     assert.notEqual(colours.error, colours.body, 'the summary has the colour of ordinary text');
-    const card = await page.locator('#payerName-error').innerText(); assert.match(card, locale === 'en' ? /card number/ : /numéro de carte/);
+    const card = await page.locator('#payerName-error').innerText(); assert.match(card, locale === 'en' ? /card number/ : /carte bancaire/);
     return `4 fields marked, 4 lines in the summary, focus on it, error colour ${colours.error}`;
   });
 }
@@ -153,6 +153,20 @@ await check('u-home-supporters', ENV, 'The home page shows recent supporters of 
   assert.equal(await page.locator('.home-supporters .screen-reader-only li').count(), reads[0].body.items.length);
   assert.ok(!/\$\d/.test(await page.locator('.home-supporters').innerText()), 'an amount is shown');
   return `${reads[0].body.items.length} supporters`;
+});
+
+await check('u-french-wording', ENV, 'French wording batch: the header and footer say "Se connecter"; a colon written by the code and the copy\'s question marks get French no-break spaces; the home page speaks of gifts, not dollars, in both languages', async () => {
+  await setLocale(page, 'fr'); await page.goto(origin + '/'); await page.locator('.site-footer').waitFor(); await page.waitForLoadState('networkidle');
+  assert.equal((await page.locator('.header-account').textContent()).trim(), 'Se connecter');
+  assert.ok((await page.locator('.site-footer').textContent()).includes('Mon compte / Se connecter'));
+  assert.ok(!/dollar/i.test(await page.locator('main').textContent()), 'no "dollar" on the French home page');
+  await page.goto(origin + '/fund'); await page.locator('.case-identity h1').waitFor();
+  assert.ok((await page.locator('main').textContent()).includes('Disponible : '), 'no-break space before the colon');
+  await page.goto(origin + '/give'); await page.locator('.donation-recipient').waitFor(); await page.waitForLoadState('networkidle');
+  assert.ok((await page.locator('main').textContent()).includes('apparaître ?'), 'narrow no-break space before the question mark');
+  await setLocale(page, 'en'); await page.goto(origin + '/'); await page.locator('.site-footer').waitFor(); await page.waitForLoadState('networkidle');
+  assert.ok(!/dollar/i.test(await page.locator('main').textContent()), 'no "dollar" on the English home page');
+  return 'Se connecter in header and footer; "Disponible : " and "apparaître ?" with no-break spaces; no dollar on either home page';
 });
 
 // ---------------------------------------------------------------- sign-in destination

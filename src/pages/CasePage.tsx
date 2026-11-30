@@ -16,6 +16,7 @@ import type { CaseUpdate, PublicDonor, LedgerEntry } from '../api/public-types';
 import { useHistory } from '../hooks/useHistory';
 import { formatDate, formatMoney } from '../utils/format';
 import { donationCopy } from '../donations/copy';
+import { colon } from '../i18n/typography';
 
 function ledgerLabel(kind: LedgerEntry['kind'], t: ReturnType<typeof useI18n>['t']) {
   return ({ donation: t.casePage.ledgerDonation, disbursement: t.casePage.ledgerDisbursement, transfer_in: t.casePage.ledgerTransferIn, transfer_out: t.casePage.ledgerTransferOut } as Partial<Record<LedgerEntry['kind'],string>>)[kind];
@@ -141,7 +142,7 @@ function CaseView({ code, fund }: { code: string; fund: boolean }) {
             <div className="value-received"><div className="progress-label"><span>{f.received}</span><strong>{formatMoney(financials.externalDonations, locale)}</strong></div></div>
             <div className="value-delivered"><div className="progress-label"><span>{f.moved}</span><strong>{formatMoney(Math.max(0, financials.transfersOut - financials.transfersIn), locale)}</strong></div></div>
           </div>
-          <p><strong>{f.available}: {formatMoney(financials.available,locale)}</strong></p>{financials.hasShortfall && <p role="status">{t.publicRead.shortfall}</p>}
+          <p><strong>{f.available}{colon(locale)}{formatMoney(financials.available,locale)}</strong></p>{financials.hasShortfall && <p role="status">{t.publicRead.shortfall}</p>}
           <p className="progress-note">{f.moneyNote}</p>
         </div> : <div className="progress-panel" data-motion="funding">
           <h2>{t.casePage.progress}</h2>
@@ -156,7 +157,7 @@ function CaseView({ code, fund }: { code: string; fund: boolean }) {
               {deliveredPercent !== null && <><div className="funding-track" aria-hidden="true"><span className="funding-delivered" style={{ width: Math.min(100, deliveredPercent) + '%' }} /></div><small>{formatPercent(deliveredPercent)} {t.caseCard.ofGoal}</small></>}
             </div>
           </div>
-          <p><strong>{t.publicRead.available}: {formatMoney(financials.available,locale)}</strong></p>{financials.hasShortfall && <p role="status">{t.publicRead.shortfall}</p>}
+          <p><strong>{t.publicRead.available}{colon(locale)}{formatMoney(financials.available,locale)}</strong></p>{financials.hasShortfall && <p role="status">{t.publicRead.shortfall}</p>}
           <p className="progress-note">{t.casePage.progressNote}</p>
         </div>}
       </section>

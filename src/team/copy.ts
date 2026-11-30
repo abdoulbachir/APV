@@ -1,6 +1,7 @@
 // Wording of the team managing screens, English and French. The two attestation statements are
 // those of contract/team-members.md 5.2 and 5.4 and are shown in full, never shortened.
 import type { Locale } from '../api/public-types';
+import { typeset } from '../i18n/typography';
 
 const copy = {
   en: {
@@ -66,46 +67,46 @@ const copy = {
     } as Record<string, string>,
     fieldCodes: { required: 'required', invalid_format: 'not accepted', invalid_value: 'not accepted', too_short: 'too short', too_long: 'too long', card_number: 'looks like a card number' } as Record<string, string>,
   },
-  fr: {
+  fr: typeset({
     link: 'Gérer l’équipe',
-    noPermission: 'Ce compte ne peut pas gérer l’équipe.',
+    noPermission: 'Ce compte n’a pas l’autorisation de gérer l’équipe.',
     account: 'Mon compte', dashboard: 'Tableau de bord', back: 'Retour à l’équipe', loading: 'Chargement…', retry: 'Réessayer',
     list: {
-      title: 'Équipe', intro: 'Les personnes présentées sur la page publique À propos. Seuls les membres publiés sont publics.',
-      add: 'Ajouter un membre', empty: 'Aucun membre pour l’instant.', limit: 'L’équipe compte ses 24 membres. Supprimez-en un pour en ajouter un autre.',
+      title: 'Équipe', intro: 'Les personnes présentées sur la page publique À propos. Seuls les membres publiés sont visibles au public.',
+      add: 'Ajouter un membre', empty: 'Aucun membre pour l’instant.', limit: 'L’équipe a atteint la limite de 24 membres. Supprimez-en un pour en ajouter un autre.',
       published: 'Publié', notPublished: 'Non publié', withPhoto: 'photo publique', photoPrivate: 'photo non publique', noPhoto: 'sans photo',
-      up: 'Monter {name}', down: 'Descendre {name}', edit: 'Modifier', moved: 'Ordre enregistré.',
+      up: 'Remonter {name} dans la liste', down: 'Descendre {name} dans la liste', edit: 'Modifier', moved: 'Ordre enregistré.',
     },
     form: {
       newTitle: 'Ajouter un membre', editTitle: 'Modifier {name}', editHeading: 'Modifier', texts: 'Nom et textes',
       name: 'Nom', nameHint: '2 à 80 caractères. Affiché tel quel, jamais traduit.',
       titleEn: 'Titre, anglais', titleFr: 'Titre, français', titleHint: 'Ce que fait la personne dans l’initiative, par exemple Fondateur. 2 à 60 caractères. Les deux langues sont obligatoires.',
       bioEn: 'Texte court, anglais', bioFr: 'Texte court, français', bioHint: 'Un paragraphe, 2 à 400 caractères. Les deux langues ou aucune.',
-      altEn: 'Description de la photo, anglais', altFr: 'Description de la photo, français', altHint: 'Pour les lecteurs d’écran, 2 à 160 caractères. Les deux langues ou aucune. Obligatoire avant qu’une photo soit publique.',
+      altEn: 'Description de la photo, anglais', altFr: 'Description de la photo, français', altHint: 'Pour les lecteurs d’écran, 2 à 160 caractères. Les deux langues ou aucune. Obligatoire pour qu’une photo puisse être publique.',
       save: 'Enregistrer', create: 'Créer le membre', saving: 'Enregistrement…', saved: 'Enregistré.',
-      publicNow: 'Ce membre est publié : une modification est publique dès son enregistrement.',
+      publicNow: 'Ce membre est publié : toute modification est visible dès qu’elle est enregistrée.',
       bothOrNone: 'Remplissez les deux langues ou aucune.',
     },
     photo: {
       title: 'Photo', none: 'Aucune photo.', current: 'Photo actuelle de {name}', failed: 'La photo n’a pas pu être chargée.',
       isPublic: 'Cette photo est publique.', isPrivate: 'Cette photo n’est pas publique.',
-      choose: 'Choisir une image', chooseHint: 'JPEG ou PNG, 5 Mo au plus, au moins 200 pixels sur le petit côté. Une image carrée convient le mieux. Le serveur conserve sa propre copie, sans données de lieu ni d’appareil.',
+      choose: 'Choisir une image', chooseHint: 'JPEG ou PNG, 5 Mo au plus, au moins 200 pixels sur le petit côté. Une image carrée convient le mieux. Le serveur conserve sa propre copie, sans données de localisation ni informations sur l’appareil.',
       upload: 'Envoyer', replace: 'Remplacer la photo', uploading: 'Envoi…', uploaded: 'Photo enregistrée.',
       remove: 'Retirer la photo', removed: 'Photo retirée.',
       attestTitle: 'Ce membre est publié : la nouvelle photo est publique immédiatement.',
-      attest: 'Cette personne est majeure, a accepté d’apparaître sur la page publique À propos avec le nom, le titre et le texte affichés, et a accepté de montrer cette photo.',
-      attestNeeded: 'Cochez la déclaration pour remplacer la photo d’un membre publié.',
+      attest: 'Cette personne est majeure, a accepté d’apparaître sur la page publique À propos avec le nom, le titre et le texte affichés, et a accepté que cette photo soit affichée.',
+      attestNeeded: 'Cochez la déclaration pour remplacer la photo d’un membre dont le profil est déjà publié.',
       altNeeded: 'Rédigez d’abord la description de la photo dans les deux langues.',
     },
     publish: {
-      title: 'Publication', publishedSince: 'Publié depuis le {date}.', attestedBy: 'Accord attesté le {date} par', coversPhoto: 'Il couvre la photo.', noPhotoCover: 'Il ne couvre pas de photo.',
-      notPublished: 'Non publié. Rien de ce membre n’est public.',
+      title: 'Publication', publishedSince: 'Publié depuis le {date}.', attestedBy: 'Consentement attesté le {date} par', coversPhoto: 'Le consentement inclut la publication de la photo.', noPhotoCover: 'Le consentement n’inclut pas la publication d’une photo.',
+      notPublished: 'Non publié. Aucune information sur ce membre n’est publique.',
       consent: 'Cette personne est majeure et a accepté d’apparaître sur la page publique À propos avec le nom, le titre et le texte affichés.',
-      photoConsent: 'Cette personne a accepté de montrer cette photo.',
+      photoConsent: 'Cette personne a accepté que cette photo soit affichée.',
       photoConsentUnavailable: 'Pour publier avec la photo, envoyez-en une et rédigez d’abord sa description dans les deux langues.',
-      warning: 'Dépublier ou supprimer retire immédiatement un membre et sa photo du site. Un navigateur peut encore afficher sa copie pendant cinq minutes au plus, et rien ne retire une copie que quelqu’un a enregistrée.',
+      warning: 'Dépublier ou supprimer retire immédiatement un membre et sa photo du site. Un navigateur peut encore afficher une copie en cache pendant cinq minutes au plus, et rien ne peut effacer une copie que quelqu’un aurait enregistrée.',
       publish: 'Publier', publishing: 'Publication…', unpublish: 'Dépublier', done: 'Publié.', undone: 'Dépublié.',
-      consentNeeded: 'Cochez la première déclaration pour publier.',
+      consentNeeded: 'Cochez la première déclaration pour procéder à la publication.',
     },
     remove: { title: 'Supprimer', intro: 'La suppression retire définitivement le membre, ses textes et sa photo.', start: 'Supprimer ce membre', confirm: 'Oui, supprimer définitivement :', cancel: 'Annuler' },
     errors: {
@@ -113,22 +114,22 @@ const copy = {
       network_error: 'Le serveur est injoignable. Vérifiez la connexion et réessayez.',
       validation_error: 'Certaines valeurs ont été refusées : {fields}.',
       team_member_not_found: 'Ce membre n’existe plus.',
-      team_state_conflict: 'L’équipe a changé entre-temps. La page la montre telle qu’elle est ; réessayez.',
+      team_state_conflict: 'L’équipe a changé entre-temps. La page affiche maintenant son état actuel ; réessayez.',
       team_member_incomplete: 'Une photo publique exige une photo enregistrée et sa description dans les deux langues.',
       team_limit_reached: 'L’équipe compte déjà 24 membres.',
-      team_attestation_required: 'L’accord pour la nouvelle photo n’a pas été donné. Rien n’a été modifié.',
+      team_attestation_required: 'Le consentement pour la nouvelle photo n’a pas été donné. Rien n’a été modifié.',
       team_photo_invalid: 'Ce fichier n’est pas un JPEG ou un PNG lisible par le serveur, ou il est trop petit.',
       team_photo_not_found: 'Il n’y a pas de photo.',
       payload_too_large: 'L’image dépasse 5 Mo.',
       unsupported_media_type: 'Seules les images JPEG et PNG sont acceptées.',
-      rate_limited: 'Trop de requêtes. Patientez un peu puis réessayez.',
+      rate_limited: 'Trop de demandes. Patientez un peu puis réessayez.',
       unavailable: 'Le serveur est occupé. Rien n’a été modifié ; réessayez dans un instant.',
-      forbidden: 'Ce compte ne peut pas gérer l’équipe.',
+      forbidden: 'Ce compte n’a pas l’autorisation de gérer l’équipe.',
       csrf_invalid: 'Votre session a changé. Rien n’a été renvoyé ; vérifiez la page et réessayez.',
       unauthenticated: 'Vous êtes déconnecté. Reconnectez-vous.',
     } as Record<string, string>,
     fieldCodes: { required: 'obligatoire', invalid_format: 'non accepté', invalid_value: 'non accepté', too_short: 'trop court', too_long: 'trop long', card_number: 'ressemble à un numéro de carte' } as Record<string, string>,
-  },
+  }),
 };
 export const teamCopy = (locale: Locale) => copy[locale];
 export type TeamCopy = ReturnType<typeof teamCopy>;

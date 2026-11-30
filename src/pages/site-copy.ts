@@ -2,6 +2,7 @@
 // (GET /team); no name is written in the code. Nothing a visitor types is sent anywhere. The wording needs the owner's approval; no
 // sentence may call the initiative a charity or say that a gift is tax-deductible.
 import type { Locale } from '../api/public-types';
+import { typeset } from '../i18n/typography';
 
 /** The public address of the organisers. It is published on purpose. */
 export const CONTACT_EMAIL = 'info@apv.life';
@@ -33,20 +34,20 @@ const copy = {
       aboutLink: 'About us',
     },
   },
-  fr: {
+  fr: typeset({
     nav: { about: 'À propos', contact: 'Contact', track: 'Suivre un don' },
     about: {
       title: 'À propos', eyebrow: 'Qui nous sommes',
       lead: 'Aider un parent, c’est aider toute une famille.',
       body: [
-        'APV signifie Aide au Parent Vulnérable. Nous soutenons des mères et des pères du Niger qui portent plus que ce qu’une personne devrait porter seule.',
+        'APV signifie Aide au Parent Vulnérable. Nous accompagnons les mères et les pères au Niger qui font face à des difficultés qu’aucun parent ne devrait avoir à surmonter seul.',
         'Derrière chaque parent en difficulté, il y a des enfants. Quand une mère seule peut de nouveau nourrir sa famille, ou qu’un père se relève, ce sont les enfants qui le ressentent en premier. C’est pourquoi nous commençons par le parent.',
-        'Tout a commencé simplement. Nous avons vu combien de familles souffraient au Niger et avons décidé de ne pas détourner le regard. Nous avons commencé modestement, en aidant là où nous le pouvions. Ce site existe pour que toute personne qui partage ce souhait puisse aider à son tour.',
-        'Chaque cas, c’est un parent et un besoin clair. Chaque don confirmé comme chaque montant remis figure dans un registre public que tout le monde peut consulter. Le site n’encaisse aucun paiement : vous envoyez votre don directement par l’un des moyens indiqués, puis vous le déclarez ici, et il apparaît une fois vérifié manuellement par les organisateurs.',
+        'Tout a commencé simplement. Nous avons vu combien de familles souffraient au Niger et avons décidé de ne pas détourner le regard. Nous avons débuté modestement, en aidant là où nous le pouvions. Ce site existe pour que toute personne qui partage ce souhait puisse aider à son tour.',
+        'Chaque cas, c’est un parent et un besoin clair. Chaque don confirmé comme chaque montant remis figure dans un registre public que tout le monde peut consulter. Le site n’encaisse aucun paiement : vous envoyez votre don directement par l’un des moyens indiqués, puis vous le déclarez ici. Celui-ci sera publié après vérification par les organisateurs.',
         'APV-GAKASINAY décide en dernier ressort de l’utilisation des fonds. Les dons ne sont pas déductibles des impôts.',
       ],
-      team: 'Les personnes derrière l’initiative', retry: 'Réessayer', contactLead: 'Une question sur un cas ou un don ?', contactLink: 'Nous contacter',
-      teamUnavailable: 'L’équipe n’a pas pu être chargée.',
+      team: 'L’équipe d’APV', retry: 'Réessayer', contactLead: 'Une question sur un cas ou un don ?', contactLink: 'Nous contacter',
+      teamUnavailable: 'Impossible d’afficher l’équipe pour le moment.',
     },
     contact: {
       title: 'Nous contacter', eyebrow: 'Joindre les organisateurs',
@@ -55,9 +56,9 @@ const copy = {
       giftTitle: 'Votre message concerne un don ?',
       gift: 'Indiquez la référence de votre don : les deux premiers groupes de votre code de suivi, par exemple ABCD-2345. N’envoyez pas le code de suivi complet.',
       safetyTitle: 'Pour votre sécurité',
-      safety: 'N’envoyez jamais un numéro de carte, un mot de passe bancaire ou un code de vérification par e-mail. Nous ne vous les demanderons jamais.',
+      safety: 'N’envoyez jamais de numéro de carte, de mot de passe bancaire ni de code de vérification par e-mail. Nous ne vous les demanderons jamais.',
       aboutLink: 'À propos',
     },
-  },
+  }),
 } as const;
 export const siteCopy = (locale: Locale) => copy[locale];
