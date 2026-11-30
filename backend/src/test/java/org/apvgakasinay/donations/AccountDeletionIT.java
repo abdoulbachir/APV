@@ -115,6 +115,55 @@ class AccountDeletionIT extends DonationIntegration {
                 .isEqualTo(1);
     }
 
+    /**
+     * Review finding F1: a gift not confirmed yet that asks to be listed by name loses that request
+     * with the account when the donor chose to hide names, so confirming it "as the donor asked"
+     * never shows the name. A rejected one, reopened and confirmed, likewise.
+     */
+    @Test
+    void m4_3_aNamedGiftNotYetConfirmedIsConfirmedWithoutTheNameAfterADeletionThatHidNames() {
+        String details = zelle();
+        Staff owner = owner();
+        Browser donor = donor(EMAIL);
+        Map<String, Object> waiting = reportOf("HELP-904", 1500, details);
+        waiting.put("display", map("mode", "named", "publicName", "Waiting Named"));
+        Reported reported = reported(post(donor, "/api/donations", body(waiting), key()));
+        Map<String, Object> refused = reportOf("HELP-904", 1600, details);
+        refused.put("display", map("mode", "named", "publicName", "Refused Named"));
+        Reported rejected = reported(post(donor, "/api/donations", body(refused), key()));
+        String rejectedId = giftId(rejected.reference());
+        assertThat(owner.browser().post("/api/admin/donations/" + rejectedId + "/reject", body(map("reason", "not_received"))).status())
+                .isEqualTo(200);
+
+        assertThat(delete(donor, PASSWORD, true).status()).isEqualTo(204);
+        confirm(owner, reported, "HELP-904", 1500);
+        assertThat(owner.browser().postEmpty("/api/admin/donations/" + rejectedId + "/reopen").status()).isEqualTo(200);
+        confirm(owner, rejected, "HELP-904", 1600);
+
+        JsonNode donors = publicCase("HELP-904").get("donors");
+        assertThat(donors).hasSize(2);
+        donors.forEach(listed -> assertThat(listed.get("name").isNull()).as(listed.toString()).isTrue());
+        assertThat(donors.toString()).doesNotContain("Waiting Named").doesNotContain("Refused Named");
+        JsonNode detail = owner.browser().get("/api/admin/donations/" + giftId(reported.reference())).json();
+        assertThat(detail.get("history").toString()).contains("listing_restricted");
+        assertThat(count("select count(*) from audit_event where event_type = 'donation.listing_restricted' and details ->> 'by' = 'account_deletion'"))
+                .isEqualTo(2);
+        assertThat(count("select count(*) from donation where public_name is not null")).isZero();
+    }
+
+    @Test
+    void m4_3_withoutHidingAWaitingNamedGiftKeepsItsName() {
+        String details = zelle();
+        Staff owner = owner();
+        Browser donor = donor(EMAIL);
+        Map<String, Object> waiting = reportOf("HELP-904", 1500, details);
+        waiting.put("display", map("mode", "named", "publicName", "Waiting Named"));
+        Reported reported = reported(post(donor, "/api/donations", body(waiting), key()));
+        assertThat(delete(donor, PASSWORD, false).status()).isEqualTo(204);
+        confirm(owner, reported, "HELP-904", 1500);
+        assertThat(publicCase("HELP-904").at("/donors/0/name").asText()).isEqualTo("Waiting Named");
+    }
+
     @Test
     void m4_5_theAddressSignsUpAgainAsANewAccountAndItsOldGiftsAreClaimedOnlyWithTheirCodes() {
         String details = zelle();

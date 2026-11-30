@@ -518,6 +518,22 @@ class DonationRepository {
                 .param("account", accountId).query(DonationRepository::gift).list();
     }
 
+    /**
+     * The gifts of an account not confirmed yet (reported, or rejected and so able to be reopened)
+     * that ask to be listed by name, locked: their request is what a confirmation "as the donor
+     * asked" would follow.
+     */
+    List<Gift> lockNamedRequestsOf(long accountId) {
+        return jdbc.sql(GIFT + " where d.account_id = :account and d.state in ('reported', 'rejected') and d.display_mode = 'named' order by d.id for update of d")
+                .param("account", accountId).query(DonationRepository::gift).list();
+    }
+
+    /** Changes a request to be listed by name into a request to be listed without one, as "show less" does for a listing. */
+    void requestAnonymous(long id, Instant now) {
+        jdbc.sql("update donation set display_mode = 'anonymous', public_name = null, updated_at = :now where id = :id and state <> 'confirmed'")
+                .param("now", Timestamp.from(now)).param("id", id).update();
+    }
+
     /** Unlinks every gift of a deleted account. They stay counted and listed as they are. */
     int unlinkAll(long accountId, Instant now) {
         return jdbc.sql("update donation set account_id = null, linked_by = null, linked_at = null, updated_at = :now where account_id = :account")
