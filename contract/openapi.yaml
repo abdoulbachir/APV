@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.6.0
-  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2) and the team of the About page.
+  version: 0.7.0
+  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page and donor accounts (milestone 3).
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
 
@@ -26,6 +26,13 @@ info:
     Version 0.6.0 adds `GET /donors/recent`, the most recent publicly listed donors of all
     cases and the general fund, for the home page (owner request of 2026-11-29). A new public
     read; nothing else changes. Its rules are in `contract/media-and-privacy.md`, section 6.
+
+    Version 0.7.0 adds donor accounts (milestone 3, owner decisions of 2026-11-30, tag My
+    account): the signed-in person's gifts, claiming a guest gift with its tracking code,
+    "stay signed in" for donors (`staySignedIn` on sign-in), deleting a donor account, and a
+    profile picture for donors and staff, shown beside a gift listed by name with its
+    description (`avatarAlt` on a public donor). Three permissions become operational and
+    three error codes are added. Rules: `contract/donor-accounts.md`.
 
     ## Conventions
 
@@ -135,6 +142,8 @@ tags:
     description: Sign-up, sign-in, sign-out, CSRF token, second factor and one-time credentials.
   - name: Account
     description: The signed-in person's own account.
+  - name: My account
+    description: The signed-in person's gifts, claiming a guest gift, the profile picture and deleting a donor account. The rules are in contract/donor-accounts.md.
   - name: Giving
     description: Reporting a gift paid outside the site, its private evidence, and tracking it. No account needed.
   - name: Donation review
@@ -805,6 +814,11 @@ paths:
         If the answer is lost on the way, do not send the password again blindly: read
         `GET /me`, whose answer says which state the browser is in.
 
+        `staySignedIn: true` on a donor account gives a session that survives closing the
+        browser, with the longer lifetimes of `identity-and-security.md` 4.4: the cookie then
+        carries `Max-Age` until the session's absolute deadline. On a staff account it is
+        ignored. `Account.session` reports the deadlines either way.
+
         Fetch a new CSRF token after this call.
       parameters:
         - $ref: '#/components/parameters/CsrfHeader'
@@ -1211,6 +1225,423 @@ paths:
                 createdAt: '2026-11-24T12:00:00Z'
                 session: { idleExpiresAt: '2026-11-24T14:00:00Z', absoluteExpiresAt: '2026-11-25T12:00:00Z' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /me/donations:
+    get:
+      tags: [My account]
+      operationId: listMyDonations
+      x-session-state: [authenticated]
+      summary: The gifts linked to the signed-in account, newest first.
+      description: |
+        Needs `donations.read_own`. The gifts this account reported while signed in, the gifts
+        it claimed with a tracking code, and the corrected record of either (a re-entry), in
+        every state. Looked up by the session, never by an identifier in the request: there
+        is no way to name another account.
+
+        Each gift shows what its tracking page shows, and how it is listed: nothing more
+        about a person. No payer name, contact detail, payment reference, public name, note,
+        screenshot, staff identity or tracking code (`donor-accounts.md`, section 2).
+
+        Ordered by `recordedAt` descending, then `reference` descending by code point. The
+        case titles are in the language of `Accept-Language`, which the answer names in
+        `Content-Language`.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: One page of the account's gifts. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            Content-Language: { $ref: '#/components/headers/ContentLanguage' }
+            Vary: { $ref: '#/components/headers/Vary' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyDonationPage' }
+              example:
+                items:
+                  - reference: 9QWE-4RTN
+                    state: reported
+                    linkedBy: report
+                    caseCode: HELP-014
+                    caseTitle: School supplies for a new term
+                    reportedAmount: 2500
+                    recordedAt: '2026-12-02T18:20:00Z'
+                    decidedAt: null
+                    confirmedAmount: null
+                    confirmedCaseCode: null
+                    confirmedCaseTitle: null
+                    netAmount: null
+                    corrections: []
+                    rejectionReason: null
+                    listing: null
+                    reentryOf: null
+                    evidenceAttached: false
+                  - reference: 7K4M-2QXD
+                    state: confirmed
+                    linkedBy: claim
+                    caseCode: HELP-014
+                    caseTitle: School supplies for a new term
+                    reportedAmount: 5000
+                    recordedAt: '2026-11-26T15:04:05Z'
+                    decidedAt: '2026-11-28T09:30:00Z'
+                    confirmedAmount: 5000
+                    confirmedCaseCode: HELP-014
+                    confirmedCaseTitle: School supplies for a new term
+                    netAmount: 3000
+                    corrections:
+                      - { kind: refund, amount: 2000, at: '2026-11-29T10:00:00Z' }
+                    rejectionReason: null
+                    listing: named
+                    reentryOf: null
+                    evidenceAttached: true
+                page: 1
+                pageSize: 12
+                totalItems: 2
+                totalPages: 1
+        '400': { $ref: '#/components/responses/IdentityQueryError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /me/donations/claim:
+    post:
+      tags: [My account]
+      operationId: claimDonation
+      x-session-state: [authenticated]
+      summary: Link a guest gift to the signed-in account with its tracking code.
+      description: |
+        Needs `donations.read_own`. The tracking code is the only proof: a gift is never
+        linked because an email address, a name or anything else matches. The code links
+        the one payment it names, that is the gift and, after a correction, its re-entry.
+
+        - A guest gift: it is linked to this account, and the answer is the gift as
+          `GET /me/donations` shows it.
+        - A gift already linked to this account: the same answer again, and nothing changes.
+          So a lost answer can be repeated.
+        - A gift linked to another account: 409 `donation_already_linked`, which says nothing
+          about that account. Nothing changes.
+        - A wrong code, a malformed code and an unknown reference: 404 `donation_not_found`,
+          exactly as `POST /donations/status` answers them.
+
+        Claims draw on the same counters as status lookups (per client address, and wrong
+        codes per reference), plus one per account. The tracking code keeps working
+        afterwards, and the status page does not show that the gift is linked.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/AcceptLanguage'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DonationClaimRequest' }
+            example:
+              trackingCode: 7K4M-2QXD-9FTR-C3VZ-H8NW
+      responses:
+        '200':
+          description: The gift, now linked to this account. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+            Content-Language: { $ref: '#/components/headers/ContentLanguage' }
+            Vary: { $ref: '#/components/headers/Vary' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyDonation' }
+              example:
+                reference: 7K4M-2QXD
+                state: confirmed
+                linkedBy: claim
+                caseCode: HELP-014
+                caseTitle: School supplies for a new term
+                reportedAmount: 5000
+                recordedAt: '2026-11-26T15:04:05Z'
+                decidedAt: '2026-11-28T09:30:00Z'
+                confirmedAmount: 5000
+                confirmedCaseCode: HELP-014
+                confirmedCaseTitle: School supplies for a new term
+                netAmount: 5000
+                corrections: []
+                rejectionReason: null
+                listing: anonymous
+                reentryOf: null
+                evidenceAttached: true
+        '400': { $ref: '#/components/responses/IdentityValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/DonationNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/ClaimConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /me/delete:
+    post:
+      tags: [My account]
+      operationId: deleteMyAccount
+      x-session-state: [authenticated]
+      summary: Delete the signed-in donor's own account.
+      description: |
+        Needs `account.delete_own`, which only donors hold: a staff account gets 403
+        `forbidden` and is removed by the operator instead. Needs the current password: a
+        wrong one is 401 `invalid_credentials`, counts toward the account's password limit,
+        and changes nothing; the session stays signed in.
+
+        On success, in one transaction: every gift linked to the account is unlinked and
+        stays counted in every total, ledger and donor list as before; the name, the email
+        address and the picture are removed; every session of the account ends, this one
+        included, and the cookie is cleared. With `hideNameOnGifts`, every linked gift that
+        is listed by name is listed without the name from then on, as `donation-lifecycle.md`
+        8.4 does. The email address can be used to sign up again; nothing of this account
+        comes back with it. What remains is stated in `donor-accounts.md`, section 5.
+
+        If the answer is lost, read `GET /me`: 401 `unauthenticated` means the account is
+        gone, or the session ended for another reason.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeleteAccountRequest' }
+            example:
+              currentPassword: correct horse battery staple 42
+              hideNameOnGifts: false
+      responses:
+        '204':
+          description: The account is deleted and the session ended. Fetch a new CSRF token.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+        '400': { $ref: '#/components/responses/IdentityValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /me/picture:
+    get:
+      tags: [My account]
+      operationId: getMyPicture
+      x-session-state: [authenticated]
+      summary: The signed-in person's profile picture, as its settings say.
+      description: |
+        Needs `account.picture`. What is stored and how it is set: its size, its description
+        and whether it is shown. `url` is its public address while it is shown, otherwise
+        null. 404 `picture_not_found` when there is no picture, whether none was uploaded or
+        it was removed.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The picture's settings. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfilePicture' }
+              example:
+                format: jpeg
+                width: 256
+                height: 256
+                bytes: 18342
+                uploadedAt: '2026-12-01T17:00:00Z'
+                description: { text: 'Smiling, in a green scarf', language: en }
+                shown: true
+                url: /media/public/Pq7sWn2KdT9vLx4RbM8cYe/thumb.jpg
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/PictureNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+    post:
+      tags: [My account]
+      operationId: uploadMyPicture
+      x-session-state: [authenticated]
+      x-binary-upload: true
+      summary: Upload the signed-in person's profile picture, or replace it.
+      description: |
+        Needs `account.picture`. The body is the picture itself, JPEG or PNG, at most 5 MiB
+        and 40 million pixels, at least 128 pixels on its shorter side: no multipart form
+        and no file name. It is decoded, scaled down to fit 256 by 256 pixels and written
+        again by the server; only that copy is kept, without any of the data the file
+        carried. It is not cropped.
+
+        A new picture always starts **not shown and without a description**, also when it
+        replaces one that was shown: the previous picture's public address answers 404 from
+        the next request and is never used again. Showing it is a separate step,
+        `POST /me/picture/settings`, with a description.
+
+        400 `picture_invalid` when the content is not a JPEG or PNG that can be decoded
+        within the limits. A refusal leaves the previous picture and its settings as they
+        were.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: The stored picture, not shown. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfilePicture' }
+              example:
+                format: jpeg
+                width: 256
+                height: 192
+                bytes: 15120
+                uploadedAt: '2026-12-01T17:00:00Z'
+                description: null
+                shown: false
+                url: null
+        '400': { $ref: '#/components/responses/PictureRejected' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/EvidenceTooLarge' }
+        '415': { $ref: '#/components/responses/EvidenceUnsupportedType' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/PictureUnavailable' }
+  /me/picture/file:
+    get:
+      tags: [My account]
+      operationId: getMyPictureFile
+      x-session-state: [authenticated]
+      x-binary-download: true
+      summary: The stored copy of the signed-in person's picture, for their own screen.
+      description: |
+        Needs `account.picture`. How the account page shows a picture that is not shown
+        publicly. The copy the server wrote, never the file as sent. Served with
+        `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`,
+        `Content-Disposition: inline` and `Content-Security-Policy: default-src 'none'; sandbox`.
+        404 `picture_not_found` when there is none.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The picture. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/PictureNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /me/picture/settings:
+    post:
+      tags: [My account]
+      operationId: setMyPictureSettings
+      x-session-state: [authenticated]
+      summary: Describe the picture, and choose whether it is shown.
+      description: |
+        Needs `account.picture`. `shown: true` is the person's consent to show this picture
+        beside the gifts they let be listed by name. It is separate from being named: a gift
+        listed without a name never shows a picture, and a named gift shows none unless this
+        is true (`media-and-privacy.md`, section 6). It needs a description, else 400 on
+        `description` with field code `required`. `shown: false` takes the picture off every
+        public page from the next request; its address is retired and never used again.
+
+        The description follows the rules of a name (`donation-lifecycle.md` 3.3): NFC, no
+        control character, no surrounding white space, no direction or invisible character,
+        and never a card number. It is in one language, which is named.
+
+        404 `picture_not_found` when there is no picture.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PictureSettingsRequest' }
+            example:
+              shown: true
+              description: { text: 'Smiling, in a green scarf', language: en }
+      responses:
+        '200':
+          description: The picture with its new settings. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfilePicture' }
+              example:
+                format: jpeg
+                width: 256
+                height: 256
+                bytes: 18342
+                uploadedAt: '2026-12-01T17:00:00Z'
+                description: { text: 'Smiling, in a green scarf', language: en }
+                shown: true
+                url: /media/public/Pq7sWn2KdT9vLx4RbM8cYe/thumb.jpg
+        '400': { $ref: '#/components/responses/IdentityValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/PictureNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /me/picture/delete:
+    post:
+      tags: [My account]
+      operationId: deleteMyPicture
+      x-session-state: [authenticated]
+      summary: Remove the signed-in person's picture.
+      description: |
+        Needs `account.picture`. The stored copy is deleted and its public address, if it had
+        one, answers 404 from the next request and is never used again. 404
+        `picture_not_found` when there is none.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204':
+          description: Removed.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+        '400': { $ref: '#/components/responses/IdentityValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/PictureNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '429': { $ref: '#/components/responses/IdentityRateLimited' }
         '500': { $ref: '#/components/responses/IdentityInternalError' }
@@ -2015,6 +2446,52 @@ paths:
         '404': { $ref: '#/components/responses/DonationNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/DonationConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/donations/{donationId}/picture/delete:
+    post:
+      tags: [Donation review]
+      operationId: removeDonorPicture
+      x-session-state: [authenticated]
+      x-permission: donations.confirm
+      summary: Remove the picture shown beside a gift. (Approved on 2026-11-30, owner question 5b.)
+      description: |
+        For a picture that should not be on the site. The super administrator names the gift
+        it is shown beside, never the account: the review screens do not say which account a
+        gift is linked to, and this does not either. The picture of the account linked to
+        that gift is deleted, and its public address answers 404 from the next request and is
+        never used again. The account can upload another; repeated abuse is the operator's to
+        handle (`identity-and-security.md` 8.1). The reason is recorded in the audit log, with
+        the actor and the gift.
+
+        404 `picture_not_found` when the gift is linked to no account, or the account has no
+        picture: the two are answered alike. 404 `donation_not_found` when there is no such
+        gift.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/DonationIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PictureRemovalRequest' }
+            example:
+              reason: offensive
+      responses:
+        '204':
+          description: Removed.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/StaffUnauthenticated' }
+        '403': { $ref: '#/components/responses/StaffForbidden' }
+        '404': { $ref: '#/components/responses/DonorPictureNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
         '429': { $ref: '#/components/responses/GivingRateLimited' }
@@ -2857,6 +3334,74 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example:
             error: { code: unavailable, message: Service unavailable, requestId: 5f0c1c9e2b7a4d1f }
+    IdentityQueryError:
+      description: A query parameter is invalid. Never cached.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error:
+              code: validation_error
+              message: pageSize must be between 1 and 48
+              fields: [{ name: pageSize, code: out_of_range }]
+              requestId: 5f0c1c9e2b7a4d1f
+    ClaimConflict:
+      description: |
+        `donation_already_linked`: the gift this code names is linked to another account.
+        Which account is never said. Nothing was changed.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: donation_already_linked, message: This gift is linked to another account, requestId: 5f0c1c9e2b7a4d1f }
+    PictureNotFound:
+      description: The account has no picture.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: picture_not_found, message: No picture, requestId: 5f0c1c9e2b7a4d1f }
+    DonorPictureNotFound:
+      description: |
+        `picture_not_found`: the gift is linked to no account, or its account has no picture;
+        the two look the same. `donation_not_found`: no such gift.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: picture_not_found, message: No picture, requestId: 5f0c1c9e2b7a4d1f }
+    PictureRejected:
+      description: |
+        The previous picture and its settings stay as they were. `picture_invalid`: the
+        content is not a JPEG or PNG that can be decoded within the limits, or it is smaller
+        than 128 pixels on its shorter side.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: picture_invalid, message: The picture is not a JPEG or PNG that can be used, requestId: 5f0c1c9e2b7a4d1f }
+    PictureUnavailable:
+      description: |
+        Temporarily unavailable, including when too many pictures are being processed at
+        once or the storage for profile pictures is full. Nothing was stored.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: unavailable, message: Service unavailable, requestId: 5f0c1c9e2b7a4d1f }
     Unauthenticated:
       description: |
         Two kinds of 401, told apart by the code.
@@ -2867,9 +3412,9 @@ components:
         refused first with 403 `csrf_invalid`.
 
         About the secret in this request only, with the session unchanged: on
-        `POST /auth/change-password` and `POST /auth/mfa/recovery-codes`, `invalid_credentials`
-        when the password sent to confirm the action is wrong, and on the second of these
-        `mfa_code_invalid` when the code is wrong.
+        `POST /auth/change-password`, `POST /auth/mfa/recovery-codes` and `POST /me/delete`,
+        `invalid_credentials` when the password sent to confirm the action is wrong, and on
+        `POST /auth/mfa/recovery-codes` `mfa_code_invalid` when the code is wrong.
       headers:
         Cache-Control: { $ref: '#/components/headers/NoStore' }
       content:
@@ -3651,6 +4196,183 @@ components:
       properties:
         mode: { type: string, enum: [named, anonymous, hidden] }
         publicName: { type: [string, 'null'] }
+    MyDonation:
+      x-audience: account
+      description: |
+        One gift of the signed-in account, as its owner may see it: what the tracking page
+        shows, the corrections and how the gift is listed. Nothing more about a person: no
+        payer name, contact detail, payment reference, public name, note, screenshot, staff
+        identity or tracking code. A claim therefore never shows more than the code already
+        showed.
+      type: object
+      additionalProperties: false
+      required: [reference, state, linkedBy, caseCode, caseTitle, reportedAmount, recordedAt, decidedAt, confirmedAmount, confirmedCaseCode, confirmedCaseTitle, netAmount, corrections, rejectionReason, listing, reentryOf, evidenceAttached]
+      properties:
+        reference: { $ref: '#/components/schemas/DonationReference' }
+        state: { $ref: '#/components/schemas/DonationState' }
+        linkedBy:
+          description: |
+            `report`: reported while signed in to this account. `claim`: linked afterwards
+            with its tracking code. A re-entry takes the value of the gift it corrects.
+          type: string
+          enum: [report, claim]
+        caseCode:
+          description: The case the donor reported; for a re-entry, the case it was entered for.
+          type: string
+          pattern: '^[A-Z]{2,8}(-[0-9]{1,6})?$'
+        caseTitle:
+          description: That case's title in the language of the response; for `FUND`, the fund's title.
+          type: string
+        reportedAmount:
+          description: What the donor reported. Null for a re-entry, which nobody reported.
+          oneOf:
+            - $ref: '#/components/schemas/DonationAmount'
+            - type: 'null'
+        recordedAt:
+          description: When the gift was reported, or for a re-entry entered.
+          $ref: '#/components/schemas/Timestamp'
+        decidedAt:
+          description: When it was confirmed or rejected. Null while reported.
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        confirmedAmount:
+          oneOf:
+            - $ref: '#/components/schemas/DonationAmount'
+            - type: 'null'
+        confirmedCaseCode:
+          description: The case the money was confirmed for, which can differ from the reported one. Null unless confirmed.
+          type: [string, 'null']
+          pattern: '^[A-Z]{2,8}(-[0-9]{1,6})?$'
+        confirmedCaseTitle:
+          description: That case's title in the language of the response. Null unless confirmed.
+          type: [string, 'null']
+        netAmount:
+          description: What still stands after every refund and reversal. Null unless confirmed.
+          oneOf:
+            - $ref: '#/components/schemas/Cents'
+            - type: 'null'
+        corrections:
+          description: Every refund and reversal of the gift, oldest first. Never the reason or the provider reference.
+          type: array
+          items: { $ref: '#/components/schemas/MyDonationCorrection' }
+        rejectionReason:
+          type: [string, 'null']
+          enum: [not_received, duplicate, other, null]
+        listing:
+          description: How the gift is listed publicly now, after any "show less". Null unless confirmed. Never the name.
+          type: [string, 'null']
+          enum: [named, anonymous, hidden, null]
+        reentryOf:
+          description: The reference of the gift this one corrects, when it is a re-entry.
+          oneOf:
+            - $ref: '#/components/schemas/DonationReference'
+            - type: 'null'
+        evidenceAttached:
+          description: Whether a screenshot is attached. Never the screenshot itself.
+          type: boolean
+    MyDonationCorrection:
+      x-audience: account
+      type: object
+      additionalProperties: false
+      required: [kind, amount, at]
+      properties:
+        kind: { type: string, enum: [donation_reversal, refund] }
+        amount: { $ref: '#/components/schemas/DonationAmount' }
+        at: { $ref: '#/components/schemas/Timestamp' }
+    MyDonationPage:
+      x-audience: account
+      type: object
+      additionalProperties: false
+      required: [items, page, pageSize, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MyDonation' }
+        page: { $ref: '#/components/schemas/PageNumber' }
+        pageSize: { $ref: '#/components/schemas/PageSizeValue' }
+        totalItems: { $ref: '#/components/schemas/TotalItems' }
+        totalPages: { $ref: '#/components/schemas/TotalPages' }
+    DonationClaimRequest:
+      x-audience: request
+      description: The tracking code of a guest gift, to link it to the signed-in account.
+      type: object
+      additionalProperties: false
+      required: [trackingCode]
+      properties:
+        trackingCode:
+          type: string
+          pattern: '^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){4}$'
+    DeleteAccountRequest:
+      x-audience: request
+      description: |
+        The current password, and whether gifts listed by name should lose the name. No
+        default: the person chooses.
+      type: object
+      additionalProperties: false
+      required: [currentPassword, hideNameOnGifts]
+      properties:
+        currentPassword: { $ref: '#/components/schemas/ExistingPassword' }
+        hideNameOnGifts:
+          description: True lists every linked gift that shows a name without it from now on. Approved on 2026-11-30, owner question 4.
+          type: boolean
+    PictureDescription:
+      x-audience: shared
+      description: |
+        What the picture shows, for screen readers, in one language. 2 to 160 characters, the
+        rules of a name (`donation-lifecycle.md` 3.3).
+      type: object
+      additionalProperties: false
+      required: [text, language]
+      properties:
+        text: { type: string, minLength: 2, maxLength: 160 }
+        language: { $ref: '#/components/schemas/Locale' }
+    ProfilePicture:
+      x-audience: account
+      description: The signed-in person's picture and its settings.
+      type: object
+      additionalProperties: false
+      required: [format, width, height, bytes, uploadedAt, description, shown, url]
+      properties:
+        format: { type: string, enum: [jpeg, png] }
+        width: { type: integer, minimum: 1, maximum: 256 }
+        height: { type: integer, minimum: 1, maximum: 256 }
+        bytes: { type: integer, minimum: 1 }
+        uploadedAt: { $ref: '#/components/schemas/Timestamp' }
+        description:
+          description: Null until the person writes one. A new picture starts without one.
+          oneOf:
+            - $ref: '#/components/schemas/PictureDescription'
+            - type: 'null'
+        shown:
+          description: Whether the person agreed to show this picture. A new picture starts not shown.
+          type: boolean
+        url:
+          description: The public address while it is shown, otherwise null.
+          oneOf:
+            - $ref: '#/components/schemas/MediaPath'
+            - type: 'null'
+    PictureSettingsRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [shown, description]
+      properties:
+        shown:
+          description: The consent to show the picture beside gifts listed by name. Needs a description.
+          type: boolean
+        description:
+          oneOf:
+            - $ref: '#/components/schemas/PictureDescription'
+            - type: 'null'
+    PictureRemovalRequest:
+      x-audience: request
+      description: Why a super administrator removes a picture. Recorded in the audit log.
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, enum: [offensive, impersonation, other] }
     TeamMemberName:
       x-audience: shared
       description: |
@@ -4023,6 +4745,9 @@ components:
         - team_attestation_required
         - team_member_incomplete
         - team_limit_reached
+        - donation_already_linked
+        - picture_not_found
+        - picture_invalid
     Error:
       x-audience: shared
       type: object
@@ -4344,6 +5069,19 @@ components:
           oneOf:
             - $ref: '#/components/schemas/MediaPath'
             - type: 'null'
+        avatarAlt:
+          description: |
+            Version 0.7.0. The donor's description of the picture, for screen readers. Present
+            whenever `avatarUrl` shows the picture of an account, which always has one
+            (`donor-accounts.md` 6.3); absent otherwise, so that an answer of version 0.6.0 stays
+            valid. The sample pictures of the development fixtures belong to no account and have
+            none.
+          type: string
+          minLength: 2
+          maxLength: 160
+        avatarAltLanguage:
+          description: Version 0.7.0. The language of `avatarAlt`, present exactly when it is. A person writes it in one language; it is never translated.
+          $ref: '#/components/schemas/Locale'
     LedgerKind:
       x-audience: public
       description: |
@@ -4622,14 +5360,18 @@ components:
     Permission:
       x-audience: account
       description: |
-        A permission that works with the endpoints of this contract version. Only these two
-        exist in milestone 1. Staff permissions are added to this list in the milestone that
+        A permission that works with the endpoints of this contract version. Only the first
+        two existed in milestone 1. Permissions are added to this list in the version that
         adds their endpoints; their planned names are in `contract/identity-and-security.md`
-        and are never returned before then.
+        and are never returned before then. Version 0.7.0: `donations.read_own` and
+        `account.picture` for every role, `account.delete_own` for donors only.
       type: string
       enum:
         - account.read_own
         - account.change_password
+        - account.delete_own
+        - account.picture
+        - donations.read_own
         - donations.confirm
         - team.manage
     NewPassword:
@@ -4688,6 +5430,13 @@ components:
       properties:
         email: { $ref: '#/components/schemas/EmailAddress' }
         password: { $ref: '#/components/schemas/ExistingPassword' }
+        staySignedIn:
+          description: |
+            The box "Stay signed in", unticked unless the person ticks it. Absent means false.
+            It applies to donor accounts only: for an administrator or a super administrator it
+            changes nothing, and the session is the ordinary staff session (version 0.7.0,
+            `identity-and-security.md` 4.4).
+          type: boolean
     ChangePasswordRequest:
       x-audience: request
       type: object

@@ -128,7 +128,7 @@ There is no network operation that changes a recipient detail in milestone 2. Th
 
 **[Approved]** No account is required. `POST /donations` accepts every session state. It needs the CSRF token like every `POST`, so the page first calls `GET /auth/csrf`, which gives a visitor the anonymous session of I&S 4.1.
 
-When the session is fully signed in, the gift is linked to that account. In any other state it is a guest gift. **[Approved]** A guest gift is never attached to an account because an email address or a name matches. Showing a signed-in donor their own gifts (`donations.read_own`) belongs to milestone 3.
+When the session is fully signed in, the gift is linked to that account. In any other state it is a guest gift. **[Approved]** A guest gift is never attached to an account because an email address or a name matches. Showing a signed-in donor their own gifts (`donations.read_own`) belongs to milestone 3: contract 0.7.0 defines it, and claiming a guest gift with its tracking code, in `donor-accounts.md` sections 2 and 3.
 
 ### 3.2 The steps the donor sees
 
@@ -555,6 +555,8 @@ Counters use the mechanism of I&S 7.3: one atomic statement, counted before the 
 | Staff reads, per account | 300 in 1 minute | 429 until the minute ends |
 | Staff writes, per account | 60 in 1 minute | 429 until the minute ends |
 
+From contract 0.7.0 a claim of a guest gift (`POST /me/donations/claim`) draws on the two status-lookup counters too, shared with lookups (`donor-accounts.md` 3).
+
 `Retry-After` is never more than 60 minutes. Nothing escalates, and nothing an outsider does disables reporting for good.
 
 ### 12.3 Brakes for the whole site
@@ -690,4 +692,4 @@ For the frontend, which owns their implementation. They extend I&S 11, which app
 
 ## 18. Not in scope
 
-Not in milestone 2: card or any payment processing (never); email to donors; a donor's own gift history and claiming a guest gift for an account (milestone 3); the contact form and reading contact messages; browser screens for payment configuration, transfers and disbursements (milestone 5); administrators other than the super administrator reading reports; an administrator pausing gifts for a case (milestone 4); exports and reconciliation reports.
+Not in milestone 2: card or any payment processing (never); email to donors; a donor's own gift history and claiming a guest gift for an account (milestone 3, `donor-accounts.md`); the contact form and reading contact messages; browser screens for payment configuration, transfers and disbursements (milestone 5); administrators other than the super administrator reading reports; an administrator pausing gifts for a case (milestone 4); exports and reconciliation reports.

@@ -6,6 +6,8 @@ Two sentences of 4.3 were reworded on 2026-11-25 with the owner's approval, to s
 
 Contract version 0.5.0 (the team of the About page, accepted on 2026-11-28) adds one row to the matrix of 1.2, `team.manage`. Where 9.4 speaks of the seven public read endpoints, `GET /team` is an eighth of the same kind. Nothing else in this document changes; the rules are in `team-members.md`.
 
+Contract version 0.7.0 (donor accounts, milestone 3, approved on 2026-11-30: the owner accepted every recommendation of `M3A-review.md`) changes this document in the places marked **[0.7.0]**: the matrix of 1.2 (three permissions become operational, one is added), the ownership rules of 1.3, account deletion in 2.1, the cookie of 4.2, the lifetimes of 4.4 ("stay signed in" for donors, which replaces "there is no remember me"), 4.5, the events of 6.2, the counters of 7.1 and the audit of 10.1. The rules are in `donor-accounts.md`.
+
 Status: technically accepted at `b5ea149fb3e33380dd622ad734117a15051b4bfd`; owner policy decisions approved on 2026-11-25 (see `../docs/decisions.md`). This is an accepted design, not runtime evidence.
 
 Rule labels:
@@ -36,7 +38,9 @@ An account is never required to give or to report a gift. **[Approved]**
 | Give, and report a gift | Yes | Yes | Yes | Yes | Yes | Donation milestone |
 | `account.read_own` | No | Yes | Yes | Yes | Yes | **M1** |
 | `account.change_password` | No | Yes | Yes | Yes | Yes | **M1** |
-| `donations.read_own` | No | Yes | Yes | Yes | Yes | Donation milestone |
+| `donations.read_own` (own gifts, and claiming a guest gift) | No | Yes | Yes | Yes | Yes | **[0.7.0]** Contract 0.7.0 (`donor-accounts.md`) |
+| `account.picture` (own profile picture) | No | Yes | Yes | Yes | Yes | **[0.7.0]** Contract 0.7.0 |
+| `account.delete_own` | No | Yes | No | No | No | **[0.7.0]** Contract 0.7.0. Staff accounts are removed by the operator. |
 | `cases.manage` (create and edit cases) | No | No | Yes | Yes | Yes | Administration |
 | `case_updates.post` | No | No | Yes | Yes | Yes | Administration |
 | `donation_reports.read` | No | No | Yes | Yes | Yes | Administration |
@@ -60,8 +64,8 @@ Role alone is never enough for data that belongs to a person.
 | Resource | Rule |
 |---|---|
 | An account | Readable and changeable only by itself. In M1 there is no endpoint that takes an account identifier: `GET /me` and `POST /auth/change-password` always act on the session's own account, so there is nothing to tamper with. |
-| A donor's private gift history (later) | Only gifts whose `account_id` is the session's account. Looked up by the session, never by an identifier in the request. |
-| Guest gifts | Never attached to an account because an email address matches. **[Approved]** Claiming one will need an explicit, proven step, designed with the donation milestone. |
+| A donor's private gift history | Only gifts whose `account_id` is the session's account. Looked up by the session, never by an identifier in the request. **[0.7.0]** `GET /me/donations`, `donor-accounts.md` 2. |
+| Guest gifts | Never attached to an account because an email address matches. **[Approved]** **[0.7.0]** The explicit, proven step is the tracking code: `POST /me/donations/claim`, `donor-accounts.md` 3. |
 | Sessions | An account can end its own sessions. Only the operator can end someone else's, in M1. |
 | Staff acting on a person's data (later) | Allowed by permission, and written to the audit log with the actor and the target. |
 
@@ -86,7 +90,7 @@ Minimal on purpose. **[M1A design]**
 | Locale | `en` or `fr`. |
 | Role, `can_disburse` | See 1.1. |
 | Email verified | False. See 2.3. |
-| Enabled | A disabled account cannot sign in and its sessions end. Accounts are disabled, not deleted, once anything refers to them. |
+| Enabled | A disabled account cannot sign in and its sessions end. Accounts are disabled, not deleted, once anything refers to them. **[0.7.0]** The one exception: a donor may delete their own account, which erases it to a tombstone that keeps only its identifiers and instants (`donor-accounts.md` 5). |
 | Activated | False for a staff account until its holder has set a password with an activation credential. |
 | Security version | A counter raised by every change that must end existing sessions. See 6.3. |
 
@@ -177,7 +181,7 @@ There is one cookie. The CSRF token is not in a cookie.
 | `SameSite` | `Lax` | `Lax` |
 | `Path` | `/` | `/` |
 | `Domain` | Not set | Not set |
-| Lifetime | Session cookie (no `Max-Age`); the server decides expiry | Same |
+| Lifetime | Session cookie (no `Max-Age`); the server decides expiry. **[0.7.0]** Except a donor's session with "stay signed in" (4.4): `Max-Age` equal to the seconds left until its absolute deadline, so it survives closing the browser. The server still decides expiry. | Same |
 
 **[Approved]** attributes; **[M1A design]** names. The `__Host-` prefix makes browsers refuse the cookie unless it is `Secure`, has `Path=/` and has no `Domain`, so a sibling subdomain cannot plant or read it.
 
@@ -259,15 +263,18 @@ So, for a signed-in or pending session that has been lost:
 | Anonymous (CSRF token only) | 30 minutes | 2 hours |
 | Pending second factor | 10 minutes | 10 minutes |
 | Donor | 2 hours | 24 hours |
+| **[0.7.0]** Donor who ticked "stay signed in" (approved on 2026-11-30, owner question 3 of `M3A-review.md`) | 7 days | 30 days |
 | Administrator, super administrator | 30 minutes | 12 hours |
 
-Activity moves the idle deadline and never the absolute one. The absolute deadline is fixed at sign-in and checked on every request. `Account.session` reports both, and a pending result reports `pendingExpiresAt`. There is no "remember me".
+Activity moves the idle deadline and never the absolute one. The absolute deadline is fixed at sign-in and checked on every request. `Account.session` reports both, and a pending result reports `pendingExpiresAt`.
+
+**[0.7.0]** Version 0.7.0 replaces "There is no remember me": a donor may tick "stay signed in" at sign-in (`staySignedIn` on `POST /auth/login`), which gives the session the longer lifetimes above and a cookie that survives closing the browser (4.2). It has no effect on a staff account, whose session stays as above, and none on a pending second factor. How such a session ends is the table of 6.2 and `donor-accounts.md` 4.
 
 **Expiry while a second factor is pending.** After 10 minutes the pending session does not exist any more (4.3). A `POST` to `/auth/mfa/verify`, `/enroll` or `/confirm` from the page that was showing the challenge still carries the dead session's token, so it answers 403 `csrf_invalid`; the frontend fetches a token, reads `GET /me`, gets 401 `unauthenticated` and returns to the password step. The same `POST` sent with a fresh anonymous token answers 401 `unauthenticated`. Either way the code is never checked, and nothing of the pending sign-in survives.
 
 ### 4.5 Rotation
 
-The session identifier is replaced, and the old one stops working, at every change of privilege: successful password sign-in, successful second factor, completed enrollment, password change. This defeats session fixation, including through an anonymous session planted before sign-in. The CSRF token is replaced at the same moments.
+The session identifier is replaced, and the old one stops working, at every change of privilege: successful password sign-in, successful second factor, completed enrollment, password change. This defeats session fixation, including through an anonymous session planted before sign-in. The CSRF token is replaced at the same moments. **[0.7.0]** A stay-signed-in session keeps its choice and its absolute deadline across a rotation; the new cookie carries the remaining `Max-Age`.
 
 ### 4.6 When the answer is lost
 
@@ -367,7 +374,8 @@ A recovery code is the normal way back. With no authenticator and no recovery co
 | Event | Sessions ended |
 |---|---|
 | Sign-out | The current one |
-| Password change by the person | All others; the current one continues under a new identifier |
+| Password change by the person | All others, **[0.7.0]** stay-signed-in sessions included; the current one continues under a new identifier (**[0.7.0]** a stay-signed-in one keeps its absolute deadline) |
+| **[0.7.0]** Donor account deleted by its holder | All, the current one included |
 | Password set with a one-time credential (activation, reset) | All |
 | Account disabled | All |
 | Role changed, `can_disburse` changed | All |
@@ -402,6 +410,8 @@ Not only sign-in. Each place a password, code or credential is checked draws on 
 |---|---|---|
 | `POST /auth/login` | Password | Email with client address; email; client address |
 | `POST /auth/change-password` | Current password | The account's password counter; client address |
+| **[0.7.0]** `POST /me/delete` | Current password | The account's password counter; client address, shared with change-password |
+| **[0.7.0]** `POST /me/donations/claim` | Tracking code | The counters of status lookups (`donation-lifecycle.md` 12.2), shared; claims with a wrong code per account |
 | `POST /auth/mfa/recovery-codes` | Current password and authenticator code | The account's password counter and second-factor counter; client address |
 | `POST /auth/mfa/verify` | Authenticator or recovery code | The pending sign-in (5 tries); the account's second-factor counter |
 | `POST /auth/mfa/confirm` | Authenticator code | The pending sign-in (5 tries); the account's second-factor counter |
@@ -416,7 +426,7 @@ Not only sign-in. Each place a password, code or credential is checked draws on 
 | Password, per email and client address together | 5 failures in 15 minutes | 429 until the window ends |
 | Password, per email or account | 20 failures in 1 hour | 429 for 15 minutes |
 | Sign-in attempts, per client address | 30 in 15 minutes | 429 until the window ends |
-| Protected password operations (change-password and recovery-codes), shared per client address and separate from sign-in | 30 requests in 15 minutes | 429 until the window ends |
+| Protected password operations (change-password, recovery-codes and **[0.7.0]** account deletion), shared per client address and separate from sign-in | 30 requests in 15 minutes | 429 until the window ends |
 | Second factor, per pending sign-in | 5 failures | Pending session ended, 401 `unauthenticated` |
 | Second factor, per account | 10 failures in 1 hour | 429 for 15 minutes |
 | One-time credential, per client address | 10 in 1 hour | 429 for 15 minutes |
@@ -625,7 +635,8 @@ Deliberate choices:
 
 | Event | Recorded |
 |---|---|
-| Sign-in succeeded, failed, throttled | Account when known, keyed hash of the address attempted, outcome, client address, request identifier |
+| Sign-in succeeded, failed, throttled | Account when known, keyed hash of the address attempted, outcome, client address, request identifier; **[0.7.0]** on success, whether "stay signed in" took effect |
+| **[0.7.0]** Account deleted by its holder, or refused for a wrong password; gift claimed or refused; picture uploaded, settings changed, removed | As `donor-accounts.md` 9 |
 | Second factor succeeded, failed, cancelled after five failures | Account, method (authenticator or recovery code) |
 | Sign-out | Account |
 | Sign-up accepted | Whether an account was created (visible only in the audit log) |

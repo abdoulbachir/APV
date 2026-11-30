@@ -1,8 +1,8 @@
-// Generated from contract/openapi.yaml (v0.6.0). Do not edit.
+// Generated from contract/openapi.yaml (v0.7.0). Do not edit.
 // Run: cd contract && npm run generate:types
 // Private to the signed-in account. Never use these types in a public page's data.
 
-import type { Cents, DonationAmount, DonationReference, DonationState, Locale, MediaPath, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, RecipientField, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages } from './public-api';
+import type { Cents, DonationAmount, DonationReference, DonationState, Locale, MediaPath, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, PictureDescription, RecipientField, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages } from './public-api';
 
 export type DonationId = string;
 export type PayerName = string;
@@ -31,6 +31,14 @@ export type DonationListItem = { "id": DonationId; "reference": DonationReferenc
 export type DonationPage = { "items": Array<DonationListItem>; "page": PageNumber; "pageSize": PageSizeValue; "totalItems": TotalItems; "totalPages": TotalPages; "pendingCount": number; };
 export type DonationDetail = { "id": DonationId; "reference": DonationReference; "origin": "reported" | "staff_entry"; "state": DonationState; "reported": DonationReported | null; "method": DonationMethodRef; "shownDetails": ShownDetails | null; "payerName": string | null; "paymentReference": string | null; "contact": string | null; "display": DonationDisplayState; "linkedAccount": boolean; "evidence": "none" | "attached" | "deleted"; "flags": Array<"superseded_details" | "possible_duplicate" | "shortfall" | "reentered" | "different_case">; "decision": DonationDecision | null; "ledgerEntryId": string | null; "netAmount": Cents | null; "corrections": Array<DonationCorrection>; "reentryOf": DonationId | null; "reenteredAs": DonationId | null; "possibleDuplicates": Array<DonationDuplicateHint>; "history": Array<DonationHistoryEntry>; "privateDetailsErasedAt": Timestamp | null; };
 export type DonationDisplayState = { "mode": "named" | "anonymous" | "hidden"; "publicName": string | null; };
+export type MyDonation = { "reference": DonationReference; "state": DonationState; "linkedBy": "report" | "claim"; "caseCode": string; "caseTitle": string; "reportedAmount": DonationAmount | null; "recordedAt": Timestamp; "decidedAt": Timestamp | null; "confirmedAmount": DonationAmount | null; "confirmedCaseCode": string | null; "confirmedCaseTitle": string | null; "netAmount": Cents | null; "corrections": Array<MyDonationCorrection>; "rejectionReason": "not_received" | "duplicate" | "other" | null; "listing": "named" | "anonymous" | "hidden" | null; "reentryOf": DonationReference | null; "evidenceAttached": boolean; };
+export type MyDonationCorrection = { "kind": "donation_reversal" | "refund"; "amount": DonationAmount; "at": Timestamp; };
+export type MyDonationPage = { "items": Array<MyDonation>; "page": PageNumber; "pageSize": PageSizeValue; "totalItems": TotalItems; "totalPages": TotalPages; };
+export type DonationClaimRequest = { "trackingCode": string; };
+export type DeleteAccountRequest = { "currentPassword": ExistingPassword; "hideNameOnGifts": boolean; };
+export type ProfilePicture = { "format": "jpeg" | "png"; "width": number; "height": number; "bytes": number; "uploadedAt": Timestamp; "description": PictureDescription | null; "shown": boolean; "url": MediaPath | null; };
+export type PictureSettingsRequest = { "shown": boolean; "description": PictureDescription | null; };
+export type PictureRemovalRequest = { "reason": "offensive" | "impersonation" | "other"; };
 export type TeamMemberId = string;
 export type TeamMemberWriteRequest = { "name": TeamMemberName; "title": TeamMemberTitle; "bio": TeamMemberBio | null; "photoAlt": TeamPhotoAlt | null; };
 export type TeamOrderRequest = { "memberIds": Array<TeamMemberId>; };
@@ -43,14 +51,14 @@ export type AccountId = string;
 export type EmailAddress = string;
 export type DisplayName = string;
 export type Role = "donor" | "admin" | "super_admin";
-export type Permission = "account.read_own" | "account.change_password" | "donations.confirm" | "team.manage";
+export type Permission = "account.read_own" | "account.change_password" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage";
 export type NewPassword = string;
 export type ExistingPassword = string;
 export type TotpCode = string;
 export type OneTimeCredential = string;
 export type RecoveryCode = string;
 export type RegisterRequest = { "email": EmailAddress; "password": NewPassword; "displayName": DisplayName; "locale"?: Locale; };
-export type LoginRequest = { "email": EmailAddress; "password": ExistingPassword; };
+export type LoginRequest = { "email": EmailAddress; "password": ExistingPassword; "staySignedIn"?: boolean; };
 export type ChangePasswordRequest = { "currentPassword": ExistingPassword; "newPassword": NewPassword; };
 export type SetPasswordRequest = { "credential": OneTimeCredential; "newPassword": NewPassword; };
 export type MfaVerifyRequest = TotpVerification | RecoveryCodeVerification;
@@ -121,6 +129,7 @@ export interface DonationOperations {
   reverseDonation: { method: "POST"; request: DonationReversalRequest; response: DonationDetail; status: 200; query: {  }; path: { "donationId": DonationId; }; allowedStates: "authenticated"; };
   refundDonation: { method: "POST"; request: DonationRefundRequest; response: DonationDetail; status: 200; query: {  }; path: { "donationId": DonationId; }; allowedStates: "authenticated"; };
   restrictDonationListing: { method: "POST"; request: DonationListingRequest; response: DonationDetail; status: 200; query: {  }; path: { "donationId": DonationId; }; allowedStates: "authenticated"; };
+  removeDonorPicture: { method: "POST"; request: PictureRemovalRequest; response: null; status: 204; query: {  }; path: { "donationId": DonationId; }; allowedStates: "authenticated"; };
 }
 
 export const donationPaths = {
@@ -139,6 +148,7 @@ export const donationPaths = {
   reverseDonation: "/admin/donations/{donationId}/reversals",
   refundDonation: "/admin/donations/{donationId}/refunds",
   restrictDonationListing: "/admin/donations/{donationId}/listing",
+  removeDonorPicture: "/admin/donations/{donationId}/picture/delete",
 } as const;
 
 /** Managing the team of the About page (contract/team-members.md). Every operation needs team.manage. The public read is listTeamMembers, in public-api. */
@@ -166,4 +176,27 @@ export const teamPaths = {
   getTeamMemberPhoto: "/admin/team/members/{memberId}/photo",
   uploadTeamMemberPhoto: "/admin/team/members/{memberId}/photo",
   deleteTeamMemberPhoto: "/admin/team/members/{memberId}/photo/delete",
+} as const;
+
+/** The signed-in person's own gifts, claims, picture and account deletion (contract/donor-accounts.md). */
+export interface AccountOperations {
+  listMyDonations: { method: "GET"; request: null; response: MyDonationPage; status: 200; query: { "page"?: number; "pageSize"?: number; }; path: {  }; allowedStates: "authenticated"; };
+  claimDonation: { method: "POST"; request: DonationClaimRequest; response: MyDonation; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  deleteMyAccount: { method: "POST"; request: DeleteAccountRequest; response: null; status: 204; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  getMyPicture: { method: "GET"; request: null; response: ProfilePicture; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  uploadMyPicture: { method: "POST"; request: null; response: ProfilePicture; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  getMyPictureFile: { method: "GET"; request: null; response: null; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  setMyPictureSettings: { method: "POST"; request: PictureSettingsRequest; response: ProfilePicture; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  deleteMyPicture: { method: "POST"; request: null; response: null; status: 204; query: {  }; path: {  }; allowedStates: "authenticated"; };
+}
+
+export const accountPaths = {
+  listMyDonations: "/me/donations",
+  claimDonation: "/me/donations/claim",
+  deleteMyAccount: "/me/delete",
+  getMyPicture: "/me/picture",
+  uploadMyPicture: "/me/picture",
+  getMyPictureFile: "/me/picture/file",
+  setMyPictureSettings: "/me/picture/settings",
+  deleteMyPicture: "/me/picture/delete",
 } as const;

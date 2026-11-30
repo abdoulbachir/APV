@@ -24,7 +24,7 @@ The schema pattern enforces the shape. `npm run validate` rejects a response wit
 
 1. The token belongs to a picture of a public kind: profile picture, case cover, case gallery, update picture, team member photo.
 2. The picture is approved for publication and its consent, where one is required, is recorded and not withdrawn.
-3. Its owner is public: the case is not a draft, or the person has agreed to show their profile picture, or the team member is published with an attestation that covers the photo (`team-members.md`, sections 5 and 6).
+3. Its owner is public: the case is not a draft, or the person has agreed to show their profile picture and has described it (version 0.7.0, `donor-accounts.md` 6), or the team member is published with an attestation that covers the photo (`team-members.md`, sections 5 and 6).
 
 Otherwise the answer is 404, the same as for a token that never existed. Draft pictures, withdrawn pictures, private supporting documents, payment screenshots and disbursement evidence have no public token at all; they are reachable only through authenticated routes.
 
@@ -69,6 +69,8 @@ Administrators must be told this before they publish a picture of a person, whic
 
 Agreeing to be named and agreeing to show a profile picture are two independent choices. An administrator's picture beside an update follows the same rule.
 
+From version 0.7.0 the picture column is operational (`donor-accounts.md` 6.3): a named gift linked to an account shows that account's picture when its owner described it and chose to show it, with `avatarAlt` and `avatarAltLanguage` beside `avatarUrl`. The consent is per person, not per gift, and a gift that is not listed by name never shows one.
+
 ### 6.1 Recent donors of all cases
 
 `GET /donors/recent` (version 0.6.0) feeds the moving row of recent supporters on the home page. **[Owner request of 2026-11-29]**
@@ -81,7 +83,7 @@ Agreeing to be named and agreeing to show a profile picture are two independent 
 
 Agreed and unchanged. Their upload endpoints and storage are not part of milestone 0.
 
-- Users and administrators can have a profile picture.
+- Users and administrators can have a profile picture. Contract version 0.7.0, `donor-accounts.md` section 6: one per account, re-encoded, with a description in one language and a consent to show it that is separate from being named.
 - A case has one cover picture and up to eight additional public gallery pictures.
 - Every public picture has a description for screen readers, in English, French or both.
 - A picture of a beneficiary is published only after consent is recorded: date, scope, the administrator who attests it, and whether a guardian consented. The record is an attestation by the administrator, not proof.
