@@ -1,0 +1,60 @@
+// The staff dashboard: where staff land after signing in, with what they can do today. Each section
+// appears only with the permission it needs; the server checks every request again. Cases and
+// payment methods have no screens yet (milestones 4 and 5), and the page says so plainly.
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { donationAdmin } from '../api/donation-admin-client';
+import type { Locale } from '../api/public-types';
+import { Guard } from '../identity/IdentityPages';
+import { useI18n } from '../i18n/I18nContext';
+import '../donations/donations.css';
+import './staff.css';
+
+const copy = {
+  en: {
+    title: 'Dashboard', eyebrow: 'Staff', hello: 'Signed in as {name}.',
+    gifts: 'Gifts', waiting: '{count} waiting to be verified', waitingUnknown: 'The number waiting could not be read.', review: 'Review gifts', enter: 'Record a gift by hand',
+    team: 'Team', teamBody: 'The people shown on the About page.', manageTeam: 'Manage the team',
+    later: 'Coming later', cases: 'Cases: creating, editing and publishing cases comes with case administration.', methods: 'Payment methods: set on the server until their screens exist.',
+    account: 'Your account', myAccount: 'My account', password: 'Change password',
+  },
+  fr: {
+    title: 'Tableau de bord', eyebrow: 'Équipe', hello: 'Connecté en tant que {name}.',
+    gifts: 'Dons', waiting: '{count} en attente de vérification', waitingUnknown: 'Le nombre en attente n’a pas pu être lu.', review: 'Vérifier les dons', enter: 'Saisir un don à la main',
+    team: 'Équipe', teamBody: 'Les personnes présentées sur la page À propos.', manageTeam: 'Gérer l’équipe',
+    later: 'À venir', cases: 'Cas : la création, la modification et la publication des cas arrivent avec l’administration des cas.', methods: 'Moyens de paiement : réglés sur le serveur en attendant leurs écrans.',
+    account: 'Votre compte', myAccount: 'Mon compte', password: 'Modifier le mot de passe',
+  },
+} satisfies Record<Locale, Record<string, string>>;
+
+function Waiting({ locale, c }: { locale: Locale; c: typeof copy.en }) {
+  const [count, setCount] = useState<number | null | 'error'>(null);
+  useEffect(() => {
+    let alive = true;
+    donationAdmin.list({ status: 'reported' }, locale).then(page => { if (alive) setCount(page.pendingCount); }, () => { if (alive) setCount('error'); });
+    return () => { alive = false; };
+  }, [locale]);
+  if (count === null) return <p role="status">…</p>;
+  if (count === 'error') return <p>{c.waitingUnknown}</p>;
+  return <p className="staff-count"><strong>{count}</strong> {c.waiting.replace('{count} ', '')}</p>;
+}
+
+export function DashboardPage() {
+  const { locale } = useI18n(); const c = copy[locale];
+  useEffect(() => { document.title = c.title; }, [c]);
+  return <Guard allowed={['authenticated']}>{account => account && <section className="donation-admin-panel staff-dashboard">
+    <p className="identity-eyebrow">{c.eyebrow}</p>
+    <h1>{c.title}</h1>
+    <p>{c.hello.replace('{name}', account.displayName)}</p>
+    <div className="staff-grid">
+      {account.permissions.includes('donations.confirm') && <section className="staff-card"><h2>{c.gifts}</h2>
+        <Waiting locale={locale} c={c} />
+        <p className="staff-actions"><Link className="identity-primary" to="/admin/donations">{c.review}</Link><Link to="/admin/donations/new">{c.enter}</Link></p></section>}
+      {account.permissions.includes('team.manage') && <section className="staff-card"><h2>{c.team}</h2><p>{c.teamBody}</p>
+        <p className="staff-actions"><Link className="identity-primary" to="/admin/team">{c.manageTeam}</Link></p></section>}
+      <section className="staff-card"><h2>{c.account}</h2>
+        <p className="staff-actions"><Link to="/account">{c.myAccount}</Link><Link to="/account/password">{c.password}</Link></p></section>
+      <section className="staff-card staff-later"><h2>{c.later}</h2><ul><li>{c.cases}</li><li>{c.methods}</li></ul></section>
+    </div>
+  </section>}</Guard>;
+}

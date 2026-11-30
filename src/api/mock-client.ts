@@ -14,4 +14,5 @@ async function result<T>(fn:()=>T):Promise<T>{
 export const mockClient:ApiClient={
  getSite:()=>result(model.site),getStats:()=>result(model.stats),getCases:(q,l)=>result(()=>model.list(q,l)),getCase:(c,l)=>result(()=>model.detail(c,l)),
  getUpdates:(c,q,l)=>result(()=>model.updates(c,l,q)),getDonors:(c,q)=>result(()=>model.donors(c,q)),getLedger:(c,q,l)=>result(()=>model.ledger(c,l,q)),
+ getRecentDonors:(n,l)=>result(()=>model.recent(n,l)),
 };

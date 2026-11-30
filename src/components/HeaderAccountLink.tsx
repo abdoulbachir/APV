@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { APP_CONFIG } from '../config';
 import { createIdentityClient, readIdentitySession } from '../api/identity-client';
 import { sessionChannelName, sessionChangeSignal } from '../identity/SessionProvider';
@@ -21,6 +21,8 @@ const client = createIdentityClient();
 export function HeaderAccountLink() {
   const { t, locale } = useI18n();
   const signedIn = useSyncExternalStore(subscribeSignedIn, readSignedIn, readSignedIn);
+  // Signing in from a page comes back to that page.
+  const { pathname, search } = useLocation();
   const localeRef = useRef(locale);
   localeRef.current = locale;
   useEffect(() => {
@@ -52,5 +54,5 @@ export function HeaderAccountLink() {
   }, []);
   return signedIn
     ? <Link className="header-account" to="/account">{t.nav.account}</Link>
-    : <Link className="header-account" to="/sign-in">{t.nav.signIn}</Link>;
+    : <Link className="header-account" to="/sign-in" state={{ from: pathname + search }}>{t.nav.signIn}</Link>;
 }

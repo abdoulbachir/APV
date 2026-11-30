@@ -51,6 +51,25 @@ export function createSessionStore(client:IdentityClient) {
    if(generation===snapshot.generation)publish({status:'unavailable',error:asError(error)},generation);
   }
  }
+ // Coming back to a page that was only hidden (another app, another tab): read /me again and
+ // keep everything when it still shows the same authority, so a person who copied the
+ // authenticator key or the recovery codes into another app finds them again. Anything else
+ // ends the generation exactly as a refresh would. While hidden, the screen is only covered.
+ async function revalidate(locale:Locale) {
+  const {generation,reading}=snapshot;
+  if(!ready(reading)){await refresh(locale);return;}
+  let session:IdentitySession;
+  try {
+   session=await readIdentitySession(client,locale);
+  } catch(error) {
+   if(generation===snapshot.generation){prepared=undefined;preparing=undefined;publish({status:'unavailable',error:asError(error)},generation+1);}
+   return;
+  }
+  if(generation!==snapshot.generation)return;
+  if(sameAuthority(reading,session))return;
+  prepared=undefined;preparing=undefined;
+  publish(session,generation+1);
+ }
  function prepare(locale:Locale):Promise<FormLease> {
   const generation=snapshot.generation;
   if(prepared && isCurrent(prepared.generation)) {
@@ -98,7 +117,7 @@ export function createSessionStore(client:IdentityClient) {
  return {
   subscribe(listener:()=>void){listeners.add(listener);return ()=>{listeners.delete(listener);};},
   getSnapshot:()=>snapshot,
-  suspend,refresh,prepare,isCurrent,reconcile,
+  suspend,refresh,revalidate,prepare,isCurrent,reconcile,
   beginSubmission(generation:number){
    if(activeSubmission||!isCurrent(generation))return false;
    activeSubmission=true;return true;

@@ -93,6 +93,8 @@ export function createMockModel(fixture:PublicFixture){
   detail:(code:string,locale:Locale):CaseDetail=>{const c=find(code),u=updates(code,locale),d=donors(code),l=ledger(code,locale);const photos:CasePhoto[]=c.photos.slice().sort((a,b)=>a.position-b.position).map(p=>{const [alt,altLanguage]=local(p.alt,locale);return {id:p.id,url:media(p.file,'display')!,thumbnailUrl:media(p.file,'thumb')!,alt,altLanguage,position:p.position};});return {case:toCase(c,locale),financials:totals.get(c.code)!,photos,updates:u.slice(0,10),donors:d.slice(0,10),ledger:l.slice(0,10),counts:{updates:u.length,donors:d.length,ledger:l.length,photos:photos.length},asOf:fixture.clock};},
   updates:(code:string,locale:Locale,q:PageQuery)=>page(updates(code,locale),q),
   donors:(code:string,q:PageQuery)=>page(donors(code),q),
+  // The same listings as the case lists, across every case (the public fixture holds no draft; contract 0.6.0).
+  recent:(limit:number,locale:Locale)=>({items:fixture.cases.flatMap(c=>donors(c.code).map(d=>({id:d.id,name:d.name,caseCode:c.code,caseTitle:local(c.title,locale)[0],date:d.date}))).sort((a,b)=>cmp(b.date,a.date)||cmp(b.id,a.id)).slice(0,limit)}),
   ledger:(code:string,locale:Locale,q:PageQuery)=>page(ledger(code,locale),q),
  };
 }

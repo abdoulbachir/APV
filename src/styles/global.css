@@ -473,3 +473,31 @@ p { margin-top: 0; }
   *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .action:hover, .action:active { transform: none; }
 }
+
+/* Recent supporters, moving (DonorTicker). Stops on hover, focus, the pause button, and for anyone who asked for less motion. */
+.donor-ticker { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-2) var(--space-4); margin-block: var(--space-4); }
+.ticker-label { grid-column: 1 / -1; margin: 0; font-size: var(--font-size-xs); font-weight: 800; letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--accent); }
+.ticker-window { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.ticker-row { display: flex; gap: var(--space-6); width: max-content; margin: 0; padding: var(--space-2) 0; list-style: none; animation: ticker-move linear infinite; }
+.ticker-row li { display: inline-flex; align-items: baseline; gap: var(--space-2); white-space: nowrap; font-weight: 700; }
+.ticker-row small { font-weight: 400; color: var(--text-muted); }
+.ticker-dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--accent); align-self: center; }
+.ticker-toggle { min-height: var(--touch); padding: var(--space-2) var(--space-4); border: var(--border-thin) solid var(--border-soft); border-radius: var(--radius-round); background: transparent; color: inherit; cursor: pointer; }
+.donor-ticker:hover .ticker-row, .donor-ticker:focus-within .ticker-row, .donor-ticker[data-paused] .ticker-row { animation-play-state: paused; }
+@keyframes ticker-move { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .ticker-row { animation: none; flex-wrap: wrap; width: auto; }
+  .ticker-row li:nth-child(n + 13) { display: none; }
+  .ticker-toggle { display: none; }
+}
+/* The floating give button steps aside while the footer is in view. */
+.give-dock[data-hidden] { opacity: 0; pointer-events: none; transform: translate(-50%, var(--space-4)); transition: opacity .2s, transform .2s; }
+.fund-entry { display: grid; grid-template-columns: 1fr auto; gap: var(--space-3) var(--space-5); align-items: center; margin-block: var(--space-6); padding: var(--space-5); border: var(--border-thin) solid var(--border-soft); border-radius: var(--radius-md); background: var(--surface-card); }
+.fund-entry h2 { margin: 0; font-size: var(--font-size-lg, 1.4rem); }
+.fund-entry p { margin: var(--space-2) 0 0; color: var(--text-muted); }
+.fund-entry-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+@media (max-width: 40rem) { .fund-entry { grid-template-columns: 1fr; } }
+.fund-give { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: center; }
+.fund-see { color: inherit; text-decoration: underline; min-height: var(--touch); display: inline-flex; align-items: center; }
+.home-supporters { padding-block: var(--space-6); }
+.screen-reader-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

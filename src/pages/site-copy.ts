@@ -8,7 +8,7 @@ export const CONTACT_EMAIL = 'info@apv.life';
 
 const copy = {
   en: {
-    nav: { about: 'About', contact: 'Contact' },
+    nav: { about: 'About', contact: 'Contact', track: 'Track a gift' },
     about: {
       title: 'About us', eyebrow: 'Who we are',
       lead: 'Help a parent, and you help a whole family.',
@@ -34,7 +34,7 @@ const copy = {
     },
   },
   fr: {
-    nav: { about: 'À propos', contact: 'Contact' },
+    nav: { about: 'À propos', contact: 'Contact', track: 'Suivre un don' },
     about: {
       title: 'À propos', eyebrow: 'Qui nous sommes',
       lead: 'Aider un parent, c’est aider toute une famille.',

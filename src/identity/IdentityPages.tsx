@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { APP_CONFIG } from '../config';
 import { useI18n } from '../i18n/I18nContext';
 import { IdentityError, readIdentitySession, submitIdentityOnce, type IdentityMutation, type IdentitySubmission } from '../api/identity-client';
@@ -21,13 +21,29 @@ export function IdentityRoutes(){
  if(APP_CONFIG.apiMode==='mock')return <Panel title={t.login}><p>{t.preview}</p></Panel>;
  return <SessionProvider><Outlet/></SessionProvider>;
 }
+// Where a person goes once signed in: back to the page that sent them to sign in, when there is
+// one; otherwise donors to the home page and staff to their dashboard. Only a path of this site is
+// followed, never a sign-in step.
+export function homeFor(account:Account){return account.role==='donor'?'/':'/admin';}
+function safeReturn(from:unknown):string|null{
+ if(typeof from!=='string'||!from.startsWith('/')||from.startsWith('//'))return null;
+ if(/^\/(sign-in|sign-up|auth\/)/.test(from))return null;
+ return from;
+}
+const isStep=(path:string)=>/^\/(sign-in|sign-up|auth\/)/.test(path);
 function GateFallback({snapshot}:{snapshot:SessionSnapshot}){
  const t=useCopy();
  const {refresh}=useIdentitySession();
+ const location=useLocation();
+ const from=(location.state as {from?:unknown}|null)?.from;
  if(snapshot.reading.status==='checking')return <Panel title={t.checking}><p role="status">{t.checking}</p></Panel>;
  // A refusal for too many requests is said as such: it is not a session that could not be checked.
  if(snapshot.reading.status==='unavailable')return <Panel title={t.login}><p role="alert">{snapshot.reading.error.code==='rate_limited'?t.errors.rate_limited:t.tryAgain}</p><button className="identity-primary" type="button" onClick={()=>void refresh()}>{t.retry}</button></Panel>;
- return <Navigate replace to={destinations[snapshot.reading.status]}/>;
+ const reading=snapshot.reading;
+ if(reading.status==='authenticated')return <Navigate replace to={safeReturn(from)??homeFor(reading.account)}/>;
+ // Carry the page to return to through every step: password, code, enrollment.
+ const carried=isStep(location.pathname)?from:location.pathname+location.search;
+ return <Navigate replace to={destinations[reading.status]} state={safeReturn(carried)?{from:carried}:undefined}/>;
 }
 export function Guard({allowed,children}:{allowed:readonly SessionState[];children:(account:Account|null)=>ReactNode}){
  return <SessionBoundary allowed={allowed} fallback={snapshot=><GateFallback snapshot={snapshot}/>}>
@@ -250,7 +266,7 @@ function EnrollmentForm({lease,onCodes}:{lease:FormLease;onCodes:(lease:FormLeas
   e.preventDefault();const form=e.currentTarget;const code=textValue(new FormData(form),'code');clearSecret(form,'code');
   void submit('confirmMfaEnrollment',{code},async value=>{setEnrollment(null);await onCodes(lease,value);});
  }
- return <><p>{t.enrollIntro}</p>{enrollment?<><AuthenticatorQr uri={enrollment.otpauthUri}/><p>{t.manualSecret}</p><code className="identity-secret">{enrollment.secret}</code><form ref={ref} onSubmit={confirm}><fieldset disabled={busy}><Field name="code" label={t.totp} autoComplete="one-time-code" inputMode="numeric" error={error}/><FormError error={error} secretOnField/><button type="submit" className="identity-primary">{busy?t.busy:t.confirmEnroll}</button><button type="button" className="identity-link" onClick={begin}>{t.restartEnroll}</button></fieldset></form></>:<><FormError error={error}/><button type="button" className="identity-primary" disabled={busy} onClick={begin}>{busy?t.busy:t.startEnroll}</button></>}</>;
+ return <><p>{t.enrollIntro}</p>{enrollment?<><AuthenticatorQr uri={enrollment.otpauthUri}/><p className="identity-open-app"><a className="identity-secondary" href={enrollment.otpauthUri}>{t.openAuthenticator}</a><small>{t.openAuthenticatorHint}</small></p><p>{t.manualSecret}</p><code className="identity-secret">{enrollment.secret}</code><form ref={ref} onSubmit={confirm}><fieldset disabled={busy}><Field name="code" label={t.totp} autoComplete="one-time-code" inputMode="numeric" error={error}/><FormError error={error} secretOnField/><button type="submit" className="identity-primary">{busy?t.busy:t.confirmEnroll}</button><button type="button" className="identity-link" onClick={begin}>{t.restartEnroll}</button></fieldset></form></>:<><FormError error={error}/><button type="button" className="identity-primary" disabled={busy} onClick={begin}>{busy?t.busy:t.startEnroll}</button></>}</>;
 }
 export function EnrollmentPreparationPage(){
  const t=useCopy();const navigate=useNavigate();const receipt=useCodeReceipt();
@@ -302,5 +318,5 @@ export function RecoveryCodesPage(){
 }
 export function AccountPage(){
  const t=useCopy();
- return <Guard allowed={['authenticated']}>{account=>account&&<Panel title={t.account}><Notice/><p>{t.accountIntro}</p><dl className="identity-account"><dt>{t.name}</dt><dd>{account.displayName}</dd><dt>{t.email}</dt><dd>{account.email}</dd><dt>{t.role}</dt><dd>{t[account.role]}</dd><dt>{t.verification}</dt><dd>{account.emailVerified?t.verified:t.unverified}</dd>{account.mfa.required&&<><dt>{t.recoveryRemaining}</dt><dd>{account.mfa.recoveryCodesRemaining??'—'}</dd></>}</dl>{account.permissions.includes('donations.confirm')&&<Link to="/admin/donations">{t.reviewGifts}</Link>}{account.permissions.includes('team.manage')&&<Link to="/admin/team">{t.manageTeam}</Link>}<Link to="/account/password">{t.changePassword}</Link>{account.role!=='donor'&&account.mfa.enrolled&&<Link to="/account/recovery-codes">{t.regenerate}</Link>}<Prepared>{lease=><LogoutForm lease={lease}/>}</Prepared></Panel>}</Guard>;
+ return <Guard allowed={['authenticated']}>{account=>account&&<Panel title={t.account}><Notice/><p>{t.accountIntro}</p><dl className="identity-account"><dt>{t.name}</dt><dd>{account.displayName}</dd><dt>{t.email}</dt><dd>{account.email}</dd><dt>{t.role}</dt><dd>{t[account.role]}</dd><dt>{t.verification}</dt><dd>{account.emailVerified?t.verified:t.unverified}</dd>{account.mfa.required&&<><dt>{t.recoveryRemaining}</dt><dd>{account.mfa.recoveryCodesRemaining??'—'}</dd></>}</dl>{account.role!=='donor'&&<Link to="/admin">{t.dashboard}</Link>}{account.permissions.includes('donations.confirm')&&<Link to="/admin/donations">{t.reviewGifts}</Link>}{account.permissions.includes('team.manage')&&<Link to="/admin/team">{t.manageTeam}</Link>}<Link to="/account/password">{t.changePassword}</Link>{account.role!=='donor'&&account.mfa.enrolled&&<Link to="/account/recovery-codes">{t.regenerate}</Link>}<Prepared>{lease=><LogoutForm lease={lease}/>}</Prepared></Panel>}</Guard>;
 }
