@@ -34,6 +34,11 @@ public class LedgerReadService {
         return Page.of(repository.entries(caseId, language, page), page, repository.countEntries(caseId));
     }
 
+    /** {@code GET /donors/recent}: the newest listings of all public cases and the fund, in one snapshot. */
+    public RecentDonors recentDonors(Language language, int limit) {
+        return new RecentDonors(repository.recentDonors(language, limit));
+    }
+
     public Page<PublicDonorResponse> donors(long caseId, PageRequest page) {
         return Page.of(repository.donors(caseId, page), page, repository.countDonors(caseId));
     }

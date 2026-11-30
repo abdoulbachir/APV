@@ -19,7 +19,8 @@ public record PageRequest(int page, int pageSize) {
         return (long) (page - 1) * pageSize;
     }
 
-    private static int integer(Map<String, String> query, String name, int fallback, int min, int max) {
+    /** One integer query parameter, refused as {@code page} and {@code pageSize} are: {@code invalid_type}, {@code out_of_range}. */
+    public static int integer(Map<String, String> query, String name, int fallback, int min, int max) {
         String raw = query.get(name);
         if (raw == null) {
             return fallback;

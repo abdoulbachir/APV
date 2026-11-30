@@ -154,8 +154,8 @@ class IdentitySecurityConfiguration {
                         .addHeaderWriter(new StaticHeadersWriter("Cross-Origin-Resource-Policy", "same-origin")))
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/site", "/api/stats", "/api/cases", "/api/cases/**", "/api/team", "/media/public/**").permitAll()
-                        .requestMatchers(HttpMethod.HEAD, "/api/site", "/api/stats", "/api/cases", "/api/cases/**", "/api/team", "/media/public/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/site", "/api/stats", "/api/cases", "/api/cases/**", "/api/donors/recent", "/api/team", "/media/public/**").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/site", "/api/stats", "/api/cases", "/api/cases/**", "/api/donors/recent", "/api/team", "/media/public/**").permitAll()
                         .requestMatchers("/api/auth/csrf", "/api/auth/options", "/api/auth/register", "/api/auth/login",
                                 "/api/auth/logout", "/api/auth/set-password").permitAll()
                         .requestMatchers("/api/auth/mfa/verify", "/api/auth/mfa/enroll", "/api/auth/mfa/confirm").access(awaitingSecondFactor)
