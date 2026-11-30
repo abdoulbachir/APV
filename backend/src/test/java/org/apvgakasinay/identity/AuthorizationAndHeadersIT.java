@@ -41,7 +41,8 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
     @Test
     void a5_2_noRouteExistsWithoutADeclaredAccessRule() {
         List<String> publicRead = List.of("/api/site", "/api/stats", "/api/cases", "/api/cases/{code}", "/api/cases/{code}/updates",
-                "/api/cases/{code}/donors", "/api/cases/{code}/ledger", "/api/team");
+                "/api/cases/{code}/donors", "/api/cases/{code}/ledger", "/api/team",
+                "/api/donors/recent");
         int identity = 0;
         int donations = 0;
         int team = 0;

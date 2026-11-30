@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { caseDetail, caseDonors, caseLedger, caseUpdates, financials, forbiddenMarkers, listCases, loadContract, newAjv, projectPublic, readJson, root, sameValue, site, stats, validateIntegrity } from './lib.mjs';
+import { caseDetail, caseDonors, recentDonors, caseLedger, caseUpdates, financials, forbiddenMarkers, listCases, loadContract, newAjv, projectPublic, readJson, root, sameValue, site, stats, validateIntegrity } from './lib.mjs';
 
 const fixture = readJson('fixtures/dataset.json');
 const projection = readJson('fixtures/dataset.public.json');
@@ -59,6 +59,25 @@ for (const locale of ['en','fr']) {
     check('CaseUpdatePage',caseUpdates(fixture,c.code,locale));
     check('PublicDonorPage',caseDonors(fixture,c.code));
     check('LedgerEntryPage',caseLedger(fixture,c.code,locale));
+  }
+}
+// GET /donors/recent is the union of the case donor lists, read page by page as a client would,
+// newest first: the same identifiers, names and dates, and nothing the case lists do not show.
+for (const locale of ['en','fr']) {
+  const union = [];
+  for (const c of fixture.cases.filter(c => c.status !== 'draft')) {
+    const title = caseDetail(fixture, c.code, locale).case.title;
+    for (let page = 1, pages = 1; page <= pages; page++) {
+      const donors = caseDonors(fixture, c.code, page, 48);
+      pages = donors.totalPages;
+      for (const d of donors.items) union.push({ id: d.id, name: d.name, caseCode: c.code, caseTitle: title, date: d.date });
+    }
+  }
+  union.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  for (const limit of [1, 12, 20]) {
+    const recent = recentDonors(fixture, locale, limit);
+    check('RecentDonorList', recent);
+    assert.deepEqual(recent.items, union.slice(0, limit));
   }
 }
 for (const {query,codes,itemCount,totalItems,totalPages} of golden.directory) {

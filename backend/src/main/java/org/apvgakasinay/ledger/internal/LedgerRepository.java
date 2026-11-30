@@ -9,6 +9,7 @@ import org.apvgakasinay.ledger.CaseFinancials;
 import org.apvgakasinay.ledger.LedgerEntryResponse;
 import org.apvgakasinay.ledger.PlatformTotals;
 import org.apvgakasinay.ledger.PublicDonorResponse;
+import org.apvgakasinay.ledger.RecentDonorResponse;
 import org.apvgakasinay.media.MediaPath;
 import org.apvgakasinay.shared.Language;
 import org.apvgakasinay.shared.PageRequest;
@@ -20,15 +21,21 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class LedgerRepository {
 
-    /** A donor is listed when not hidden and something of the donation still stands. */
+    /**
+     * A donor is listed when not hidden and something of the donation still stands. One rule for
+     * a case's list and for the recent donors of all cases, so the two cannot disagree.
+     */
+    private static final String LISTED = """
+               and l.visibility <> 'hidden'
+               and d.amount_cents - d.corrected_cents > 0
+            """;
+
     private static final String LISTED_DONORS = """
               from donation_listing l
               join ledger_entry_detail d on d.id = l.ledger_entry_id
               left join public_media avatar on avatar.id = l.avatar_media_id
              where d.case_id = :caseId
-               and l.visibility <> 'hidden'
-               and d.amount_cents - d.corrected_cents > 0
-            """;
+            """ + LISTED;
 
     private final JdbcClient jdbc;
 
@@ -118,6 +125,37 @@ public class LedgerRepository {
                         exact(rs, "net_cents"),
                         timestamp(rs, "effective_at"),
                         MediaPath.of(rs.getString("avatar_token"), rs.getString("avatar_format"), MediaPath.THUMBNAIL)))
+                .list();
+    }
+
+    /**
+     * The newest listings of every case that is not a draft and of the fund: each one exactly as
+     * its case's list shows it ({@link #donors}), with the case's code and title and without
+     * amount or picture. The name is selected only for a named donation.
+     */
+    public List<RecentDonorResponse> recentDonors(Language language, int limit) {
+        return jdbc.sql("""
+                        select l.public_id,
+                               case when l.visibility = 'named' then l.donor_name end as shown_name,
+                               c.code,
+                               case when :language = 'fr' then c.title_fr else c.title_en end as title,
+                               d.effective_at
+                          from donation_listing l
+                          join ledger_entry_detail d on d.id = l.ledger_entry_id
+                          join aid_case c on c.id = d.case_id
+                         where c.status <> 'draft'
+                        """ + LISTED + """
+                         order by d.effective_at desc, l.public_id desc
+                         limit :limit
+                        """)
+                .param("language", language.tag())
+                .param("limit", limit)
+                .query((rs, row) -> new RecentDonorResponse(
+                        rs.getString("public_id"),
+                        rs.getString("shown_name"),
+                        rs.getString("code"),
+                        rs.getString("title"),
+                        timestamp(rs, "effective_at")))
                 .list();
     }
 

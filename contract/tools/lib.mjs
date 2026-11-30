@@ -450,6 +450,19 @@ export function caseDetail(fixture, code, locale = 'en') {
 
 export const caseUpdates = (fixture, code, locale, page, pageSize) => paginate(publicUpdates(fixture, code, locale), page, pageSize);
 export const caseDonors = (fixture, code, page, pageSize) => paginate(publicDonors(fixture, code), page, pageSize);
+
+// GET /donors/recent: the union of every public case's donor list, newest first, without
+// amount or picture. Built from publicDonors, so it cannot list what a case's list does not.
+export function recentDonors(fixture, locale = 'en', limit = 12) {
+  return {
+    items: fixture.cases.filter(isPublic)
+      .flatMap(c => publicDonors(fixture, c.code).map(d => ({
+        id: d.id, name: d.name, caseCode: c.code, caseTitle: localized(c.title, locale)[0], date: d.date,
+      })))
+      .sort((a, b) => compareText(b.date, a.date) || compareText(b.id, a.id))
+      .slice(0, limit),
+  };
+}
 export const caseLedger = (fixture, code, locale, page, pageSize) => paginate(publicLedger(fixture, code, locale), page, pageSize);
 
 /** The search normalization of GET /cases. */

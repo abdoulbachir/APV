@@ -3,7 +3,7 @@
 // that deliberately broken fixtures are rejected.
 
 import {
-  applyPatch, caseDetail, caseDonors, caseLedger, caseUpdates, expectedValues, financials, forbiddenMarkers,
+  applyPatch, caseDetail, caseDonors, recentDonors, caseLedger, caseUpdates, expectedValues, financials, forbiddenMarkers,
   listCases, loadContract, newAjv, projectPublic, readJson, readText, sameValue, site, stable, stats, validateIntegrity,
 } from './lib.mjs';
 
@@ -72,6 +72,9 @@ function checkResponse(schemaName, value, where) {
 checkResponse('Site', site(fixture), 'GET /site');
 checkResponse('Stats', platform, 'GET /stats');
 for (const locale of ['en', 'fr']) {
+  for (const limit of [1, 12, 20]) checkResponse('RecentDonorList', recentDonors(fixture, locale, limit), `GET /donors/recent?limit=${limit} (${locale})`);
+}
+for (const locale of ['en', 'fr']) {
   for (const status of ['active', 'completed']) {
     for (const sort of ['newest', 'deadline', 'closest', 'least', 'featured']) {
       checkResponse('CasePage', listCases(fixture, { status, sort, locale }), `GET /cases?status=${status}&sort=${sort} (${locale})`);
@@ -100,6 +103,7 @@ const documented = {
   getCase: caseDetail(fixture, 'HELP-901'),
   listCaseUpdates: caseUpdates(fixture, 'HELP-901', 'en'),
   listCaseDonors: caseDonors(fixture, 'HELP-901'),
+  listRecentDonors: recentDonors(fixture, 'en'),
   listCaseLedger: caseLedger(fixture, 'HELP-901', 'en', 1, 2),
 };
 for (const [operationId, value] of Object.entries(documented)) {

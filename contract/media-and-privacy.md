@@ -69,6 +69,14 @@ Administrators must be told this before they publish a picture of a person, whic
 
 Agreeing to be named and agreeing to show a profile picture are two independent choices. An administrator's picture beside an update follows the same rule.
 
+### 6.1 Recent donors of all cases
+
+`GET /donors/recent` (version 0.6.0) feeds the moving row of recent supporters on the home page. **[Owner request of 2026-11-29]**
+
+- **The case lists, joined.** It is the union of `GET /cases/{code}/donors` over every case that is not a draft and the general fund, newest first, cut to `limit` (1 to 20, default 12). A gift is in it exactly when it is in its case's list, with the same `id`, name and date: confirmed, not hidden, a net amount above zero after refunds and reversals. A later "show less" (`donation-lifecycle.md` 8.4) applies at once, as in the case list. Nothing can be listed here that a case list does not show.
+- **Five fields.** `id`, `name` (null when anonymous), `caseCode`, `caseTitle` in the response's language (the fund's title for `FUND`), `date`. **No amount and no picture: the owner's default.** No payer name, contact, reference or account, as in every public response (section 5).
+- **Like the other public reads.** `GET` only, no session, `Accept-Language` with `Content-Language` and `Vary`, `Cache-Control: no-cache` with an `ETag`, and no rate limit of its own in this version. `limit` outside 1 to 20 is refused with 400 `out_of_range`, a value that is not an integer with 400 `invalid_type`, as `pageSize` is. An empty list is 200 with `items: []`.
+
 ## 7. Requirements carried to later milestones
 
 Agreed and unchanged. Their upload endpoints and storage are not part of milestone 0.

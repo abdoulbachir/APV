@@ -68,7 +68,8 @@ class ExampleFixtureIT extends PostgresIntegration {
         // entry the optional provider reference the rules always gave it (owner decisions of 2026-11-28).
         // 0.5.0 adds the team of the About page: one more public read and its management, not
         // implemented yet. Additive again: the seven reads checked here are as they were.
-        assertThat(contract.version()).isEqualTo("0.5.0");
+        // 0.6.0 adds GET /donors/recent, a ninth public read; nothing else changes.
+        assertThat(contract.version()).isEqualTo("0.6.0");
         assertThat(everyPublicResponse()).hasSize(2 + 2 * (10 + 16));
     }
 
@@ -92,6 +93,7 @@ class ExampleFixtureIT extends PostgresIntegration {
         actual.put("listCaseUpdates", get("/api/cases/HELP-901/updates"));
         actual.put("listCaseDonors", get("/api/cases/HELP-901/donors"));
         actual.put("listCaseLedger", get("/api/cases/HELP-901/ledger", Map.of("pageSize", "2")));
+        actual.put("listRecentDonors", get("/api/donors/recent"));
         actual.forEach((operationId, response) ->
                 assertThat(maskPictureTokens(Json.canonical(response.ok().json())))
                         .as(operationId)

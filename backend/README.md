@@ -83,6 +83,7 @@ curl -s localhost:8080/api/cases/HELP-014/updates
 curl -s localhost:8080/api/cases/HELP-101/donors
 curl -s 'localhost:8080/api/cases/HELP-101/ledger?page=1&pageSize=5'
 curl -s localhost:8080/api/cases/FUND
+curl -s -H 'Accept-Language: fr' 'localhost:8080/api/donors/recent?limit=5'
 curl -s localhost:8080/api/team
 ```
 
@@ -269,7 +270,7 @@ One Spring Boot application, split into modules by package. A module's `internal
 |---|---|
 | `shared` | Error envelope, paging, language negotiation, search normalization, deadlines, clock |
 | `site` | `GET /api/site`, `GET /api/stats` |
-| `cases` | Cases, the general fund, categories, updates, gallery; the five `/api/cases` endpoints |
+| `cases` | Cases, the general fund, categories, updates, gallery; the five `/api/cases` endpoints and `GET /api/donors/recent`, which asks the ledger for the listings |
 | `ledger` | Totals, ledger entries, corrections, donor listings |
 | `media` | The storage service: public picture addresses and the one public picture route (`/media/public/…`), which asks each module that has public pictures; the picture encoder and the decoder bound shared by the whole site (`PictureEncoding`, `PictureDecoder`); a directory of stored files and its guarded sweep (`StoredFiles`, `GuardedSweep`), used by the evidence and the team photos; development-only serving of sample pictures |
 | `identity`, `audit` | Accounts, sessions, second factor, the request pipeline with the order of checks, the operator command; the append-only audit log |
