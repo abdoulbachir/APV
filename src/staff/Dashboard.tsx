@@ -9,6 +9,7 @@ import { Guard } from '../identity/IdentityPages';
 import { useI18n } from '../i18n/I18nContext';
 import '../donations/donations.css';
 import './staff.css';
+import { typeset } from '../i18n/typography';
 
 const copy = {
   en: {
@@ -18,13 +19,13 @@ const copy = {
     later: 'Coming later', cases: 'Cases: creating, editing and publishing cases comes with case administration.', methods: 'Payment methods: set on the server until their screens exist.',
     account: 'Your account', myAccount: 'My account', password: 'Change password',
   },
-  fr: {
-    title: 'Tableau de bord', eyebrow: 'Équipe', hello: 'Connecté en tant que {name}.',
-    gifts: 'Dons', waiting: '{count} en attente de vérification', waitingUnknown: 'Le nombre en attente n’a pas pu être lu.', review: 'Vérifier les dons', enter: 'Saisir un don à la main',
+  fr: typeset({
+    title: 'Tableau de bord', eyebrow: 'Espace équipe', hello: 'Connecté en tant que {name}.',
+    gifts: 'Dons', waiting: '{count} en attente de vérification', waitingUnknown: 'Impossible d’afficher le nombre de dons en attente.', review: 'Vérifier les dons', enter: 'Saisir un don manuellement',
     team: 'Équipe', teamBody: 'Les personnes présentées sur la page À propos.', manageTeam: 'Gérer l’équipe',
-    later: 'À venir', cases: 'Cas : la création, la modification et la publication des cas arrivent avec l’administration des cas.', methods: 'Moyens de paiement : réglés sur le serveur en attendant leurs écrans.',
+    later: 'À venir', cases: 'Cas : la création, la modification et la publication des cas seront possibles avec le futur module d’administration des cas.', methods: 'Moyens de paiement : configurés sur le serveur, en attendant des écrans dédiés.',
     account: 'Votre compte', myAccount: 'Mon compte', password: 'Modifier le mot de passe',
-  },
+  }),
 } satisfies Record<Locale, Record<string, string>>;
 
 function Waiting({ locale, c }: { locale: Locale; c: typeof copy.en }) {

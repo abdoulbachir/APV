@@ -6,6 +6,7 @@ import { categoryStyle, goalRatio } from '../utils/case-directory';
 import { APP_CONFIG } from '../config';
 import { Portrait } from './Portrait';
 import { getCaseArtwork } from '../assets/case-artwork';
+import { colon } from '../i18n/typography';
 
 export function CompactCaseCard({ item, from, categoryLabel }: { item: Case; from?: string; categoryLabel?: string }) {
   const { t, locale } = useI18n();
@@ -25,9 +26,9 @@ export function CompactCaseCard({ item, from, categoryLabel }: { item: Case; fro
         <h3 lang={item.titleLanguage}>{item.title}</h3>
         <p className="compact-name">{item.publicName}</p>
         <div className="compact-money"><strong>{formatMoney(item.received, locale)}</strong><span>{t.publicRead.allocated}</span></div>
-        <p className="compact-goal">{t.casePage.goal}: {item.goal === null ? '—' : formatMoney(item.goal, locale)}</p>
+        <p className="compact-goal">{t.casePage.goal}{colon(locale)}{item.goal === null ? '—' : formatMoney(item.goal, locale)}</p>
         {ratio !== null && <><div className="funding-track" aria-hidden="true"><span className="funding-received" style={{width: Math.min(100, ratio * 100) + '%'}}/></div><p className="compact-percent">{percent} {t.caseCard.ofGoal}</p></>}
-        <p className="compact-delivered">{t.stats.delivered}: <strong>{formatMoney(item.delivered, locale)}</strong></p>
+        <p className="compact-delivered">{t.stats.delivered}{colon(locale)}<strong>{formatMoney(item.delivered, locale)}</strong></p>
         <p className="compact-deadline">{item.deadline ? t.home.deadlineLabel + ' ' + formatDate(item.deadline, locale, true) : t.directory.noDeadline}</p>
         <Link className="action action-outline compact-link" to={'/cases/' + encodeURIComponent(item.code)} state={from ? { directoryFrom: from } : undefined} aria-label={fill(t.caseCard.openCase, { name: item.publicName })}>{t.redesign.readStory}<span aria-hidden="true">↗</span></Link>
       </div>

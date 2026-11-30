@@ -96,7 +96,7 @@ await check('m2-refund', ENV, 'A partial refund with its required note: the net 
   await admin.locator('input[name="correction"]').nth(0).check();
   await admin.locator('#reversalAmount').fill('30'); await admin.locator('#reversalReason').selectOption('wrong_amount'); await admin.locator('#reversalNote').fill('Joint run: more than stands');
   await admin.locator('.donation-action form button.identity-primary').click(); await admin.locator('.donation-action [role=alert]').waitFor({ timeout: 15000 });
-  assert.match(await admin.locator('.donation-action [role=alert]').innerText(), /more than what still stands/); assert.equal((await stats()).received, before.received + 2500);
+  assert.match(await admin.locator('.donation-action [role=alert]').innerText(), /more than the net amount of this gift/); assert.equal((await stats()).received, before.received + 2500);
   return 'net $25 after a $15 refund; a $30 reversal refused (409)';
 });
 await check('m2-reject-reopen', ENV, 'A second report is rejected (the donor sees the reason), then reopened; neither touches a public total', async () => {

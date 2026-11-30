@@ -73,7 +73,7 @@ await check('m2p-details-changed', ENV, 'Recipient details replaced while the fo
   };
   const sent = () => D.log.responses.filter(r => r.at >= start && r.method === 'POST' && r.path === '/api/donations').length;
   await donor.goto(origin + '/give'); await donor.locator('.donation-recipient').waitFor({ timeout: 15000 });
-  await donor.locator(`input[name="method"][value="${id}"]`).check(); assert.match(await donor.locator('.donation-recipient').innerText(), /Details read at/);
+  await donor.locator(`input[name="method"][value="${id}"]`).check(); assert.match(await donor.locator('.donation-recipient').innerText(), /Details as of/);
   await donor.locator('#amount').fill('17'); await donor.locator('#payerName').fill(secret('payer name', 'Changed Details Donor ' + tag));
   const start = Date.now(); const second = `new1-${tag}@example.test`, third = `new2-${tag}@example.test`;
   await publish(second);

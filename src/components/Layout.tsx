@@ -73,7 +73,7 @@ export function Layout() {
           <strong>{SITE_NAME}</strong>
           <p>{t.footer.note}</p>
           <p className="footer-links"><Link className="footer-record-link" to="/#record">{t.redesign.publicRecord}</Link><Link className="footer-record-link" to="/about">{site.nav.about}</Link><Link className="footer-record-link" to="/contact">{site.nav.contact}</Link><Link className="footer-record-link" to="/track">{site.nav.track}</Link></p>
-          <p><Link to="/sign-in" state={{ from: pathname + search }}>{locale==='fr'?'Mon compte / Connexion':'My account / Sign in'}</Link></p>
+          <p><Link to="/sign-in" state={{ from: pathname + search }}>{locale==='fr'?'Mon compte / Se connecter':'My account / Sign in'}</Link></p>
         </div>
         <p className="tax-line">{t.footer.line}</p>
         <LanguageSwitch />
