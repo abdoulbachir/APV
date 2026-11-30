@@ -22,10 +22,17 @@ export function IdentityRoutes(){
  if(APP_CONFIG.apiMode==='mock')return <Panel title={t.login}><p>{t.preview}</p></Panel>;
  return <SessionProvider><Outlet/></SessionProvider>;
 }
-// Where a person goes once signed in: back to the page that sent them to sign in, when there is
-// one; otherwise donors to the home page and staff to their dashboard. Only a path of this site is
-// followed, never a sign-in step.
+// Where a person goes once signed in. Donors go back to the page they came from (the giving page,
+// say), or else the home page. Staff go to their dashboard, unless the page they came from is a
+// staff or account page (a saved link to the review list, a session that ran out there): then back
+// to it. Only a path of this site is followed, never a sign-in step.
 export function homeFor(account:Account){return account.role==='donor'?'/':'/admin';}
+const staffPage=(path:string)=>/^\/(admin|account)(\/|\?|#|$)/.test(path);
+function landingFor(account:Account,from:unknown):string{
+ const back=safeReturn(from);
+ if(account.role==='donor')return back??'/';
+ return back&&staffPage(back)?back:'/admin';
+}
 function safeReturn(from:unknown):string|null{
  if(typeof from!=='string'||!from.startsWith('/')||from.startsWith('//'))return null;
  if(/^\/(sign-in|sign-up|auth\/)/.test(from))return null;
@@ -41,7 +48,7 @@ function GateFallback({snapshot}:{snapshot:SessionSnapshot}){
  // A refusal for too many requests is said as such: it is not a session that could not be checked.
  if(snapshot.reading.status==='unavailable')return <Panel title={t.login}><p role="alert">{snapshot.reading.error.code==='rate_limited'?t.errors.rate_limited:t.tryAgain}</p><button className="identity-primary" type="button" onClick={()=>void refresh()}>{t.retry}</button></Panel>;
  const reading=snapshot.reading;
- if(reading.status==='authenticated')return <Navigate replace to={safeReturn(from)??homeFor(reading.account)}/>;
+ if(reading.status==='authenticated')return <Navigate replace to={landingFor(reading.account,from)}/>;
  // Carry the page to return to through every step: password, code, enrollment.
  const carried=isStep(location.pathname)?from:location.pathname+location.search;
  return <Navigate replace to={destinations[reading.status]} state={safeReturn(carried)?{from:carried}:undefined}/>;

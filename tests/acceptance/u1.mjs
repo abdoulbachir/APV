@@ -220,6 +220,20 @@ await check('u-manual-entry', ENV, 'Recording by hand: the method is chosen from
 });
 
 // ---------------------------------------------------------------- a hidden private screen
+await check('u-staff-landing', ENV, 'Staff who sign in from a public page (the home page) land on the dashboard; staff sent to sign in from a staff page they tried to open (a saved link to the review list) come back to it', async () => {
+  const L = await profile(origin); const l = await L.context.newPage();
+  const mfa = async () => { await waitHeading(l, 'Verify your identity'); await waitForm(l); await l.locator('#code').fill(await freshTotp(staff.secret)); await l.locator('.identity-panel form button[type=submit]').click(); };
+  psql(DB, 'delete from auth_throttle');
+  await l.goto(origin + '/'); await l.locator('.header-account').click(); await signIn(l, staff.email, staff.password); await mfa();
+  await l.waitForFunction(() => location.pathname === '/admin' && !!document.querySelector('.staff-dashboard h1'), null, { timeout: 15000 });
+  await l.goto(origin + '/account'); await waitHeading(l, 'My account'); await waitForm(l);
+  await l.locator('button.identity-primary', { hasText: /^Sign out$/ }).click(); await l.waitForFunction(() => location.pathname === '/sign-in');
+  psql(DB, 'delete from auth_throttle');
+  await l.goto(origin + '/admin/donations'); await signIn(l, staff.email, staff.password); await mfa();
+  await l.waitForFunction(() => location.pathname === '/admin/donations', null, { timeout: 15000 }); await l.waitForLoadState('networkidle');
+  await L.close();
+  return 'from the home page: /admin; from /admin/donations: back to /admin/donations';
+});
 await check('u-hidden-keeps', ENV, 'A private screen hidden and shown again (another app on a phone) is covered while hidden, re-checked with GET /me on return, and keeps what it held for the same person', async () => {
   await s.goto(origin + '/account/password'); await waitHeading(s, 'Change password'); await waitForm(s);
   await s.locator('#newPassword').fill('typed before switching apps');
