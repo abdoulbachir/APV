@@ -49,7 +49,8 @@ function useRun() {
     catch (caught) {
       const problem = caught instanceof AccountError ? caught : new AccountError('network_error', '', 0);
       setError(problem);
-      if (problem.status === 401 || problem.code === 'csrf_invalid') void refresh();
+      // A wrong password is also 401, but about the secret only: the session is as it was (I&S 4.7).
+      if ((problem.status === 401 && problem.code !== 'invalid_credentials') || problem.code === 'csrf_invalid') void refresh();
       return undefined;
     } finally { working.current = false; setBusy(false); }
   }

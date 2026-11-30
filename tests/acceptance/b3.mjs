@@ -10,7 +10,8 @@ secret('password', Y.password); secret('authenticator secret', Y.secret);
 const X = { email: `admin.${crypto.randomBytes(3).toString('hex')}@example.test`, name: 'Fictional Admin', password: secret('password', 'Kd9 thistle-marble comet 17') };
 resetThrottle(DB);
 const P = await profile(origin, { https: true }); const page = await P.open();
-const inputsEmpty = async () => (await page.locator('.identity-panel input').evaluateAll(els => els.map(e => e.value))).every(v => v === '');
+// A box keeps its fixed value ("on"): what matters is that it is no longer ticked.
+const inputsEmpty = async () => (await page.locator('.identity-panel input').evaluateAll(els => els.map(e => e.type === 'checkbox' || e.type === 'radio' ? (e.checked ? 'ticked' : '') : e.value))).every(v => v === '');
 const startButton = () => page.locator('button.identity-primary', { hasText: 'Start authenticator setup' });
 const staleResults = [];
 /** One operation: a submission whose token is stale reaches the server once; then the same person submits again. */
