@@ -10,7 +10,11 @@ import { usePageMotion } from '../hooks/usePageMotion';
 import { fill, useI18n } from '../i18n/I18nContext';
 import { PAGE_SIZE, searchValid, sorts, type Sort } from '../utils/case-directory';
 
-export function CaseDirectoryPage() {
+/** The public case list: active cases at /cases, completed ones (delivered or closed) at /completed. */
+export function CaseDirectoryPage({ group = 'active' }: { group?: 'active' | 'completed' }) {
+  const done = group === 'completed';
+  // Deadlines and goals no longer rank finished cases: the newest first is their only order.
+  const offered: readonly Sort[] = done ? ['newest'] : sorts;
   const { t, locale } = useI18n();
   const fund = fundCopy(locale);
   const [params, setParams] = useSearchParams();
@@ -26,15 +30,15 @@ export function CaseDirectoryPage() {
   const categories = siteResult.data?.categories ?? [];
   const category = categories.some(c=>c.id===rawCategory) ? rawCategory! : 'all';
   const rawSort = params.get('sort');
-  const sort: Sort = sorts.find(s => s === rawSort) ?? 'newest';
+  const sort: Sort = offered.find(s => s === rawSort) ?? 'newest';
   const view = params.get('view') === 'list' ? 'list' : 'grid';
   const requestedPage = Number(params.get('page') ?? 1);
   const validQuery = searchValid(query);
   const requested = Number.isSafeInteger(requestedPage) ? Math.min(100000, Math.max(1, requestedPage)) : 1;
-  const requestKey=JSON.stringify([locale,query,category,sort,requested]);
+  const requestKey=JSON.stringify([group,locale,query,category,sort,requested]);
   const result = useAsync(async () => ({
     key: requestKey,
-    response: await api.getCases({status:'active', q:validQuery?query:'', category:category==='all'?undefined:category, sort, page:requested, pageSize:PAGE_SIZE},locale)
+    response: await api.getCases({status:group, q:validQuery?query:'', category:category==='all'?undefined:category, sort, page:requested, pageSize:PAGE_SIZE},locale)
   }), [requestKey], true);
   const current = result.data?.key===requestKey ? result.data.response : null;
   const fetching = result.loading || !current;
@@ -46,7 +50,8 @@ export function CaseDirectoryPage() {
   const total = validQuery ? current?.totalItems ?? 0 : 0;
   const pageButtons = [...new Set([1, page - 1, page, page + 1, pages])].filter(n => n >= 1 && n <= pages).sort((a,b) => a-b);
 
-  useEffect(() => { document.title = t.directory.title + ' — ' + SITE_NAME; }, [t.directory.title]);
+  const title = done ? t.directory.completedTitle : t.directory.title;
+  useEffect(() => { document.title = title + ' — ' + SITE_NAME; }, [title]);
   useEffect(() => {
     if (siteResult.data && current && !initialFocus.current) {
       initialFocus.current = true;
@@ -103,20 +108,21 @@ export function CaseDirectoryPage() {
       <header className="directory-head">
         <Link className="back-link" to="/">← {t.nav.home}</Link>
         {APP_CONFIG.sampleData && <p className="preview-label">{t.redesign.preview}</p>}
-        <p className="eyebrow"><span />{t.home.activeCases}</p>
-        <h1 ref={heading} tabIndex={-1}>{t.directory.title}</h1>
-        <p>{t.directory.intro}</p>
+        <p className="eyebrow"><span />{done ? t.directory.completedEyebrow : t.home.activeCases}</p>
+        <h1 ref={heading} tabIndex={-1}>{title}</h1>
+        <p>{done ? t.directory.completedIntro : t.directory.intro}</p>
+        <p className="directory-switch"><Link to={done ? '/cases' : '/completed'}>{done ? t.directory.toActive : t.directory.toCompleted}<span aria-hidden="true"> →</span></Link></p>
       </header>
-      <aside className="fund-entry" aria-labelledby="fund-entry-title"><div><h2 id="fund-entry-title">{fund.entryTitle}</h2><p>{fund.entryBody}</p></div>
-        <p className="fund-entry-actions"><Link className="action action-lime" to="/give">{fund.entryGive}<span aria-hidden="true">↗</span></Link><Link to="/fund">{fund.entrySee}</Link></p></aside>
+      {!done && <aside className="fund-entry" aria-labelledby="fund-entry-title"><div><h2 id="fund-entry-title">{fund.entryTitle}</h2><p>{fund.entryBody}</p></div>
+        <p className="fund-entry-actions"><Link className="action action-lime" to="/give">{fund.entryGive}<span aria-hidden="true">↗</span></Link><Link to="/fund">{fund.entrySee}</Link></p></aside>}
       <div className="directory-controls">
         <label className="directory-search"><span>{t.directory.search}</span><input type="search" value={query} placeholder={t.directory.searchPlaceholder} aria-invalid={!validQuery} onChange={e => change('q', e.target.value, true, true)} />{!validQuery && <small role="alert">{t.publicRead.tooLong}</small>}</label>
         {<label><span>{t.directory.category}</span><select value={category} onChange={e => change('category', e.target.value)}><option value="all">{t.directory.allCategories}</option>{categories.filter(c=>c.active||c.id===category).map(c => <option key={c.id} value={c.id}>{c.labels[locale]}</option>)}</select></label>}
-        <label><span>{t.directory.sort}</span><select value={sort} onChange={e => change('sort', e.target.value)}>{sorts.map(s => <option key={s} value={s}>{t.directory.sorts[s]}</option>)}</select></label>
+        {offered.length > 1 && <label><span>{t.directory.sort}</span><select value={sort} onChange={e => change('sort', e.target.value)}>{offered.map(s => <option key={s} value={s}>{t.directory.sorts[s]}</option>)}</select></label>}
         <button className="action action-outline" type="button" onClick={clear}>{t.directory.clear}</button>
       </div>
       <div className="directory-toolbar">
-        <h2 ref={firstResult} tabIndex={-1} aria-live="polite">{fill(t.directory.count, {count: String(total)})}</h2>
+        <h2 ref={firstResult} tabIndex={-1} aria-live="polite">{fill(done ? t.directory.completedCount : t.directory.count, {count: String(total)})}</h2>
         <div className="directory-view" role="group" aria-label={t.directory.view}>
           <button type="button" aria-pressed={view === 'grid'} onClick={() => change('view', 'grid', false)}>{t.directory.grid}</button>
           <button type="button" aria-pressed={view === 'list'} onClick={() => change('view', 'list', false)}>{t.directory.list}</button>
@@ -130,7 +136,8 @@ export function CaseDirectoryPage() {
           {pageButtons.map((n,i) => <span className="directory-page-item" key={n}>{i > 0 && n - pageButtons[i-1] > 1 && <span aria-hidden="true">…</span>}<button type="button" aria-current={n === page ? 'page' : undefined} aria-label={fill(t.directory.page, {number: String(n)})} onClick={() => goPage(n)}>{n}</button></span>)}
           <button type="button" disabled={page === pages} onClick={() => goPage(page + 1)}>{t.directory.next}</button>
         </nav>}
-      </> : !query && category === 'all' && total === 0 ? <div className="directory-empty"><h3>{fund.noneOpen}</h3><Link className="action action-lime" to="/give">{fund.entryGive}<span aria-hidden="true">↗</span></Link></div>
+      </> : done && !query && category === 'all' && total === 0 ? <div className="directory-empty"><h3>{t.directory.completedEmpty}</h3><Link className="action action-outline" to="/cases">{t.directory.toActive}</Link></div>
+        : !query && category === 'all' && total === 0 ? <div className="directory-empty"><h3>{fund.noneOpen}</h3><Link className="action action-lime" to="/give">{fund.entryGive}<span aria-hidden="true">↗</span></Link></div>
         : <div className="directory-empty"><h3>{t.directory.empty}</h3><button type="button" className="action action-outline" onClick={clear}>{t.directory.clear}</button></div>}
     </section>
   );

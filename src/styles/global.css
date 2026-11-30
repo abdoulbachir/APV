@@ -49,6 +49,7 @@ p { margin-top: 0; }
 .action-orange { background: var(--action-bg); color: var(--action-ink); }
 .action-dark { background: var(--action-bg); color: var(--action-ink); }
 .future-link { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--text-muted); font-size: var(--font-size-xs); font-weight: 700; }
+a.future-link { color: var(--text-main); text-decoration: underline; text-underline-offset: .2em; gap: .25em; }
 .empty-note { color: var(--text-muted); font-size: var(--font-size-sm); }
 .list-note { color: var(--text-muted); font-size: var(--font-size-sm); }
 .state { min-height: calc(100vh - var(--header-height)); display: grid; place-items: center; align-content: center; padding: var(--space-9) var(--page-pad); text-align: center; }

@@ -17,6 +17,7 @@ import { useHistory } from '../hooks/useHistory';
 import { formatDate, formatMoney } from '../utils/format';
 import { donationCopy } from '../donations/copy';
 import { colon } from '../i18n/typography';
+import { completed, statusLabel } from '../components/CompactCaseCard';
 
 function ledgerLabel(kind: LedgerEntry['kind'], t: ReturnType<typeof useI18n>['t']) {
   return ({ donation: t.casePage.ledgerDonation, disbursement: t.casePage.ledgerDisbursement, transfer_in: t.casePage.ledgerTransferIn, transfer_out: t.casePage.ledgerTransferOut } as Partial<Record<LedgerEntry['kind'],string>>)[kind];
@@ -40,7 +41,7 @@ function CaseView({ code, fund }: { code: string; fund: boolean }) {
   // Track case changes, not locale changes, and avoid stealing focus after a visitor moves it.
   if(arrival.current.code!==code) arrival.current={code,type:navigationType,active:document.activeElement,handled:false};
   const source = location.state?.directoryFrom;
-  const returnTo = typeof source === 'string' && (source === '/cases' || source.startsWith('/cases?')) ? source : null;
+  const returnTo = typeof source === 'string' && (source === '/cases' || source.startsWith('/cases?') || source === '/completed' || source.startsWith('/completed?')) ? source : null;
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [code]);
   const { t, locale } = useI18n();
   const [showStickyAction, setShowStickyAction] = useState(false);
@@ -121,7 +122,7 @@ function CaseView({ code, fund }: { code: string; fund: boolean }) {
             <p className="eyebrow"><span />{fund ? f.eyebrow : t.casePage.supportLabel}</p>
             <h1 ref={heading} tabIndex={-1}>{fund ? item.title : item.publicName || item.title}</h1>
             {!fund && <p className="case-title" lang={item.titleLanguage}>{item.title}</p>}
-            {item.deadline && <p className="deadline-pill">{fill(t.casePage.deadline, { date: formatDate(item.deadline, locale, true) })}</p>}
+            {completed(item) ? <p className="deadline-pill">{statusLabel(item, t)}</p> : item.deadline && <p className="deadline-pill">{fill(t.casePage.deadline, { date: formatDate(item.deadline, locale, true) })}</p>}
             {item.acceptingDonations
               ? <Link className="action action-orange case-primary-action" to={giveTo}>{givingLabel}<span aria-hidden="true">↗</span></Link>
               : <button className="action action-orange case-primary-action" type="button" disabled>{givingLabel}<span aria-hidden="true">↗</span></button>}
