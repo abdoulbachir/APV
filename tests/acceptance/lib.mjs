@@ -210,7 +210,10 @@ export async function provisionStaff(p, page, command, email, name, password) {
   const sec = p.log.responses.find(r => r.at >= t && r.path === '/api/auth/mfa/enroll').body.secret;
   await fill(page, { code: await freshTotp(sec) }); await submit(page); await waitHeading(page, 'Save your recovery codes');
   const codes = await page.locator('ol.identity-codes code').allInnerTexts();
-  await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click(); await waitHeading(page, 'My account'); await waitForm(page);
+  // The first sign-in ends on the staff dashboard; the account page is one click from there.
+  await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click();
+  await page.waitForFunction(() => location.pathname === '/admin' && !!document.querySelector('.staff-dashboard h1'), null, { timeout: 15000 });
+  await reachAccount(page); await waitForm(page);
   return { email, name, password, secret: sec, codes };
 }
 /** Full staff sign-in through the UI. */

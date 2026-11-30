@@ -51,7 +51,10 @@ await stale('enrollment confirmation', '/api/auth/mfa/confirm', 401, async () =>
     await startButton().click(); await page.locator('#code').waitFor(); X.secret = P.posts(t).find(r => r.path.endsWith('/enroll')).body.secret;
     await fill(page, { code: await freshTotp(X.secret) }); await submit(page); await waitHeading(page, 'Save your recovery codes');
     X.codes = await page.locator('ol.identity-codes code').allInnerTexts(); assert.equal(X.codes.length, 10);
-    await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click(); await waitHeading(page, 'My account');
+    await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click();
+    // The first sign-in ends on the staff dashboard; the sign-out below starts from the account page.
+    await page.waitForFunction(() => location.pathname === '/admin' && !!document.querySelector('.staff-dashboard h1'), null, { timeout: 15000 });
+    await reachAccount(page);
   });
 await waitForm(page);
 await stale('sign-out', '/api/auth/logout', 200, async () => { await page.locator('button.identity-primary', { hasText: 'Sign out' }).click(); },
@@ -82,7 +85,7 @@ async function lost(name, apiPath, opts, act, expect) {
   lostResults.push({ name, ok, detail, server: l.status, after: trail(P, t0).join(' , ') });
   console.log(`  lost ${name}: server ${l.status}; ${ok ? 'ok' : 'FAILED ' + detail}; then ${trail(P, t0).join(' , ')}`);
 }
-await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click(); await waitHeading(page, 'My account'); await waitForm(page);
+await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click(); await reachAccount(page); await waitForm(page);
 await lost('recovery-code regeneration', '/api/auth/mfa/recovery-codes', {}, async () => { await page.goto(origin + '/account/recovery-codes'); await waitForm(page); await fill(page, { currentPassword: X.password, code: await freshTotp(X.secret) }); await submit(page); },
   async l => { assert.equal(l.status, 200); assert.equal(await page.locator('ol.identity-codes').count(), 0); assert.match(await noticeText(page), /codes may have been created but could not be shown/); assert.equal(await page.evaluate(async () => (await fetch('/api/me', { cache: 'no-store' })).status), 200); });
 const x3 = secret('password', 'Tn6 ember-willow sextant 39');
@@ -127,7 +130,7 @@ async function quiet(method, apiPath, body) {
   const r = await P.context.request.fetch(origin + apiPath, { method, headers, ...(body ? { data: JSON.stringify(body) } : {}) });
   return { status: r.status(), body: await r.json().catch(() => null) };
 }
-await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click(); await waitHeading(page, 'My account');
+await page.locator('button.identity-primary', { hasText: 'I have saved my codes' }).click(); await reachAccount(page);
 await page.goto(origin + '/account/password'); await waitHeading(page, 'Change password'); await waitForm(page);     // tab A shows X
 const yChanged = psql(DB, `select changed_at from account_password p join account a on a.id=p.account_id where a.email_normalized='${Y.email}'`);
 assert.equal((await quiet('POST', '/api/auth/logout')).status, 204);
