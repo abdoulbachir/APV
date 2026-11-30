@@ -107,13 +107,13 @@ await check('t-order', ENV, 'Scenario 4.10: moving a member in the list changes 
 });
 await check('t-screens', ENV, 'The list and the member page in French, dark theme, at phone width: French wording, no sideways scrolling, every field labelled', async () => {
   for (const url of [origin + '/admin/team', memberUrl]) {
-    await admin.setViewportSize({ width: 390, height: 844 }); await admin.goto(url); await admin.evaluate(() => { localStorage.setItem('apv-locale', 'fr'); localStorage.setItem('apv-theme', 'dark'); }); await admin.reload(); await admin.locator('.donation-admin-panel h1').waitFor({ timeout: 15000 }); await sleep(300);
+    await admin.setViewportSize({ width: 390, height: 844 }); await admin.goto(url); await admin.waitForLoadState('networkidle'); await admin.evaluate(() => { localStorage.setItem('apv-locale', 'fr'); localStorage.setItem('apv-theme', 'dark'); }); await admin.reload(); await admin.locator('.donation-admin-panel h1').waitFor({ timeout: 15000 }); await sleep(300);
     const m = await admin.evaluate(() => ({ lang: document.documentElement.lang, theme: document.documentElement.dataset.theme, overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       unlabelled: [...document.querySelectorAll('.donation-admin-panel input, .donation-admin-panel textarea')].filter(i => !(i.labels && i.labels.length) && !i.getAttribute('aria-label')).map(i => i.id || i.type) }));
     assert.deepEqual(m, { lang: 'fr', theme: 'dark', overflow: false, unlabelled: [] }, url);
   }
   assert.match(await admin.locator('.donation-admin-panel').innerText(), /Publication|Supprimer/);
-  await admin.evaluate(() => { localStorage.setItem('apv-locale', 'en'); localStorage.setItem('apv-theme', 'light'); }); await admin.setViewportSize({ width: 1280, height: 900 }); await admin.reload(); await admin.locator('.donation-admin-panel h1').waitFor();
+  await admin.waitForLoadState('networkidle'); await admin.evaluate(() => { localStorage.setItem('apv-locale', 'en'); localStorage.setItem('apv-theme', 'light'); }); await admin.setViewportSize({ width: 1280, height: 900 }); await admin.reload(); await admin.locator('.donation-admin-panel h1').waitFor();
 });
 await check('t-unpublish-delete', ENV, 'Unpublishing takes the member and its photo off the site at once; deleting asks first and then removes the member for good', async () => {
   await admin.goto(memberUrl); await admin.locator('button', { hasText: 'Unpublish' }).waitFor({ timeout: 15000 }); await admin.locator('button', { hasText: 'Unpublish' }).click(); await admin.locator('.donation-ok', { hasText: 'Unpublished.' }).waitFor({ timeout: 15000 });
