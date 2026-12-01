@@ -284,8 +284,8 @@ public abstract class IdentityIntegration {
         confirming.csrf();
         Browser.Answer confirmed = confirming.post("/api/auth/verify-email", json("token", token, "password", password));
         assertThat(confirmed.status()).as(confirmed.body()).isEqualTo(200);
-        confirming.csrf();
-        assertThat(confirming.postEmpty("/api/auth/logout").status()).isEqualTo(204);
+        // The helper's own session is removed as if it had expired: no sign-out record, no session left for a test to count.
+        jdbc.sql("delete from spring_session where session_id = :id").param("id", confirming.storedSessionId()).update();
     }
 
     /** A donor who signed up and is signed in. */

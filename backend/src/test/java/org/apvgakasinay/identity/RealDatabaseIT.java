@@ -209,6 +209,17 @@ class RealDatabaseIT {
      * although update and delete were refused. Every table protected by a row trigger, the
      * ledger included, with and without the marker added afterwards.
      */
+    /**
+     * A TRUNCATE on a real database is refused, by the guard's own trigger or, where a table that
+     * references the one named comes first, by PostgreSQL's foreign-key rule. Both refuse before
+     * anything is removed, and both protect the data; the counts after the loop show nothing went.
+     * (Since contract 0.8.0 gift events reference corrections, migration V10.)
+     */
+    private static void refusedTruncate(Throwable refusal) {
+        assertThat(refusal.getMessage()).containsAnyOf("never truncated on a real database",
+                "cannot truncate a table referenced in a foreign key constraint");
+    }
+
     @Test
     @Order(5)
     void a12_2_theAuditLogTheLedgerAndTheAccountsCannotBeTruncatedOnARealDatabase() {
@@ -222,7 +233,8 @@ class RealDatabaseIT {
                 "truncate table audit_event restart identity cascade",
                 "truncate table ledger_entry cascade",
                 // Gifts reference the ledger since milestone 2B, so the ledger is named with them; alone it is refused even earlier.
-                "truncate table donation_listing, ledger_entry, donation, donation_correction, donation_evidence, donation_history",
+                // Since contract 0.8.0 the gift events waiting out their hold reference gifts too (migration V10).
+                "truncate table donation_listing, ledger_entry, donation, donation_correction, donation_evidence, donation_history, gift_email_event",
                 "truncate table donation cascade",
                 "truncate table donation_correction",
                 "truncate table donation_evidence, donation_history",
@@ -239,14 +251,14 @@ class RealDatabaseIT {
                 "truncate table auth_throttle, audit_event");
         for (String statement : statements) {
             assertThatThrownBy(() -> jdbc.sql(statement).update()).as(statement)
-                    .isInstanceOf(DataAccessException.class).hasMessageContaining("never truncated on a real database");
+                    .isInstanceOf(DataAccessException.class).satisfies(RealDatabaseIT::refusedTruncate);
         }
         // Marking it disposable afterwards opens nothing.
         jdbc.sql("create schema apv_disposable_database").update();
         try {
             for (String statement : statements) {
                 assertThatThrownBy(() -> jdbc.sql(statement).update()).as("with the marker added: " + statement)
-                        .isInstanceOf(DataAccessException.class).hasMessageContaining("never truncated on a real database");
+                        .isInstanceOf(DataAccessException.class).satisfies(RealDatabaseIT::refusedTruncate);
             }
         } finally {
             jdbc.sql("drop schema apv_disposable_database").update();

@@ -366,6 +366,7 @@ class EmailIT extends IdentityIntegration {
     @Test
     void e6_1_to_e6_7_aChangeNeedsThePasswordAndTheLink_endsEverySession_andTellsTheOldAddress() {
         register(browser(), ADDRESS, PASSWORD);
+        MailCatcher.clear();
         Browser browser = signedIn(ADDRESS);
         Browser other = signedIn(ADDRESS);
         String next = "zephyrine.new@example.org";

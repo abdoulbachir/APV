@@ -66,7 +66,7 @@ class EmailController {
         }
         IdentityService.SignIn result = email.confirmSignUp(token, password, staySignedIn, request, response, current.caller());
         Responses.SignedIn answer = new Responses.SignedIn("authenticated", views.of(result.account(), request.getSession(false)));
-        identity.confirmSignIn(result, request, response, current.caller());
+        identity.confirmSignUpSession(result, request, response, current.caller());
         return answer;
     }
 

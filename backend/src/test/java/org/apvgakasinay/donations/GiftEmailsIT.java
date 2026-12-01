@@ -25,12 +25,22 @@ class GiftEmailsIT extends DonationIntegration {
     @Autowired
     private GiftEmails giftEmails;
 
+    private String details;
+
+    /** The payment details every report of a test names: one method, made once. */
+    private String details() {
+        if (details == null) {
+            details = zelle();
+        }
+        return details;
+    }
+
     /** A guest reports a gift asking for emails, in a language. */
     private Reported guestReport(String caseCode, long amount, String language) {
         Browser guest = browser();
         guest.extraHeaders.put("Accept-Language", language);
         guest.csrf();
-        Map<String, Object> report = new java.util.LinkedHashMap<>(reportOf(caseCode, amount, zelle()));
+        Map<String, Object> report = new java.util.LinkedHashMap<>(reportOf(caseCode, amount, details()));
         report.put("updatesEmail", GUEST);
         report.put("payerName", "Ottoline Brambleworth");
         report.put("display", map("mode", "named", "publicName", "Ottoline B."));
@@ -145,13 +155,13 @@ class GiftEmailsIT extends DonationIntegration {
     @Test
     void e5_6_e5_7_noAddressNoEmail_andASignedInReportMayNotCarryOne() {
         Staff owner = owner();
-        Reported plain = report("HELP-904", 5000, zelle());
+        Reported plain = report("HELP-904", 5000, details());
         confirm(owner, plain, "HELP-904", 5000);
         afterTheHold();
         assertThat(MailCatcher.count()).isZero();
 
         Browser donor = donor("signed.in.giver@example.org");
-        Map<String, Object> report = new java.util.LinkedHashMap<>(reportOf("HELP-904", 5000, zelle()));
+        Map<String, Object> report = new java.util.LinkedHashMap<>(reportOf("HELP-904", 5000, details()));
         report.put("updatesEmail", GUEST);
         assertFieldError(post(donor, "/api/donations", body(report), key()), "updatesEmail", "invalid_value");
     }
@@ -161,7 +171,7 @@ class GiftEmailsIT extends DonationIntegration {
         String email = "signed.in.giver@example.org";
         Browser donor = donor(email);
         Staff owner = owner();
-        Reported first = reported(post(donor, "/api/donations", body(reportOf("HELP-904", 5000, zelle())), key()));
+        Reported first = reported(post(donor, "/api/donations", body(reportOf("HELP-904", 5000, details())), key()));
         confirm(owner, first, "HELP-904", 5000);
         afterTheHold();
         Mail mail = MailCatcher.newest(email);
@@ -171,14 +181,14 @@ class GiftEmailsIT extends DonationIntegration {
         MailCatcher.clear();
         assertThat(donor.post("/api/me/email-preferences", "{\"giftEmails\":false}").json().get("giftEmails").asBoolean()).isFalse();
         assertThat(donor.get("/api/me/email-preferences").json().get("giftEmails").asBoolean()).isFalse();
-        Reported second = reported(post(donor, "/api/donations", body(reportOf("HELP-904", 3000, zelle())), key()));
+        Reported second = reported(post(donor, "/api/donations", body(reportOf("HELP-904", 3000, details())), key()));
         confirm(owner, second, "HELP-904", 3000);
         afterTheHold();
         assertThat(MailCatcher.to(email)).isEmpty();
 
         donor.post("/api/me/email-preferences", "{\"giftEmails\":true}");
         jdbc.sql("update account set email_verified = false where email_normalized = :email").param("email", email).update();
-        Reported third = reported(post(donor, "/api/donations", body(reportOf("HELP-904", 2000, zelle())), key()));
+        Reported third = reported(post(donor, "/api/donations", body(reportOf("HELP-904", 2000, details())), key()));
         confirm(owner, third, "HELP-904", 2000);
         afterTheHold();
         assertThat(MailCatcher.to(email)).isEmpty();
@@ -236,7 +246,7 @@ class GiftEmailsIT extends DonationIntegration {
         afterTheHold();
         assertThat(MailCatcher.to(GUEST)).hasSize(5);
         assertThat(count("select count(*) from gift_email_event where handled_at is null")).isEqualTo(1);
-        advance(Duration.ofDays(1));
+        advance(Duration.ofDays(1).plusMinutes(1));
         giftEmails.handleDue();
         outboxWorker.sendDue();
         assertThat(MailCatcher.to(GUEST)).hasSize(6);

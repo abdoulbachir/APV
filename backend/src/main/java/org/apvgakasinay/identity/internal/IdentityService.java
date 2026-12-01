@@ -210,10 +210,23 @@ public class IdentityService {
      * written after it.
      */
     public void confirmSignIn(SignIn signIn, HttpServletRequest request, HttpServletResponse response, Caller caller) {
-        sessions.withTheSession(() -> audit.eventWithin("session.sign_in", Outcome.SUCCESS, signIn.account().id(), caller,
+        storeSignedIn("session.sign_in", signIn, request, response, caller);
+    }
+
+    /**
+     * Completes the sign-in that finishing a sign-up gives (contract/email.md 4.4): as
+     * {@link #confirmSignIn}, recorded as its own event, since no password was checked: the
+     * emailed link was the proof.
+     */
+    public void confirmSignUpSession(SignIn signIn, HttpServletRequest request, HttpServletResponse response, Caller caller) {
+        storeSignedIn("session.signed_in_by_sign_up", signIn, request, response, caller);
+    }
+
+    private void storeSignedIn(String event, SignIn signIn, HttpServletRequest request, HttpServletResponse response, Caller caller) {
+        sessions.withTheSession(() -> audit.eventWithin(event, Outcome.SUCCESS, signIn.account().id(), caller,
                 Map.of("state", signIn.state().code(), "email_hash", signIn.attempted(), "stay_signed_in", String.valueOf(signIn.staysSignedIn()))));
         if (!sessions.storeNow(request, response)) {
-            audit.event("session.sign_in", Outcome.REFUSED, signIn.account().id(), caller,
+            audit.event(event, Outcome.REFUSED, signIn.account().id(), caller,
                     Map.of("reason", "session_ended", "email_hash", signIn.attempted()));
             throw sessionEnded();
         }

@@ -126,7 +126,12 @@ class ProductionProfileIT {
                 .containsExactly("FUND/fund/active");
         assertThat(jdbc.sql("select count(*) from ledger_entry").query(Long.class).single()).isZero();
         assertThat(jdbc.sql("select version from flyway_schema_history order by installed_rank desc limit 1").query(String.class).single())
-                .isEqualTo("9");
+                .isEqualTo("10");
+        // Email (migration V10): no pending sign-up, link, outbox row, suppression or gift event on a fresh database.
+        assertThat(jdbc.sql("""
+                select (select count(*) from pending_signup) + (select count(*) from email_link) + (select count(*) from email_outbox)
+                     + (select count(*) from email_suppression) + (select count(*) from gift_email_event)
+                """).query(Long.class).single()).isZero();
         // Milestone 3 (migration V9): no profile picture and no picture token on a fresh database.
         assertThat(jdbc.sql("select (select count(*) from account_picture) + (select count(*) from account_picture_token)").query(Long.class).single())
                 .isZero();

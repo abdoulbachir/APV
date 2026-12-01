@@ -127,10 +127,11 @@ class AuditIT extends IdentityIntegration {
     @Test
     void a12_2_theAuditLogIsAppendOnly() {
         register(browser(), "sample.donor@example.org", PASSWORD);
-        assertThat(count("select count(*) from audit_event")).isEqualTo(1);
+        // Since contract 0.8.0: the sign-up, finishing it, and the sign-in it gives (email.md 4, 10).
+        assertThat(count("select count(*) from audit_event")).isEqualTo(3);
         assertThatThrownBy(() -> jdbc.sql("update audit_event set outcome = 'failure'").update()).isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> jdbc.sql("delete from audit_event").update()).isInstanceOf(DataAccessException.class);
-        assertThat(count("select count(*) from audit_event where outcome = 'success'")).isEqualTo(1);
+        assertThat(count("select count(*) from audit_event where outcome = 'success'")).isEqualTo(3);
     }
 
     @Test

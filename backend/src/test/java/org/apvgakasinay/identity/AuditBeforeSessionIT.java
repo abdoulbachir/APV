@@ -309,10 +309,13 @@ class AuditBeforeSessionIT extends IdentityIntegration {
         ConnectionCut.nowhere(jdbc);
 
         assertNothingWasDone(answer, output, from);
-        assertThat(count("select count(*) from account")).isZero();
+        // Since contract 0.8.0 a sign-up records a pending sign-up and its email, not an account (email.md 4.1).
+        assertThat(count("select count(*) from pending_signup")).isZero();
+        assertThat(count("select count(*) from email_outbox")).isZero();
         Browser.Answer again = browser.post("/api/auth/register", json("email", "shape.signup@example.org", "password", PASSWORD, "displayName", "Sample Person"));
         assertThat(again.status()).as(again.body()).isEqualTo(202);
-        assertThat(count("select count(*) from account")).isEqualTo(1);
+        assertThat(count("select count(*) from pending_signup")).isEqualTo(1);
+        assertThat(count("select count(*) from email_outbox")).isEqualTo(1);
         assertThat(successes("account.sign_up")).isEqualTo(1);
     }
 
@@ -384,6 +387,8 @@ class AuditBeforeSessionIT extends IdentityIntegration {
         Browser.Answer registration = AfterTheAnswerStarted.refusing(() ->
                 browser.post("/api/auth/register", json("email", "q1.signup@example.org", "password", PASSWORD, "displayName", "Sample Person")));
         assertThat(registration.status()).as(registration.body()).isEqualTo(202);
+        // Since contract 0.8.0 the account exists once the emailed link is used (email.md 4).
+        confirmSignUp("q1.signup@example.org", PASSWORD);
 
         Browser.Answer signIn = AfterTheAnswerStarted.refusing(() -> browser.login("q1.signup@example.org", PASSWORD));
         assertThat(signIn.status()).as(signIn.body()).isEqualTo(200);

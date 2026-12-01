@@ -42,7 +42,9 @@ class AuditAndPrivacyIT extends DonationIntegration {
     private static final Set<String> ALLOWED_KEYS = Set.of("gift", "case", "method", "details", "amount", "account_linked", "format", "bytes",
             "reason", "reported_amount", "confirmed_amount", "reported_case", "confirmed_case", "ledger_entry", "listing", "amount_differs",
             "case_differs", "reentry_of", "remaining", "rule", "from", "to", "status", "brake", "fields", "revision", "position", "attested",
-            "operation", "permission", "state");
+            "operation", "permission", "state",
+            // Contract 0.8.0, email: whether a guest asked for gift emails, and whether a rejection was emailed (email.md 6).
+            "updates_requested", "notify_donor");
 
     private static void add(List<String[]> secrets, String kind, String value) {
         secrets.add(new String[] {kind, value});
