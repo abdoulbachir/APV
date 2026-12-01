@@ -229,3 +229,18 @@ Email design (owner's design brief, with the owner's decisions where it differed
 | What a gift keeps | The amount and the currency actually paid. |
 | What it counts for | The super administrator records what the gift counts for in the case's goal currency, at a rate shown on the public record. |
 | Emails | Already format the gift's own amount and currency per locale, with no currency hard-coded, so they need no rework then (`contract/email.md` 2.5). |
+
+## Approved on 2026-11-30: sign-up redesign (contract 0.8.1)
+
+After contract 0.8.0 was merged (PR #33), the owner redesigned sign-up. Contract 0.8.1 on branch `contract/email-signup`; the rules in `contract/email.md` 4, the list in `contract/EMAIL-review.md` 2B.
+
+| Topic | Approved decision |
+|---|---|
+| Sign-up | `POST /auth/register` takes only the address and the language. Same answer, work and limits for every address. The pending sign-up holds no name and no password. |
+| Checking the link | `POST /auth/verify-email/check` returns the address the link was sent to, or `credential_invalid`; it does not use the link, changes no session, and counts toward the link-use limit. The finishing page shows the address as verified, or says the link expired. |
+| Finishing | `POST /auth/verify-email` with the token, a display name and a password (existing rules, blocked-password check included). The account is created verified and the person is signed in. |
+| Dropped | The password chosen at sign-up and its five-attempt counter. Whoever holds the link chooses the password; pre-claiming stays impossible. Residual risk: a forwarded link, as for reset links. |
+| Sign-up email | English approved: "Complete your APV registration" / "Welcome to APV", same frame, no opt-out link. French written, for review. |
+| Review screen | `DonationDetail.updatesEmail`, optional, present only when set. |
+| Health endpoint | None (no Actuator). `email-status` and the state-change log line cover it. |
+| Dates in emails | `America/Chicago`. |
