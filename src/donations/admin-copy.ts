@@ -46,6 +46,7 @@ const en = {
     amount: 'Amount (US dollars)', reason: 'Reason', refundedOn: 'Date the money left', providerReference: 'Provider reference of the return',
     note: 'Private note (required)', submitReversal: 'Record the reversal', submitRefund: 'Record the refund',
   },
+  picture: { title: 'Remove the picture shown beside this gift', body: 'Only for a picture that is offensive or misleading. It removes the picture of the account this gift is linked to, without showing you that account. The person can upload another; it starts hidden.', reason: 'Reason', offensive: 'Offensive', impersonation: 'Impersonation', other: 'Other', submit: 'Remove the picture', done: 'The picture was removed.' },
   listing: { title: 'The donor asked to change how they appear', body: 'When a donor later asks to be anonymous or not listed. This can only show less, never more, and changes no amount.', choice: 'Show this gift', anonymous: 'Without the name', hidden: 'Not listed', submit: 'Apply' },
   entry: {
     title: 'Enter a gift by hand', intro: 'For money that arrived without a report. It is confirmed at once: verify it in the payment account first.',
@@ -66,7 +67,7 @@ const en = {
     donation_not_found: 'This gift does not exist.', donation_state_conflict: 'This gift was already decided or changed. Reload to see it.',
     duplicate_payment_reference: 'This provider reference is already recorded on another gift.', correction_exceeds_remaining: 'The amount entered is more than the net amount of this gift.',
     reentry_not_allowed: 'That gift cannot be re-entered.', platform_limit_reached: 'A platform limit was reached; this was not recorded.',
-    idempotency_key_reused: 'This form was changed after it was sent. Reload and start again.', case_not_accepting: 'That case cannot receive this.', evidence_not_found: 'There is no screenshot.',
+    idempotency_key_reused: 'This form was changed after it was sent. Reload and start again.', case_not_accepting: 'That case cannot receive this.', evidence_not_found: 'There is no screenshot.', picture_not_found: 'There is no picture to remove for this gift.',
   } as Record<string, string>,
 };
 
@@ -116,6 +117,7 @@ const fr: Copy = typeset({
     amount: 'Montant (dollars américains)', reason: 'Motif', refundedOn: 'Date du remboursement', providerReference: 'Référence du remboursement chez le prestataire',
     note: 'Note interne et confidentielle (obligatoire)', submitReversal: 'Enregistrer l’annulation', submitRefund: 'Enregistrer le remboursement',
   },
+  picture: { title: 'Retirer la photo affichée à côté de ce don', body: 'Uniquement pour une photo choquante ou trompeuse. Cela retire la photo du compte lié à ce don, sans vous montrer ce compte. La personne peut en envoyer une autre, qui sera d’abord masquée.', reason: 'Motif', offensive: 'Choquante', impersonation: 'Usurpation d’identité', other: 'Autre', submit: 'Retirer la photo', done: 'La photo a été retirée.' },
   listing: { title: 'Le donateur a demandé à modifier la façon dont il apparaît dans la liste des donateurs', body: 'Cette option permet de répondre à la demande d’un donateur souhaitant devenir anonyme ou ne plus figurer dans la liste des donateurs. Elle permet uniquement de réduire la visibilité de ses informations, sans modifier le montant du don.', choice: 'Afficher ce don', anonymous: 'Sans le nom', hidden: 'Non affiché', submit: 'Appliquer' },
   entry: {
     title: 'Saisie manuelle d’un don', intro: 'Pour un paiement reçu sans déclaration du donateur. Le don est confirmé immédiatement : vérifiez d’abord le paiement sur le compte qui l’a reçu.',
@@ -136,7 +138,7 @@ const fr: Copy = typeset({
     donation_not_found: 'Ce don n’existe pas.', donation_state_conflict: 'Ce don a déjà été traité ou modifié. Actualisez la page pour consulter son état actuel.',
     duplicate_payment_reference: 'Cette référence du prestataire est déjà enregistrée pour un autre don.', correction_exceeds_remaining: 'Le montant saisi dépasse le montant net du don.',
     reentry_not_allowed: 'Ce don ne peut pas être ressaisi.', platform_limit_reached: 'Une limite de la plateforme a été atteinte ; rien n’a été enregistré.',
-    idempotency_key_reused: 'Ce formulaire a été modifié après son envoi. Actualisez la page et recommencez.', case_not_accepting: 'Ce cas ne peut pas recevoir ce don.', evidence_not_found: 'Il n’y a pas de capture d’écran.',
+    idempotency_key_reused: 'Ce formulaire a été modifié après son envoi. Actualisez la page et recommencez.', case_not_accepting: 'Ce cas ne peut pas recevoir ce don.', evidence_not_found: 'Il n’y a pas de capture d’écran.', picture_not_found: 'Aucune photo à retirer pour ce don.',
   },
 });
 

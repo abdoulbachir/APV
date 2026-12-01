@@ -9,6 +9,7 @@ import type { FormLease, SessionSnapshot } from './session-store';
 import { identityCopy } from './copy';
 import { makeAuthenticatorQr } from './local-qr';
 import { RequiredMark, RequiredNote } from '../forms/Required';
+import { accountCopy } from '../account/copy';
 import './identity.css';
 
 function useCopy(){return identityCopy(useI18n().locale);}
@@ -61,7 +62,7 @@ export function Guard({allowed,children}:{allowed:readonly SessionState[];childr
 function Notice(){
  const t=useCopy();const {notice}=useIdentitySession();
  if(!notice)return null;
- const message=({accepted:t.accepted,stale:t.stale,lost:t.lost,uncertain:t.uncertain,signedOut:t.signedOut,already:t.already,passwordChanged:t.passwordChanged,passwordSet:t.passwordSet,codesLost:t.codesLost,passwordUncertain:t.passwordUncertain,credentialUncertain:t.credentialUncertain,registerUncertain:t.registerUncertain} as Record<string,string>)[notice];
+ const message=({accepted:t.accepted,stale:t.stale,lost:t.lost,uncertain:t.uncertain,signedOut:t.signedOut,already:t.already,passwordChanged:t.passwordChanged,passwordSet:t.passwordSet,codesLost:t.codesLost,accountDeleted:t.accountDeleted,passwordUncertain:t.passwordUncertain,credentialUncertain:t.credentialUncertain,registerUncertain:t.registerUncertain} as Record<string,string>)[notice];
  return message?<p className="identity-notice" role="status">{message}</p>:null;
 }
 function useOptions(){
@@ -167,15 +168,16 @@ function useErrorFocus(error:IdentityError|null){
  return ref;
 }
 function LoginForm({lease}:{lease:FormLease}){
- const t=useCopy();const {refresh,setNotice}=useIdentitySession();
+ const t=useCopy();const a=accountCopy(useI18n().locale);const {refresh,setNotice}=useIdentitySession();
  const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
  function onSubmit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();const form=e.currentTarget;const data=new FormData(form);
-  const body={email:textValue(data,'email').trim(),password:textValue(data,'password')};
+  // Stay signed in has an effect for donors only; the server decides (donor-accounts 4).
+  const body={email:textValue(data,'email').trim(),password:textValue(data,'password'),...(data.get('staySignedIn')==='on'?{staySignedIn:true}:{})};
   clearSecret(form,'password');
   void submit('login',body,async()=>{setNotice(null);await refresh(true);});
  }
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><Field name="password" label={t.password} type="password" autoComplete="current-password" error={error}/><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:t.submitLogin}</button></fieldset></form>;
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><Field name="password" label={t.password} type="password" autoComplete="current-password" error={error}/><label className="identity-check"><input type="checkbox" name="staySignedIn" aria-describedby="staySignedIn-hint"/><span>{a.stay.label}</span></label><small className="identity-check-hint" id="staySignedIn-hint">{a.stay.hint}</small><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:t.submitLogin}</button></fieldset></form>;
 }
 function LoginScreen(){
  const t=useCopy();const options=useOptions();
@@ -325,6 +327,6 @@ export function RecoveryCodesPage(){
   <Panel title={t.regenerate}><Notice/><p>{t.regenerateIntro}</p><Prepared>{lease=><RegenerateForm lease={lease} onCodes={receipt.accept}/>}</Prepared><Link to="/account">{t.account}</Link></Panel>)}</Guard>;
 }
 export function AccountPage(){
- const t=useCopy();
- return <Guard allowed={['authenticated']}>{account=>account&&<Panel title={t.account}><Notice/><p>{t.accountIntro}</p><dl className="identity-account"><dt>{t.name}</dt><dd>{account.displayName}</dd><dt>{t.email}</dt><dd>{account.email}</dd><dt>{t.role}</dt><dd>{t[account.role]}</dd><dt>{t.verification}</dt><dd>{account.emailVerified?t.verified:t.unverified}</dd>{account.mfa.required&&<><dt>{t.recoveryRemaining}</dt><dd>{account.mfa.recoveryCodesRemaining??'—'}</dd></>}</dl>{account.role!=='donor'&&<Link to="/admin">{t.dashboard}</Link>}{account.permissions.includes('donations.confirm')&&<Link to="/admin/donations">{t.reviewGifts}</Link>}{account.permissions.includes('team.manage')&&<Link to="/admin/team">{t.manageTeam}</Link>}<Link to="/account/password">{t.changePassword}</Link>{account.role!=='donor'&&account.mfa.enrolled&&<Link to="/account/recovery-codes">{t.regenerate}</Link>}<Prepared>{lease=><LogoutForm lease={lease}/>}</Prepared></Panel>}</Guard>;
+ const t=useCopy();const a=accountCopy(useI18n().locale);
+ return <Guard allowed={['authenticated']}>{account=>account&&<Panel title={t.account}><Notice/><p>{t.accountIntro}</p><dl className="identity-account"><dt>{t.name}</dt><dd>{account.displayName}</dd><dt>{t.email}</dt><dd>{account.email}</dd><dt>{t.role}</dt><dd>{t[account.role]}</dd><dt>{t.verification}</dt><dd>{account.emailVerified?t.verified:t.unverified}</dd>{account.mfa.required&&<><dt>{t.recoveryRemaining}</dt><dd>{account.mfa.recoveryCodesRemaining??'—'}</dd></>}</dl>{account.role!=='donor'&&<Link to="/admin">{t.dashboard}</Link>}{account.permissions.includes('donations.confirm')&&<Link to="/admin/donations">{t.reviewGifts}</Link>}{account.permissions.includes('team.manage')&&<Link to="/admin/team">{t.manageTeam}</Link>}{account.permissions.includes('donations.read_own')&&<Link to="/account/gifts">{a.links.gifts}</Link>}{account.permissions.includes('account.picture')&&<Link to="/account/picture">{a.links.picture}</Link>}<Link to="/account/password">{t.changePassword}</Link>{account.permissions.includes('account.delete_own')&&<Link to="/account/delete">{a.links.delete}</Link>}{account.role!=='donor'&&account.mfa.enrolled&&<Link to="/account/recovery-codes">{t.regenerate}</Link>}<Prepared>{lease=><LogoutForm lease={lease}/>}</Prepared></Panel>}</Guard>;
 }
