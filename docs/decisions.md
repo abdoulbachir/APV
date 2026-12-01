@@ -173,9 +173,9 @@ Answers to the questions of `contract/M3A-review.md`, approved on 2026-11-30, ea
 | Residual risk | A stolen tracking code | Someone holding another person's tracking code can claim a named gift and show their own picture beside it. Accepted; removal under 5b is the remedy. |
 
 
-## Proposed on 2026-11-30: email (scope)
+## Approved on 2026-11-30: email (scope)
 
-The owner set the scope of the email milestone and asked for the contract first: no implementation until the owner has decided and the contract is merged. Contract 0.8.0 on branch `contract/email`; rules in `contract/email.md`; the questions, each with its recommendation, in `contract/EMAIL-review.md`.
+The owner set the scope of the email milestone and asked for the contract first: no implementation until the contract is merged. Contract 0.8.0 on branch `contract/email`; rules in `contract/email.md`; the questions, each with its recommendation, in `contract/EMAIL-review.md`. On 2026-11-30 the owner answered them; the second and third tables record the answers, and the last section the currency plan they rest on.
 
 | Topic | Scope |
 |---|---|
@@ -186,3 +186,46 @@ The owner set the scope of the email milestone and asked for the contract first:
 | Provider | Plain SMTP with STARTTLS on port 587, any provider; first Proton Mail (`smtp.protonmail.ch`, a token per custom-domain address). Host, port, username, token, From and Reply-To are configuration. The token is a production secret created by the owner at the production step: never in Git, logs or test output. Tests and the acceptance harness use a local mail catcher in a disposable container. |
 | Sender | `info@apv.life`, Reply-To `info@apv.life`, display name the site name; SPF, DKIM and DMARC managed in Proton Mail. Domain and addresses in configuration. Links point to the configured public origin, never a host from the request. |
 | Kept | No email address, link, token or body in any log at any level; the tracking code never in an email or a link; no account enumeration. |
+
+Answers to the questions of `contract/EMAIL-review.md`, approved on 2026-11-30:
+
+| # | Topic | Approved decision |
+|---|---|---|
+| 1 | Email off, opening sign-up | `emailAvailable` on the sign-in options; operations that only send email answer `email_unavailable`; sign-up is closed whenever email is off, in every profile; production refuses to start with sign-up open unless email is fully configured; start-up never tests the connection, the operator command `email-test` does. The `dev` and `test` profiles send to a local mail catcher by default. |
+| 2 | What an email looks like | Designed HTML emails with a plain-text alternative carrying the same words, following the owner's design brief (below). Nothing loaded from outside the message; no tracking; one language per email. |
+| 3 | Link lifetimes | Sign-up 24 hours, reset 30 minutes, change of address 24 hours; single use; only the newest works. |
+| 4 | Sign-up | No account until the emailed link is used with the password chosen at sign-up; an address that has an account gets an email telling its owner; the same answer either way. |
+| 5 | Staff password reset | Operator only; a staff address asking gets an email saying to contact the owner. |
+| 6 | Gift emails | Account gifts once the address is proved, on by default; guests through a separate optional `updatesEmail`; confirmed, rejected, refunded, reversed; a 10-minute hold; `notifyDonor` on a rejection. Never the tracking code. |
+| 7 | Guest opt-out | Stops every gift email to that address, for every gift, for good (keyed hash kept, never the address). |
+| 8 | Changing the address | Every role, permission `account.change_email`, current password, link to the new address, every session ends, notice to the old address with the new one masked (`n•••@e•••.org`), no undo link. |
+| 9 | Security notices | Password changed, password reset, address changed, account deleted. |
+| 10 | Limits | As `contract/email.md` 9. |
+| — | Gift reference in emails | Accepted: the reference (not the tracking code) is in gift emails. |
+| — | Public origin | `https://www.apv.life` (configuration; every link uses it). |
+
+Email design (owner's design brief, with the owner's decisions where it differed from the contract):
+
+| Topic | Approved decision |
+|---|---|
+| Frame | One shared layout: off-white page, white container at most 600 px, the logo centred, a three-segment divider (blue, gold, green), optional status mark, navy heading, message, grey information panel, green button, secondary link, discreet notice, footer with the slogan SOLIDARITÉ · ENTRAIDE · IMPACT, the mission line and the contact line. Table layout, inline styles, readable at 320 px and with images blocked. |
+| Colours | The logo's own (`#0f6e99`, `#f8a80f`, `#55a52a`, navy `#042747`) and the site's green `#087f5b`, over the brief's suggested values. |
+| Logo | A PNG with a white background, attached inside the message and referenced by `Content-ID`; nothing loaded from `apv.life` or elsewhere, no `data:` URL. Supplied by the coordinator for the B phase. |
+| Confirmed-gift email | The brief's wording, approved, in eight combinations (case or general fund, account or guest, English or French) from one template (`contract/email.md` 6.5). A confirmation, not a receipt: the not-tax-deductible notice; no PDF, no attachment to open; the tracking page is the lasting proof. |
+| French | "Cas" and "Voir le cas", as the site and glossary; not "Dossier". |
+| Footer links | Guest: "Stop gift emails to this address" / "Ne plus recevoir d'e-mails sur les dons" (the whole address, question 7). Account: "Manage email preferences" / "Gérer mes préférences de notification", to the account page. |
+| Guest tracking | "Track this donation" goes to `/track`, where the guest enters the code from the receipt. |
+| Language | The language the person used on the site: an account's locale, updated to the language of its last signed-in use; a guest gift's report page; a sign-up's page. |
+| Amounts | The gift's own amount and currency, formatted per locale as the site formats money; no currency hard-coded. |
+| Other emails | Rejected, refunded, reversed, sign-up, reset, address change and security notices are written in the same frame and marked for the owner's translation review (`contract/email.md` 16). |
+| General fund | No case, family or goal in any fund email: the brief's general-fund wording for the confirmation, a "Fund: General fund" row and a link to the fund page in the others. |
+
+## Planned: other currencies (owner decision of 2026-11-30)
+
+| Topic | Decision |
+|---|---|
+| When | With the payment-screens milestone. Until then the financial contract stays USD-only (`contract/financial-terms.md`), unchanged. |
+| Which | Other currencies, starting with XOF, and mobile money for donors in Niger. |
+| What a gift keeps | The amount and the currency actually paid. |
+| What it counts for | The super administrator records what the gift counts for in the case's goal currency, at a rate shown on the public record. |
+| Emails | Already format the gift's own amount and currency per locale, with no currency hard-coded, so they need no rework then (`contract/email.md` 2.5). |

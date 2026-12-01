@@ -9,7 +9,7 @@ Where they run:
 
 "Same answer" means the same status and the same body apart from `requestId`. "The catcher" is the mail catcher. "A donor" is a fully signed-in account with the role `donor` and a proved address. Every name and address in a test is fictional (`example.org`).
 
-These tests rest on the recommendations of `../EMAIL-review.md`, which are **proposed**: if the owner chooses another option, the rows that name that question change with it.
+These tests rest on the owner's answers to `../EMAIL-review.md`, approved on 2026-11-30: the recommendations of questions 1 and 3 to 10, and designed HTML emails for question 2 (E 2.5, 6.5). Where a scenario rests on one of those answers, its row names the question.
 
 ## 1. Sending
 
@@ -23,13 +23,33 @@ These tests rest on the recommendations of `../EMAIL-review.md`, which are **pro
 | 1.6 | A reset link whose 30 minutes pass while the catcher is down | Abandoned, never sent after expiry | |
 | 1.7 | Two workers on one queue | Each row sent exactly once (`skip locked`) | |
 | 1.8 | A sent row | Recipient and body null; kind, instants and attempts kept | |
-| 1.9 | Every message | `From: APV-GAKASINAY <info@apv.life>` (from configuration), `Reply-To`, `Message-ID` on the domain, `Auto-Submitted: auto-generated`, `Content-Language`; `text/plain; charset=UTF-8` only; every link starts with the configured public origin, also when the request carried another `Host` or `X-Forwarded-Host` | |
+| 1.9 | Every message | `From: APV-GAKASINAY <info@apv.life>` (from configuration), `Reply-To`, `Message-ID` on the domain, `Auto-Submitted: auto-generated`, `Content-Language`, a subject in the message's language; `multipart/related` holding `multipart/alternative` (plain text, then HTML, UTF-8) and the logo PNG by `Content-ID`; no other attachment; every link starts with the configured public origin (`https://www.apv.life` in production), also when the request carried another `Host` or `X-Forwarded-Host` | |
 | 1.10 | More than the site-wide hourly pace queued | The rest wait; none dropped | |
 | 1.11 | Production profile, sign-up open, any email setting missing or the origin not HTTPS | The application refuses to start, naming the setting, never its value | |
 | 1.12 | `mail.debug` switched on in any profile | The application refuses to start | |
 | 1.13 | Email off | `GET /auth/options`: `emailAvailable` false (or absent), `registrationOpen` false; reset, resend, address change and proof answer 403 `email_unavailable` at step 6; sign-up 403 `registration_closed`; a confirmed gift queues nothing | |
 | 1.14 | `email-test` and `email-status` operator commands | One message to the typed address; counts by kind and state; the token printed nowhere | |
 | 1.15 | Health endpoint with the oldest unsent row older than 15 minutes | Email reported degraded, with no address or count of addresses | |
+| 1.16 | Email on with the outbox key missing or malformed, in production and in any profile | The application refuses to start, naming the setting, never a value | |
+| 1.17 | Rotation: rows queued under key A; restart with B current and A previous; then restart with A removed | All queued rows sent after the first restart; a row still under A after the second is abandoned and counted, never sent | |
+| 1.18 | The `dev` and `test` profiles with no email setting changed | Email on, sending to the local catcher; sign-up open | |
+| 1.19 | The acceptance harness | Finds each link through the catcher's HTTP API by test address and the configured origin; never reads the database or a log for a token | B |
+
+## 1A. Design and wording (E 2.5, 6.5)
+
+| # | Test | Expected | B |
+|---|---|---|---|
+| 1A.1 | The confirmed email in its eight combinations (case or fund, account or guest, English or French), from synthetic data | The approved wording of E 6.5, word for word, in the HTML and in the plain text; one template with conditional parts | |
+| 1A.2 | A general-fund email | "Fund: General fund" row; link to `/fund`; no case row, title, code, family or goal | |
+| 1A.3 | A guest email; an account email | Guest: `/track` and the opt-out footer link, no account link. Account: `/account/gifts` and `/account`, no opt-out token | |
+| 1A.4 | French emails | "Cas" and "Voir le cas", never "Dossier"; accents and French spacing correct | |
+| 1A.5 | Amount formatting | As the site: `$50` and `50 $US`, cents when there are any; the currency taken from the gift, none written in the template; the confirmed amount, never the reported one | |
+| 1A.6 | Dates | Calendar day in the message's language, in `Site.timezone` | |
+| 1A.7 | A case title of 200 characters with `<b>`, `&` and quotes | Escaped in HTML, unchanged in plain text; the layout does not widen at 320 px | |
+| 1A.8 | The HTML | Logo by `cid:` only; no `http(s)` image, no `data:` URL, no remote font or stylesheet, no script; the status mark is text; the button stays a link with styles dropped | |
+| 1A.9 | Colours | The logo's blue, gold and green in the divider, navy `#042747` headings, green `#087f5b` amount and button | |
+| 1A.10 | Rejected, refunded, reversed, sign-up, reset, address and security emails | Built in the same frame with the wording of E 16 (marked for review) | |
+| 1A.11 | Preview pages | Every combination rendered locally from synthetic data, for the owner's review; desktop and phone widths | |
 
 ## 2. Links and tokens
 
@@ -80,9 +100,11 @@ These tests rest on the recommendations of `../EMAIL-review.md`, which are **pro
 
 | # | Test | Expected | B |
 |---|---|---|---|
-| 5.1 | A guest report with `updatesEmail`, confirmed | One email after the 10-minute hold: reference, confirmed amount, case title and code, date, a link to the case and to `/track` | B |
+| 5.1 | A guest report with `updatesEmail`, confirmed | One email after the 10-minute hold: E 6.5, guest variant: confirmed amount, reference, case title and code, date, a link to the case and to `/track` | B |
 | 5.2 | The same email | Never the tracking code or its secret part, the payer name, the public name, the payment reference, the contact, a note, a staff name | |
 | 5.3 | Rejected; rejected with `notifyDonor: false`; refunded; reversed | An email; none; an email; an email (question 6) | |
+| 5.3a | A rejection email, guest and account, after a report of 9,999 | Reference and case (or fund) and reason; the reported amount appears nowhere | |
+| 5.3b | Each gift email for a gift to the fund | Fund variant, no case content | |
 | 5.4 | Reversed, then re-entered within 10 minutes | One email, about the re-entry | |
 | 5.5 | Rejected, then reopened within 10 minutes | No email | |
 | 5.6 | A report without `updatesEmail`; a staff entry | No email | |
@@ -90,9 +112,11 @@ These tests rest on the recommendations of `../EMAIL-review.md`, which are **pro
 | 5.8 | A donor's gift confirmed; the donor has gift emails off; the donor's address not proved | Email to the account's address; none; none | |
 | 5.9 | A guest gift with `updatesEmail`, claimed, then confirmed | Email to the account (if proved and on), not to the guest address; the guest address erased at the claim | |
 | 5.10 | The opt-out link of a guest email, used twice | 204 twice; no gift email to that address afterwards, for any gift, including a new report giving it (question 7) | B |
-| 5.11 | The opt-out link of an account's gift email | 204; `GET /me/email-preferences` says `giftEmails: false` | |
+| 5.11 | An account's gift email | Its footer links to `/account`; it carries no opt-out token; `List-Unsubscribe` is `/account` | |
+| 5.11a | The opt-out page loaded without pressing its button (a link scanner) | Nothing changes; no request with the token is sent | B |
 | 5.12 | Six gift events for one guest address in a day | Five sent; the sixth waits for the window (E 9) | |
 | 5.13 | Report in French, confirm | The email is in French; `Content-Language: fr` | |
+| 5.13a | An account signed in last in French, then confirmed gift | The email is in French; `GET /me` shows `locale: fr` | |
 | 5.14 | Private details erased (DL 14.1), then a refund | No email; the opt-out link `credential_invalid` | |
 
 ## 6. Changing the address

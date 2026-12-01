@@ -5,7 +5,7 @@ The contract for email: address proof at donor sign-up, password reset by email,
 - Baseline: `main` at `a60a976`.
 - Branch: `contract/email`.
 - Contract version: 0.8.0 (minor bump; see 1.4 for what changes in existing documents and schemas, and the one change of behaviour).
-- Status: **proposed.** The scope is the owner's decision of 2026-11-30. Every decision below is proposed, with a recommendation, and waits for the owner. Nothing is implemented before the owner has decided and this contract is merged.
+- Status: **approved.** The scope is the owner's decision of 2026-11-30. On 2026-11-30 the owner accepted the recommendation of questions 1 and 3 to 10, answered question 2 with designed HTML emails following the owner's design brief, accepted the masked address and the gift reference (points 10 and 12 of section 3), and set the public origin to `https://www.apv.life`. The coordinator's review asked for four fixes, made in the same commit (section 2A). The summary is in `../docs/decisions.md`. Nothing is implemented before this contract is merged.
 
 Deliverables in this pull request:
 
@@ -82,9 +82,11 @@ Consequences for the other side:
 
 ## 2. Questions for the owner
 
-Each has a recommended option, marked **recommended**, which is what the contract says today.
+**Answered 2026-11-30.** Each heading is marked with the answer; the options are kept for the record.
 
 ### Question 1 — Email off, and opening sign-up (E 2.4)
+
+*Accepted 2026-11-30: option A.*
 
 - **A recommended.** `emailAvailable` on `GET /auth/options`. With email off, the operations that only send email answer 403 `email_unavailable`, sign-up is closed, gift emails are not queued. In production the application refuses to start with sign-up open unless every email setting is present and the public origin is HTTPS. Start-up never tests the connection (a provider outage must not stop the site); the operator command `email-test` does, and opening sign-up is the owner's act after it worked.
 - B. As A, and start-up also tests the SMTP connection: the site does not start while Proton is unreachable.
@@ -92,17 +94,23 @@ Each has a recommended option, marked **recommended**, which is what the contrac
 
 ### Question 2 — What an email looks like (E 2.5)
 
+*Answered 2026-11-30: designed HTML emails with a plain-text alternative (`multipart/alternative`, the same words), following the owner's design brief.* Its visual rules and its approved wording are in E 2.5 and 6.5; the rest of the brief is for the B phase. Kept from option A: nothing loaded from outside the message, no tracking, one language per email, nothing typed by an unproved requester. Section 2A lists what the owner settled where the brief and the contract differed.
+
 - **A recommended.** Plain text only, no HTML, no images, no tracking. In the recipient's language only (account locale, the language of a guest's report, the locale sent at sign-up). Never text typed by someone who has not proved the address (a display name, a payer name), so nobody can use the site to deliver their own words to a stranger.
 - B. HTML with a plain-text alternative, still without remote content. Looks better; more to get right and to test, and more like phishing to filters.
 - C. Both languages in every email.
 
 ### Question 3 — Link lifetimes (E 3)
 
+*Accepted 2026-11-30: option A.*
+
 - **A recommended.** Sign-up 24 hours, reset 30 minutes (as the operator's reset credential), change of address 24 hours. Single use; only the newest link of a kind works; a password change, a change of address, a deletion or disabling ends the others.
 - B. Shorter: sign-up 1 hour, reset 15 minutes, change 1 hour. Less time for a leaked link; more "the link expired".
 - C. Other numbers.
 
 ### Question 4 — Sign-up (E 4)
+
+*Accepted 2026-11-30: option A.*
 
 The heart of the milestone.
 
@@ -113,10 +121,14 @@ The heart of the milestone.
 
 ### Question 5 — Password reset for staff (E 5.1)
 
+*Accepted 2026-11-30: option A.*
+
 - **A recommended. Staff keep the operator's reset only.** A staff address asking for a reset receives an email saying to contact the owner, not a link. Staff are few, each has a second factor, and the mailbox does not become a way to a staff password.
 - B. Staff may reset by email too. The second factor still protects the sign-in, and a reset never removes it; the owner would no longer need the server for a forgotten staff password.
 
 ### Question 6 — Gift emails: who and when (E 6)
+
+*Accepted 2026-11-30: option A.*
 
 - **A recommended.**
   - A signed-in donor's gifts: to the account's address once it is proved, on by default, with a switch on the account screen and a one-click link in every email.
@@ -130,10 +142,14 @@ The heart of the milestone.
 
 ### Question 7 — A guest's opt-out (E 6.3)
 
+*Accepted 2026-11-30: option A.*
+
 - **A recommended. For the address, for good.** One click stops every gift email to that address, for every gift, now and later, including future reports that give it. The site keeps a keyed hash of the address, never the address. An account with that address is not affected; its own switch governs.
 - B. For that gift only. A stranger whose address someone keeps typing must click once per report.
 
 ### Question 8 — Changing the address (E 7)
+
+*Accepted 2026-11-30: option A.*
 
 - **A recommended.** Every role, by a new permission `account.change_email`. The current password is required; a link goes to the new address; nothing changes until it is used. Nothing is sent when the new address already has an account (the answer is the same). On confirmation every session of the account ends and a notice goes to the old address, with the new one masked and no "undo" link (an undo link would hand the account to whoever holds the old mailbox, which is what a change is meant to end; the organisers restore an address after the check of I&S 8.4).
 - B. As A, but the session that asked continues; the others end.
@@ -142,30 +158,60 @@ The heart of the milestone.
 
 ### Question 9 — Security notices (E 8)
 
+*Accepted 2026-11-30: option A.*
+
 - **A recommended.** A notice, without opt-out, when the password is changed, when it is reset, when the address is changed (to the old one), and when a donor account is deleted (to the address it had; the queued copy keeps the address, encrypted, until sent, at most 72 hours, which is the one exception to "erased at deletion" of DA 5).
 - B. Only the notice to the old address on a change of address, which the scope requires.
 
 ### Question 10 — Limits (E 9)
 
+*Accepted 2026-11-30: option A.*
+
 - **A recommended.** Reset and resend: 5 an hour per client address. Unsolicited emails per recipient address (sign-up, "already registered", reset, resend): 3 an hour, 6 a day; beyond, nothing is sent or recorded and the answer does not change. Address changes: 3 an hour, 10 a day per account. Gift emails to one guest address: 5 a day. Link uses: 10 an hour per client address, shared with set-password. Site-wide: 200 messages an hour handed to the mail server; beyond, they wait. All configuration.
 - B. Other numbers. They change rows of E 9 only.
+
+## 2A. Settled on 2026-11-30, between the brief and the contract
+
+The owner's decisions:
+
+| # | Point | Decision | Where |
+|---|---|---|---|
+| 1 | Guest opt-out | Covers the whole address (question 7), not one gift. Guest footer link "Stop gift emails to this address" / "Ne plus recevoir d'e-mails sur les dons"; account footer link "Manage email preferences" / "Gérer mes préférences de notification", to the account page | E 6.3, 6.5 |
+| 2 | French word for a case | "Cas" in the panel, "Voir le cas" on the button, as the site and glossary; not "Dossier" | E 6.5 |
+| 3 | Logo | A PNG inside the message, referenced by `Content-ID`; nothing loaded from `apv.life` or elsewhere, no `data:` URL; white background for dark mode; supplied by the coordinator for the B phase | E 2.5 |
+| 4 | Currency | The gift's own amount and currency, formatted per locale as the site does, none hard-coded. The financial contract stays USD-only until the payment-screens milestone, which is expected to add other currencies, starting with XOF | E 2.5; `../docs/decisions.md` |
+| 5 | Guest tracking link | `{origin}/track`, where the guest enters the code from the receipt; the code is never in an email, a link or a header | E 6.2, 6.5 |
+| 6 | Colours | The logo's (`#0f6e99`, `#f8a80f`, `#55a52a`, navy `#042747`) and the site's green `#087f5b` | E 2.5 |
+| 7 | Wording | Only the confirmed-gift email's is approved; the others are written in the same frame and marked for the owner's translation review | E 6.5, 16 |
+| — | Language | The language the person used on the site: an account's locale, updated to the language of its last signed-in use; a guest gift's report page; a sign-up's page. One language per email | E 2.5 |
+| — | Confirmation, not receipt | The not-tax-deductible notice of the brief; no PDF, no attachment to open; the tracking page is the lasting proof | E 2.5, 6.5 |
+| — | Public origin | `https://www.apv.life`, from configuration | E 2.1 |
+
+The coordinator's review, fixed:
+
+| # | Finding | Fix | Where |
+|---|---|---|---|
+| 1 | The rejection email sent the reporter-typed amount to an unproved guest address | No email to an unproved address carries an amount the reporter typed; every rejection email shows the reference, the case or the fund, and the reason, never the reported amount | E 2.5, 6.2, 16.1 |
+| 2 | Gifts to the general fund have no case | The brief's general-fund wording for the confirmation; a "Fund: General fund" row and a link to `/fund` in the rejected, refunded and reversed emails; no case, family or goal in any fund email | E 6.2, 6.5, 16.1 |
+| 3 | The outbox key | Its own environment secret, shared with no other use; email on without it refuses to start, in every profile; rotation through a previous-keys setting over 72 hours; rows under a removed key are abandoned | E 2.1, 2.2 |
+| 4 | Sign-up is closed whenever email is off | The `dev` and `test` profiles send to the local mail catcher by default; the acceptance harness reads the mail through the catcher's HTTP API | E 2.1, 2.4 |
 
 ## 3. Points to know, and what I am unsure about
 
 Not questions, but choices the owner or the reviewers may want to see, and things to check.
 
 1. **Proton's sending limits.** I do not know the daily or hourly limit of SMTP submission on the owner's plan. The site-wide pace (question 10) is configuration so it can be set below it; the owner should look it up before opening sign-up.
-2. **The production domain.** The contract assumes links point to `https://apv.life`, from configuration. If the site will be served from another host (for example `www.apv.life`), only the setting changes; but `info@apv.life`'s DMARC alignment and the link host should be the same organisation's domain, which they are.
+2. **The production domain.** *Settled 2026-11-30:* links point to `https://www.apv.life`, from configuration. Mail comes from `info@apv.life`; both are the same organisation's domain.
 3. **The SMTP token is per address in Proton**, so `from-address` and `username` must both be `info@apv.life`. Sending "on behalf of" another address will be refused by Proton.
 4. **STARTTLS in tests.** The plan is a Mailpit container with a test certificate and STARTTLS required, so tests run the production code path. I have not checked the exact Mailpit options for the version we will pin; if it cannot require STARTTLS, the fallback is a test-only setting that allows plain SMTP to loopback, and a separate unit test of the "STARTTLS required" rule.
 5. **The behaviour of sign-up changes.** The request and the answer are the same, but no account exists after 202. Any test or script that signs up and then signs in must confirm through the catcher first. This touches the backend's identity tests and the frontend's acceptance harness in the B phase; the coordinator's harness needs the catcher too.
 6. **Accounts made before 0.8.0** (production staff, development donors) keep `emailVerified: false`. Nothing depends on it for staff. A development database recreated after the B phase has none.
-7. **`List-Unsubscribe` with a fragment URL.** Some mail clients may drop the fragment when they follow the header; the link in the body is the dependable way. RFC 8058 one-click (a cross-site `POST` with no CSRF token) is deliberately not offered.
+7. **`List-Unsubscribe` with a fragment URL.** Some mail clients may drop the fragment when they follow the header; the link in the footer is the dependable way. Account emails carry `{origin}/account` there instead. RFC 8058 one-click (a cross-site `POST` with no CSRF token) is deliberately not offered.
 8. **Delivery is at least once.** A crash between the mail server accepting a message and the row being marked sent sends it twice. Messages are harmless twice and carry a stable `Message-ID`.
 9. **Bounces are not processed.** They arrive in the `info@apv.life` mailbox for the organisers to read. A guest address that bounces is abandoned per message, not suppressed.
-10. **The reference in gift emails** (the first two groups of the tracking code) is not the secret and is what donors quote. If the owner prefers emails without it, the case, amount and date still identify the gift.
+10. *Accepted 2026-11-30.* **The reference in gift emails** (the first two groups of the tracking code) is not the secret and is what donors quote. If the owner prefers emails without it, the case, amount and date still identify the gift.
 11. **A compromised mailbox can reset a donor's password.** That is what a reset by email means; every session ends and the owner of the address is told. It is the reason staff are excluded in question 5 A.
-12. **The masked address in the change notice** (`n•••@e•••.org`) shows the first letter of the local part and of the domain. The owner may prefer no hint at all.
+12. *Accepted 2026-11-30.* **The masked address in the change notice** (`n•••@e•••.org`) shows the first letter of the local part and of the domain. The owner may prefer no hint at all.
 
 ## 4. Review status
 
@@ -180,4 +226,5 @@ Not questions, but choices the owner or the reviewers may want to see, and thing
 | Frontend mock parity | Pass: 1838 responses |
 | Generated types match the contract | Pass |
 | Frontend type check (`tsc -b`) | Unchanged: the one error on `main` in this checkout (`qrcode-generator` not installed locally) remains, nothing new |
+| Owner decisions | Approved 2026-11-30 (section 2, 2A) |
 | Accepted behaviour changed | `POST /auth/register` creates no account until the link is used (question 4), as the scope asks; nothing else |

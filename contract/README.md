@@ -11,7 +11,7 @@
 | `donation-lifecycle.md` | Reporting a gift, private evidence, review, manual entry, corrections, payment methods, the general fund on a real database. |
 | `team-members.md` | The team of the About page: the public list of members, managing it, consent, photos. |
 | `donor-accounts.md` | A donor's own gifts, claiming a guest gift, staying signed in, deleting a donor account, profile pictures (version 0.7.0). |
-| `email.md` | Email (version 0.8.0, proposed): address proof at sign-up, password reset, gift emails, changing the address, the outbox and its limits. |
+| `email.md` | Email (version 0.8.0, approved on 2026-11-30): address proof at sign-up, password reset, gift emails, changing the address, the outbox and its limits. |
 | `fixtures/` | The shared bilingual test dataset: format, example, expected values, public projection. |
 | `tools/`, `tests/` | The validation scripts and the deliberately wrong inputs they must reject. |
 | `tests/security-acceptance.md` | The security tests milestone 1B must pass. |
@@ -19,7 +19,7 @@
 | `tests/team-acceptance.md` | The tests the team implementation must pass. |
 | `tests/account-acceptance.md` | The tests the donor accounts implementation must pass. |
 | `tests/email-acceptance.md` | The tests the email implementation must pass. |
-| `EMAIL-review.md` | The owner questions for email (version 0.8.0), each with its recommendation. Proposed. |
+| `EMAIL-review.md` | Review status and the owner decisions for email (version 0.8.0). |
 | `M3A-review.md` | Review status and the owner decisions for donor accounts (version 0.7.0). |
 | `TEAM-review.md` | Review status and the owner decisions for the team of the About page (version 0.5.0). |
 | `M2A-review.md` | Review status and the owner decisions for the donation lifecycle (version 0.4.0). |
@@ -87,7 +87,7 @@ Every schema declares an `x-audience` (`public`, `shared`, `account`, `request` 
 
 Donation lifecycle endpoints, added in 0.4.0 and not implemented yet: `GET /api/giving/methods`, `POST /api/donations`, `/donations/evidence`, `/donations/status`, and ten operations under `/api/admin/donations` (list, enter, detail, evidence read and delete, confirm, reject, reopen, reversals, refunds, listing). Their rules are in `donation-lifecycle.md`.
 
-Version 0.8.0, proposed and not implemented: email (`email.md`, questions in `EMAIL-review.md`). Nine operations under the tag Email: confirming a sign-up with its link and password, resending it, a password reset by email (completed with `POST /auth/set-password`), confirming and asking for a change of address, proving the current address, gift-email preferences and a guest's opt-out. `POST /auth/register` keeps its request and answer but creates no account until the link is used. Optional additions: `emailAvailable`, `updatesEmail`, `notifyDonor`.
+Version 0.8.0, approved on 2026-11-30 and not implemented: email (`email.md`, questions in `EMAIL-review.md`). Nine operations under the tag Email: confirming a sign-up with its link and password, resending it, a password reset by email (completed with `POST /auth/set-password`), confirming and asking for a change of address, proving the current address, gift-email preferences and a guest's opt-out. `POST /auth/register` keeps its request and answer but creates no account until the link is used. Optional additions: `emailAvailable`, `updatesEmail`, `notifyDonor`.
 
 Profiles, category management and the contact form are added by later contract pull requests.
 

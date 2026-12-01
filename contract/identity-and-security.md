@@ -8,7 +8,7 @@ Contract version 0.5.0 (the team of the About page, accepted on 2026-11-28) adds
 
 Contract version 0.7.0 (donor accounts, milestone 3, approved on 2026-11-30: the owner accepted every recommendation of `M3A-review.md`) changes this document in the places marked **[0.7.0]**: the matrix of 1.2 (three permissions become operational, one is added), the ownership rules of 1.3, account deletion in 2.1, the cookie of 4.2, the lifetimes of 4.4 ("stay signed in" for donors, which replaces "there is no remember me"), 4.5, the events of 6.2, the counters of 7.1 and the audit of 10.1. The rules are in `donor-accounts.md`.
 
-Contract version 0.8.0 (email, proposed on 2026-11-30 in `EMAIL-review.md`, not yet approved) changes this document in the places marked **[0.8.0]**: sign-up with address proof (2.2, 2.3), the events of 6.2, the counters of 7.1 and 7.2, password reset by email beside the operator's (8.2, 8.5), the audit of 10.1 and the threat model of 12. The rules are in `email.md`.
+Contract version 0.8.0 (email, approved on 2026-11-30: the owner's answers to `EMAIL-review.md`) changes this document in the places marked **[0.8.0]**: sign-up with address proof (2.2, 2.3), the events of 6.2, the counters of 7.1 and 7.2, the audit of 10.1, the threat model of 12 and the scope note of 13. A password reset by email (donors only) is completed with the same `POST /auth/set-password` as the operator's credential of 8.2, whose rules it keeps. The rules are in `email.md`.
 
 Status: technically accepted at `b5ea149fb3e33380dd622ad734117a15051b4bfd`; owner policy decisions approved on 2026-11-25 (see `../docs/decisions.md`). This is an accepted design, not runtime evidence.
 

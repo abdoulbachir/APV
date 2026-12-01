@@ -34,7 +34,7 @@ info:
     description (`avatarAlt` on a public donor). Three permissions become operational and
     three error codes are added. Rules: `contract/donor-accounts.md`.
 
-    Version 0.8.0 adds email (owner decision of 2026-11-30, proposed in `contract/EMAIL-review.md`):
+    Version 0.8.0 adds email (owner decisions of 2026-11-30, `contract/EMAIL-review.md`):
     sign-up creates no account until the emailed link is used with the password chosen at
     sign-up (`POST /auth/verify-email`, `/auth/verify-email/resend`); a password reset by
     email (`POST /auth/password-reset`, completed with the existing `POST /auth/set-password`);
@@ -1095,7 +1095,7 @@ paths:
         whether or not the address has an account. An enabled donor account gets a link,
         valid 30 minutes, to `/auth/set-password`, whose token is sent as `credential` to
         `POST /auth/set-password`; earlier reset links of the account stop working. A staff
-        account gets an email saying its password is reset by the operator (proposed, EMAIL
+        account gets an email saying its password is reset by the operator (approved, EMAIL
         question 5). A disabled account, a pending sign-up and an unknown address get nothing.
 
         A fully signed-in session gets 409 `already_signed_in`: it changes its password with
@@ -1140,7 +1140,7 @@ paths:
         is the proof that the person controls the address.
 
         A change link replaces the account's address, sets `emailVerified` to true, ends every
-        session of the account (proposed, EMAIL question 8) and sends a notice to the old
+        session of the account (approved, EMAIL question 8) and sends a notice to the old
         address. A link from `POST /me/email/verify` sets `emailVerified` to true and changes
         nothing else.
 
@@ -2228,9 +2228,12 @@ paths:
       x-session-state: [anonymous, mfa_required, mfa_enrollment_required, authenticated]
       summary: Stop gift emails, with the link at the bottom of one.
       description: |
-        Version 0.8.0 (`email.md` 6.3). The link's page sends its token here. No account is
-        needed. For a guest, every gift email to that address stops, for every gift, now and
-        later. For an account, its gift-email preference is turned off.
+        Version 0.8.0 (`email.md` 6.3). For guests: the link at the bottom of a guest's gift
+        email opens a page whose button sends its token here. No account is needed. Every
+        gift email to that address stops, for every gift, now and later. Loading the page does
+        nothing, so a mail system that opens links to check them opts nobody out. An
+        account's emails carry no such token: an account turns gift emails off on its account
+        page (`POST /me/email-preferences`).
 
         Not single-use: the same link may be used again and answers 204 again. A token that
         is wrong, malformed, or whose gift's private details have been erased is 400
@@ -5771,7 +5774,7 @@ components:
         adds their endpoints; their planned names are in `contract/identity-and-security.md`
         and are never returned before then. Version 0.7.0: `donations.read_own` and
         `account.picture` for every role, `account.delete_own` for donors only. Version 0.8.0:
-        `account.change_email` for every role (proposed, EMAIL question 8).
+        `account.change_email` for every role (approved, EMAIL question 8).
       type: string
       enum:
         - account.read_own
@@ -5828,7 +5831,7 @@ components:
         password: { $ref: '#/components/schemas/NewPassword' }
         displayName: { $ref: '#/components/schemas/DisplayName' }
         locale:
-          description: Preferred language. Defaults to English.
+          description: Preferred language. Defaults to English. Version 0.8.0 (`email.md` 2.5) the language of the sign-up page, which the frontend sends, and the language of the confirmation email.
           $ref: '#/components/schemas/Locale'
     LoginRequest:
       x-audience: request
@@ -6010,7 +6013,11 @@ components:
               type: [integer, 'null']
               minimum: 0
               maximum: 10
-        locale: { $ref: '#/components/schemas/Locale' }
+        locale:
+          description: |
+            The language of the account's emails. Version 0.8.0 (`email.md` 2.5): it follows
+            the language of the account's last signed-in use.
+          $ref: '#/components/schemas/Locale'
         createdAt: { $ref: '#/components/schemas/Timestamp' }
         session:
           description: When this session ends. Activity moves the first instant, never the second.
