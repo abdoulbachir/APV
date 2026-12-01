@@ -1,34 +1,46 @@
-// Transport for the accepted v0.3.0 identity contract. No mock fallback, storage,
-// automatic redirects or automatic mutation retries. The caller owns form secrets.
-import { csrfHeaderName, identityPaths, type IdentityOperations, type Account, type CsrfToken, type SessionState } from './generated/identity-api';
+// Transport for the accepted v0.3.0 identity contract, and the operations of contract 0.8.0
+// (email.md) that run before or without a full sign-in: confirming a sign-up, asking for a link
+// again, asking for a reset, confirming an address and stopping gift emails. No mock fallback,
+// storage, automatic redirects or automatic mutation retries. The caller owns form secrets.
+import { csrfHeaderName, identityPaths, emailPaths, type IdentityOperations, type EmailOperations, type Account, type CsrfToken, type SessionState } from './generated/identity-api';
 import type { ErrorCode, Locale } from './generated/public-api';
 
-type Operation = keyof IdentityOperations;
-export type IdentityRead = { [K in Operation]: IdentityOperations[K]['method'] extends 'GET' ? K : never }[Operation];
+/** The link operations of email.md that use the identity screens' session and token. */
+type EmailLinkOperation = 'checkSignUpLink' | 'confirmSignUp' | 'resendSignUpLink' | 'requestPasswordReset' | 'confirmEmailChange' | 'optOutOfGiftEmails';
+export type IdentityOps = IdentityOperations & Pick<EmailOperations, EmailLinkOperation>;
+type Operation = keyof IdentityOps;
+export type IdentityRead = { [K in Operation]: IdentityOps[K]['method'] extends 'GET' ? K : never }[Operation];
 export type IdentityMutation = Exclude<Operation, IdentityRead>;
-type RequestOf<K extends Operation> = IdentityOperations[K]['request'];
-type ResponseOf<K extends Operation> = IdentityOperations[K]['response'];
+type RequestOf<K extends Operation> = IdentityOps[K]['request'];
+type ResponseOf<K extends Operation> = IdentityOps[K]['response'];
+const paths: { [K in Operation]: string } = {
+ ...identityPaths,
+ checkSignUpLink: emailPaths.checkSignUpLink, confirmSignUp: emailPaths.confirmSignUp, resendSignUpLink: emailPaths.resendSignUpLink, requestPasswordReset: emailPaths.requestPasswordReset,
+ confirmEmailChange: emailPaths.confirmEmailChange, optOutOfGiftEmails: emailPaths.optOutOfGiftEmails,
+};
 type FieldIssue = { name: string; code: string };
 
 const methods = {
  getCsrfToken:'GET', getAuthOptions:'GET', getMyAccount:'GET',
  register:'POST', login:'POST', logout:'POST', changePassword:'POST', setPasswordWithCredential:'POST',
  verifyMfa:'POST', beginMfaEnrollment:'POST', confirmMfaEnrollment:'POST', regenerateRecoveryCodes:'POST',
-} as const satisfies { [K in Operation]: IdentityOperations[K]['method'] };
+ checkSignUpLink:'POST', confirmSignUp:'POST', resendSignUpLink:'POST', requestPasswordReset:'POST', confirmEmailChange:'POST', optOutOfGiftEmails:'POST',
+} as const satisfies { [K in Operation]: IdentityOps[K]['method'] };
 const statuses = {
  getCsrfToken:200, getAuthOptions:200, getMyAccount:200, register:202, login:200, logout:204,
  changePassword:204, setPasswordWithCredential:204, verifyMfa:200, beginMfaEnrollment:200,
  confirmMfaEnrollment:200, regenerateRecoveryCodes:200,
-} as const satisfies { [K in Operation]: IdentityOperations[K]['status'] };
+ checkSignUpLink:200, confirmSignUp:200, resendSignUpLink:202, requestPasswordReset:202, confirmEmailChange:204, optOutOfGiftEmails:204,
+} as const satisfies { [K in Operation]: IdentityOps[K]['status'] };
 
 const errorCodes = [
  'validation_error','case_not_found','not_found','rate_limited','internal_error','unavailable',
  'unauthenticated','mfa_required','mfa_enrollment_required','invalid_credentials','mfa_code_invalid',
  'credential_invalid','forbidden','csrf_invalid','method_not_allowed','unsupported_media_type',
- 'payload_too_large','already_signed_in','registration_closed',
+ 'payload_too_large','already_signed_in','registration_closed','email_unavailable',
 ] as const satisfies readonly ErrorCode[];
 const knownErrors: ReadonlySet<string> = new Set(errorCodes);
-const fieldNames = new Set(['email','password','displayName','locale','currentPassword','newPassword','credential','method','code']);
+const fieldNames = new Set(['email','password','displayName','locale','currentPassword','newPassword','credential','method','code','token']);
 const fieldCodes = new Set(['required','invalid_type','invalid_value','out_of_range','too_long','too_short','invalid_format','unknown_field','compromised','same_as_current']);
 
 export class IdentityError extends Error {
@@ -69,7 +81,7 @@ export function createIdentityClient(fetcher: typeof fetch = (...args)=>fetch(..
   }
   let response:Response;
   try {
-   response=await fetcher('/api'+identityPaths[operation],{
+   response=await fetcher('/api'+paths[operation],{
     method,headers,credentials:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
     ...(method==='POST' && body!==null?{body:JSON.stringify(body)}:{}),
    });

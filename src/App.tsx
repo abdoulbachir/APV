@@ -5,12 +5,12 @@ import { CasePage, FundPage } from './pages/CasePage';
 import { CaseDirectoryPage } from './pages/CaseDirectoryPage';
 import { HomePage } from './pages/HomePage';
 import { AboutPage, ContactPage } from './pages/SitePages';
-import { IdentityRoutes, SignInPage, SignUpPage, ChallengePage, AccountPage, EnrollmentPreparationPage, SetPasswordPage, ChangePasswordPage, RecoveryCodesPage } from './identity/IdentityPages';
+import { IdentityRoutes, SignInPage, SignUpPage, ChallengePage, AccountPage, EnrollmentPreparationPage, SetPasswordPage, ChangePasswordPage, RecoveryCodesPage, ForgotPasswordPage, VerifyEmailPage, ConfirmEmailPage, OptOutPage } from './identity/IdentityPages';
 import { GivingPage, StatusPage } from './donations/DonationPages';
 import { ReviewQueuePage, GiftPage, ManualEntryPage } from './donations/AdminDonationPages';
 import { TeamListPage, TeamNewPage, TeamMemberPage } from './team/TeamAdminPages';
 import { DashboardPage } from './staff/Dashboard';
-import { DeleteAccountPage, MyGiftsPage, MyPicturePage } from './account/AccountPages';
+import { DeleteAccountPage, EmailSettingsPage, MyGiftsPage, MyPicturePage } from './account/AccountPages';
 
 const router = createBrowserRouter([
   { element: <Layout />, errorElement: <RouteErrorState />, children: [
@@ -30,11 +30,16 @@ const router = createBrowserRouter([
       { path: '/auth/enroll', element: <EnrollmentPreparationPage /> },
       { path: '/account', element: <AccountPage /> },
       { path: '/auth/set-password', element: <SetPasswordPage /> },
+      { path: '/auth/forgot-password', element: <ForgotPasswordPage /> },
+      { path: '/auth/verify-email', element: <VerifyEmailPage /> },
+      { path: '/auth/confirm-email', element: <ConfirmEmailPage /> },
+      { path: '/email/opt-out', element: <OptOutPage /> },
       { path: '/account/password', element: <ChangePasswordPage /> },
       { path: '/account/recovery-codes', element: <RecoveryCodesPage /> },
       { path: '/account/gifts', element: <MyGiftsPage /> },
       { path: '/account/picture', element: <MyPicturePage /> },
       { path: '/account/delete', element: <DeleteAccountPage /> },
+      { path: '/account/email', element: <EmailSettingsPage /> },
       { path: '/admin', element: <DashboardPage /> },
       { path: '/admin/donations', element: <ReviewQueuePage /> },
       { path: '/admin/donations/new', element: <ManualEntryPage /> },

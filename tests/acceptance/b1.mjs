@@ -14,16 +14,16 @@ const me = await profile(origin, { https: true });
 const page = await me.open();
 
 // --- 1.10 closed sign-up through the real UI
-await page.goto(origin + '/sign-up'); await waitHeading(page, 'Create an account'); await settle(page);
-await check('1.10', ENV, 'Sign-up closed in production: real GET /auth/options answers registrationOpen=false, the page shows the closed message and offers no form', async () => {
+await page.goto(origin + '/sign-up'); await waitHeading(page, 'Join our community'); await settle(page);
+await check('1.10', ENV, 'Sign-up closed in production: real GET /auth/options answers registrationOpen=false and emailAvailable=false (email is off until the provider is configured), the page shows the closed message and offers no form', async () => {
   const options = me.log.responses.find(r => r.path === '/api/auth/options');
-  assert.equal(options.status, 200); assert.equal(options.body.registrationOpen, false);
+  assert.equal(options.status, 200); assert.equal(options.body.registrationOpen, false); assert.equal(options.body.emailAvailable, false);
   assert.match(await page.locator('.identity-panel').innerText(), /Public registration is not open yet/);
   assert.equal(await page.locator('.identity-panel form').count(), 0);
   // The refusal itself, from the page's own origin with a real token and cookie:
   const forced = await page.evaluate(async () => {
     const t = await (await fetch('/api/auth/csrf', { cache: 'no-store' })).json();
-    const r = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json', [t.headerName]: t.token }, body: JSON.stringify({ email: 'nobody@example.test', password: 'x'.repeat(20), displayName: 'N' }) });
+    const r = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json', [t.headerName]: t.token }, body: JSON.stringify({ email: 'nobody@example.test', locale: 'en' }) });
     return { status: r.status, code: (await r.json()).error.code };
   });
   assert.deepEqual(forced, { status: 403, code: 'registration_closed' });
@@ -41,16 +41,26 @@ await check('7.2', ENV, 'Operator command creates the first super administrator 
   return 'exit 0; database marked real; the command line carries only the command name';
 });
 
-// --- 10.2 a credential-like fragment is discarded before the app starts
+// --- 10.2 a fragment on /auth/set-password is a reset link's token (email.md 3, 5.2): taken out of the
+// address before the application starts, kept in memory, and sent only in the body of the POST the
+// person makes. Under production rules email is off, so here it can only be a wrong one.
 const fakeFragment = secret('fragment credential', 'fragment-credential-' + crypto.randomBytes(8).toString('hex'));
-await page.goto(origin + '/auth/set-password#' + fakeFragment); await waitHeading(page, 'Set or reset your password'); await waitForm(page);
-await check('10.2', ENV, 'A fragment on /auth/set-password is removed from the address and the history entry before the application starts, and is never sent', async () => {
+let tf = Date.now();
+await page.goto(origin + '/auth/set-password#' + fakeFragment); await waitHeading(page, 'Choose a new password'); await waitForm(page);
+await check('10.2', ENV, 'A fragment on /auth/set-password is removed from the address and the history entry before the application starts; the page asks for the new password only; the token goes out only in the body of the one POST the person makes, and a wrong one is refused as a dead link', async () => {
   assert.equal(await page.evaluate(() => location.href), origin + '/auth/set-password');
-  assert.equal(await page.locator('#credential').inputValue(), '');
+  assert.equal(await page.locator('#credential').count(), 0);
   assert.ok(!me.log.requests.some(r => r.url.includes(fakeFragment) || (r.referer ?? '').includes(fakeFragment)));
+  assert.equal(me.sentPosts(tf).length, 0, 'opening the page sends nothing');
   await page.goBack().catch(() => {}); await page.goForward().catch(() => {});
   assert.ok(!(await page.evaluate(() => location.href)).includes('#'));
-  return 'address has no fragment after load and after back/forward; credential field empty';
+  // A new load: a goto that changes only the fragment of the current address would not reload the application.
+  await page.goto(origin + '/'); await page.goto(origin + '/auth/set-password#' + fakeFragment); await waitHeading(page, 'Choose a new password'); await waitForm(page);
+  tf = Date.now(); await fill(page, { newPassword: 'Kc5 harbor-violet anvil 4417' }); await submit(page); await settle(page);
+  assert.deepEqual(me.posts(tf).map(r => [r.path, r.status, r.body?.error?.code]), [['/api/auth/set-password', 400, 'credential_invalid']]);
+  assert.match(await alertText(page), /no longer works/);
+  assert.ok(!me.log.requests.some(r => r.url.includes(fakeFragment) || (r.referer ?? '').includes(fakeFragment)));
+  return 'no fragment after load or back/forward; nothing sent on load; one POST with the token in its body, 400 credential_invalid, shown as a dead link';
 });
 await page.goto(origin + '/auth/set-password'); await waitHeading(page, 'Set or reset your password'); await waitForm(page);
 

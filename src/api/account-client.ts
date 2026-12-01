@@ -3,7 +3,7 @@
 // decides who may do what. A POST is sent once with the token the screen was opened with and is
 // never resent by this code (I&S 9.1). There is no mock: these screens need the real backend.
 import { ApiError } from './client';
-import { accountPaths, type AccountOperations } from './generated/identity-api';
+import { accountPaths, emailPaths, type AccountOperations, type EmailOperations } from './generated/identity-api';
 import type { Locale } from './public-types';
 
 type Op = AccountOperations;
@@ -11,6 +11,7 @@ export type MyDonationPage = Op['listMyDonations']['response'];
 export type MyDonation = MyDonationPage['items'][number];
 export type ProfilePicture = Op['getMyPicture']['response'];
 export type PictureSettings = Op['setMyPictureSettings']['request'];
+export type EmailPreferences = EmailOperations['getEmailPreferences']['response'];
 export type FieldProblem = { name: string; code: string };
 
 export class AccountError extends ApiError {
@@ -69,4 +70,12 @@ export const account = {
   upload: (file: Blob, token: string, locale: Locale) => post<ProfilePicture>(accountPaths.uploadMyPicture, file, token, locale, file.type),
   settings: (body: PictureSettings, token: string, locale: Locale) => post<ProfilePicture>(accountPaths.setMyPictureSettings, body, token, locale),
   deletePicture: (token: string, locale: Locale) => post<null>(accountPaths.deleteMyPicture, null, token, locale),
+};
+
+/** The signed-in person's email settings (contract/email.md 6.3, 7.1, 7.3). */
+export const accountEmail = {
+  preferences: (locale: Locale) => get<EmailPreferences>(emailPaths.getEmailPreferences, locale),
+  setPreferences: (body: EmailPreferences, token: string, locale: Locale) => post<EmailPreferences>(emailPaths.setEmailPreferences, body, token, locale),
+  change: (currentPassword: string, newEmail: string, token: string, locale: Locale) => post<{ status: 'accepted' }>(emailPaths.requestEmailChange, { currentPassword, newEmail }, token, locale),
+  proveCurrent: (token: string, locale: Locale) => post<{ status: 'accepted' }>(emailPaths.requestEmailProof, null, token, locale),
 };
