@@ -68,6 +68,9 @@ public abstract class IdentityIntegration {
     protected org.apvgakasinay.identity.internal.email.OutboxWorker outboxWorker;
 
     @Autowired
+    protected org.apvgakasinay.identity.internal.EmailFlows emailFlows;
+
+    @Autowired
     protected org.springframework.transaction.PlatformTransactionManager transactions;
 
     protected final Contract contract = Contract.get();
@@ -104,7 +107,7 @@ public abstract class IdentityIntegration {
                                account_recovery_code, account_totp, account_password, account, identity_guard,
                                team_member_photo, team_member, team_photo_token, team_photo_discarded,
                                account_picture, account_picture_token, account_picture_discarded,
-                               email_outbox, email_link, pending_signup, email_suppression
+                               email_outbox, email_link, pending_signup, email_suppression, email_request
                 restart identity cascade
                 """).update();
         jdbc.sql("insert into identity_guard default values").update();
@@ -254,7 +257,18 @@ public abstract class IdentityIntegration {
     /** Only the sign-up request, the address and the language (contract 0.8.1): no account exists until its link is used (email.md 4.1). */
     protected Browser.Answer signUpRequest(Browser browser, String email) {
         browser.csrf();
-        return browser.post("/api/auth/register", json("email", email, "locale", "en"));
+        Browser.Answer answer = browser.post("/api/auth/register", json("email", email, "locale", "en"));
+        handleEmailRequests();
+        return answer;
+    }
+
+    /**
+     * What the email worker does first in each run (E2 of the email review): the sign-up, resend
+     * and reset requests recorded by the answers are handled. A test that reads what a request
+     * led to calls this, as the worker would within seconds.
+     */
+    protected void handleEmailRequests() {
+        emailFlows.handleRequests();
     }
 
     /** Sends what is due, and returns the newest message to an address. */

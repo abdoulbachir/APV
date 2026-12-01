@@ -158,11 +158,15 @@ public class GiftEmails {
         return true;
     }
 
-    /** True when a later event happened to the same payment: the gift, the gift it re-enters, or its re-entry (6.4). */
+    /**
+     * True when a later event happened to the same payment: the gift, the gift it re-enters, or its
+     * re-entry (6.4). "Later" is by the instant recorded and then by the order of recording, so two
+     * actions in the same instant behave as two a moment apart (E7 of the email review).
+     */
     private boolean superseded(Event event) {
         return jdbc.sql("""
                         select count(*) from gift_email_event e
-                         where e.created_at > :created and e.id <> :id
+                         where (e.created_at, e.id) > (:created, :id)
                            and e.donation_id in (select :gift union select reentry_of from donation where id = :gift and reentry_of is not null
                                                  union select id from donation where reentry_of = :gift)
                         """)

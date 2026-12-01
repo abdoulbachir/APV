@@ -40,6 +40,12 @@ public class GivingService {
     /** A report as the controller validated it: every value is well formed; whether it names real things is decided here. */
     public record Report(String caseCode, long amount, String detailsId, LocalDate paidOn, String payerName, String paymentReference,
                          String contact, String displayMode, String publicName, String updatesEmail, String language) {
+
+        /** Never the payer, the contact or the address for updates. */
+        @Override
+        public String toString() {
+            return "Report[not shown]";
+        }
     }
 
     private final DonationRepository gifts;

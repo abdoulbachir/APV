@@ -152,6 +152,82 @@ class GiftEmailsIT extends DonationIntegration {
         assertThat(MailCatcher.to(GUEST)).isEmpty();
     }
 
+    /** E7 of the email review: a reversal and its re-entry in the same instant behave as two a moment apart, one email. */
+    @Test
+    void e5_4a_aReversalAndItsReEntryInTheSameInstant_oneEmailAboutTheReEntry() {
+        Staff owner = owner();
+        Reported gift = guestReport("HELP-904", 5000, "en");
+        String original = confirm(owner, gift, "HELP-904", 5000).get("id").asText();
+        afterTheHold();
+        MailCatcher.clear();
+        assertThat(post(owner.browser(), "/api/admin/donations/" + original + "/reversals",
+                body(map("amount", 5000, "reason", "wrong_case", "note", "Wrong case.")), key()).status()).isEqualTo(200);
+        Map<String, Object> entry = map("caseCode", "FUND", "amount", 6500, "receivedOn", TODAY, "method", map("id", "zelle"),
+                "payerName", "Sample Donor", "display", map("mode", "anonymous"), "note", "Replaces it.", "reentryOf", original);
+        assertThat(post(owner.browser(), "/api/admin/donations", body(entry), key()).status()).isEqualTo(201);
+        assertThat(count("select count(distinct created_at) from gift_email_event where kind in ('reversed', 'reentered')")).isEqualTo(1);
+        afterTheHold();
+        List<Mail> mails = MailCatcher.to(GUEST);
+        assertThat(mails).hasSize(1);
+        assertThat(mails.get(0).text()).contains("$65").contains("Fund: General fund").doesNotContain("No money was moved");
+    }
+
+    /** E7 of the email review: a rejection reopened in the same instant sends nothing, as one reopened two minutes later. */
+    @Test
+    void e5_5a_aRejectionReopenedInTheSameInstant_noEmail() {
+        Staff owner = owner();
+        Reported gift = guestReport("HELP-904", 5000, "en");
+        assertThat(owner.browser().post(path(gift, "/reject"), body(map("reason", "not_received"))).status()).isEqualTo(200);
+        assertThat(owner.browser().postEmpty(path(gift, "/reopen")).status()).isEqualTo(200);
+        assertThat(count("select count(distinct created_at) from gift_email_event")).isEqualTo(1);
+        afterTheHold();
+        assertThat(MailCatcher.to(GUEST)).isEmpty();
+    }
+
+    @Autowired
+    private org.apvgakasinay.identity.internal.email.OutboxCipher cipher;
+
+    @Autowired
+    private org.apvgakasinay.identity.internal.email.EmailSettings emailSettings;
+
+    @Autowired
+    private org.apvgakasinay.audit.AuditService audit;
+
+    @Autowired
+    private org.apvgakasinay.identity.GiftNames giftNames;
+
+    /**
+     * E6 of the email review, contract/email.md 10: a gift email the mail server refuses for good
+     * is abandoned and recorded in the audit log with the gift and the kind, never the address.
+     */
+    @Test
+    void e5_15_aGiftEmailRefusedForGood_isAbandonedAndAudited_withoutTheAddress() {
+        Staff owner = owner();
+        Reported gift = guestReport("HELP-904", 5000, "en");
+        confirm(owner, gift, "HELP-904", 5000);
+        advance(Duration.ofMinutes(10).plusSeconds(1));
+        giftEmails.handleDue();
+        org.apvgakasinay.identity.internal.email.SmtpTransport refusing = new org.apvgakasinay.identity.internal.email.SmtpTransport(emailSettings) {
+            @Override
+            public Result send(jakarta.mail.internet.MimeMessage message) {
+                return Result.PERMANENT;
+            }
+        };
+        new org.apvgakasinay.identity.internal.email.OutboxWorker(jdbc, transactions, cipher, refusing, emailSettings, clock::now, audit, giftNames,
+                null).sendDue();
+        assertThat(count("select count(*) from email_outbox where abandon_reason = 'permanent_failure' and kind = 'gift_confirmed'")).isEqualTo(1);
+        // R3 of the re-check: the gift by its public identifier, as every gift audit record has it.
+        String publicId = jdbc.sql("select public_id from donation where reference = :reference").param("reference", gift.reference())
+                .query(String.class).single();
+        assertThat(publicId).startsWith("don_");
+        assertThat(count("select count(*) from audit_event where event_type = 'email.abandoned' and outcome = 'failure'"
+                + " and details ->> 'kind' = 'gift_confirmed' and details ->> 'reason' = 'permanent_failure' and details ->> 'gift' = '" + publicId + "'"))
+                .isEqualTo(1);
+        assertThat(jdbc.sql("select details::text from audit_event where event_type = 'email.abandoned'").query(String.class).single())
+                .doesNotContain("@").doesNotContain("quillon");
+        assertThat(MailCatcher.to(GUEST)).isEmpty();
+    }
+
     @Test
     void e5_6_e5_7_noAddressNoEmail_andASignedInReportMayNotCarryOne() {
         Staff owner = owner();
@@ -218,6 +294,11 @@ class GiftEmailsIT extends DonationIntegration {
         assertThat(visitor.post("/api/email/opt-out", body(map("token", token))).status()).isEqualTo(204);
         assertThat(visitor.post("/api/email/opt-out", body(map("token", token))).status()).isEqualTo(204);
         assertThat(count("select count(*) from email_suppression")).isEqualTo(1);
+        // R3 of the re-check: the audit record names the gift by its public identifier, never its database number.
+        String publicId = jdbc.sql("select public_id from donation where reference = :reference").param("reference", first.reference())
+                .query(String.class).single();
+        assertThat(jdbc.sql("select details ->> 'gift' from audit_event where event_type = 'email.opt_out' and outcome = 'success'")
+                .query(String.class).list()).containsExactly(publicId, publicId);
         MailCatcher.clear();
         Reported second = guestReport("HELP-901", 3000, "fr");
         confirm(owner, second, "HELP-901", 3000);

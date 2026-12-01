@@ -43,6 +43,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 public class EmailFlows implements GiftMail {
 
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(EmailFlows.class);
+
     static final Duration SIGNUP_LIFETIME = Duration.ofHours(24);
     static final Duration RESET_LIFETIME = Duration.ofMinutes(30);
     static final Duration CHANGE_LIFETIME = Duration.ofHours(24);
@@ -68,10 +70,11 @@ public class EmailFlows implements GiftMail {
     private final IdentityClock clock;
     private final SiteService site;
     private final TransactionTemplate transaction;
+    private final org.apvgakasinay.identity.GiftNames giftNames;
 
     public EmailFlows(AccountRepository accounts, EmailRows rows, EmailOutbox outbox, EmailSettings settings, PasswordPolicy policy,
                       PasswordHasher hasher, Throttle throttle, Keys keys, Sessions sessions, Audit audit, IdentityClock clock, SiteService site,
-                      PlatformTransactionManager transactions) {
+                      PlatformTransactionManager transactions, org.apvgakasinay.identity.GiftNames giftNames) {
         this.accounts = accounts;
         this.rows = rows;
         this.outbox = outbox;
@@ -85,6 +88,7 @@ public class EmailFlows implements GiftMail {
         this.clock = clock;
         this.site = site;
         this.transaction = new TransactionTemplate(transactions);
+        this.giftNames = giftNames;
     }
 
     private Wording wording() {
@@ -123,36 +127,119 @@ public class EmailFlows implements GiftMail {
     // ------------------------------------------------------------------ 4. sign-up
 
     /**
-     * Sign-up (4.1, 4.2, contract 0.8.1): the address and the language only. The same work and the
-     * same answer for every address: exactly one email is queued (the sign-up link, or "you
-     * already have an account"), unless the per-recipient limit holds it back, in which case
-     * nothing at all is recorded.
+     * Sign-up (4.1, 4.2, contract 0.8.1): the address and the language only. The request is
+     * recorded and answered; the email worker then handles it ({@link #handleRequests}). The work
+     * done before the answer is the same for every address: one row, sealed (E2 of the email review).
      */
     public void register(String email, String locale, Caller caller) {
+        request("signup", email, locale, caller);
+    }
+
+    /**
+     * Records a sign-up, resend or reset request in a transaction of its own. Nothing about the
+     * address is read: whether it has an account, a pending sign-up or nothing is decided later,
+     * by the email worker, so the answer's time cannot tell them apart (11).
+     */
+    private void request(String kind, String email, String locale, Caller caller) {
         Instant now = clock.now();
+        transaction.executeWithoutResult(status -> rows.insertRequest(kind, email, locale, caller, now));
+    }
+
+    static final int REQUESTS_PER_RUN = 200;
+
+    /**
+     * Handles the sign-up, resend and reset requests waiting, oldest first, each in a transaction
+     * of its own that also removes it. Run by the email worker before it sends. Returns how many
+     * were handled. A request whose handling fails stays and is tried again at the next run; after
+     * a few failures it is left alone, so it cannot hold up the others.
+     */
+    public int handleRequests() {
+        return handleRequests(() -> false);
+    }
+
+    /**
+     * As {@link #handleRequests()}, stopping before the next request once {@code stopping} says so
+     * (the application is shutting down, R2 of the re-check): the request under way is finished in
+     * its transaction, the rest wait for the next start. A failure while stopping is not counted
+     * against the request, and is not an error: the database may already be going away.
+     */
+    public int handleRequests(java.util.function.BooleanSupplier stopping) {
+        int handled = 0;
+        for (int i = 0; i < REQUESTS_PER_RUN && !stopping.getAsBoolean() && !Thread.currentThread().isInterrupted(); i++) {
+            long[] current = {-1};
+            try {
+                Boolean one = transaction.execute(status -> handleOneRequest(current));
+                if (!Boolean.TRUE.equals(one)) {
+                    break;
+                }
+                handled++;
+            } catch (RuntimeException failure) {
+                if (stopping.getAsBoolean()) {
+                    LOG.info("Email: stopped while handling a request ({}); it is handled after the next start", failure.getClass().getSimpleName());
+                    break;
+                }
+                // Never the exception's text: it may quote an address.
+                LOG.error("Email: a request could not be handled ({})", failure.getClass().getSimpleName());
+                if (current[0] >= 0) {
+                    transaction.executeWithoutResult(status -> rows.requestFailed(current[0]));
+                }
+                break;
+            }
+        }
+        return handled;
+    }
+
+    private boolean handleOneRequest(long[] current) {
+        EmailRows.Request request = rows.takeRequest().orElse(null);
+        if (request == null) {
+            return false;
+        }
+        current[0] = request.id();
+        String email;
+        try {
+            email = rows.address(request);
+        } catch (org.apvgakasinay.identity.internal.email.OutboxCipher.KeyMissing missing) {
+            // Recorded under a key no longer configured: dropped, as an outbox row would be (2.2).
+            return true;
+        }
+        Caller caller = new Caller(request.clientAddress(), request.requestId());
+        Instant now = clock.now();
+        switch (request.kind()) {
+            case "signup" -> registerWithin(email, request.locale(), caller, now);
+            case "resend" -> resendWithin(email, caller, now);
+            case "reset" -> requestResetWithin(email, caller, now);
+            default -> throw new IllegalStateException("unknown email request kind");
+        }
+        return true;
+    }
+
+    /**
+     * What a sign-up calls for, in the email worker's transaction: exactly one email is queued
+     * (the sign-up link, or "you already have an account"), unless the per-recipient limit holds
+     * it back, in which case nothing at all is recorded but the audit record.
+     */
+    private void registerWithin(String email, String locale, Caller caller, Instant now) {
         String normalized = email.toLowerCase(Locale.ROOT);
         Language language = language(locale);
-        transaction.executeWithoutResult(status -> {
-            Account existing = accounts.findByNormalizedEmail(normalized).orElse(null);
-            if (unsolicitedHeld(email, now)) {
-                audit.eventWithin("account.sign_up", AuditService.Outcome.SUCCESS, null, caller, details("outcome", "not_sent_limit", "email_hash", addressHashHex(email)));
-                return;
-            }
-            if (existing != null) {
-                // The real owner is told, in their own account's language; nothing about the account changes.
-                Language theirs = existing.locale() == null ? language : language(existing.locale());
-                outbox.queue(new EmailOutbox.Queued("already_registered", Category.UNSOLICITED, existing.email(), existing.id(), null, null,
-                        wording().alreadyRegistered(theirs, !existing.isStaff()), null, now), now);
-                audit.eventWithin("account.sign_up", AuditService.Outcome.SUCCESS, null, caller, details("outcome", "already_registered", "email_hash", addressHashHex(email)));
-                return;
-            }
-            EmailRows.Recorded recorded = rows.insertPending(email, normalized, locale, now, now.plus(SIGNUP_LIFETIME));
-            EmailRows.Issued issued = rows.issue("signup", recorded.id(), null, null, null, null, now, now.plus(SIGNUP_LIFETIME));
-            outbox.queue(new EmailOutbox.Queued("signup", Category.UNSOLICITED, email, null, null, issued.id(),
-                    wording().confirmSignUp(language, link("/auth/verify-email", issued.token())), null, now), now);
-            audit.eventWithin("account.sign_up", AuditService.Outcome.SUCCESS, null, caller,
-                    details("outcome", recorded.replaced() ? "pending_replaced" : "pending_recorded", "email_hash", addressHashHex(email)));
-        });
+        Account existing = accounts.findByNormalizedEmail(normalized).orElse(null);
+        if (unsolicitedHeld(email, now)) {
+            audit.eventWithin("account.sign_up", AuditService.Outcome.SUCCESS, null, caller, details("outcome", "not_sent_limit", "email_hash", addressHashHex(email)));
+            return;
+        }
+        if (existing != null) {
+            // The real owner is told, in their own account's language; nothing about the account changes.
+            Language theirs = existing.locale() == null ? language : language(existing.locale());
+            outbox.queue(new EmailOutbox.Queued("already_registered", Category.UNSOLICITED, existing.email(), existing.id(), null, null,
+                    wording().alreadyRegistered(theirs, !existing.isStaff()), null, now), now);
+            audit.eventWithin("account.sign_up", AuditService.Outcome.SUCCESS, null, caller, details("outcome", "already_registered", "email_hash", addressHashHex(email)));
+            return;
+        }
+        EmailRows.Recorded recorded = rows.insertPending(email, normalized, locale, now, now.plus(SIGNUP_LIFETIME));
+        EmailRows.Issued issued = rows.issue("signup", recorded.id(), null, null, null, null, now, now.plus(SIGNUP_LIFETIME));
+        outbox.queue(new EmailOutbox.Queued("signup", Category.UNSOLICITED, email, null, null, issued.id(),
+                wording().confirmSignUp(language, link("/auth/verify-email", issued.token())), null, now), now);
+        audit.eventWithin("account.sign_up", AuditService.Outcome.SUCCESS, null, caller,
+                details("outcome", recorded.replaced() ? "pending_replaced" : "pending_recorded", "email_hash", addressHashHex(email)));
     }
 
     /** The pending sign-up a link names, if the link is a sign-up link that is alive. */
@@ -216,59 +303,63 @@ public class EmailFlows implements GiftMail {
         return new IdentityService.SignIn(SessionState.AUTHENTICATED, created, null, attempted, staySignedIn);
     }
 
-    /** Sends the sign-up link again (4.3): the newest pending sign-up of the address gets a new link and 24 more hours. */
+    /** Sends the sign-up link again (4.3): recorded and answered; the email worker handles it (E2). */
     public void resend(String email, Caller caller) {
-        Instant now = clock.now();
+        request("resend", email, "en", caller);
+    }
+
+    /** What a resend calls for, in the email worker's transaction: the newest pending sign-up of the address gets a new link and 24 more hours. */
+    private void resendWithin(String email, Caller caller, Instant now) {
         String normalized = email.toLowerCase(Locale.ROOT);
-        transaction.executeWithoutResult(status -> {
-            EmailRows.Pending pending = rows.newestPending(normalized, now).orElse(null);
-            String outcome;
-            if (pending == null) {
-                outcome = "nothing";
-            } else if (unsolicitedHeld(email, now)) {
-                outcome = "not_sent_limit";
-            } else {
-                rows.invalidatePendingLinks(pending.id(), now);
-                rows.extendPending(pending.id(), now.plus(SIGNUP_LIFETIME));
-                EmailRows.Issued issued = rows.issue("signup", pending.id(), null, null, null, null, now, now.plus(SIGNUP_LIFETIME));
-                outbox.queue(new EmailOutbox.Queued("signup", Category.UNSOLICITED, pending.email(), null, null, issued.id(),
-                        wording().confirmSignUp(language(pending.locale()), link("/auth/verify-email", issued.token())), null, now), now);
-                outcome = "sent";
-            }
-            audit.eventWithin("account.sign_up_resend", AuditService.Outcome.SUCCESS, null, caller, details("outcome", outcome, "email_hash", addressHashHex(email)));
-        });
+        EmailRows.Pending pending = rows.newestPending(normalized, now).orElse(null);
+        String outcome;
+        if (pending == null) {
+            outcome = "nothing";
+        } else if (unsolicitedHeld(email, now)) {
+            outcome = "not_sent_limit";
+        } else {
+            rows.invalidatePendingLinks(pending.id(), now);
+            rows.extendPending(pending.id(), now.plus(SIGNUP_LIFETIME));
+            EmailRows.Issued issued = rows.issue("signup", pending.id(), null, null, null, null, now, now.plus(SIGNUP_LIFETIME));
+            outbox.queue(new EmailOutbox.Queued("signup", Category.UNSOLICITED, pending.email(), null, null, issued.id(),
+                    wording().confirmSignUp(language(pending.locale()), link("/auth/verify-email", issued.token())), null, now), now);
+            outcome = "sent";
+        }
+        audit.eventWithin("account.sign_up_resend", AuditService.Outcome.SUCCESS, null, caller, details("outcome", outcome, "email_hash", addressHashHex(email)));
     }
 
     // ------------------------------------------------------------------ 5. password reset
 
     /**
-     * "Forgot your password" (5.1). The same answer and the same work for every address. An
-     * enabled donor gets a link; a staff account gets "ask the operator"; anything else nothing.
+     * "Forgot your password" (5.1). The same answer and the same work for every address: the
+     * request is recorded and answered; the email worker handles it (E2).
      */
     public void requestReset(String email, Caller caller) {
-        Instant now = clock.now();
+        request("reset", email, "en", caller);
+    }
+
+    /** What a reset request calls for, in the email worker's transaction. An enabled donor gets a link; a staff account gets "ask the operator"; anything else nothing. */
+    private void requestResetWithin(String email, Caller caller, Instant now) {
         String normalized = email.toLowerCase(Locale.ROOT);
-        transaction.executeWithoutResult(status -> {
-            Account account = accounts.findByNormalizedEmail(normalized).orElse(null);
-            String outcome;
-            if (account == null || !account.enabled()) {
-                outcome = "nothing";
-            } else if (unsolicitedHeld(account.email(), now)) {
-                outcome = "not_sent_limit";
-            } else if (account.isStaff()) {
-                outbox.queue(new EmailOutbox.Queued("staff_reset", Category.UNSOLICITED, account.email(), account.id(), null, null,
-                        wording().staffReset(language(account.locale())), null, now), now);
-                outcome = "staff";
-            } else {
-                rows.invalidateAccountLinks(account.id(), List.of("reset"), now);
-                EmailRows.Issued issued = rows.issue("reset", null, account.id(), null, null, null, now, now.plus(RESET_LIFETIME));
-                outbox.queue(new EmailOutbox.Queued("reset", Category.UNSOLICITED, account.email(), account.id(), null, issued.id(),
-                        wording().resetPassword(language(account.locale()), link("/auth/set-password", issued.token())), null, now), now);
-                outcome = "sent";
-            }
-            audit.eventWithin("account.reset_requested", AuditService.Outcome.SUCCESS, account == null ? null : account.id(), caller,
-                    details("outcome", outcome, "email_hash", addressHashHex(email)));
-        });
+        Account account = accounts.findByNormalizedEmail(normalized).orElse(null);
+        String outcome;
+        if (account == null || !account.enabled()) {
+            outcome = "nothing";
+        } else if (unsolicitedHeld(account.email(), now)) {
+            outcome = "not_sent_limit";
+        } else if (account.isStaff()) {
+            outbox.queue(new EmailOutbox.Queued("staff_reset", Category.UNSOLICITED, account.email(), account.id(), null, null,
+                    wording().staffReset(language(account.locale())), null, now), now);
+            outcome = "staff";
+        } else {
+            rows.invalidateAccountLinks(account.id(), List.of("reset"), now);
+            EmailRows.Issued issued = rows.issue("reset", null, account.id(), null, null, null, now, now.plus(RESET_LIFETIME));
+            outbox.queue(new EmailOutbox.Queued("reset", Category.UNSOLICITED, account.email(), account.id(), null, issued.id(),
+                    wording().resetPassword(language(account.locale()), link("/auth/set-password", issued.token())), null, now), now);
+            outcome = "sent";
+        }
+        audit.eventWithin("account.reset_requested", AuditService.Outcome.SUCCESS, account == null ? null : account.id(), caller,
+                details("outcome", outcome, "email_hash", addressHashHex(email)));
     }
 
     /** The reset link a token names, if it is one that may be redeemed now. */
@@ -463,7 +554,7 @@ public class EmailFlows implements GiftMail {
         }
         transaction.executeWithoutResult(status -> {
             rows.suppress(link.addressHash(), now);
-            audit.eventWithin("email.opt_out", AuditService.Outcome.SUCCESS, null, caller, details("gift", String.valueOf(link.giftId())));
+            audit.eventWithin("email.opt_out", AuditService.Outcome.SUCCESS, null, caller, details("gift", giftNames.publicId(link.giftId())));
         });
     }
 

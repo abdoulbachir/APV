@@ -1,6 +1,6 @@
 # Private test site under production rules
 
-Runs the whole application in Docker on one machine, the way production would behave: HTTPS, no development profile, no fictional data, public sign-up closed, staff accounts created with the operator command. It is for testing by hand (`M1B Manual Test Checklist`) before any real deployment.
+Runs the whole application in Docker on one machine, the way production would behave: HTTPS, no development profile, no fictional data, staff accounts created with the operator command. Email is off and public sign-up closed unless you set them up (see "Email"). It is for testing by hand (`M1B Manual Test Checklist`) before any real deployment.
 
 **It is not the production deployment.** Backups, monitoring, updates, a separate database role and hosting are not addressed here. Wipe it when testing is over.
 
@@ -63,8 +63,21 @@ The first operator command marks the database as real, for ever.
 - **Gifts to the general fund** work as on the real site once a payment method is active: a visitor reports a gift with a screenshot, keeps the tracking code, and staff review it at `/admin/donations`. Staff can also record a gift by hand.
 - **Payment methods** are set with the operator commands of `backend/README.md` (`payment-method-create`, `payment-method-publish-details`, `payment-method-activate`), until their screens exist (milestone 5). On a test site use invented recipient details, and answer the eligibility questions of `payment-method-activate` with "test site".
 - **The team on the About page** is managed by staff at `/admin/team`, photos included. Screenshots and photos are kept in the `apv-test-evidence` and `apv-test-team-photos` volumes.
-- "Create an account" is closed: the backend cannot verify email addresses yet. Donor accounts cannot be created on this site; visitors give without one.
+- **"Create an account"** is closed while email is off (the default): sign-up works only by an emailed link, so without email no donor account can be created, and visitors give without one. With email set up and `APV_REGISTRATION_OPEN=true` it opens, together with "Forgot your password?", gift emails and change of address (see "Email").
 - Sessions end after 30 minutes without activity for staff.
+
+## Email
+
+Off by default. The backend then sends nothing, sign-up stays closed and the email operations answer `email_unavailable`.
+
+To try email on the test site, fill in the email lines of `deploy/test/.env` and set `APV_EMAIL_ENABLED=true`, then `APV_REGISTRATION_OPEN=true` to open sign-up:
+
+- **A mailbox for testing only.** Never the production mailbox: its SMTP token is created at the production step and never shared. Any SMTP submission service will do if it offers **STARTTLS on port 587** with a **publicly trusted certificate**; under production rules the backend refuses a plaintext server and the development profile's trusted test certificate.
+- **`APV_EMAIL_OUTBOX_KEY`:** its own random key (`openssl rand -base64 32`). Queued emails are sealed with it until they are sent; changing it abandons those not yet sent.
+- **Links** in the emails start with `APV_PUBLIC_ORIGIN`, so testers open them on the test site.
+- **Check it** with the operator commands of `backend/README.md`: `dc run --rm backend operator email-test` sends one message to an address typed on the terminal and prints the outcome; `email-status` prints counts by kind and state. Neither prints an address or a token.
+
+The backend refuses to start, naming the setting but never its value, when email is on and a setting is missing or wrong, or when sign-up is open with email off.
 
 ## Known limits of this setup
 

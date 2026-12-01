@@ -38,6 +38,12 @@ class DonationRepository {
         boolean confirmed() {
             return state.equals("confirmed");
         }
+
+        /** Never the payer, the contact or the address for updates. */
+        @Override
+        public String toString() {
+            return "Gift[not shown]";
+        }
     }
 
     /** What the donor's receipt and status are built from. No private detail is selected. */

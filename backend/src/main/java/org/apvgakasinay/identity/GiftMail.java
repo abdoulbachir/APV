@@ -49,6 +49,12 @@ public interface GiftMail {
         public boolean fund() {
             return "FUND".equals(caseCode);
         }
+
+        /** Never the gift's details. */
+        @Override
+        public String toString() {
+            return "Gift[not shown]";
+        }
     }
 
     /** Queues the email about a gift linked to an account, to its proved address, if it has gift emails on. */

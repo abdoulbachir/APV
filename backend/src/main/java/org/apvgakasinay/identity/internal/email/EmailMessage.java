@@ -34,6 +34,12 @@ public record EmailMessage(Language language, String subject, String preview, Ma
         this(language, subject, preview, mark, heading, paragraphs, panel, primary, secondary, notice, footerLink, null);
     }
 
+    /** Never the words or the links of a message: a link carries a token (2.6). */
+    @Override
+    public String toString() {
+        return "EmailMessage[not shown]";
+    }
+
     /** The mark above the heading. */
     public enum Mark {
         /** A check in a pale green circle. */
@@ -47,9 +53,19 @@ public record EmailMessage(Language language, String subject, String preview, Ma
 
     /** One label and value of the information panel. {@code prominent} sets the value large, in the site's green (an amount). */
     public record Row(String label, String value, boolean prominent) {
+
+        @Override
+        public String toString() {
+            return "Row[not shown]";
+        }
     }
 
     /** A labelled link. The address is always one the layout checks against the configured public origin. */
     public record Action(String label, String url) {
+
+        @Override
+        public String toString() {
+            return "Action[not shown]";
+        }
     }
 }

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import org.apvgakasinay.identity.internal.email.OutboxCipher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -28,6 +29,12 @@ public class EmailRows {
 
     /** A pending sign-up (4.1). */
     public record Pending(long id, String email, String normalized, String locale, Instant createdAt, Instant expiresAt) {
+
+        /** Never the address. */
+        @Override
+        public String toString() {
+            return "Pending[not shown]";
+        }
     }
 
     /** An emailed link, as stored. */
@@ -38,18 +45,42 @@ public class EmailRows {
         public boolean alive(Instant now) {
             return invalidatedAt == null && (purpose.equals("opt_out") || usedAt == null) && (expiresAt == null || now.isBefore(expiresAt));
         }
+
+        /** Never the new address or the address hash. */
+        @Override
+        public String toString() {
+            return "Link[not shown]";
+        }
     }
 
     /** A link just made: its row and the token, which exists only in the message that carries it. */
     public record Issued(long id, String token) {
+
+        /** Never the token. */
+        @Override
+        public String toString() {
+            return "Issued[not shown]";
+        }
+    }
+
+    /** A sign-up, resend or reset request waiting for the email worker (E2). The address is sealed. */
+    record Request(long id, String kind, String locale, String keyId, byte[] addressSealed, String clientAddress, String requestId,
+                   Instant createdAt) {
+
+        @Override
+        public String toString() {
+            return "Request[not shown]";
+        }
     }
 
     private final JdbcClient jdbc;
     private final byte[] linkKey;
+    private final OutboxCipher cipher;
 
-    public EmailRows(JdbcClient jdbc, Keys keys) {
+    public EmailRows(JdbcClient jdbc, Keys keys, OutboxCipher cipher) {
         this.jdbc = jdbc;
         this.linkKey = keys.derive(LINK_KEY_LABEL);
+        this.cipher = cipher;
     }
 
     byte[] tokenHash(String token) {
@@ -60,6 +91,54 @@ public class EmailRows {
         } catch (GeneralSecurityException impossible) {
             throw new IllegalStateException(impossible);
         }
+    }
+
+    // ------------------------------------------------------------------ requests (E2 of the email review)
+
+    /**
+     * Records a sign-up, resend or reset request: one row, whatever the address. The same
+     * statement, the same sealing, for an address with an account, a pending sign-up or nothing.
+     */
+    void insertRequest(String kind, String address, String locale, Caller caller, Instant now) {
+        jdbc.sql("""
+                        insert into email_request (kind, locale, key_id, address_sealed, client_address, request_id, created_at)
+                        values (:kind, :locale, :keyId, :address, :client, :requestId, :now)
+                        """)
+                .param("kind", kind).param("locale", locale).param("keyId", cipher.currentKeyId()).param("address", cipher.sealText(address))
+                .param("client", caller == null ? null : caller.address()).param("requestId", caller == null ? null : caller.requestId())
+                .param("now", Timestamp.from(now)).update();
+    }
+
+    /** Takes the oldest request waiting and removes it, in the caller's transaction. Empty when none waits. */
+    Optional<Request> takeRequest() {
+        Optional<Request> request = jdbc.sql("""
+                        select * from email_request where attempts < :most order by id limit 1 for update skip locked
+                        """)
+                .param("most", REQUEST_ATTEMPTS)
+                .query((rs, n) -> new Request(rs.getLong("id"), rs.getString("kind"), rs.getString("locale"), rs.getString("key_id"),
+                        rs.getBytes("address_sealed"), rs.getString("client_address"), rs.getString("request_id"),
+                        rs.getTimestamp("created_at").toInstant()))
+                .optional();
+        request.ifPresent(found -> jdbc.sql("delete from email_request where id = :id").param("id", found.id()).update());
+        return request;
+    }
+
+    static final int REQUEST_ATTEMPTS = 5;
+
+    /** Counts a failed attempt at handling a request, in a transaction of its own. */
+    void requestFailed(long id) {
+        jdbc.sql("update email_request set attempts = attempts + 1 where id = :id").param("id", id).update();
+    }
+
+    /** The address of a request. {@link OutboxCipher.KeyMissing} when its key is no longer configured. */
+    String address(Request request) {
+        return cipher.openText(request.keyId(), request.addressSealed());
+    }
+
+    /** Removes requests nobody handled within a day (email off since, or its key gone). */
+    public int removeStaleRequests(Instant now, int atMost) {
+        return jdbc.sql("delete from email_request where id in (select id from email_request where created_at < :before limit :atMost)")
+                .param("before", Timestamp.from(now.minus(java.time.Duration.ofDays(1)))).param("atMost", atMost).update();
     }
 
     // ------------------------------------------------------------------ pending sign-ups

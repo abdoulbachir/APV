@@ -124,7 +124,9 @@ public final class EmailLayout {
         // Header: the logo, centred, with white space around it, and the three-colour divider beneath.
         out.append("<tr><td align=\"center\" style=\"padding:28px 24px 22px 24px;\">")
                 .append("<img src=\"cid:").append(LOGO_CONTENT_ID).append("\" width=\"300\" height=\"100\" alt=\"").append(NAME)
-                .append("\" style=\"display:block;width:300px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;\">")
+                // 300 pixels wide at most and narrower when the screen is (E5 of the email review): a percentage width lets the
+                // table cell shrink below the image's own width. Clients that ignore CSS (Outlook for Windows) use width="300".
+                .append("\" style=\"display:block;width:100%;max-width:300px;height:auto;margin:0 auto;border:0;outline:none;text-decoration:none;\">")
                 .append("</td></tr>\n");
         out.append("<tr><td style=\"padding:0;\"><table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\"><tr>")
                 .append(segment(BLUE)).append(segment(GOLD)).append(segment(LEAF)).append("</tr></table></td></tr>\n");

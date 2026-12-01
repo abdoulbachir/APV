@@ -45,6 +45,12 @@ public final class Wording {
     /** Who receives a gift email: an account (its preferences page) or a guest (an opt-out link for the whole address). */
     public record Recipient(boolean account, String optOutUrl) {
 
+        /** Never the opt-out link: it carries a token. */
+        @Override
+        public String toString() {
+            return "Recipient[not shown]";
+        }
+
         public static Recipient ofAccount() {
             return new Recipient(true, null);
         }
