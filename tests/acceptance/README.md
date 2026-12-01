@@ -12,20 +12,22 @@ cd tests/acceptance
 node b1.mjs && node b2.mjs && node b3.mjs && node b4.mjs    # production rules, HTTPS; about 20 minutes
 node m2p.mjs                                                 # donations under production rules
 node a1.mjs && node a2.mjs && node a3.mjs && node m2.mjs && node m2b.mjs   # dev profile, HTTP preview; about 3 minutes
+node m3.mjs && node e1.mjs                                   # donor accounts, then email (about 10 minutes)
 ./teardown.sh
 ```
 
-Needs Docker, Java 21, Node 24 and `openssl`. Ports 8080, 8081, 4173, 8443, 55432 and 55433 must be free. Chromium comes from `npx playwright install chromium` if it is not already cached.
+Needs Docker, Java 21, Node 24 and `openssl`. Ports 8080, 8081, 4173, 8443, 55432, 55433, 51025 and 58025 must be free. Chromium comes from `npx playwright install chromium` if it is not already cached.
 
 Run the scripts in that order and one at a time: `b2` to `b4` continue with the accounts `b1` created, and all of them write `evidence/results.json`.
 
 ## What setup creates
 
 - Two PostgreSQL 18.7 containers with their own names, ports and volumes: `apv-m1b-accept-dev` (marked disposable when created) and `apv-m1b-accept-prod` (never marked). `setup.sh` refuses to run if either name already exists, and never connects to any other database.
+- A mail catcher, `apv-m1b-accept-mail` (Mailpit, the image of `compose.yaml`, no volume): SMTP on 51025 with STARTTLS required and the backend's non-secret local certificate, its API on 58025. Only environment A sends to it; every link starts with `http://127.0.0.1:4173`. Environment B keeps email off, as production does until the provider is configured, so sign-up stays closed there. Since contract 0.8.1 every sign-up in env A goes through its emailed link (`signUpByEmail` and `donorByEmail` in `lib.mjs`).
 - `env/`: random database passwords and keys for this run, a self-signed certificate, and a synthetic breached-password list of production size made by the backend's own test generator (2 GB; not breach data).
 - Four processes: the `dev` backend on 8080, the production-rule backend on 8081, `vite preview` on 4173, and `tls-proxy.mjs` on 8443, which serves `dist` with the project's policy headers and forwards `/api` and `/media/public` unchanged.
 
-`teardown.sh` removes the processes, the two containers, their two volumes and `env/`. `env/` and `evidence/` are ignored by git; `evidence/` holds logs that print the development accounts' passwords.
+`teardown.sh` removes the processes, the three containers, the two volumes and `env/`. `env/` and `evidence/` are ignored by git; `evidence/` holds logs that print the development accounts' passwords.
 
 ## Files
 
@@ -43,6 +45,7 @@ Run the scripts in that order and one at a time: `b2` to `b4` continue with the 
 | `n1.mjs` | B | Review defect N1: simultaneous reports and status lookups beyond the pool size are answered promptly. Run after `m2p.mjs`. |
 | `t1p.mjs` | B | Team of the About page under production rules. Run after `b1.mjs`. |
 | `t1.mjs` | A | Team of the About page, About and Contact pages, "Another way" on the giving page. |
+| `e1.mjs` | A | Email (contract 0.8.0, 0.8.1): the sign-up message itself, a used and a replaced link, an address that already has an account, a lost answer on the finishing page, reset by email (and for staff), changing and proving the address, gift emails to a guest and an account, opting out, a silent rejection, and every link token searched for in addresses, referrers, storage, consoles and the backend log. The 10-minute gift hold is shortened with SQL in the harness's database. Run after `m3.mjs`. |
 | `u1.mjs` | A | The owner's second manual round: pages open at the top, every form problem shown at once, the fund page and its entries, recent supporters (fund, cases, home), sign-in destination and staff dashboard, review search by reference, a hidden private screen kept. Run after `m2b.mjs`. |
 
 Any script runs in Firefox or WebKit with `APV_BROWSER=firefox` or `APV_BROWSER=webkit` (Chromium by default). WebKit on Linux needs `libwoff1` and `libavif16`.

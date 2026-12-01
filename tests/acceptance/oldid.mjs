@@ -1,5 +1,6 @@
 // After a password change rotates the session identifier, is the old identifier still accepted for a moment?
 import crypto from 'node:crypto';
+import { donorByEmail } from './lib.mjs';
 const base = 'http://127.0.0.1:8080'; let jar = '';
 async function call(method, path, body, token, cookie = jar) {
   const r = await fetch(base + path, { method, headers: { ...(cookie ? { Cookie: cookie } : {}), ...(token ? { 'X-CSRF-TOKEN': token } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -8,7 +9,7 @@ async function call(method, path, body, token, cookie = jar) {
 }
 const csrf = async () => (await call('GET', '/api/auth/csrf')).body.token;
 const email = `race.${crypto.randomBytes(3).toString('hex')}@example.test`, p1 = 'Wd2 quartz-heron timber 9015', p2 = 'Wd2 quartz-heron timber 9016';
-console.log('register', (await call('POST', '/api/auth/register', { email, password: p1, displayName: 'Race' }, await csrf())).status);
+await donorByEmail(base, email, p1, 'Race'); console.log('account made by its emailed link');
 console.log('login', (await call('POST', '/api/auth/login', { email, password: p1 }, await csrf())).status);
 const oldCookie = jar; const token = await csrf();
 const change = call('POST', '/api/auth/change-password', { currentPassword: p1, newPassword: p2 }, token);

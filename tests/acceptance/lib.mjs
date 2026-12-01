@@ -142,7 +142,8 @@ export async function profile(origin, { locale = 'en', theme = 'light', width = 
 // ---------------------------------------------------------------- page actions (what a person does)
 export const heading = page => page.locator('.identity-panel h1').innerText();
 export async function waitHeading(page, text, timeout = 15000) {
-  await page.waitForFunction(t => document.querySelector('.identity-panel h1')?.textContent === t, text, { timeout });
+  // French text is typeset with no-break spaces before "!", "?" and ":"; any space matches any space.
+  await page.waitForFunction(t => { const plain = s => s?.replace(/[\u00a0\u202f]/g, ' '); return plain(document.querySelector('.identity-panel h1')?.textContent) === plain(t); }, text, { timeout });
 }
 export async function waitForm(page) { await page.locator('.identity-panel button.identity-primary:not([disabled])').first().waitFor({ state: 'visible', timeout: 15000 }); }
 export async function fill(page, fields) { for (const [name, value] of Object.entries(fields)) await page.locator('#' + name).fill(value); }
@@ -237,3 +238,77 @@ export async function staffSignIn(page, account) {
   await fill(page, { code: await freshTotp(account.secret) }); await submit(page); await reachAccount(page); await waitForm(page);
 }
 export const sessionIdOf = async p => Buffer.from((await p.cookie()).value, 'base64').toString();
+
+// ---------------------------------------------------------------- email (contract/email.md), environment A
+// The dev backend sends to this harness's own mail catcher (setup.sh). Its API is read here; the
+// catcher keeps every message of the run. Every link token found is registered as a secret, so the
+// leak searches look for it in addresses, referrers, storage and logs.
+export const MAIL_API = 'http://127.0.0.1:58025/api/v1';
+const mailJson = async path => { const r = await fetch(MAIL_API + path); if (!r.ok) throw new Error(`mail catcher ${path}: ${r.status}`); return r.json(); };
+/** Messages to this address, newest first: { ID, Created, Subject, ... } summaries. */
+export async function mailTo(address) {
+  const found = await mailJson('/search?limit=200&query=' + encodeURIComponent(`to:"${address}"`));
+  return found.messages ?? [];
+}
+/** The whole message: From, ReplyTo, Subject, Text, HTML, Inline, Attachments, and its headers. */
+export async function mailMessage(id) {
+  const m = await mailJson('/message/' + id); m.headers = await mailJson('/message/' + id + '/headers'); return m;
+}
+/** Waits for a new message to this address (created after `since`, or more than `count` messages). */
+export async function waitMail(address, { since = 0, count = null, subject = null, timeout = 90000 } = {}) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    const all = await mailTo(address);
+    const fresh = all.filter(m => Date.parse(m.Created) >= since - 1000 && (!subject || subject.test(m.Subject)));
+    if (count !== null ? all.length > count : fresh.length) return mailMessage((count !== null ? all[0] : fresh[0]).ID);
+    await sleep(1000);
+  }
+  throw new Error(`no email to ${address}${subject ? ' matching ' + subject : ''} within ${timeout / 1000} s`);
+}
+/** How many messages this address has received so far. */
+export const mailCount = async address => (await mailTo(address)).length;
+/** The link of this path in the message's plain text: `{origin}{path}#{token}`. The token is registered as a secret. */
+export function linkIn(message, origin, path) {
+  const escape = s => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+  const found = message.Text.match(new RegExp(escape(origin + path) + '#([A-Za-z0-9_-]+)'));
+  if (!found) throw new Error(`no ${path} link in "${message.Subject}"`);
+  secret('email link token', found[1]);
+  return { url: found[0], token: found[1] };
+}
+/**
+ * Sign-up as a person does it (email.md 4.1, 0.8.1): the address alone, the email, its link, then the
+ * name and the password on the finishing page. Ends on the welcome screen, signed in.
+ */
+export async function signUpByEmail(p, page, { email, name, password, stay = false, locale = 'en' }) {
+  const words = locale === 'fr' ? { join: 'Rejoignez notre communauté', check: 'Consultez vos e-mails', finish: 'Créez votre compte', welcome: 'Vous faites partie de la communauté !' }
+    : { join: 'Join our community', check: 'Check your email', finish: 'Create your account', welcome: 'You’re part of the community!' };
+  const since = Date.now();
+  await page.goto(p.origin + '/sign-up'); await waitHeading(page, words.join); await waitForm(page);
+  await fill(page, { email }); await submit(page); await waitHeading(page, words.check);
+  const message = await waitMail(email, { since });
+  const link = linkIn(message, p.origin, '/auth/verify-email');
+  await page.goto(link.url); await waitHeading(page, words.finish); await page.locator('#displayName').waitFor({ timeout: 15000 });
+  await fill(page, { displayName: name, password, passwordConfirm: password }); if (stay) await page.locator('input[name=staySignedIn]').check();
+  await submit(page); await waitHeading(page, words.welcome, 20000);
+  return { message, link };
+}
+/**
+ * The same with plain HTTP, for the scripts that talk to the dev backend directly: a new donor
+ * account by its emailed link, in a cookie jar of its own that is then signed out. The caller signs
+ * in as it did before sign-up needed an email.
+ */
+export async function donorByEmail(base, email, password, displayName = 'Fictional Donor') {
+  let cookie = null;
+  const call = async (method, path, body, token) => {
+    const r = await fetch(base + path, { method, headers: { ...(cookie ? { Cookie: cookie } : {}), ...(token ? { 'X-CSRF-TOKEN': token } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    const set = r.headers.getSetCookie().map(c => c.split(';')[0]).filter(c => !c.endsWith('='));
+    if (set.length) cookie = set[0];
+    return { status: r.status, body: await r.json().catch(() => null) };
+  };
+  const token = async () => (await call('GET', '/api/auth/csrf')).body.token;
+  const since = Date.now();
+  const reg = await call('POST', '/api/auth/register', { email, locale: 'en' }, await token()); if (reg.status !== 202) throw new Error('register ' + reg.status);
+  const link = linkIn(await waitMail(email, { since }), 'http://127.0.0.1:4173', '/auth/verify-email');
+  const done = await call('POST', '/api/auth/verify-email', { token: link.token, displayName, password }, await token()); if (done.status !== 200) throw new Error('verify-email ' + done.status);
+  const out = await call('POST', '/api/auth/logout', null, await token()); if (out.status !== 204) throw new Error('logout ' + out.status);
+}

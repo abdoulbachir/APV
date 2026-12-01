@@ -113,7 +113,7 @@ await check('3.14', ENV, 'Fully signed in: /sign-in, /sign-up and /auth/set-pass
       out.push(r.status + ' ' + (await r.json()).error.code);
     }
     return out;
-  }, [['/api/auth/login', { email: 'x@example.test', password: 'p'.repeat(16) }], ['/api/auth/register', { email: 'x@example.test', password: 'p'.repeat(16), displayName: 'X' }], ['/api/auth/set-password', { credential: 'c'.repeat(20), newPassword: 'p'.repeat(16) }]]);
+  }, [['/api/auth/login', { email: 'x@example.test', password: 'p'.repeat(16) }], ['/api/auth/register', { email: 'x@example.test', locale: 'en' }], ['/api/auth/set-password', { credential: 'c'.repeat(20), newPassword: 'p'.repeat(16) }]]);
   assert.deepEqual(answers, Array(3).fill('409 already_signed_in')); assert.equal((await A.cookie()).value, before);
   assert.equal(await a.evaluate(async () => (await (await fetch('/api/me', { cache: 'no-store' })).json()).email), S.email);
   return 'register answers 409 before its closed-sign-up check, as the order of checks requires';

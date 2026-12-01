@@ -26,6 +26,8 @@ const en = {
     payerName: 'Name the payment was sent from', payerNameHint: 'As the recipient sees it in their payment app. Kept private.',
     reference: 'Payment reference', referenceHint: 'A confirmation number, if you have one. Kept private.',
     contact: 'How to reach you', contactHint: 'An email or phone, used only if the organisers need to ask about this gift. No automatic messages are sent to it.',
+    updates: 'Email me when this gift is confirmed or changes', updatesEmail: 'Email address for updates',
+    updatesHint: 'Optional, and separate from how to reach you. Kept private. Every email has a link to stop them.',
     display: 'How would you like to appear?',
     named: 'With my name', namedField: 'Name to show publicly', anonymous: 'Anonymous', hidden: 'Do not list me',
     namedConsent: 'Choosing this shows this name publicly once the gift is verified.',
@@ -35,6 +37,7 @@ const en = {
   receipt: {
     title: 'Your gift is recorded',
     body: 'It is not confirmed yet. The organisers check each gift by hand in the payment account; this usually takes a few days. Nothing will be emailed to you.',
+    bodyEmail: 'It is not confirmed yet. The organisers check each gift by hand in the payment account; this usually takes a few days. We will email you when this gift is confirmed or changes.',
     reference: 'Your reference', trackingCode: 'Your tracking code',
     keepCode: 'Keep this code to check the status later. It is shown only once and cannot be shown again — not even by the organisers.',
     copyCode: 'Copy code', copied: 'Copied',
@@ -78,10 +81,11 @@ const en = {
     dateRequired: 'Enter the day you paid.', dateLate: 'The date cannot be later than tomorrow.', dateEarly: 'The date cannot be more than 90 days ago.',
     payerRequired: 'Enter the name the payment was sent from.', publicRequired: 'Enter the name to show, or choose another way to appear.',
     min: 'Enter at least {n} characters.', max: 'Use at most {n} characters.',
+    emailRequired: 'Enter the email address for updates, or untick the box.', emailFormat: 'Enter an email address, such as name@example.org.',
     card: 'This looks like a card number. Never enter card details here; the site never needs them.',
     method: 'Choose how you sent your gift.',
   },
-  fieldNames: { caseCode: 'Case', amount: 'Amount', paymentDetailsId: 'Payment method', paidOn: 'Date you paid', payerName: 'Name the payment was sent from', paymentReference: 'Payment reference', contact: 'How to reach you', 'display.publicName': 'Name to show publicly', display: 'How to appear' } as Record<string, string>,
+  fieldNames: { caseCode: 'Case', amount: 'Amount', paymentDetailsId: 'Payment method', paidOn: 'Date you paid', payerName: 'Name the payment was sent from', paymentReference: 'Payment reference', contact: 'How to reach you', updatesEmail: 'Email address for updates', 'display.publicName': 'Name to show publicly', display: 'How to appear' } as Record<string, string>,
   fieldProblems: { required: 'this is required.', invalid_value: 'enter a valid value.', invalid_format: 'remove spaces at the start or end, and unusual characters.', out_of_range: 'this is out of range.', too_long: 'this is too long.', too_short: 'this is too short.', card_number: 'this looks like a card number. Remove it; the site never needs one.' } as Record<string, string>,
 };
 
@@ -108,6 +112,8 @@ const fr: Copy = typeset({
     payerName: 'Nom de l’expéditeur du paiement', payerNameHint: 'Indiquez le nom tel qu’il apparaît dans l’application de paiement du destinataire. Cette information restera confidentielle.',
     reference: 'Référence du paiement', referenceHint: 'Un numéro de confirmation, si vous en avez un. Elle reste privée.',
     contact: 'Comment vous joindre', contactHint: 'Une adresse e-mail ou un numéro de téléphone, utilisé seulement si les organisateurs ont une question sur ce don. Aucun message automatique n’y est envoyé.',
+    updates: 'M’écrire quand ce don est confirmé ou modifié', updatesEmail: 'Adresse e-mail pour les nouvelles',
+    updatesHint: 'Facultatif et distinct du moyen de vous joindre. Gardé confidentiel. Chaque e-mail contient un lien pour ne plus en recevoir.',
     display: 'Comment souhaitez-vous apparaître ?',
     named: 'Avec mon nom', namedField: 'Nom à afficher publiquement', anonymous: 'Anonyme', hidden: 'Ne pas apparaître dans la liste des donateurs',
     namedConsent: 'Avec ce choix, ce nom sera affiché publiquement une fois le don vérifié.',
@@ -117,6 +123,7 @@ const fr: Copy = typeset({
   receipt: {
     title: 'Votre don est enregistré',
     body: 'Il n’est pas encore confirmé. Les organisateurs vérifient chaque don manuellement sur le compte qui reçoit les paiements ; cela prend généralement quelques jours. Rien ne vous sera envoyé par e-mail.',
+    bodyEmail: 'Il n’est pas encore confirmé. Les organisateurs vérifient chaque don manuellement sur le compte qui reçoit les paiements ; cela prend généralement quelques jours. Nous vous écrirons quand ce don sera confirmé ou modifié.',
     reference: 'Votre référence', trackingCode: 'Votre code de suivi',
     keepCode: 'Conservez ce code pour suivre votre don plus tard. Il n’est affiché qu’une seule fois : personne ne pourra vous le redonner, pas même les organisateurs.',
     copyCode: 'Copier le code', copied: 'Copié',
@@ -160,10 +167,11 @@ const fr: Copy = typeset({
     dateRequired: 'Saisissez le jour du paiement.', dateLate: 'La date ne peut pas être postérieure à demain.', dateEarly: 'La date ne peut pas remonter à plus de 90 jours.',
     payerRequired: 'Saisissez le nom de l’expéditeur du paiement.', publicRequired: 'Saisissez le nom que vous souhaitez afficher ou choisissez une autre option de visibilité.',
     min: 'Saisissez au moins {n} caractères.', max: 'Utilisez au plus {n} caractères.',
+    emailRequired: 'Saisissez l’adresse e-mail pour les nouvelles, ou décochez la case.', emailFormat: 'Saisissez une adresse e-mail, par exemple nom@exemple.org.',
     card: 'Ce numéro semble être celui d’une carte bancaire. Ne saisissez jamais vos informations bancaires ici.',
     method: 'Choisissez comment vous avez envoyé votre don.',
   },
-  fieldNames: { caseCode: 'Cas', amount: 'Montant', paymentDetailsId: 'Moyen de paiement', paidOn: 'Date du paiement', payerName: 'Nom de l’expéditeur du paiement', paymentReference: 'Référence du paiement', contact: 'Comment vous joindre', 'display.publicName': 'Nom à afficher publiquement', display: 'Affichage' },
+  fieldNames: { caseCode: 'Cas', amount: 'Montant', paymentDetailsId: 'Moyen de paiement', paidOn: 'Date du paiement', payerName: 'Nom de l’expéditeur du paiement', paymentReference: 'Référence du paiement', contact: 'Comment vous joindre', updatesEmail: 'Adresse e-mail pour les nouvelles', 'display.publicName': 'Nom à afficher publiquement', display: 'Affichage' },
   fieldProblems: { required: 'ce champ est obligatoire.', invalid_value: 'saisissez une valeur valide.', invalid_format: 'retirez les espaces au début ou à la fin et les caractères inhabituels.', out_of_range: 'cette valeur est hors limites.', too_long: 'cette valeur est trop longue.', too_short: 'cette valeur est trop courte.', card_number: 'ceci ressemble à un numéro de carte. Retirez-le ; le site n’en a jamais besoin.' },
 });
 

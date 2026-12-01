@@ -1,6 +1,7 @@
 // Two tabs of one signed-in browser fetch the CSRF token at the same moment, right after sign-in
 // (the session's token was replaced at sign-in and does not exist until first asked for).
 import crypto from 'node:crypto';
+import { donorByEmail } from './lib.mjs';
 const base = 'http://127.0.0.1:8080'; let jar = '';
 async function call(method, path, body, token) {
   const r = await fetch(base + path, { method, headers: { ...(jar ? { Cookie: jar } : {}), ...(token ? { 'X-CSRF-TOKEN': token } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -9,7 +10,7 @@ async function call(method, path, body, token) {
 }
 const csrf = async () => (await call('GET', '/api/auth/csrf')).body.token;
 const email = `tabs.${crypto.randomBytes(3).toString('hex')}@example.test`, pw = 'Fy3 marlin-cobble thicket 6120';
-await call('POST', '/api/auth/register', { email, password: pw, displayName: 'Tabs' }, await csrf());
+await donorByEmail(base, email, pw, 'Tabs');
 const tally = {}; let mismatch = 0;
 for (let round = 0; round < 10; round++) {
   await call('POST', '/api/auth/login', { email, password: pw }, await csrf());
