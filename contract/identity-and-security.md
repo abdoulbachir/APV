@@ -8,6 +8,8 @@ Contract version 0.5.0 (the team of the About page, accepted on 2026-11-28) adds
 
 Contract version 0.7.0 (donor accounts, milestone 3, approved on 2026-11-30: the owner accepted every recommendation of `M3A-review.md`) changes this document in the places marked **[0.7.0]**: the matrix of 1.2 (three permissions become operational, one is added), the ownership rules of 1.3, account deletion in 2.1, the cookie of 4.2, the lifetimes of 4.4 ("stay signed in" for donors, which replaces "there is no remember me"), 4.5, the events of 6.2, the counters of 7.1 and the audit of 10.1. The rules are in `donor-accounts.md`.
 
+Contract version 0.8.0 (email, approved on 2026-11-30: the owner's answers to `EMAIL-review.md`) changes this document in the places marked **[0.8.0]**: sign-up with address proof (2.2, 2.3), the events of 6.2, the counters of 7.1 and 7.2, the audit of 10.1, the threat model of 12 and the scope note of 13. A password reset by email (donors only) is completed with the same `POST /auth/set-password` as the operator's credential of 8.2, whose rules it keeps. The rules are in `email.md`.
+
 Status: technically accepted at `b5ea149fb3e33380dd622ad734117a15051b4bfd`; owner policy decisions approved on 2026-11-25 (see `../docs/decisions.md`). This is an accepted design, not runtime evidence.
 
 Rule labels:
@@ -126,9 +128,13 @@ Frontend experience: after 202, show "Your account is ready. Sign in." and the s
 - When address proof exists, the person who proves control of an address becomes the owner of that address on the site. A preclaimed account under it is detached from the address (its sessions end; it keeps nothing tied to the address), and it is never merged into the owner's account.
 - Until then, the operator can disable a preclaimed account on a complaint, after the independent check of 8.4.
 
+**[0.8.0]** Address proof exists from version 0.8.0 (`email.md` 4): sign-up records a pending sign-up and creates the account only when the emailed link is used with the password chosen at sign-up, so an address can no longer be pre-claimed. In production the application refuses to start with sign-up open unless email is configured (`email.md` 2.4), which replaces the rule above that refused it "while no address proof exists". An address that already has an account gets an email telling its owner, instead of the answer telling the requester.
+
 ### 2.3 Email verification
 
 **[Approved]** No email infrastructure in M1, and an unverified address is never shown as verified. `emailVerified` is false for every account created in M1. Nothing in M1 depends on it.
+
+**[0.8.0]** `emailVerified` becomes true when the person uses an emailed link: confirming a sign-up, a reset, a change of address, or proving the current address (`email.md` 4, 5, 7). Accounts made before 0.8.0 start false; gift emails go only to a proved address.
 
 ## 3. Passwords
 
@@ -376,7 +382,8 @@ A recovery code is the normal way back. With no authenticator and no recovery co
 | Sign-out | The current one |
 | Password change by the person | All others, **[0.7.0]** stay-signed-in sessions included; the current one continues under a new identifier (**[0.7.0]** a stay-signed-in one keeps its absolute deadline) |
 | **[0.7.0]** Donor account deleted by its holder | All, the current one included |
-| Password set with a one-time credential (activation, reset) | All |
+| Password set with a one-time credential (activation, reset; **[0.8.0]** an emailed reset link included) | All |
+| **[0.8.0]** Email address changed with the emailed link (`email.md` 7.2) | All |
 | Account disabled | All |
 | Role changed, `can_disburse` changed | All |
 | Staff recovery by the operator (8.5) | All, and the password stops working |
@@ -416,7 +423,11 @@ Not only sign-in. Each place a password, code or credential is checked draws on 
 | `POST /auth/mfa/verify` | Authenticator or recovery code | The pending sign-in (5 tries); the account's second-factor counter |
 | `POST /auth/mfa/confirm` | Authenticator code | The pending sign-in (5 tries); the account's second-factor counter |
 | `POST /auth/set-password` | One-time credential | Client address |
-| `POST /auth/register` | None | Client address |
+| `POST /auth/register` | None | Client address; **[0.8.0]** and the per-recipient limit of `email.md` 9, which holds the email back without changing the answer |
+| **[0.8.0]** `POST /auth/verify-email` | Link token, then the password chosen at sign-up | Client address (one-time credential and sign-in); five wrong passwords per pending sign-up |
+| **[0.8.0]** `POST /auth/verify-email/resend`, `POST /auth/password-reset` | None | Client address; per recipient (`email.md` 9) |
+| **[0.8.0]** `POST /me/email/change` | Current password | The account's password counter; client address, shared with change-password; changes per account |
+| **[0.8.0]** `POST /auth/email-change/confirm`, `POST /email/opt-out` | Link token | Client address (one-time credential) |
 | `GET /auth/csrf`, `GET /auth/options` | None | Client address |
 
 ### 7.2 Limits
@@ -431,6 +442,7 @@ Not only sign-in. Each place a password, code or credential is checked draws on 
 | Second factor, per account | 10 failures in 1 hour | 429 for 15 minutes |
 | One-time credential, per client address | 10 in 1 hour | 429 for 15 minutes |
 | Sign-up, per client address | 5 in 1 hour | 429 for up to 60 minutes |
+| **[0.8.0]** Reset and resend requests, per client address; emails per recipient; address changes per account | As `email.md` 9 | 429, except the per-recipient limit, which holds the email back and answers as usual |
 | CSRF token and options, per client address | 120 in 1 minute | 429 until the minute ends |
 
 ### 7.3 Rules
@@ -639,7 +651,7 @@ Deliberate choices:
 | **[0.7.0]** Account deleted by its holder, or refused for a wrong password; gift claimed or refused; picture uploaded, settings changed, removed | As `donor-accounts.md` 9 |
 | Second factor succeeded, failed, cancelled after five failures | Account, method (authenticator or recovery code) |
 | Sign-out | Account |
-| Sign-up accepted | Whether an account was created (visible only in the audit log) |
+| Sign-up accepted | Whether an account was created (visible only in the audit log). **[0.8.0]** From 0.8.0: whether a pending sign-up was recorded or the address already had an account; sign-up confirmed or refused; resend, reset, address change and gift-email events as `email.md` 10 |
 | Password changed, password set by one-time credential | Account, sessions ended |
 | One-time credential issued, redeemed, expired, refused | Account, purpose, operator |
 | Second factor enrolled, recovery codes regenerated | Account |
@@ -727,7 +739,8 @@ What is defended, how, and what is left.
 | Privilege escalation by request fields | Closed request schemas; unknown fields refused; no role field on sign-up | None known |
 | Reading another person's data | No identifier in M1 requests; later, lookups by session | To be re-examined for each new endpoint |
 | Stale privileges after demotion | Security version checked on every request; sessions deleted | None known |
-| Account enumeration | Identical sign-in errors and timing; identical sign-up answer; sign-up closed in production until address proof (proposed) | If sign-up is opened without address proof, sign-up followed by sign-in reveals existence |
+| Account enumeration | Identical sign-in errors and timing; identical sign-up answer; sign-up closed in production until address proof (proposed) | If sign-up is opened without address proof, sign-up followed by sign-in reveals existence. **[0.8.0]** With address proof, sign-up, resend and reset answer alike for every address and the owner is told by email (`email.md` 15) |
+| **[0.8.0]** Mail bombing through the site's emails | Per-recipient limits that never show in the answer; nothing typed by the requester reaches an unproved address (`email.md` 9) | Six unsolicited emails a day to one address at most |
 | Preclaiming someone's address | Sign-up closed in production (proposed); an unverified address grants nothing; staff never come from sign-up | If opened early, a squatter can hold an address until proof exists |
 | Lockout abuse | No permanent lockout; pair-keyed limits | A temporary delay can be imposed on a known address |
 | Second-factor bypass through recovery | A password reset never touches the second factor. Staff recovery invalidates the old password and binds a fresh credential to the account, so a stolen password cannot enroll. Enrollment is possible only inside the window opened by a credential. | Depends on the operator's independent identity check (8.4) |
@@ -740,4 +753,4 @@ What is defended, how, and what is left.
 | Denial of service through hashing | Concurrent hash limit; rate limits; body size limit | A distributed flood needs the reverse proxy or the host to absorb it |
 | Fictional data or seeded accounts in production | Loader and seed exist only in `dev` and `test`, on a local database explicitly marked disposable; a real database can never be marked so | None known |
 
-Not in scope for M1: email-based flows, passkeys, device trust, single sign-on, self-service account deletion, and browser-based staff management.
+Not in scope for M1: email-based flows (**[0.8.0]** added by `email.md`), passkeys, device trust, single sign-on, self-service account deletion, and browser-based staff management.

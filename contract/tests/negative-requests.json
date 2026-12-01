@@ -55,5 +55,19 @@
 {"name": "a picture description in a third language", "operationId": "setMyPictureSettings", "patch": [{"op": "replace", "path": "/description/language", "value": "de"}]},
 {"name": "a picture description too long", "operationId": "setMyPictureSettings", "patch": [{"op": "replace", "path": "/description/text", "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]},
 {"name": "picture settings without the consent choice", "operationId": "setMyPictureSettings", "patch": [{"op": "remove", "path": "/shown"}]},
-{"name": "a picture removal without a reason", "operationId": "removeDonorPicture", "patch": [{"op": "remove", "path": "/reason"}]}
+{"name": "a picture removal without a reason", "operationId": "removeDonorPicture", "patch": [{"op": "remove", "path": "/reason"}]},
+{"name": "a sign-up confirmation without the password", "operationId": "confirmSignUp", "patch": [{"op": "remove", "path": "/password"}]},
+{"name": "a sign-up confirmation without the token", "operationId": "confirmSignUp", "patch": [{"op": "remove", "path": "/token"}]},
+{"name": "a sign-up confirmation choosing a role", "operationId": "confirmSignUp", "patch": [{"op": "add", "path": "/role", "value": "admin"}]},
+{"name": "a reset request naming an account instead of an address", "operationId": "requestPasswordReset", "patch": [{"op": "add", "path": "/accountId", "value": "acc_7Yk2mQ9xT1bLw4RmN8cYp3"}]},
+{"name": "a reset request with an address that is not one", "operationId": "requestPasswordReset", "patch": [{"op": "replace", "path": "/email", "value": "not an address"}]},
+{"name": "a resend request with a second address", "operationId": "resendSignUpLink", "patch": [{"op": "add", "path": "/cc", "value": "someone.else@example.org"}]},
+{"name": "an address change without the current password", "operationId": "requestEmailChange", "patch": [{"op": "remove", "path": "/currentPassword"}]},
+{"name": "an address change that marks itself verified", "operationId": "requestEmailChange", "patch": [{"op": "add", "path": "/emailVerified", "value": true}]},
+{"name": "an address change confirmation carrying the new address", "operationId": "confirmEmailChange", "patch": [{"op": "add", "path": "/newEmail", "value": "sample.donor.new@example.org"}]},
+{"name": "gift emails as text", "operationId": "setEmailPreferences", "patch": [{"op": "replace", "path": "/giftEmails", "value": "no"}]},
+{"name": "an email preference that is not offered", "operationId": "setEmailPreferences", "patch": [{"op": "add", "path": "/securityNotices", "value": false}]},
+{"name": "an opt-out naming an address", "operationId": "optOutOfGiftEmails", "patch": [{"op": "add", "path": "/email", "value": "sample.donor@example.org"}]},
+{"name": "a report whose updates address is not one", "operationId": "reportDonation", "patch": [{"op": "add", "path": "/updatesEmail", "value": "+1 555 0100"}]},
+{"name": "a rejection that says whether to notify as text", "operationId": "rejectDonation", "patch": [{"op": "add", "path": "/notifyDonor", "value": "false"}]}
 ]

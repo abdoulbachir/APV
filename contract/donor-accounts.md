@@ -331,4 +331,4 @@ For the frontend, which owns their implementation. They extend I&S 11 and DL 16,
 
 ## 13. Not in scope
 
-Not in milestone 3: email to donors, address proof, and opening sign-up in production (I&S 2.2); editing the display name or the email address; a "sign out everywhere" button; seeing or ending one's other sessions; deleting a staff account by its holder; a picture per gift; pictures on `GET /donors/recent` (owner question 5a); pictures beside case updates (milestone 4); exporting one's data.
+Not in milestone 3: email to donors, address proof, and opening sign-up in production (I&S 2.2), which version 0.8.0 proposes in `email.md`; editing the display name or the email address; a "sign out everywhere" button; seeing or ending one's other sessions; deleting a staff account by its holder; a picture per gift; pictures on `GET /donors/recent` (owner question 5a); pictures beside case updates (milestone 4); exporting one's data.

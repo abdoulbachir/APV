@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.7.0
-  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page and donor accounts (milestone 3).
+  version: 0.8.0
+  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3) and email.
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
 
@@ -33,6 +33,17 @@ info:
     profile picture for donors and staff, shown beside a gift listed by name with its
     description (`avatarAlt` on a public donor). Three permissions become operational and
     three error codes are added. Rules: `contract/donor-accounts.md`.
+
+    Version 0.8.0 adds email (owner decisions of 2026-11-30, `contract/EMAIL-review.md`):
+    sign-up creates no account until the emailed link is used with the password chosen at
+    sign-up (`POST /auth/verify-email`, `/auth/verify-email/resend`); a password reset by
+    email (`POST /auth/password-reset`, completed with the existing `POST /auth/set-password`);
+    gift emails to donors (`updatesEmail` on a report, `/me/email-preferences`,
+    `POST /email/opt-out`, `notifyDonor` on a rejection); and changing the address
+    (`POST /me/email/change`, `/me/email/verify`, `/auth/email-change/confirm`).
+    `emailAvailable` on `GET /auth/options`, one permission and one error code. The behaviour
+    of `POST /auth/register` changes (no account is created by it any more); its request and
+    answer do not. Rules: `contract/email.md`.
 
     ## Conventions
 
@@ -144,6 +155,8 @@ tags:
     description: The signed-in person's own account.
   - name: My account
     description: The signed-in person's gifts, claiming a guest gift, the profile picture and deleting a donor account. The rules are in contract/donor-accounts.md.
+  - name: Email
+    description: Version 0.8.0. Confirming a sign-up, resetting a password, changing the address and gift-email settings, each through an emailed link. The rules are in contract/email.md.
   - name: Giving
     description: Reporting a gift paid outside the site, its private evidence, and tracking it. No account needed.
   - name: Donation review
@@ -754,8 +767,12 @@ paths:
         The address must be sent without surrounding white space; the server does not trim.
         A fully signed-in session gets 409 `already_signed_in`.
 
-        The email address is not verified in this milestone, because the site does not send
-        email yet. `emailVerified` stays false.
+        Version 0.8.0 (`email.md` 4): this creates **no account**. It records a pending
+        sign-up, valid 24 hours, and emails a link to the address; the account is created when
+        the link is used with the same password (`POST /auth/verify-email`). An address that
+        already has an account gets an email telling its owner so, and nothing else changes.
+        The answer is the same 202 in every case. With email off on this server, sign-up is
+        closed (403 `registration_closed`).
       parameters:
         - $ref: '#/components/parameters/CsrfHeader'
       requestBody:
@@ -927,7 +944,8 @@ paths:
       x-session-state: [anonymous, mfa_required, mfa_enrollment_required]
       summary: Set a password with a one-time credential (staff activation or password reset).
       description: |
-        The credential is issued by the operator, expires quickly and works once. It only lets
+        The credential is issued by the operator, or (version 0.8.0, `email.md` 5) is the
+        token of an emailed reset link. It expires quickly and works once. It only lets
         its holder choose a password: it does not sign anyone in, and it never replaces the
         second factor. After success every session of the account is ended and the person
         signs in normally.
@@ -954,6 +972,197 @@ paths:
         '400': { $ref: '#/components/responses/SetPasswordRejected' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/AlreadySignedIn' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /auth/verify-email:
+    post:
+      tags: [Email]
+      operationId: confirmSignUp
+      x-session-state: [anonymous, mfa_required, mfa_enrollment_required]
+      summary: Finish a sign-up with the emailed link and the password chosen at sign-up.
+      description: |
+        Version 0.8.0 (`email.md` 4). Sign-up creates no account: it records a pending sign-up
+        and emails a link to the address. The link's page sends its token here with the
+        password chosen at sign-up. Only then is the account created, with `emailVerified`
+        true, and the person signed in under a new session identifier.
+
+        The password is required so that the owner of an address who clicks a link they did
+        not ask for creates nothing for the person who typed their address.
+
+        Step 8, in this order: the token (wrong, malformed, expired, used or invalidated: 400
+        `credential_invalid`, all alike, before any hashing); the counters (the sign-in
+        counter of the client address, and five wrong passwords per pending sign-up, after
+        which its link is dead); the password (401 `invalid_credentials`; the link stays
+        usable). If an account for the address was created meanwhile, 400
+        `credential_invalid` and nothing is created.
+
+        `staySignedIn` has the meaning it has on sign-in. Fetch a new CSRF token afterwards.
+        If the answer is lost, read `GET /me`.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmSignUpRequest' }
+            example:
+              token: Vb8qT2xK9mR4wZ7nP1cL6yH3sD0fJ5gA8eU2iO7tQ4k
+              password: correct horse battery staple 42
+      responses:
+        '200':
+          description: The account exists and the session is signed in. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SignedIn' }
+              example:
+                status: authenticated
+                account:
+                  id: acc_7Yk2mQ9xT1bLw4RmN8cYp3
+                  email: sample.donor@example.org
+                  emailVerified: true
+                  displayName: Sample Donor
+                  role: donor
+                  permissions: [account.read_own, account.change_password, account.change_email, account.delete_own, account.picture, donations.read_own]
+                  mfa: { required: false, enrolled: false, recoveryCodesRemaining: null }
+                  locale: en
+                  createdAt: '2026-11-24T12:00:00Z'
+                  session: { idleExpiresAt: '2026-11-24T14:00:00Z', absoluteExpiresAt: '2026-11-25T12:00:00Z' }
+        '400': { $ref: '#/components/responses/SetPasswordRejected' }
+        '401': { $ref: '#/components/responses/InvalidCredentials' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/AlreadySignedIn' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /auth/verify-email/resend:
+    post:
+      tags: [Email]
+      operationId: resendSignUpLink
+      x-session-state: [anonymous, mfa_required, mfa_enrollment_required]
+      summary: Send the sign-up link again.
+      description: |
+        Version 0.8.0 (`email.md` 4.3). Always 202 with the same body, after the same work.
+        When the address has a pending sign-up, the newest one gets a new link, valid 24
+        hours, and its earlier link stops working. Otherwise nothing is sent. The answer never
+        says which, nor whether a limit held the email back (`email.md` 9).
+
+        403 `email_unavailable` when this server does not send email.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailOnlyRequest' }
+            example:
+              email: sample.donor@example.org
+      responses:
+        '202':
+          description: Accepted. Says nothing about the address.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailRequestAccepted' }
+              example:
+                status: accepted
+        '400': { $ref: '#/components/responses/IdentityValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/AlreadySignedIn' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /auth/password-reset:
+    post:
+      tags: [Email]
+      operationId: requestPasswordReset
+      x-session-state: [anonymous, mfa_required, mfa_enrollment_required]
+      summary: Forgot your password. Email a reset link.
+      description: |
+        Version 0.8.0 (`email.md` 5). Always 202 with the same body, after the same work,
+        whether or not the address has an account. An enabled donor account gets a link,
+        valid 30 minutes, to `/auth/set-password`, whose token is sent as `credential` to
+        `POST /auth/set-password`; earlier reset links of the account stop working. A staff
+        account gets an email saying its password is reset by the operator (approved, EMAIL
+        question 5). A disabled account, a pending sign-up and an unknown address get nothing.
+
+        A fully signed-in session gets 409 `already_signed_in`: it changes its password with
+        `POST /auth/change-password`. 403 `email_unavailable` when this server does not send
+        email.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailOnlyRequest' }
+            example:
+              email: sample.donor@example.org
+      responses:
+        '202':
+          description: Accepted. Says nothing about the address.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailRequestAccepted' }
+              example:
+                status: accepted
+        '400': { $ref: '#/components/responses/IdentityValidationError' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/AlreadySignedIn' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /auth/email-change/confirm:
+    post:
+      tags: [Email]
+      operationId: confirmEmailChange
+      x-session-state: [anonymous, mfa_required, mfa_enrollment_required, authenticated]
+      summary: Confirm a new or current email address with the emailed link.
+      description: |
+        Version 0.8.0 (`email.md` 7). Works in any session state and any browser: the token
+        is the proof that the person controls the address.
+
+        A change link replaces the account's address, sets `emailVerified` to true, ends every
+        session of the account (approved, EMAIL question 8) and sends a notice to the old
+        address. A link from `POST /me/email/verify` sets `emailVerified` to true and changes
+        nothing else.
+
+        Wrong, malformed, expired, used and invalidated tokens are 400 `credential_invalid`,
+        all alike; so is a change whose new address now belongs to another account. Nothing
+        changes then. Fetch a new CSRF token afterwards.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailLinkRequest' }
+            example:
+              token: Vb8qT2xK9mR4wZ7nP1cL6yH3sD0fJ5gA8eU2iO7tQ4k
+      responses:
+        '204':
+          description: The address is confirmed.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+        '400': { $ref: '#/components/responses/SetPasswordRejected' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '415': { $ref: '#/components/responses/UnsupportedMediaType' }
@@ -1646,6 +1855,152 @@ paths:
         '429': { $ref: '#/components/responses/IdentityRateLimited' }
         '500': { $ref: '#/components/responses/IdentityInternalError' }
         '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /me/email/change:
+    post:
+      tags: [Email]
+      operationId: requestEmailChange
+      x-session-state: [authenticated]
+      summary: Ask to change the account's email address.
+      description: |
+        Version 0.8.0 (`email.md` 7). Needs `account.change_email` and the current password:
+        a wrong one is 401 `invalid_credentials`, counts toward the account's password limit,
+        and changes nothing; the session stays signed in. The same address as now is 400 on
+        `newEmail`, `same_as_current`.
+
+        Otherwise 202, always the same: a link valid 24 hours goes to the new address, and
+        nothing changes until it is used (`POST /auth/email-change/confirm`). When the new
+        address belongs to another account nothing is sent, and the answer does not say so.
+        403 `email_unavailable` when this server does not send email.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailChangeRequest' }
+            example:
+              currentPassword: correct horse battery staple 42
+              newEmail: sample.donor.new@example.org
+      responses:
+        '202':
+          description: Accepted. Nothing has changed yet.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailRequestAccepted' }
+              example:
+                status: accepted
+        '400': { $ref: '#/components/responses/IdentityValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /me/email/verify:
+    post:
+      tags: [Email]
+      operationId: requestEmailProof
+      x-session-state: [authenticated]
+      summary: Email a link that proves the account's current address.
+      description: |
+        Version 0.8.0 (`email.md` 7.3), for accounts made before it. Needs
+        `account.change_email`. When `emailVerified` is false, a link valid 24 hours goes to
+        the current address; using it with `POST /auth/email-change/confirm` sets
+        `emailVerified` to true and changes nothing else. When it is already true nothing is
+        sent. 202 either way. No body. 403 `email_unavailable` when this server does not send
+        email.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '202':
+          description: Accepted.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailRequestAccepted' }
+              example:
+                status: accepted
+        '400': { $ref: '#/components/responses/IdentityValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /me/email-preferences:
+    get:
+      tags: [Email]
+      operationId: getEmailPreferences
+      x-session-state: [authenticated]
+      summary: Whether the account receives gift emails.
+      description: |
+        Version 0.8.0 (`email.md` 6.1). Needs `donations.read_own`. Gift emails go to the
+        account's address only once it is proved (`emailVerified`).
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The preferences. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailPreferences' }
+              example:
+                giftEmails: true
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+    post:
+      tags: [Email]
+      operationId: setEmailPreferences
+      x-session-state: [authenticated]
+      summary: Turn gift emails on or off for the account.
+      description: |
+        Version 0.8.0 (`email.md` 6.3). Needs `donations.read_own`. Takes effect for every
+        email not sent yet. Security notices (`email.md` 8) are not affected.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailPreferences' }
+            example:
+              giftEmails: false
+      responses:
+        '200':
+          description: The preferences as now stored. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmailPreferences' }
+              example:
+                giftEmails: false
+        '400': { $ref: '#/components/responses/IdentityValidationError' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
   /giving/methods:
     get:
       tags: [Giving]
@@ -1866,6 +2221,45 @@ paths:
         '429': { $ref: '#/components/responses/GivingRateLimited' }
         '500': { $ref: '#/components/responses/IdentityInternalError' }
         '503': { $ref: '#/components/responses/GivingUnavailable' }
+  /email/opt-out:
+    post:
+      tags: [Email]
+      operationId: optOutOfGiftEmails
+      x-session-state: [anonymous, mfa_required, mfa_enrollment_required, authenticated]
+      summary: Stop gift emails, with the link at the bottom of one.
+      description: |
+        Version 0.8.0 (`email.md` 6.3). For guests: the link at the bottom of a guest's gift
+        email opens a page whose button sends its token here. No account is needed. Every
+        gift email to that address stops, for every gift, now and later. Loading the page does
+        nothing, so a mail system that opens links to check them opts nobody out. An
+        account's emails carry no such token: an account turns gift emails off on its account
+        page (`POST /me/email-preferences`).
+
+        Not single-use: the same link may be used again and answers 204 again. A token that
+        is wrong, malformed, or whose gift's private details have been erased is 400
+        `credential_invalid`.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailLinkRequest' }
+            example:
+              token: Vb8qT2xK9mR4wZ7nP1cL6yH3sD0fJ5gA8eU2iO7tQ4k
+      responses:
+        '204':
+          description: Gift emails are off.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+        '400': { $ref: '#/components/responses/SetPasswordRejected' }
+        '403': { $ref: '#/components/responses/GivingForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/IdentityRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
   /admin/donations:
     get:
       tags: [Donation review]
@@ -3457,7 +3851,8 @@ components:
         does not belong to a live session, which includes a session that was deleted, rotated
         or has expired; decided before the session state, the body and any secret are looked
         at, so nothing was changed or counted. `registration_closed` on sign-up when it is
-        closed.
+        closed. `email_unavailable` (version 0.8.0) on an operation that only sends email,
+        when this server does not send email.
       headers:
         Cache-Control: { $ref: '#/components/headers/NoStore' }
       content:
@@ -3748,6 +4143,14 @@ components:
           type: string
           minLength: 3
           maxLength: 120
+        updatesEmail:
+          description: |
+            Version 0.8.0 (`email.md` 6.1). Optional, and the opt-in to gift emails: the site
+            emails this address when the gift is confirmed, rejected, refunded or reversed,
+            until the address opts out. Separate from `contact`, to which nothing is sent.
+            Private. Refused (`invalid_value`) when the session is fully signed in: the
+            account's own address and preference apply then.
+          $ref: '#/components/schemas/EmailAddress'
         display: { $ref: '#/components/schemas/DonationDisplay' }
     EvidenceUpload:
       x-audience: credential
@@ -3875,6 +4278,11 @@ components:
           description: Private. Required when the reason is `other`.
           type: string
           maxLength: 500
+        notifyDonor:
+          description: |
+            Version 0.8.0 (`email.md` 6.2). False: no rejection email is sent, for a report
+            made up to annoy whoever's address it gave. Absent means true.
+          type: boolean
     DonationEntryRequest:
       x-audience: request
       description: A gift staff record that arrived without a report. Confirmed at once. Exactly one of a method identifier or a free description.
@@ -4748,6 +5156,7 @@ components:
         - donation_already_linked
         - picture_not_found
         - picture_invalid
+        - email_unavailable
     Error:
       x-audience: shared
       type: object
@@ -5364,11 +5773,13 @@ components:
         two existed in milestone 1. Permissions are added to this list in the version that
         adds their endpoints; their planned names are in `contract/identity-and-security.md`
         and are never returned before then. Version 0.7.0: `donations.read_own` and
-        `account.picture` for every role, `account.delete_own` for donors only.
+        `account.picture` for every role, `account.delete_own` for donors only. Version 0.8.0:
+        `account.change_email` for every role (approved, EMAIL question 8).
       type: string
       enum:
         - account.read_own
         - account.change_password
+        - account.change_email
         - account.delete_own
         - account.picture
         - donations.read_own
@@ -5420,7 +5831,7 @@ components:
         password: { $ref: '#/components/schemas/NewPassword' }
         displayName: { $ref: '#/components/schemas/DisplayName' }
         locale:
-          description: Preferred language. Defaults to English.
+          description: Preferred language. Defaults to English. Version 0.8.0 (`email.md` 2.5) the language of the sign-up page, which the frontend sends, and the language of the confirmation email.
           $ref: '#/components/schemas/Locale'
     LoginRequest:
       x-audience: request
@@ -5453,6 +5864,68 @@ components:
       properties:
         credential: { $ref: '#/components/schemas/OneTimeCredential' }
         newPassword: { $ref: '#/components/schemas/NewPassword' }
+    EmailLinkToken:
+      x-audience: request
+      description: |
+        The token of an emailed link (version 0.8.0, `email.md` 3), taken from the link's
+        fragment. Deliberately has no pattern: any text is accepted here and a wrong one is
+        answered with `credential_invalid`, so its shape reveals nothing.
+      type: string
+      minLength: 1
+      maxLength: 128
+    ConfirmSignUpRequest:
+      x-audience: request
+      description: The sign-up link's token and the password chosen at sign-up. Both are required.
+      type: object
+      additionalProperties: false
+      required: [token, password]
+      properties:
+        token: { $ref: '#/components/schemas/EmailLinkToken' }
+        password: { $ref: '#/components/schemas/ExistingPassword' }
+        staySignedIn:
+          description: As on `POST /auth/login`. Absent means false.
+          type: boolean
+    EmailLinkRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [token]
+      properties:
+        token: { $ref: '#/components/schemas/EmailLinkToken' }
+    EmailOnlyRequest:
+      x-audience: request
+      description: An address to send a link to, if the rules allow (`email.md` 4.3, 5.1). Nothing else.
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { $ref: '#/components/schemas/EmailAddress' }
+    EmailChangeRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [currentPassword, newEmail]
+      properties:
+        currentPassword: { $ref: '#/components/schemas/ExistingPassword' }
+        newEmail: { $ref: '#/components/schemas/EmailAddress' }
+    EmailRequestAccepted:
+      x-audience: account
+      description: The same for every address and every outcome, including when nothing was sent.
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: { type: string, const: accepted }
+    EmailPreferences:
+      x-audience: account
+      description: Version 0.8.0 (`email.md` 6.1). Security notices have no setting.
+      type: object
+      additionalProperties: false
+      required: [giftEmails]
+      properties:
+        giftEmails:
+          description: True (the default) sends gift emails to the account's address once it is proved.
+          type: boolean
     MfaVerifyRequest:
       x-audience: request
       description: Exactly one of the two forms. The code must have the shape of its method.
@@ -5513,7 +5986,11 @@ components:
           description: As the person typed it at sign-up.
           $ref: '#/components/schemas/EmailAddress'
         emailVerified:
-          description: False until the person has proved they control the address. Always false in this milestone.
+          description: |
+            True once the person has proved they control the address with an emailed link
+            (version 0.8.0, `email.md`): at sign-up, by a reset, by a change of address, or by
+            `POST /me/email/verify`. Accounts made before 0.8.0 start false. Gift emails go only
+            to a proved address.
           type: boolean
         displayName: { $ref: '#/components/schemas/DisplayName' }
         role: { $ref: '#/components/schemas/Role' }
@@ -5536,7 +6013,11 @@ components:
               type: [integer, 'null']
               minimum: 0
               maximum: 10
-        locale: { $ref: '#/components/schemas/Locale' }
+        locale:
+          description: |
+            The language of the account's emails. Version 0.8.0 (`email.md` 2.5): it follows
+            the language of the account's last signed-in use.
+          $ref: '#/components/schemas/Locale'
         createdAt: { $ref: '#/components/schemas/Timestamp' }
         session:
           description: When this session ends. Activity moves the first instant, never the second.
@@ -5583,7 +6064,13 @@ components:
       required: [registrationOpen]
       properties:
         registrationOpen:
-          description: False when public sign-up is closed on this server.
+          description: False when public sign-up is closed on this server. Always false when email is off (version 0.8.0).
+          type: boolean
+        emailAvailable:
+          description: |
+            Version 0.8.0 (`email.md` 2.4): true when this server sends email, so the screens
+            offer "Forgot your password?" and the email settings. Absent means false, so an
+            answer of version 0.7.0 stays valid.
           type: boolean
     CsrfToken:
       x-audience: credential

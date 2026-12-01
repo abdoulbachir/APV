@@ -151,6 +151,7 @@ The report form says, before anything is typed: the site never asks for a card n
 | `payerName` | The name the payment was sent from, as the recipient will see it in their payment application. 2 to 80 characters. Private. It is what the super administrator matches the payment with. |
 | `paymentReference` | Optional. A confirmation number or the handle the payment came from. 1 to 64 characters. Private. |
 | `contact` | Optional. An email address or a phone number where the organisers may reach the donor about this gift. 3 to 120 characters. Private. The site sends nothing to it. **[Approved, decision 3]** |
+| `updatesEmail` | **[0.8.0]** Optional, guests only. The opt-in to gift emails: an address the site emails when the gift is confirmed, rejected, refunded or reversed, until it opts out. Separate from `contact`, whose rule does not change. Private, erased with the other private details (14.1). `email.md` 6. |
 | `display` | How the gift appears publicly once confirmed (3.4). Required: there is no default on the server. |
 
 Text fields: Unicode NFC; no control characters; no leading or trailing white space (the frontend trims, the server refuses with `invalid_format`, as for email addresses). A text value that is a payment card number (13 to 19 digits once spaces and dashes are removed, with a valid check digit) is refused with field code `card_number` and is not stored or logged: the site never holds one. **[M2A design]**
@@ -262,6 +263,8 @@ A 204 that is **lost in transit** is different: the token was spent and the scre
 
 There is no email infrastructure. The site sends nothing to anyone. **[Approved]** Everything a donor learns, they learn on a page.
 
+**[0.8.0]** From version 0.8.0 the site emails a donor about a gift when they asked for it: a signed-in donor whose address is proved, unless they turned it off, and a guest who gave `updatesEmail`. What is sent, and what never is (the tracking code above all), is in `email.md` 6. The status page stays the way to follow a gift; an email never replaces it.
+
 ### 5.1 Tracking code
 
 **[Approved, decision 1]** A guest can follow one gift with the tracking code shown on the receipt.
@@ -289,7 +292,7 @@ Losing the code loses tracking, not the gift. A named or anonymous gift also app
 |---|---|
 | Before reporting | The site does not take payments. Pay with the method shown, then report here. A gift is listed only after the organisers have verified it. |
 | On a case that has reached its goal | Gifts are still welcome; money beyond the goal may be moved to the general fund to help other cases (approved decision on funded cases). |
-| Receipt | Your report is recorded. It is not confirmed yet. The organisers check each gift by hand in the payment account; this usually takes a few days. Keep this code to check the status. Nothing will be emailed to you. |
+| Receipt | Your report is recorded. It is not confirmed yet. The organisers check each gift by hand in the payment account; this usually takes a few days. Keep this code to check the status. Nothing will be emailed to you. **[0.8.0]** When `updatesEmail` was given, the last sentence becomes "We will email you when this gift is confirmed or changes" (`email.md` 14). |
 | Status `reported` | Waiting to be verified. |
 | Status `confirmed` | Verified on that date, for that amount, for that case. When the amount or the case differs from the report, both are shown. When a correction was made, what still stands is shown. |
 | Status `rejected` | Not confirmed, with the reason, and how to contact the organisers. `not_received`: no matching payment was found. `duplicate`: this payment is already recorded in another report. `other`: contact the organisers. |
@@ -351,6 +354,8 @@ Either all of it happens or none of it.
 ### 6.4 Reject
 
 `POST /admin/donations/{donationId}/reject` with `reason` (`not_received`, `duplicate`, `other`) and a private `note` (required for `other`). From `reported` only. Nothing public changes; no money was ever recorded.
+
+**[0.8.0]** Optional `notifyDonor`, default true: false sends no rejection email, for a report made up to annoy whoever's address it gave (`email.md` 6.2).
 
 ### 6.5 Reopen
 
@@ -618,7 +623,7 @@ How long private data is kept is the owner's decision. **[Approved, decision 15]
 | Data | Kept | Then |
 |---|---|---|
 | Screenshot | While the gift is `reported`, and 30 days after it is confirmed or rejected | The stored file is deleted. The gift keeps that one existed and when it was deleted. |
-| Payer name, payment reference, contact detail, private notes | 90 days after a rejection; 24 months after a confirmation | Erased from the gift |
+| Payer name, payment reference, contact detail, private notes; **[0.8.0]** `updatesEmail` | 90 days after a rejection; 24 months after a confirmation | Erased from the gift |
 | Amounts, cases, dates, method and details version, state, decisions, ledger entries, audit records, a public name the donor agreed to show | For ever | They are the financial record |
 
 - A daily task applies the periods and writes an audit record for each deletion and erasure.
