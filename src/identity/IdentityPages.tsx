@@ -2,21 +2,23 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { APP_CONFIG } from '../config';
 import { useI18n } from '../i18n/I18nContext';
-import { IdentityError, readIdentitySession, submitIdentityOnce, type IdentityMutation, type IdentitySubmission } from '../api/identity-client';
-import type { IdentityOperations, Account, SessionState, MfaEnrollment, MfaRecoveryCodes } from '../api/generated/identity-api';
+import { IdentityError, readIdentitySession, submitIdentityOnce, type IdentityMutation, type IdentityOps, type IdentitySubmission } from '../api/identity-client';
+import type { Account, SessionState, MfaEnrollment, MfaRecoveryCodes } from '../api/generated/identity-api';
 import { SessionProvider, SessionBoundary, useIdentitySession } from './SessionProvider';
 import type { FormLease, SessionSnapshot } from './session-store';
 import { identityCopy } from './copy';
 import { makeAuthenticatorQr } from './local-qr';
 import { RequiredMark, RequiredNote } from '../forms/Required';
 import { accountCopy } from '../account/copy';
+import { emailCopy } from './email-copy';
+import { linkTokenFor, forgetLinkToken, type LinkPath } from './link-token';
 import './identity.css';
 
 function useCopy(){return identityCopy(useI18n().locale);}
 const destinations:Record<SessionState,string>={anonymous:'/sign-in',authenticated:'/account',mfa_required:'/auth/mfa',mfa_enrollment_required:'/auth/enroll'};
-function Panel({title,children}:{title:string;children:ReactNode}){
+function Panel({title,children,eyebrow}:{title:string;children:ReactNode;eyebrow?:string}){
  const t=useCopy();
- return <section className="identity-wrap"><div className="identity-panel"><p className="identity-eyebrow">{t.eyebrow}</p><h1>{title}</h1>{children}<Link className="identity-home" to="/">{t.home}</Link></div></section>;
+ return <section className="identity-wrap"><div className="identity-panel"><p className="identity-eyebrow">{eyebrow??t.eyebrow}</p><h1>{title}</h1>{children}<Link className="identity-home" to="/">{t.home}</Link></div></section>;
 }
 export function IdentityRoutes(){
  const t=useCopy();
@@ -60,22 +62,24 @@ export function Guard({allowed,children}:{allowed:readonly SessionState[];childr
  </SessionBoundary>;
 }
 function Notice(){
- const t=useCopy();const {notice}=useIdentitySession();
+ const t=useCopy();const e=emailCopy(useI18n().locale);const {notice}=useIdentitySession();
  if(!notice)return null;
- const message=({accepted:t.accepted,stale:t.stale,lost:t.lost,uncertain:t.uncertain,signedOut:t.signedOut,already:t.already,passwordChanged:t.passwordChanged,passwordSet:t.passwordSet,codesLost:t.codesLost,accountDeleted:t.accountDeleted,passwordUncertain:t.passwordUncertain,credentialUncertain:t.credentialUncertain,registerUncertain:t.registerUncertain} as Record<string,string>)[notice];
+ const message=({accepted:t.accepted,stale:t.stale,lost:t.lost,uncertain:t.uncertain,signedOut:t.signedOut,already:t.already,passwordChanged:t.passwordChanged,passwordSet:t.passwordSet,codesLost:t.codesLost,accountDeleted:t.accountDeleted,passwordUncertain:t.passwordUncertain,credentialUncertain:t.credentialUncertain,registerUncertain:t.registerUncertain,emailConfirmed:e.confirmed+' '+e.confirmedChanged} as Record<string,string>)[notice];
  return message?<p className="identity-notice" role="status">{message}</p>:null;
 }
 function useOptions(){
  const {client,snapshot}=useIdentitySession();const {locale}=useI18n();
  const [value,setValue]=useState<'loading'|'open'|'closed'|'error'>('loading');
+ // Absent means false (email.md 2.4): "Forgot your password?" shows only when email works.
+ const [emailAvailable,setEmailAvailable]=useState(false);
  const [attempt,setAttempt]=useState(0);
  useEffect(()=>{
   let alive=true;
   setValue('loading');
-  client.read('getAuthOptions',locale).then(x=>{if(alive)setValue(x.registrationOpen===true?'open':'closed');},()=>{if(alive)setValue('error');});
+  client.read('getAuthOptions',locale).then(x=>{if(alive){setValue(x.registrationOpen===true?'open':'closed');setEmailAvailable(x.emailAvailable===true);}},()=>{if(alive)setValue('error');});
   return ()=>{alive=false;};
  },[client,locale,snapshot.generation,attempt]);
- return {value,retry:()=>setAttempt(n=>n+1)};
+ return {value,emailAvailable,retry:()=>setAttempt(n=>n+1)};
 }
 const SECRET_CODES=['invalid_credentials','credential_invalid','mfa_code_invalid'];
 // secretOnField: this form has the field a wrong password, code or credential is reported on, so
@@ -91,14 +95,14 @@ function FormError({error,secretOnField=false}:{error:IdentityError|null;secretO
 // The contract counts a password in Unicode code points after NFC normalization (identity-and-security 3).
 const MIN_PASSWORD_LENGTH=15;
 const passwordLength=(value:string)=>[...value.normalize('NFC')].length;
-function Field({name,label,type='text',autoComplete,hint,inputMode,error,minLength,marked=true}:{name:string;label:string;type?:string;autoComplete?:string;hint?:string;inputMode?:'numeric'|'email';error:IdentityError|null;minLength?:number;marked?:boolean}){
+function Field({name,label,type='text',autoComplete,hint,inputMode,error,minLength,marked=true,secretText}:{name:string;label:string;type?:string;autoComplete?:string;hint?:string;inputMode?:'numeric'|'email';error:IdentityError|null;minLength?:number;marked?:boolean;secretText?:string}){
  const t=useCopy();const field=error?.fields.find(x=>x.name===name);
  // Only the length is kept, never the value. It is read again after a refused submit, which empties the field.
  const input=useRef<HTMLInputElement>(null);const [length,setLength]=useState(0);
  useEffect(()=>{if(minLength&&input.current)setLength(passwordLength(input.current.value));},[error,minLength]);
  const short=minLength!==undefined&&length>0&&length<minLength;
  const secretError=((name==='password'||name==='currentPassword')&&error?.code==='invalid_credentials')||(name==='credential'&&error?.code==='credential_invalid')||(name==='code'&&error?.code==='mfa_code_invalid');
- const message=field?(t.fields[field.code as keyof typeof t.fields]??t.fields.invalid_value):secretError&&error?errorText(t,error.code):null;
+ const message=field?(t.fields[field.code as keyof typeof t.fields]??t.fields.invalid_value):secretError&&error?secretText??errorText(t,error.code):null;
  const desc=[hint?name+'-hint':null,short?name+'-length':null,message?name+'-error':null].filter(Boolean).join(' ')||undefined;
  return <div className="identity-field"><label htmlFor={name}>{label}{marked&&<RequiredMark/>}</label><input ref={input} id={name} name={name} type={type} autoComplete={autoComplete} inputMode={inputMode} required aria-invalid={message||short?true:undefined} aria-describedby={desc} autoCapitalize="none" spellCheck={false} onInput={minLength?e=>setLength(passwordLength(e.currentTarget.value)):undefined}/>{hint&&<small id={name+'-hint'}>{hint}</small>}{short&&<p className="identity-field-length" id={name+'-length'}>{t.passwordTooShort.replace('{count}',String(length)).replace('{min}',String(minLength))}</p>}{message&&<p className="identity-field-error" id={name+'-error'} role={secretError?'alert':undefined}>{message}</p>}</div>;
 }
@@ -120,13 +124,13 @@ function Prepared({children}:{children:(lease:FormLease)=>ReactNode}){
  const t=useCopy();const {lease,error,retry}=useFormLease();
  return lease?<>{children(lease)}</>:error?<><FormError error={error}/><button type="button" className="identity-primary" onClick={retry}>{t.retry}</button></>:<p role="status">{t.preparing}</p>;
 }
-type PostRequest<K extends IdentityMutation>=IdentityOperations[K]['request'];
+type PostRequest<K extends IdentityMutation>=IdentityOps[K]['request'];
 function useSubmission(lease:FormLease){
  const {client,store,refresh,announce,setNotice}=useIdentitySession();const {locale}=useI18n();
  const [busy,setBusy]=useState(false);const [error,setError]=useState<IdentityError|null>(null);
  const inFlight=useRef(false);const alive=useRef(true);
  useEffect(()=>{alive.current=true;return ()=>{alive.current=false;};},[]);
- async function submit<K extends IdentityMutation>(operation:K,body:PostRequest<K>,onSuccess:(value:IdentityOperations[K]['response'])=>void|Promise<void>){
+ async function submit<K extends IdentityMutation>(operation:K,body:PostRequest<K>,onSuccess:(value:IdentityOps[K]['response'])=>void|Promise<void>){
   if(inFlight.current||!store.beginSubmission(lease.generation))return;
   inFlight.current=true;setBusy(true);setError(null);
   try{
@@ -177,28 +181,45 @@ function LoginForm({lease}:{lease:FormLease}){
   clearSecret(form,'password');
   void submit('login',body,async()=>{setNotice(null);await refresh(true);});
  }
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><Field name="password" label={t.password} type="password" autoComplete="current-password" error={error}/><label className="identity-check"><input type="checkbox" name="staySignedIn" aria-describedby="staySignedIn-hint"/><span>{a.stay.label}</span></label><small className="identity-check-hint" id="staySignedIn-hint">{a.stay.hint}</small><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:t.submitLogin}</button></fieldset></form>;
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><Field name="password" label={t.password} type="password" autoComplete="current-password" error={error} secretText={emailCopy(useI18n().locale).loginFailed}/><label className="identity-check"><input type="checkbox" name="staySignedIn" aria-describedby="staySignedIn-hint"/><span>{a.stay.label}</span></label><small className="identity-check-hint" id="staySignedIn-hint">{a.stay.hint}</small><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:t.submitLogin}</button></fieldset></form>;
 }
 function LoginScreen(){
- const t=useCopy();const options=useOptions();
- return <Panel title={t.login}><p>{t.loginIntro}</p><Notice/><Prepared>{lease=><LoginForm lease={lease}/>}</Prepared><Link to="/auth/set-password">{t.setPassword}</Link>{options.value==='open'&&<Link to="/sign-up">{t.create}</Link>}{options.value==='error'&&<p>{t.registrationUnknown} <button type="button" className="identity-link" onClick={options.retry}>{t.retry}</button></p>}</Panel>;
+ const t=useCopy();const e=emailCopy(useI18n().locale);const options=useOptions();
+ // With email, a donor resets by link; the operator's one-time credential stays reachable (email.md 5).
+ return <Panel title={t.login}><p>{t.loginIntro}</p><Notice/><Prepared>{lease=><LoginForm lease={lease}/>}</Prepared>{options.emailAvailable?<Link to="/auth/forgot-password">{e.forgot}</Link>:<Link to="/auth/set-password">{t.setPassword}</Link>}{options.value==='open'&&<Link to="/sign-up">{t.create}</Link>}{options.value==='error'&&<p>{t.registrationUnknown} <button type="button" className="identity-link" onClick={options.retry}>{t.retry}</button></p>}</Panel>;
 }
 export function SignInPage(){return <Guard allowed={['anonymous']}>{()=> <LoginScreen/>}</Guard>;}
-function RegisterForm({lease}:{lease:FormLease}){
- const t=useCopy();const {locale}=useI18n();const {refresh,setNotice}=useIdentitySession();const navigate=useNavigate();
+function RegisterForm({lease,onAccepted}:{lease:FormLease;onAccepted:(email:string)=>void}){
+ const t=useCopy();const {locale}=useI18n();const {setNotice}=useIdentitySession();
  const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
  function onSubmit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();const form=e.currentTarget;const data=new FormData(form);
   const body={email:textValue(data,'email').trim(),displayName:textValue(data,'displayName'),password:textValue(data,'password'),locale};
   clearSecret(form,'password');
-  void submit('register',body,async()=>{setNotice('accepted');await refresh(true);navigate('/sign-in',{replace:true});});
+  // The same answer for every address (email.md 4.1): no account exists until the emailed link is used.
+  void submit('register',body,()=>{setNotice(null);onAccepted(body.email);});
  }
  if(error?.code==='registration_closed')return <p role="status">{t.closed}</p>;
  return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="displayName" label={t.name} autoComplete="name" error={error}/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><Field name="password" label={t.password} type="password" autoComplete="new-password" hint={t.passwordHint} minLength={MIN_PASSWORD_LENGTH} error={error}/><FormError error={error}/><button className="identity-primary" type="submit">{busy?t.busy:t.submitRegister}</button></fieldset></form>;
 }
 function RegisterScreen(){
- const t=useCopy();const options=useOptions();
- return <Panel title={t.register}><Notice/>{options.value==='loading'?<p role="status">{t.checking}</p>:options.value==='error'?<><p role="alert">{t.registrationUnknown}</p><button type="button" className="identity-primary" onClick={options.retry}>{t.retry}</button></>:options.value==='closed'?<p>{t.closed}</p>:<><p>{t.registerIntro}</p><Prepared>{lease=><RegisterForm lease={lease}/>}</Prepared></>}<Link to="/sign-in">{t.existing}</Link></Panel>;
+ const t=useCopy();const e=emailCopy(useI18n().locale);const options=useOptions();
+ // The address typed is kept in memory only, to send the link again; never the password.
+ const [sentTo,setSentTo]=useState<string|null>(null);
+ if(sentTo!==null)return <Panel title={e.checkTitle}><p role="status">{e.checkBody}</p><Prepared>{lease=><ResendForm lease={lease} email={sentTo}/>}</Prepared><Link to="/sign-in">{t.existing}</Link></Panel>;
+ return <Panel title={t.register}><Notice/>{options.value==='loading'?<p role="status">{t.checking}</p>:options.value==='error'?<><p role="alert">{t.registrationUnknown}</p><button type="button" className="identity-primary" onClick={options.retry}>{t.retry}</button></>:options.value==='closed'?<p>{t.closed}</p>:<><p>{e.registerIntro}</p><Prepared>{lease=><RegisterForm lease={lease} onAccepted={setSentTo}/>}</Prepared></>}<Link to="/sign-in">{t.existing}</Link></Panel>;
+}
+/** "Send it again": one request per press, the same answer whatever the address (email.md 4.3). With no address known, it asks for one. */
+function ResendForm({lease,email}:{lease:FormLease;email?:string}){
+ const t=useCopy();const e=emailCopy(useI18n().locale);
+ const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
+ const [sent,setSent]=useState(false);
+ function onSubmit(ev:FormEvent<HTMLFormElement>){
+  ev.preventDefault();const typed=email??textValue(new FormData(ev.currentTarget),'email').trim();
+  setSent(false);
+  void submit('resendSignUpLink',{email:typed},()=>{setSent(true);});
+ }
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}>{email===undefined&&<><p>{e.resendIntro}</p><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/></>}<FormError error={error}/>{sent&&<p className="identity-notice" role="status">{e.resent}</p>}<button className={email===undefined?'identity-primary':'identity-secondary'} type="submit">{busy?t.busy:e.resend}</button></fieldset></form>;
 }
 export function SignUpPage(){return <Guard allowed={['anonymous']}>{()=> <RegisterScreen/>}</Guard>;}
 function ChallengeForm({lease}:{lease:FormLease}){
@@ -285,25 +306,31 @@ export function EnrollmentPreparationPage(){
   <Panel title={t.account}><Notice/><Link to="/account">{t.account}</Link>{account.mfa.enrolled&&<Link to="/account/recovery-codes">{t.regenerate}</Link>}</Panel>:
   <Panel title={t.enroll}><Notice/><Prepared>{lease=><><EnrollmentForm lease={lease} onCodes={receipt.accept}/><LogoutForm lease={lease}/></>}</Prepared></Panel>}</Guard>;
 }
-function PasswordForm({lease,setup}:{lease:FormLease;setup:boolean}){
- const t=useCopy();const {refresh,setNotice}=useIdentitySession();const navigate=useNavigate();
+function PasswordForm({lease,setup,linkToken}:{lease:FormLease;setup:boolean;linkToken?:string}){
+ const t=useCopy();const e=emailCopy(useI18n().locale);const {refresh,setNotice}=useIdentitySession();const navigate=useNavigate();
  const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
- function onSubmit(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();const form=e.currentTarget;const data=new FormData(form);
+ function onSubmit(ev:FormEvent<HTMLFormElement>){
+  ev.preventDefault();const form=ev.currentTarget;const data=new FormData(form);
   const newPassword=textValue(data,'newPassword');
-  const currentPassword=textValue(data,'currentPassword');const credential=textValue(data,'credential');
+  const currentPassword=textValue(data,'currentPassword');const credential=linkToken??textValue(data,'credential');
   for(const name of ['newPassword','currentPassword','credential'])clearSecret(form,name);
-  if(setup)void submit('setPasswordWithCredential',{credential,newPassword},async()=>{setNotice('passwordSet');await refresh(true);navigate('/sign-in',{replace:true});});
+  // An emailed reset link is sent as the credential (email.md 5.2); it is forgotten once used.
+  if(setup)void submit('setPasswordWithCredential',{credential,newPassword},async()=>{if(linkToken)forgetLinkToken();setNotice('passwordSet');await refresh(true);navigate('/sign-in',{replace:true});});
   else void submit('changePassword',{currentPassword,newPassword},async()=>{setNotice('passwordChanged');await refresh(true);navigate('/account',{replace:true});});
  }
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/>{setup?
-  <Field name="credential" label={t.credential} type="password" autoComplete="off" hint={t.credentialHint} error={error}/>:
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/>{setup?(linkToken?(error?.code==='credential_invalid'?<p className="identity-error" role="alert" tabIndex={-1}>{e.linkDead} <Link to="/auth/forgot-password">{e.forgotAgain}</Link></p>:null):
+  <Field name="credential" label={t.credential} type="password" autoComplete="off" hint={t.credentialHint} error={error}/>):
   <Field name="currentPassword" label={t.currentPassword} type="password" autoComplete="current-password" error={error}/>}
-  <Field name="newPassword" label={t.newPassword} type="password" autoComplete="new-password" hint={t.passwordHint} minLength={MIN_PASSWORD_LENGTH} error={error}/><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:setup?t.setPassword:t.changePassword}</button></fieldset></form>;
+  <Field name="newPassword" label={t.newPassword} type="password" autoComplete="new-password" hint={t.passwordHint} minLength={MIN_PASSWORD_LENGTH} error={error}/><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:setup?(linkToken?e.resetSubmit:t.setPassword):t.changePassword}</button></fieldset></form>;
 }
 export function SetPasswordPage(){
- const t=useCopy();
- return <Guard allowed={['anonymous']}>{()=> <Panel title={t.setPassword}><Notice/><p>{t.setPasswordIntro}</p><Prepared>{lease=><PasswordForm lease={lease} setup/>}</Prepared><Link to="/sign-in">{t.login}</Link></Panel>}</Guard>;
+ const t=useCopy();const e=emailCopy(useI18n().locale);
+ // Opened from an emailed reset link, the page asks only for the new password; otherwise for the
+ // operator's one-time credential, as before (email.md 5.2).
+ const linkToken=linkTokenFor('/auth/set-password')??undefined;
+ return <Guard allowed={['anonymous']}>{()=> linkToken?
+  <Panel title={e.resetTitle}><Notice/><p>{e.resetIntro}</p><Prepared>{lease=><PasswordForm lease={lease} setup linkToken={linkToken}/>}</Prepared><Link to="/sign-in">{t.login}</Link></Panel>:
+  <Panel title={t.setPassword}><Notice/><p>{t.setPasswordIntro}</p><Prepared>{lease=><PasswordForm lease={lease} setup/>}</Prepared><Link to="/sign-in">{t.login}</Link></Panel>}</Guard>;
 }
 export function ChangePasswordPage(){
  const t=useCopy();
@@ -328,5 +355,75 @@ export function RecoveryCodesPage(){
 }
 export function AccountPage(){
  const t=useCopy();const a=accountCopy(useI18n().locale);
- return <Guard allowed={['authenticated']}>{account=>account&&<Panel title={t.account}><Notice/><p>{t.accountIntro}</p><dl className="identity-account"><dt>{t.name}</dt><dd>{account.displayName}</dd><dt>{t.email}</dt><dd>{account.email}</dd><dt>{t.role}</dt><dd>{t[account.role]}</dd><dt>{t.verification}</dt><dd>{account.emailVerified?t.verified:t.unverified}</dd>{account.mfa.required&&<><dt>{t.recoveryRemaining}</dt><dd>{account.mfa.recoveryCodesRemaining??'—'}</dd></>}</dl>{account.role!=='donor'&&<Link to="/admin">{t.dashboard}</Link>}{account.permissions.includes('donations.confirm')&&<Link to="/admin/donations">{t.reviewGifts}</Link>}{account.permissions.includes('team.manage')&&<Link to="/admin/team">{t.manageTeam}</Link>}{account.permissions.includes('donations.read_own')&&<Link to="/account/gifts">{a.links.gifts}</Link>}{account.permissions.includes('account.picture')&&<Link to="/account/picture">{a.links.picture}</Link>}<Link to="/account/password">{t.changePassword}</Link>{account.permissions.includes('account.delete_own')&&<Link to="/account/delete">{a.links.delete}</Link>}{account.role!=='donor'&&account.mfa.enrolled&&<Link to="/account/recovery-codes">{t.regenerate}</Link>}<Prepared>{lease=><LogoutForm lease={lease}/>}</Prepared></Panel>}</Guard>;
+ return <Guard allowed={['authenticated']}>{account=>account&&<Panel title={t.account}><Notice/><p>{t.accountIntro}</p><dl className="identity-account"><dt>{t.name}</dt><dd>{account.displayName}</dd><dt>{t.email}</dt><dd>{account.email}</dd><dt>{t.role}</dt><dd>{t[account.role]}</dd><dt>{t.verification}</dt><dd>{account.emailVerified?t.verified:t.unverified}</dd>{account.mfa.required&&<><dt>{t.recoveryRemaining}</dt><dd>{account.mfa.recoveryCodesRemaining??'—'}</dd></>}</dl>{account.role!=='donor'&&<Link to="/admin">{t.dashboard}</Link>}{account.permissions.includes('donations.confirm')&&<Link to="/admin/donations">{t.reviewGifts}</Link>}{account.permissions.includes('team.manage')&&<Link to="/admin/team">{t.manageTeam}</Link>}{account.permissions.includes('donations.read_own')&&<Link to="/account/gifts">{a.links.gifts}</Link>}{account.permissions.includes('account.picture')&&<Link to="/account/picture">{a.links.picture}</Link>}<Link to="/account/password">{t.changePassword}</Link>{(account.permissions.includes('account.change_email')||account.permissions.includes('donations.read_own'))&&<Link to="/account/email">{emailCopy(account.locale).settings}</Link>}{account.permissions.includes('account.delete_own')&&<Link to="/account/delete">{a.links.delete}</Link>}{account.role!=='donor'&&account.mfa.enrolled&&<Link to="/account/recovery-codes">{t.regenerate}</Link>}<Prepared>{lease=><LogoutForm lease={lease}/>}</Prepared></Panel>}</Guard>;
+}
+
+// ---------------------------------------------------------------- email links (contract/email.md)
+
+/** "Forgot your password?": always the same answer, whatever the address (email.md 5.1). */
+function ForgotForm({lease}:{lease:FormLease}){
+ const t=useCopy();const e=emailCopy(useI18n().locale);
+ const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
+ const [sent,setSent]=useState(false);
+ function onSubmit(ev:FormEvent<HTMLFormElement>){
+  ev.preventDefault();const email=textValue(new FormData(ev.currentTarget),'email').trim();
+  setSent(false);
+  void submit('requestPasswordReset',{email},()=>{setSent(true);});
+ }
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><FormError error={error}/>{sent&&<p className="identity-notice" role="status">{e.forgotSent}</p>}<button className="identity-primary" type="submit">{busy?t.busy:sent?e.forgotAgain:e.forgotSubmit}</button></fieldset></form>;
+}
+export function ForgotPasswordPage(){
+ const t=useCopy();const e=emailCopy(useI18n().locale);
+ return <Guard allowed={['anonymous']}>{()=> <Panel title={e.forgotTitle}><Notice/><p>{e.forgotIntro}</p><Prepared>{lease=><ForgotForm lease={lease}/>}</Prepared><Link to="/auth/set-password">{e.operatorReset}</Link><Link to="/sign-in">{t.login}</Link></Panel>}</Guard>;
+}
+
+/** The link page's token, read once at start-up; null when the page was opened without one. */
+function useLinkToken(path:LinkPath){return useState(()=>linkTokenFor(path))[0];}
+
+/** Finishing a sign-up: the link's token with the password chosen at sign-up (email.md 4.4). */
+function VerifyForm({lease,token}:{lease:FormLease;token:string}){
+ const t=useCopy();const e=emailCopy(useI18n().locale);const a=accountCopy(useI18n().locale);const {refresh,setNotice}=useIdentitySession();
+ const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
+ function onSubmit(ev:FormEvent<HTMLFormElement>){
+  ev.preventDefault();const form=ev.currentTarget;const data=new FormData(form);
+  const body={token,password:textValue(data,'password'),...(data.get('staySignedIn')==='on'?{staySignedIn:true}:{})};
+  clearSecret(form,'password');
+  // Signed in on success: the session store reads the new session and the page moves on.
+  void submit('confirmSignUp',body,async()=>{forgetLinkToken();setNotice(null);await refresh(true);});
+ }
+ if(error?.code==='credential_invalid')return <><p className="identity-error" role="alert" tabIndex={-1}>{e.linkDead}</p><ResendForm lease={lease}/></>;
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="password" label={t.password} type="password" autoComplete="current-password" error={error}/><label className="identity-check"><input type="checkbox" name="staySignedIn" aria-describedby="staySignedIn-hint"/><span>{a.stay.label}</span></label><small className="identity-check-hint" id="staySignedIn-hint">{a.stay.hint}</small><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:e.verifySubmit}</button></fieldset></form>;
+}
+export function VerifyEmailPage(){
+ const t=useCopy();const e=emailCopy(useI18n().locale);const token=useLinkToken('/auth/verify-email');
+ return <Guard allowed={['anonymous']}>{()=> <Panel title={e.verifyTitle}><Notice/>{token?<><p>{e.verifyIntro}</p><Prepared>{lease=><VerifyForm lease={lease} token={token}/>}</Prepared></>:<><p role="alert">{e.linkMissing}</p><Prepared>{lease=><ResendForm lease={lease}/>}</Prepared></>}<Link to="/sign-in">{t.login}</Link></Panel>}</Guard>;
+}
+
+/** Confirming a new address, or the current one (email.md 7.2, 7.3). Works in any session state. */
+function ConfirmEmailForm({lease,token}:{lease:FormLease;token:string}){
+ const t=useCopy();const e=emailCopy(useI18n().locale);const {refresh,setNotice}=useIdentitySession();
+ const {busy,error,submit}=useSubmission(lease);
+ // Nothing is sent on load: only the button sends the token.
+ const confirm=()=>void submit('confirmEmailChange',{token},async()=>{forgetLinkToken();setNotice('emailConfirmed');await refresh(true);});
+ return <>{error&&<p className="identity-error" role="alert" tabIndex={-1}>{error.code==='credential_invalid'?e.linkDead:errorText(t,error.code)}</p>}{error?.code!=='credential_invalid'&&<button type="button" className="identity-primary" disabled={busy} onClick={confirm}>{busy?t.busy:e.confirmSubmit}</button>}</>;
+}
+export function ConfirmEmailPage(){
+ const t=useCopy();const e=emailCopy(useI18n().locale);const token=useLinkToken('/auth/confirm-email');const {notice}=useIdentitySession();
+ return <Guard allowed={['anonymous','mfa_required','mfa_enrollment_required','authenticated']}>{account=> <Panel title={e.confirmTitle}><Notice/>{notice==='emailConfirmed'?null:token?<><p>{e.confirmIntro}</p><Prepared>{lease=><ConfirmEmailForm lease={lease} token={token}/>}</Prepared></>:<p role="alert">{e.linkMissing}</p>}{account?<Link to="/account">{t.account}</Link>:<Link to="/sign-in">{t.login}</Link>}</Panel>}</Guard>;
+}
+
+/** Stopping gift emails to a guest address (email.md 6.3). One button; loading the page changes nothing; never asks to sign in. */
+function OptOutForm({lease,token,onDone}:{lease:FormLease;token:string;onDone:()=>void}){
+ const t=useCopy();const e=emailCopy(useI18n().locale);
+ const {busy,error,submit}=useSubmission(lease);
+ return <>{error&&<p className="identity-error" role="alert" tabIndex={-1}>{error.code==='credential_invalid'?e.linkDead:errorText(t,error.code)}</p>}<button type="button" className="identity-primary" disabled={busy} onClick={()=>void submit('optOutOfGiftEmails',{token},()=>{forgetLinkToken();onDone();})}>{busy?t.busy:e.optOutSubmit}</button></>;
+}
+function OptOutScreen(){
+ const e=emailCopy(useI18n().locale);const token=useLinkToken('/email/opt-out');
+ const [done,setDone]=useState(false);
+ // A guest has no account here: the page never speaks of one (email.md 6.3).
+ return <Panel title={e.optOutTitle} eyebrow={e.giftsTitle}>{done?<p className="identity-notice" role="status">{e.optOutDone}</p>:token?<><p>{e.optOutIntro}</p><Prepared>{lease=><OptOutForm lease={lease} token={token} onDone={()=>setDone(true)}/>}</Prepared></>:<p role="alert">{e.linkMissing}</p>}</Panel>;
+}
+export function OptOutPage(){
+ return <Guard allowed={['anonymous','mfa_required','mfa_enrollment_required','authenticated']}>{()=> <OptOutScreen/>}</Guard>;
 }

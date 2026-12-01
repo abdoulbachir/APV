@@ -36,7 +36,7 @@ const en = {
     listing: 'How to list it', as_requested: 'As the donor asked', anonymous: 'Anonymous', hidden: 'Not listed',
     note: 'Private note', noteHint: 'Required when the case differs from the one reported.', submit: 'Confirm this gift',
   },
-  reject: { title: 'Reject this report', reason: 'Reason', note: 'Private note', noteHint: 'Required for "Other".', submit: 'Reject' },
+  reject: { title: 'Reject this report', reason: 'Reason', note: 'Private note', noteHint: 'Required for "Other".', submit: 'Reject', silent: 'Do not tell the donor by email', silentHint: 'For reports that look made up. Otherwise a donor who asked for updates is told by email, with the reason but never your note.' },
   reopen: { title: 'Reopen', body: 'Put this report back in the queue, for a payment that arrived later or a rejection made by mistake.', submit: 'Reopen this report' },
   correct: {
     title: 'Correct this gift', intro: 'Only when something turned out wrong after the gift was confirmed. A confirmed gift is never deleted: a correction is added to the record.',
@@ -107,7 +107,7 @@ const fr: Copy = typeset({
     listing: 'Comment l’afficher', as_requested: 'Comme le donateur l’a demandé', anonymous: 'Anonyme', hidden: 'Non affiché',
     note: 'Note interne et confidentielle', noteHint: 'Obligatoire si le cas diffère de celui déclaré.', submit: 'Confirmer ce don',
   },
-  reject: { title: 'Rejeter cette déclaration', reason: 'Motif', note: 'Note interne et confidentielle', noteHint: 'Obligatoire pour « Autre ».', submit: 'Rejeter' },
+  reject: { title: 'Rejeter cette déclaration', reason: 'Motif', note: 'Note interne et confidentielle', noteHint: 'Obligatoire pour « Autre ».', submit: 'Rejeter', silent: 'Ne pas prévenir le donateur par e-mail', silentHint: 'Pour les déclarations qui semblent inventées. Sinon, un donateur qui a demandé des nouvelles est prévenu par e-mail, avec le motif mais jamais votre note.' },
   reopen: { title: 'Rouvrir', body: 'Remettre cette déclaration dans la liste à vérifier, si le paiement est arrivé plus tard ou si elle a été rejetée par erreur.', submit: 'Rouvrir cette déclaration' },
   correct: {
     title: 'Corriger ce don', intro: 'Cette opération doit uniquement être utilisée lorsqu’une erreur est constatée après la confirmation d’un don. Un don confirmé n’est jamais supprimé : une correction est ajoutée au registre.',

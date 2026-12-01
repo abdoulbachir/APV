@@ -5,7 +5,8 @@
 // The tracking code and the password are never kept: their fields are emptied once sent (DL 16).
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { account, readAccountToken, AccountError, type MyDonation, type MyDonationPage, type ProfilePicture } from '../api/account-client';
+import { account, accountEmail, readAccountToken, AccountError, type MyDonation, type MyDonationPage, type ProfilePicture } from '../api/account-client';
+import { emailCopy } from '../identity/email-copy';
 import type { Permission } from '../api/generated/identity-api';
 import { Guard } from '../identity/IdentityPages';
 import { useIdentitySession } from '../identity/SessionProvider';
@@ -332,4 +333,106 @@ function DeleteAccount() {
       <button className="account-danger" type="submit">{busy ? c.busy : c.remove.submit}</button>
     </fieldset></form>
   </>;
+}
+
+// ---------------------------------------------------------------- email settings (contract/email.md)
+
+export function EmailSettingsPage() {
+  const { locale } = useI18n(); const e = emailCopy(locale);
+  return <Screen permission="account.change_email" title={e.settings}><EmailSettings /></Screen>;
+}
+
+function EmailSettings() {
+  const { locale } = useI18n(); const e = emailCopy(locale);
+  const { snapshot } = useIdentitySession();
+  const person = snapshot.reading.status === 'authenticated' ? snapshot.reading.account : null;
+  if (!person) return null;
+  return <>
+    <p>{fill(e.settingsIntro, { email: person.email })}<br />{person.emailVerified ? e.verifiedNote : e.unverifiedNote}</p>
+    {!person.emailVerified && <ProveAddress />}
+    {person.permissions.includes('donations.read_own') && <GiftEmails />}
+    <ChangeAddress />
+  </>;
+}
+
+/** For accounts made before addresses were proved (email.md 7.3). */
+function ProveAddress() {
+  const { locale } = useI18n(); const c = accountCopy(locale); const e = emailCopy(locale);
+  const { busy, error, run } = useRun(); const [sent, setSent] = useState(false);
+  async function send() { setSent(false); if (await run(token => accountEmail.proveCurrent(token, locale))) setSent(true); }
+  return <div className="account-section">
+    <Problem c={c} error={error} />
+    {sent && <p className="identity-notice" role="status">{e.proofSent}</p>}
+    <button type="button" className="identity-secondary" disabled={busy} onClick={() => void send()}>{busy ? c.busy : e.proofSubmit}</button>
+  </div>;
+}
+
+/** The gift-email switch (email.md 6.3): read when the screen opens, saved when changed. */
+function GiftEmails() {
+  const { locale } = useI18n(); const c = accountCopy(locale); const e = emailCopy(locale);
+  const [on, setOn] = useState<boolean | null>(null); const [failed, setFailed] = useState(false);
+  const { busy, error, run } = useRun(); const [saved, setSaved] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    accountEmail.preferences(locale).then(p => { if (alive) setOn(p.giftEmails); }, () => { if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, [locale]);
+  async function change(next: boolean) {
+    setSaved(false);
+    const result = await run(token => accountEmail.setPreferences({ giftEmails: next }, token, locale));
+    if (result) { setOn(result.value.giftEmails); setSaved(true); }
+  }
+  return <section className="account-section" aria-labelledby="gift-emails-title">
+    <h2 id="gift-emails-title">{e.giftsTitle}</h2>
+    {failed ? <p role="alert">{c.errors.generic}</p> : on === null ? <p role="status">{c.loading}</p> : <>
+      <label className="account-check"><input type="checkbox" checked={on} disabled={busy} aria-describedby="gift-emails-hint" onChange={ev => void change(ev.currentTarget.checked)} /><span>{e.giftsLabel}</span></label>
+      <small id="gift-emails-hint">{e.giftsHint}</small>
+      <Problem c={c} error={error} />
+      {saved && <p className="identity-notice" role="status">{e.giftsSaved}</p>}
+    </>}
+  </section>;
+}
+
+/** Changing the address: the current password, then a link to the new one (email.md 7.1). */
+function ChangeAddress() {
+  const { locale } = useI18n(); const c = accountCopy(locale); const e = emailCopy(locale);
+  const { busy, error, run } = useRun(); const [sent, setSent] = useState(false);
+  const [missing, setMissing] = useState<string[]>([]);
+  const password = useRef<HTMLInputElement>(null);
+  const passwordError = error?.code === 'invalid_credentials' ? message(c, error) : fieldMessage(c, error, 'currentPassword');
+  const emailField = error?.fields.find(f => f.name === 'newEmail');
+  const emailError = emailField ? (emailField.code === 'same_as_current' ? e.sameAsCurrent : fieldMessage(c, error, 'newEmail')) : null;
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSent(false);
+    const form = event.currentTarget; const data = new FormData(form);
+    const newEmail = String(data.get('newEmail') ?? '').trim(); const typed = String(data.get('currentPassword') ?? '');
+    const empty = [!newEmail ? 'newEmail' : null, !typed ? 'currentPassword' : null].filter((x): x is string => !!x);
+    setMissing(empty);
+    if (empty.length) { form.querySelector<HTMLElement>('#' + empty[0])?.focus(); return; }
+    if (password.current) password.current.value = '';
+    const result = await run(token => accountEmail.change(typed, newEmail, token, locale));
+    if (result) { setSent(true); form.reset(); }
+    else if (password.current) password.current.focus();
+  }
+  const required = (name: string) => missing.includes(name) ? <p className="identity-field-error" id={name + '-error'} role="alert">{c.fields.required}</p> : null;
+  const describe = (name: string, server: string | null) => server ? name + '-server' : missing.includes(name) ? name + '-error' : undefined;
+  return <section className="account-section" aria-labelledby="change-email-title">
+    <h2 id="change-email-title">{e.changeTitle}</h2>
+    <p>{e.changeIntro}</p>
+    {sent && <p className="identity-notice" role="status">{e.changeSent}</p>}
+    <form onSubmit={onSubmit} noValidate><fieldset disabled={busy}><RequiredNote />
+      <div className="identity-field"><label htmlFor="newEmail">{e.newEmail}<RequiredMark /></label>
+        <input id="newEmail" name="newEmail" type="email" autoComplete="email" required spellCheck={false} autoCapitalize="none"
+          aria-invalid={emailError || missing.includes('newEmail') ? true : undefined} aria-describedby={describe('newEmail', emailError)} />
+        {required('newEmail')}
+        {emailError && <p className="identity-field-error" id="newEmail-server" role="alert">{emailError}</p>}</div>
+      <div className="identity-field"><label htmlFor="currentPassword">{e.currentPassword}<RequiredMark /></label>
+        <input ref={password} id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" required
+          aria-invalid={passwordError || missing.includes('currentPassword') ? true : undefined} aria-describedby={describe('currentPassword', passwordError)} />
+        {required('currentPassword')}
+        {passwordError && <p className="identity-field-error" id="currentPassword-server" role="alert">{passwordError}</p>}</div>
+      {error && error.code !== 'invalid_credentials' && !passwordError && !emailError && <Problem c={c} error={error} />}
+      <button className="identity-primary" type="submit">{busy ? c.busy : e.changeSubmit}</button>
+    </fieldset></form>
+  </section>;
 }

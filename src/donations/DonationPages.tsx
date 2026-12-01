@@ -2,7 +2,7 @@
 // reference and the one-time tracking code, optionally attach a screenshot, and look up a gift by
 // its tracking code. All four operations take any session state and no account. Staff review and
 // correction screens are a later slice. No payment is ever taken here.
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { ErrorSummary, FieldError, invalidProps, length, looksLikeCardNumber, noProblems, type FieldErrors, type Problems } from '../forms/FieldErrors';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
@@ -16,6 +16,9 @@ import { donationCopy } from './copy';
 import { siteCopy } from '../pages/site-copy';
 import { dayIn, useOrganizationZone } from '../forms/dates';
 import { RequiredMark, RequiredNote } from '../forms/Required';
+import { APP_CONFIG } from '../config';
+import { createIdentityClient } from '../api/identity-client';
+import { readSignedIn, subscribeSignedIn } from '../identity/signed-in-signal';
 import './donations.css';
 
 type Method = DonationOperations['listPaymentMethods']['response']['methods'][number];
@@ -24,6 +27,19 @@ type Status = DonationOperations['getDonationStatus']['response'];
 type Report = DonationOperations['reportDonation']['request'];
 
 const FUND = 'FUND';
+const identity = createIdentityClient();
+
+/** Whether this server sends email (email.md 2.4). Absent, unknown or failed reads count as no. */
+function useEmailAvailable(locale: 'en' | 'fr'): boolean {
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    if (APP_CONFIG.apiMode !== 'real') return;
+    let alive = true;
+    identity.read('getAuthOptions', locale).then(o => { if (alive) setAvailable(o.emailAvailable === true); }, () => undefined);
+    return () => { alive = false; };
+  }, [locale]);
+  return available;
+}
 
 function CopyButton({ value, label, done }: { value: string; label: string; done: string }) {
   const [copied, setCopied] = useState(false);
@@ -65,12 +81,20 @@ export function GivingPage() {
   useEffect(() => { void lease().catch(() => undefined); }, []);
   const [methodId, setMethodId] = useState<string | null>(null);
   const [mode, setMode] = useState<'named' | 'anonymous' | 'hidden'>('anonymous');
+  // Gift emails for a guest (email.md 6.1): an opt-in, unticked by default, offered only when the
+  // server sends email and nobody is signed in (a signed-in report follows the account's setting).
+  const emailAvailable = useEmailAvailable(locale);
+  const signedIn = useSyncExternalStore(subscribeSignedIn, readSignedIn, readSignedIn);
+  const [wantsEmail, setWantsEmail] = useState(false);
+  const offerEmail = emailAvailable && !signedIn;
   const [error, setError] = useState<ApiError | null>(null);
   const [problems, setProblems] = useState<Problems>(noProblems);
   const [busy, setBusy] = useState(false);
   // A second press in the same instant arrives before the disabled state is drawn; this stops it.
   const sending = useRef(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  // Whether the report that produced the receipt asked for gift emails; never the address itself.
+  const sentEmail = useRef(false);
   // The recipient details are read again before a report is sent (lifecycle section 16). When they
   // changed, the new ones replace the list and the report waits for the person's answer.
   const [fresh, setFresh] = useState<{ methods: Method[]; at: Date } | null>(null);
@@ -88,7 +112,7 @@ export function GivingPage() {
   useEffect(() => { if (list.length && !list.some(m => m.id === methodId) && !pending) setMethodId(list[0].id); }, [list, methodId, pending]);
 
   if (methods.loading && !methods.data) return <div className="donation-wrap"><LoadingState /></div>;
-  if (receipt) return <ReceiptView receipt={receipt} target={target} />;
+  if (receipt) return <ReceiptView receipt={receipt} target={target} emailed={sentEmail.current} />;
 
   const chosen = list.find(m => m.id === methodId) ?? null;
 
@@ -100,7 +124,7 @@ export function GivingPage() {
 
   async function send(body: Report) {
     sending.current = true; setBusy(true); setError(null); setProblems(noProblems);
-    try { setReceipt(await donations.report(body, idempotencyKey.current, await lease(), locale)); setPending(null); }
+    try { const made = await donations.report(body, idempotencyKey.current, await lease(), locale); sentEmail.current = body.updatesEmail !== undefined; setReceipt(made); setPending(null); }
     catch (e) {
       const problem = e instanceof ApiError ? e : new ApiError('network_error', '', 0); setError(problem); setProblems(refusal(problem));
       // The refused report is not sent again. A new token is read for the next time the person submits.
@@ -128,7 +152,7 @@ export function GivingPage() {
   </section></div>;
 
   const labels: Record<string, string> = { method: c.fieldNames.paymentDetailsId, amount: c.fieldNames.amount, paidOn: c.fieldNames.paidOn, payerName: c.fieldNames.payerName,
-    paymentReference: c.fieldNames.paymentReference, contact: c.fieldNames.contact, display: c.fieldNames.display, publicName: c.fieldNames['display.publicName'] };
+    paymentReference: c.fieldNames.paymentReference, contact: c.fieldNames.contact, updatesEmail: c.fieldNames.updatesEmail, display: c.fieldNames.display, publicName: c.fieldNames['display.publicName'] };
   const n = (text: string, count: number) => text.replace('{n}', String(count));
   /** Every problem the page can see before sending, all at once. The server checks again. */
   function check(data: FormData): FieldErrors {
@@ -152,6 +176,11 @@ export function GivingPage() {
     textRule('payerName', 2, 80, k.payerRequired);
     textRule('paymentReference', 1, 64, null);
     textRule('contact', 3, 120, null);
+    if (offerEmail && wantsEmail) {
+      const address = textOf('updatesEmail');
+      if (!address) found.updatesEmail = k.emailRequired;
+      else if (address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) found.updatesEmail = k.emailFormat;
+    }
     if (mode === 'named') textRule('publicName', 2, 60, k.publicRequired);
     return found;
   }
@@ -180,6 +209,8 @@ export function GivingPage() {
       paidOn: String(data.get('paidOn')), payerName: String(data.get('payerName')).trim(),
       ...(String(data.get('paymentReference')).trim() ? { paymentReference: String(data.get('paymentReference')).trim() } : {}),
       ...(String(data.get('contact')).trim() ? { contact: String(data.get('contact')).trim() } : {}),
+      // Read again at sending: a report made while signed in never carries it (email.md 6.1).
+      ...(offerEmail && wantsEmail && !readSignedIn() ? { updatesEmail: String(data.get('updatesEmail')).trim() } : {}),
       display: mode === 'named' ? { mode, publicName: String(data.get('publicName')).trim() } : { mode },
     };
     // Read the details again first. Nothing is sent when they changed: the person is asked.
@@ -240,6 +271,14 @@ export function GivingPage() {
         <FieldError id="contact" fields={problems.fields} />
         <small id="contact-hint">{c.give.contactHint}</small></div>
 
+      {offerEmail && <div className="donation-updates">
+        <label className="identity-check"><input type="checkbox" checked={wantsEmail} onChange={e => setWantsEmail(e.currentTarget.checked)} aria-describedby="updates-hint" /><span>{c.give.updates}</span></label>
+        <small className="identity-check-hint" id="updates-hint">{c.give.updatesHint}</small>
+        {wantsEmail && <div className="identity-field"><label htmlFor="updatesEmail">{c.give.updatesEmail}<RequiredMark /></label>
+          <input id="updatesEmail" name="updatesEmail" type="email" autoComplete="email" required spellCheck={false} autoCapitalize="none" {...invalidProps('updatesEmail', problems.fields)} />
+          <FieldError id="updatesEmail" fields={problems.fields} /></div>}
+      </div>}
+
       <fieldset className="donation-display"><legend>{c.give.display}<RequiredMark /></legend>
         {(['named', 'anonymous', 'hidden'] as const).map((m, i) => <label key={m} className="donation-method">
           <input id={i === 0 ? 'display' : undefined} type="radio" name="display" required value={m} checked={mode === m} onChange={() => setMode(m)} />
@@ -256,7 +295,7 @@ export function GivingPage() {
   </section></div>;
 }
 
-function ReceiptView({ receipt, target }: { receipt: Receipt; target: string }) {
+function ReceiptView({ receipt, target, emailed }: { receipt: Receipt; target: string; emailed: boolean }) {
   const { locale } = useI18n(); const c = donationCopy(locale);
   const [file, setFile] = useState<File | null>(null);
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
@@ -272,7 +311,7 @@ function ReceiptView({ receipt, target }: { receipt: Receipt; target: string }) 
   return <div className="donation-wrap"><section className="identity-panel">
     <p className="identity-eyebrow">{target === FUND ? c.give.toFund : c.give.toCase}</p>
     <h1>{c.receipt.title}</h1>
-    <p>{c.receipt.body}</p>
+    <p>{emailed ? c.receipt.bodyEmail : c.receipt.body}</p>
     <dl className="donation-codes">
       <div><dt>{c.receipt.reference}</dt><dd><code>{receipt.reference}</code></dd></div>
       <div><dt>{c.receipt.trackingCode}</dt><dd><code className="donation-tracking">{receipt.trackingCode}</code>

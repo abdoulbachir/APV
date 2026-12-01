@@ -68,3 +68,4 @@
 .donation-changed-actions { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
 .donation-other { margin: 0; color: var(--text-muted); }
 .donation-other strong { color: var(--text-main); }
+.donation-updates { display: grid; gap: var(--space-2); margin-block: var(--space-2); }

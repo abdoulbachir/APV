@@ -66,6 +66,7 @@ const en = {
     unsupported_media_type: 'Only JPEG and PNG pictures are accepted.',
     invalid_credentials: 'That password is not correct.',
     unavailable: 'The service is busy. Nothing was changed; try again in a moment.',
+    email_unavailable: 'Email is not available on this site right now. Try again later.',
   } as Record<string, string>,
   fields: { required: 'This is required.', too_short: 'This is too short.', too_long: 'This is too long.', invalid_format: 'Remove unusual characters and spaces at the start or end.', card_number: 'This looks like a card number. Remove it.', invalid_value: 'Enter a valid value.' } as Record<string, string>,
 };
@@ -135,6 +136,7 @@ const fr: Copy = typeset({
     unsupported_media_type: 'Seules les images JPEG et PNG sont acceptées.',
     invalid_credentials: 'Ce mot de passe est incorrect.',
     unavailable: 'Le service est occupé. Rien n’a été modifié ; réessayez dans un instant.',
+    email_unavailable: 'L’envoi d’e-mails n’est pas disponible sur ce site pour le moment. Réessayez plus tard.',
   },
   fields: { required: 'Ce champ est obligatoire.', too_short: 'Cette valeur est trop courte.', too_long: 'Cette valeur est trop longue.', invalid_format: 'Retirez les caractères inhabituels et les espaces au début ou à la fin.', card_number: 'Ceci ressemble à un numéro de carte. Retirez-le.', invalid_value: 'Saisissez une valeur valide.' },
 });

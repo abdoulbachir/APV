@@ -347,12 +347,15 @@ function RejectForm({ c, gift, onDone }: FormProps) {
   const { locale } = useI18n(); const action = useAction({ note: 'rejectNote' }); const { busy, error, run } = action;
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!action.check(event.currentTarget)) return; const data = new FormData(event.currentTarget);
-    const next = await run(token => donationAdmin.reject(gift.id, { reason: text(data, 'reason') as 'not_received' | 'duplicate' | 'other', ...(text(data, 'rejectNote') ? { note: text(data, 'rejectNote') } : {}) }, token, locale));
+    // notifyDonor defaults to true on the server; it is sent only when the box is ticked (email.md 6.2).
+    const next = await run(token => donationAdmin.reject(gift.id, { reason: text(data, 'reason') as 'not_received' | 'duplicate' | 'other', ...(text(data, 'rejectNote') ? { note: text(data, 'rejectNote') } : {}), ...(data.get('silent') === 'on' ? { notifyDonor: false } : {}) }, token, locale));
     if (next) onDone(next);
   }
   return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}><legend>{c.reject.title}</legend><RequiredNote />
     <Choice name="reason" label={c.reject.reason} options={[['not_received', c.reasons.not_received], ['duplicate', c.reasons.duplicate], ['other', c.reasons.other]]} />
     <Field name="rejectNote" label={c.reject.note} hint={c.reject.noteHint} />
+    <label className="identity-check"><input type="checkbox" name="silent" aria-describedby="silent-hint" /><span>{c.reject.silent}</span></label>
+    <small className="identity-check-hint" id="silent-hint">{c.reject.silentHint}</small>
     <Problem c={c} error={error} action={action} />
     <button className="donation-secondary" type="submit">{busy ? c.busy : c.reject.submit}</button>
   </fieldset></FieldsContext.Provider></form>;

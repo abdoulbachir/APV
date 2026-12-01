@@ -21,6 +21,8 @@
 .identity-notice { padding:var(--space-3); background:var(--surface-soft); border-radius:var(--radius-xs); }
 .identity-primary { min-height:var(--touch); padding:var(--space-3) var(--space-5); background:var(--action-bg); color:var(--action-ink); border:0; border-radius:var(--radius-xs); font-weight:800; cursor:pointer; }
 .identity-primary:disabled { opacity:.75; cursor:wait; }
+.identity-secondary { display:inline-flex; align-items:center; justify-content:center; min-height:var(--touch); padding:var(--space-2) var(--space-5); border:var(--border-thin) solid var(--control-border); border-radius:var(--radius-xs); background:transparent; color:var(--text-main); font:inherit; font-weight:700; cursor:pointer; }
+.identity-secondary:disabled { opacity:.75; cursor:wait; }
 .identity-link { color:var(--accent); border:0; background:transparent; text-decoration:underline; cursor:pointer; min-height:var(--touch); padding:var(--space-2); }
 .identity-home { display:inline-flex; align-items:center; min-height:var(--touch); width:fit-content; }
 .identity-account { display:grid; gap:var(--space-2); margin:0; }
