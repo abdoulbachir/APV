@@ -1,4 +1,4 @@
-// Generated from contract/openapi.yaml (v0.7.0). Do not edit.
+// Generated from contract/openapi.yaml (v0.8.0). Do not edit.
 // Run: cd contract && npm run generate:types
 // Private to the signed-in account. Never use these types in a public page's data.
 
@@ -8,13 +8,13 @@ export type DonationId = string;
 export type PayerName = string;
 export type PublicDonorName = string;
 export type DonationDisplay = { "mode": "named" | "anonymous" | "hidden"; "publicName"?: PublicDonorName; };
-export type DonationReportRequest = { "caseCode": string; "amount": DonationAmount; "paymentDetailsId": PaymentDetailsId; "paidOn": PaidDate; "payerName": PayerName; "paymentReference"?: string; "contact"?: string; "display": DonationDisplay; };
+export type DonationReportRequest = { "caseCode": string; "amount": DonationAmount; "paymentDetailsId": PaymentDetailsId; "paidOn": PaidDate; "payerName": PayerName; "paymentReference"?: string; "contact"?: string; "updatesEmail"?: EmailAddress; "display": DonationDisplay; };
 export type EvidenceUpload = { "token": string; "expiresAt": Timestamp; "maxBytes": 5242880; "formats": Array<"image/jpeg" | "image/png">; };
 export type DonationReceipt = { "reference": DonationReference; "trackingCode": string; "state": DonationState; "caseCode": string; "amount": DonationAmount; "reportedAt": Timestamp; "evidenceUpload": EvidenceUpload | null; };
 export type DonationStatusRequest = { "trackingCode": string; };
 export type DonationStatus = { "reference": DonationReference; "state": DonationState; "caseCode": string; "reportedAmount": DonationAmount; "reportedAt": Timestamp; "decidedAt": Timestamp | null; "confirmedAmount": DonationAmount | null; "confirmedCaseCode": string | null; "netAmount": Cents | null; "rejectionReason": "not_received" | "duplicate" | "other" | null; "evidenceAttached": boolean; };
 export type DonationConfirmRequest = { "caseCode": string; "confirmedAmount": DonationAmount; "receivedOn": PaidDate; "providerReference"?: string; "listing": "as_requested" | "anonymous" | "hidden"; "note"?: string; };
-export type DonationRejectRequest = { "reason": "not_received" | "duplicate" | "other"; "note"?: string; };
+export type DonationRejectRequest = { "reason": "not_received" | "duplicate" | "other"; "note"?: string; "notifyDonor"?: boolean; };
 export type DonationEntryRequest = { "caseCode": string; "amount": DonationAmount; "receivedOn": PaidDate; "providerReference"?: string; "method": { "id"?: PaymentMethodId; "description"?: string; }; "payerName": PayerName; "display": DonationDisplay; "note": string; "reentryOf"?: DonationId; };
 export type DonationReversalRequest = { "amount": DonationAmount; "reason": "duplicate_confirmation" | "wrong_amount" | "wrong_case" | "not_received" | "other"; "note": string; };
 export type DonationRefundRequest = { "amount": DonationAmount; "refundedOn": PaidDate; "providerReference"?: string; "note": string; };
@@ -51,7 +51,7 @@ export type AccountId = string;
 export type EmailAddress = string;
 export type DisplayName = string;
 export type Role = "donor" | "admin" | "super_admin";
-export type Permission = "account.read_own" | "account.change_password" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage";
+export type Permission = "account.read_own" | "account.change_password" | "account.change_email" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage";
 export type NewPassword = string;
 export type ExistingPassword = string;
 export type TotpCode = string;
@@ -61,6 +61,13 @@ export type RegisterRequest = { "email": EmailAddress; "password": NewPassword; 
 export type LoginRequest = { "email": EmailAddress; "password": ExistingPassword; "staySignedIn"?: boolean; };
 export type ChangePasswordRequest = { "currentPassword": ExistingPassword; "newPassword": NewPassword; };
 export type SetPasswordRequest = { "credential": OneTimeCredential; "newPassword": NewPassword; };
+export type EmailLinkToken = string;
+export type ConfirmSignUpRequest = { "token": EmailLinkToken; "password": ExistingPassword; "staySignedIn"?: boolean; };
+export type EmailLinkRequest = { "token": EmailLinkToken; };
+export type EmailOnlyRequest = { "email": EmailAddress; };
+export type EmailChangeRequest = { "currentPassword": ExistingPassword; "newEmail": EmailAddress; };
+export type EmailRequestAccepted = { "status": "accepted"; };
+export type EmailPreferences = { "giftEmails": boolean; };
 export type MfaVerifyRequest = TotpVerification | RecoveryCodeVerification;
 export type TotpVerification = { "method": "totp"; "code": TotpCode; };
 export type RecoveryCodeVerification = { "method": "recovery_code"; "code": RecoveryCode; };
@@ -71,7 +78,7 @@ export type Account = { "id": AccountId; "email": EmailAddress; "emailVerified":
 export type LoginResult = SignedIn | SecondFactorPending;
 export type SignedIn = { "status": "authenticated"; "account": Account; };
 export type SecondFactorPending = { "status": "mfa_required" | "mfa_enrollment_required"; "pendingExpiresAt": Timestamp; };
-export type AuthOptions = { "registrationOpen": boolean; };
+export type AuthOptions = { "registrationOpen": boolean; "emailAvailable"?: boolean; };
 export type CsrfToken = { "headerName": "X-CSRF-TOKEN"; "token": string; };
 export type MfaEnrollment = { "secret": string; "otpauthUri": string; "expiresAt": Timestamp; };
 export type MfaRecoveryCodes = { "codes": Array<string>; "generatedAt": Timestamp; };
@@ -199,4 +206,29 @@ export const accountPaths = {
   getMyPictureFile: "/me/picture/file",
   setMyPictureSettings: "/me/picture/settings",
   deleteMyPicture: "/me/picture/delete",
+} as const;
+
+/** Email (contract/email.md, version 0.8.0): confirming a sign-up, password reset, changing the address, gift-email settings. */
+export interface EmailOperations {
+  confirmSignUp: { method: "POST"; request: ConfirmSignUpRequest; response: SignedIn; status: 200; query: {  }; path: {  }; allowedStates: "anonymous" | "mfa_required" | "mfa_enrollment_required"; };
+  resendSignUpLink: { method: "POST"; request: EmailOnlyRequest; response: EmailRequestAccepted; status: 202; query: {  }; path: {  }; allowedStates: "anonymous" | "mfa_required" | "mfa_enrollment_required"; };
+  requestPasswordReset: { method: "POST"; request: EmailOnlyRequest; response: EmailRequestAccepted; status: 202; query: {  }; path: {  }; allowedStates: "anonymous" | "mfa_required" | "mfa_enrollment_required"; };
+  confirmEmailChange: { method: "POST"; request: EmailLinkRequest; response: null; status: 204; query: {  }; path: {  }; allowedStates: "anonymous" | "mfa_required" | "mfa_enrollment_required" | "authenticated"; };
+  requestEmailChange: { method: "POST"; request: EmailChangeRequest; response: EmailRequestAccepted; status: 202; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  requestEmailProof: { method: "POST"; request: null; response: EmailRequestAccepted; status: 202; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  getEmailPreferences: { method: "GET"; request: null; response: EmailPreferences; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  setEmailPreferences: { method: "POST"; request: EmailPreferences; response: EmailPreferences; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  optOutOfGiftEmails: { method: "POST"; request: EmailLinkRequest; response: null; status: 204; query: {  }; path: {  }; allowedStates: "anonymous" | "mfa_required" | "mfa_enrollment_required" | "authenticated"; };
+}
+
+export const emailPaths = {
+  confirmSignUp: "/auth/verify-email",
+  resendSignUpLink: "/auth/verify-email/resend",
+  requestPasswordReset: "/auth/password-reset",
+  confirmEmailChange: "/auth/email-change/confirm",
+  requestEmailChange: "/me/email/change",
+  requestEmailProof: "/me/email/verify",
+  getEmailPreferences: "/me/email-preferences",
+  setEmailPreferences: "/me/email-preferences",
+  optOutOfGiftEmails: "/email/opt-out",
 } as const;

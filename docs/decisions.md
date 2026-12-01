@@ -171,3 +171,18 @@ Answers to the questions of `contract/M3A-review.md`, approved on 2026-11-30, ea
 | 5b | Removing a donor's picture | The super administrator can remove one by naming the gift it is shown beside, with an audited reason: `POST /admin/donations/{donationId}/picture/delete`. |
 | 5c | Picture limits | JPEG or PNG, at most 5 MiB and 40 million pixels, at least 128 pixels on the shorter side; stored scaled to fit 256 by 256, not cropped, without metadata; 10 uploads an hour per account. |
 | Residual risk | A stolen tracking code | Someone holding another person's tracking code can claim a named gift and show their own picture beside it. Accepted; removal under 5b is the remedy. |
+
+
+## Proposed on 2026-11-30: email (scope)
+
+The owner set the scope of the email milestone and asked for the contract first: no implementation until the owner has decided and the contract is merged. Contract 0.8.0 on branch `contract/email`; rules in `contract/email.md`; the questions, each with its recommendation, in `contract/EMAIL-review.md`.
+
+| Topic | Scope |
+|---|---|
+| Sign-up | The email address is verified at donor sign-up; sign-up opens in production once email works. |
+| Password reset | "Forgot your password" on sign-in sends a reset link. |
+| Gift emails | To donors: confirmed, rejected, refunded or reversed. |
+| Change of address | A person can change their email address. |
+| Provider | Plain SMTP with STARTTLS on port 587, any provider; first Proton Mail (`smtp.protonmail.ch`, a token per custom-domain address). Host, port, username, token, From and Reply-To are configuration. The token is a production secret created by the owner at the production step: never in Git, logs or test output. Tests and the acceptance harness use a local mail catcher in a disposable container. |
+| Sender | `info@apv.life`, Reply-To `info@apv.life`, display name the site name; SPF, DKIM and DMARC managed in Proton Mail. Domain and addresses in configuration. Links point to the configured public origin, never a host from the request. |
+| Kept | No email address, link, token or body in any log at any level; the tracking code never in an email or a link; no account enumeration. |

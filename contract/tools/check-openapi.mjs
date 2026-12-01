@@ -17,9 +17,9 @@ const fail = message => failures.push(message);
 const AUDIENCES = ['public', 'shared', 'account', 'request', 'credential'];
 const PUBLIC_TAGS = ['Site', 'Cases', 'Case history', 'Team'];
 // Non-public operations: identity (M1), the donation lifecycle (M2), managing the team of
-// the About page and the signed-in person's own data (M3). All are no-store, declare x-session-state, and may serve account and
+// the About page and the signed-in person's own data (M3), email (0.8.0). All are no-store, declare x-session-state, and may serve account and
 // credential schemas.
-const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration', 'My account'];
+const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration', 'My account', 'Email'];
 const SESSION_STATES = ['anonymous', 'mfa_required', 'mfa_enrollment_required', 'authenticated'];
 // Adding an operation that returns a secret means editing this list on purpose.
 const CREDENTIAL_OPERATIONS = ['getCsrfToken', 'beginMfaEnrollment', 'confirmMfaEnrollment', 'regenerateRecoveryCodes', 'reportDonation'];
@@ -226,6 +226,44 @@ function structuralRules(doc) {
   if (['avatarAlt', 'avatarAltLanguage'].some(name => schemas.PublicDonor.required.includes(name) || !schemas.PublicDonor.properties[name])) {
     bad('PublicDonor: avatarAlt and avatarAltLanguage are present only with a picture, so they exist and are not required');
   }
+
+  // Email (version 0.8.0, email.md). An operation that may send email answers the same for every
+  // address and every outcome: one 202 whose body is only { status: accepted }, and never a 404 that
+  // would say an address is unknown.
+  for (const [route, method] of [['/auth/register', 'post'], ['/auth/verify-email/resend', 'post'], ['/auth/password-reset', 'post'],
+    ['/me/email/change', 'post'], ['/me/email/verify', 'post']]) {
+    const operation = doc.paths[route]?.[method];
+    if (!operation) { bad(`${method.toUpperCase()} ${route}: missing`); continue; }
+    const success = Object.keys(operation.responses).filter(status => status.startsWith('2'));
+    const body = deref(deref(operation.responses['202'])?.content?.['application/json']?.schema);
+    const properties = Object.keys(body?.properties ?? {});
+    if (JSON.stringify(success) !== '["202"]' || properties.length !== 1 || body.properties.status?.const !== 'accepted') {
+      bad(`${operation.operationId}: an operation that may send email answers one 202 with only status "accepted"`);
+    }
+    if (operation.responses['404']) bad(`${operation.operationId}: an operation that may send email never answers 404`);
+  }
+  // A sign-up link alone creates nothing: the password chosen at sign-up is required with it.
+  for (const required of ['token', 'password']) {
+    if (!schemas.ConfirmSignUpRequest?.required?.includes(required)) bad(`ConfirmSignUpRequest must require ${required}`);
+  }
+  // Secrets and addresses never travel in a URL: no path or query parameter is a token, a
+  // tracking code, a credential, a password or an email address.
+  for (const [route, item] of Object.entries(doc.paths)) {
+    for (const [method, operation] of Object.entries(item)) {
+      for (const parameter of [...(item.parameters ?? []), ...(operation.parameters ?? [])].map(deref)) {
+        if (['path', 'query'].includes(parameter?.in) && /token|trackingcode|credential|email|password|secret/i.test(parameter.name)) {
+          bad(`${method.toUpperCase()} ${route}: the ${parameter.in} parameter "${parameter.name}" would put a secret or an address in a URL`);
+        }
+      }
+    }
+  }
+  // Giving an address for gift emails is an opt-in, never required; rejecting without telling the
+  // donor is possible, and telling them is the default.
+  if (!schemas.DonationReportRequest.properties.updatesEmail || schemas.DonationReportRequest.required.includes('updatesEmail')) {
+    bad('DonationReportRequest.updatesEmail must exist and be optional');
+  }
+  const notify = schemas.DonationRejectRequest.properties.notifyDonor;
+  if (!notify || notify.type !== 'boolean' || schemas.DonationRejectRequest.required.includes('notifyDonor')) bad('DonationRejectRequest.notifyDonor must be an optional boolean');
 
   // The CSRF token is described consistently.
   if (schemas.CsrfToken.properties.headerName.const !== doc.components.parameters.CsrfHeader.name) bad('CsrfToken.headerName must equal the name of the CsrfHeader parameter');

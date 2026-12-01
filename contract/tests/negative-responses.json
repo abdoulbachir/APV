@@ -76,5 +76,12 @@
 {"name": "a claim answer naming the other account", "operationId": "claimDonation", "patch": [{"op": "add", "path": "/linkedAccount", "value": "acc_7Yk2mQ9xT1bLw4RmN8cYp3"}]},
 {"name": "a profile picture on another site", "operationId": "getMyPicture", "patch": [{"op": "replace", "path": "/url", "value": "https://example.com/me.jpg"}]},
 {"name": "a profile picture larger than stored", "operationId": "getMyPicture", "patch": [{"op": "replace", "path": "/width", "value": 800}]},
-{"name": "the file name of a profile picture", "operationId": "getMyPicture", "patch": [{"op": "add", "path": "/fileName", "value": "IMG_2041.jpg"}]}
+{"name": "the file name of a profile picture", "operationId": "getMyPicture", "patch": [{"op": "add", "path": "/fileName", "value": "IMG_2041.jpg"}]},
+{"name": "a reset answer that says the account exists", "operationId": "requestPasswordReset", "patch": [{"op": "add", "path": "/accountExists", "value": true}]},
+{"name": "a resend answer that says an email was sent", "operationId": "resendSignUpLink", "patch": [{"op": "replace", "path": "/status", "value": "sent"}]},
+{"name": "an address change answer echoing the new address", "operationId": "requestEmailChange", "patch": [{"op": "add", "path": "/newEmail", "value": "sample.donor.new@example.org"}]},
+{"name": "email preferences holding the address", "operationId": "getEmailPreferences", "patch": [{"op": "add", "path": "/email", "value": "sample.donor@example.org"}]},
+{"name": "a confirmed sign-up returning the link token", "operationId": "confirmSignUp", "patch": [{"op": "add", "path": "/token", "value": "Vb8qT2xK9mR4wZ7nP1cL6yH3sD0fJ5gA8eU2iO7tQ4k"}]},
+{"name": "a confirmed sign-up that is still pending", "operationId": "confirmSignUp", "patch": [{"op": "replace", "path": "/status", "value": "mfa_required"}]},
+{"name": "auth options saying email works as text", "operationId": "getAuthOptions", "patch": [{"op": "add", "path": "/emailAvailable", "value": "yes"}]}
 ]
