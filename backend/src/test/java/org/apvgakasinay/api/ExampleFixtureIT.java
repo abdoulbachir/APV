@@ -72,7 +72,8 @@ class ExampleFixtureIT extends PostgresIntegration {
         // 0.7.0 adds donor accounts (milestone 3); the two new public donor fields are optional,
         // so the answers of 0.6.0 stay valid until it is implemented.
         // 0.8.0 adds email; no public read changes, and the new options field is optional.
-        assertThat(contract.version()).isEqualTo("0.8.0");
+        // 0.8.1 redesigns sign-up (email.md 4); no public read changes.
+        assertThat(contract.version()).isEqualTo("0.8.1");
         assertThat(everyPublicResponse()).hasSize(2 + 2 * (10 + 16));
     }
 
