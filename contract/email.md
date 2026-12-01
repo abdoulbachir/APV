@@ -10,6 +10,8 @@ Status: **approved** on 2026-11-30. The scope is the owner's decision of 2026-11
 
 **Version 0.8.3** (owner decision of 2026-12-01, after finding E2 of the same review): sign-up, resend and reset record the request and answer; the email worker then decides, in its own transaction, what the address calls for (2.2, 10, 11). Wording only: no change to `openapi.yaml` or to any answer. Marked **[0.8.3]**.
 
+**Version 0.8.4** (owner decision of 2026-12-01, after finding R1 of the re-check): sign-up emails may use at most half of each hour's allowance, so account security and gift emails always have room (2.3). No change to `openapi.yaml`. Marked **[0.8.4]**.
+
 Rule labels:
 
 - **[Approved]** decided by the owner, or a rule of an accepted contract, restated here.
@@ -125,7 +127,7 @@ The operator sees it without reading addresses: the operator command `email-stat
 2. **Gift emails** (6).
 3. **Sign-up emails:** the sign-up link, its resend and the "already has an account" email (4.1 to 4.3).
 
-A row waits for every row of a higher class and for the rows of its own class queued before it: each free place in the hour goes to the oldest row of the highest class waiting. No share of the hour is reserved for a class. Anyone can trigger sign-up emails, so they can delay other sign-up emails but never a reset link, a security notice or a gift email; a row of the lowest class can wait until its link expires or 72 hours pass, and is then abandoned as above.
+A row waits for every row of a higher class and for the rows of its own class queued before it: each free place in the hour goes to the oldest row of the highest class waiting. **[0.8.4]** Sign-up emails (class 3) handed over in the last hour count toward a share of their own: at most half of `apv.email.max-per-hour`, rounded down and never below one. Over that share, sign-up rows wait even when the hour still has room, which is kept for classes 1 and 2. Anyone can trigger sign-up emails, so they can delay other sign-up emails but cannot use up the hour for a reset link, a security notice or a gift email. A row of the lowest class can wait until its link expires or 72 hours pass, and is then abandoned as above. (With an allowance of one an hour, the share and the hour are the same; the configuration should not go that low in production.)
 
 Bounces that come back to `info@apv.life` later are read by the organisers; the site does not process them in this milestone.
 
