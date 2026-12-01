@@ -622,7 +622,9 @@ For the general fund, every "Case" row is "Fund: General fund" and every case li
 
 ### 16.2 Sign-up and password
 
-**Complete your registration** (4.1, 4.3). **[0.8.1]** English approved by the owner on 2026-11-30; French **[For review]**. Success mark, no opt-out link. Sent to an unproved address: no name, nothing typed by the requester.
+**Complete your registration** (4.1, 4.3). **[0.8.1]** English approved by the owner on 2026-11-30; French **[For review]**. No opt-out link. Sent to an unproved address: no name, nothing typed by the requester.
+
+**Status mark** **[Approved, owner decision of 2026-12-01]**: an envelope instead of the check mark, to match the owner's design, in the same pale-green circle: the text character ✉ (U+2709) followed by U+FE0E (text presentation), in the site's green `#087f5b`. It is text, not an image, so it shows with images blocked and nothing is loaded from outside the message. Should a mail client draw it as a coloured emoji, the fallback the owner accepted is a small envelope PNG (a green line drawing on a transparent background, shown at about 28 by 28 pixels from twice as many) attached inline by Content-ID like the logo, with `alt=""` because it is decorative; it would be this email's only other image. Every other email keeps its mark.
 
 | Part | English (approved) | French (for review) |
 |---|---|---|
