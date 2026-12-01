@@ -147,10 +147,7 @@ function useSubmission(lease:FormLease){
    if(result.kind==='success'){await onSuccess(result.value);return;}
    if(result.reconciliation){
     const r=result.reconciliation;
-    // A lost answer to finishing a sign-up: a signed-in session means it worked (email.md 4.4), so the person is welcomed.
-    const reconciled=r.kind==='prepared'?r.form.session:r.kind==='session'?r.session:null;
-    if(operation==='confirmSignUp'&&result.kind==='uncertain'&&reconciled?.status==='authenticated'){forgetLinkToken();setNotice('welcome');}
-    else setNotice(result.kind==='uncertain'?(operation==='confirmMfaEnrollment'||operation==='regenerateRecoveryCodes'?'codesLost':operation==='changePassword'?'passwordUncertain':operation==='setPasswordWithCredential'?'credentialUncertain':operation==='register'?'registerUncertain':'uncertain'):result.error.code==='csrf_invalid'?'stale':result.error.code==='unauthenticated'?'lost':result.error.code==='already_signed_in'?'already':null);
+    setNotice(result.kind==='uncertain'?(operation==='confirmMfaEnrollment'||operation==='regenerateRecoveryCodes'?'codesLost':operation==='changePassword'?'passwordUncertain':operation==='setPasswordWithCredential'?'credentialUncertain':operation==='register'?'registerUncertain':'uncertain'):result.error.code==='csrf_invalid'?'stale':result.error.code==='unauthenticated'?'lost':result.error.code==='already_signed_in'?'already':null);
     if(r.kind==='prepared')store.reconcile(lease.generation,r.form.session,r.form);
     else if(r.kind==='session')store.reconcile(lease.generation,r.session);
     else store.reconcile(lease.generation,{status:'unavailable',error:r.error});
@@ -431,14 +428,19 @@ function VerifyForm({lease,token}:{lease:FormLease;token:string}){
    <FormError error={error}/><button className="identity-primary identity-wide" type="submit">{busy?t.busy:e.verifySubmit}</button></fieldset></form></>;
 }
 function Welcome(){
- const e=emailCopy(useI18n().locale);
+ const e=emailCopy(useI18n().locale);const {notice,setNotice}=useIdentitySession();
+ // The link is spent; a notice left by a lost answer is answered by this screen itself.
+ useEffect(()=>{forgetLinkToken();if(notice&&notice!=='welcome')setNotice(null);},[]);// eslint-disable-line react-hooks/exhaustive-deps
  return <Panel title={e.welcomeTitle} eyebrow={e.slogan} icon="check"><p className="identity-quiet">{e.welcomeBody}</p><Link className="identity-primary identity-button-link" to="/cases">{e.welcomeExplore}</Link><Link to="/account">{e.welcomeAccount}</Link></Panel>;
 }
 export function VerifyEmailPage(){
  const t=useCopy();const e=emailCopy(useI18n().locale);const token=useLinkToken('/auth/verify-email');const {notice}=useIdentitySession();
- // Signed in by this page: the welcome. Signed in already, any other way: the account.
- return <Guard allowed={['anonymous','authenticated']}>{account=> account?(notice==='welcome'?<Welcome/>:<Navigate replace to="/account"/>):
-  <Panel title={e.verifyTitle} eyebrow={e.slogan} centred><Notice/>{token?<Prepared>{lease=><VerifyForm lease={lease} token={token}/>}</Prepared>:<><p role="alert">{e.linkMissing}</p><Prepared>{lease=><ResendForm lease={lease}/>}</Prepared></>}<Link to="/sign-in">{t.login}</Link></Panel>}</Guard>;
+ // Signed in by this page: the welcome. That includes a lost answer: the page was opened signed out with
+ // a link, and a signed-in session afterwards means the sign-up worked (email.md 4.4). Signed in
+ // already when the page opened: the account.
+ const openedSignedOut=useRef(false);
+ return <Guard allowed={['anonymous','authenticated']}>{account=>{if(!account&&token)openedSignedOut.current=true;return account?(notice==='welcome'||openedSignedOut.current?<Welcome/>:<Navigate replace to="/account"/>):
+  <Panel title={e.verifyTitle} eyebrow={e.slogan} centred><Notice/>{token?<Prepared>{lease=><VerifyForm lease={lease} token={token}/>}</Prepared>:<><p role="alert">{e.linkMissing}</p><Prepared>{lease=><ResendForm lease={lease}/>}</Prepared></>}<Link to="/sign-in">{t.login}</Link></Panel>;}}</Guard>;
 }
 
 /** Confirming a new address, or the current one (email.md 7.2, 7.3). Works in any session state. */

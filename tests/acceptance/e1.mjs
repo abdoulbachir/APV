@@ -73,7 +73,8 @@ await check('e1-resend', ENV, '"Resend email" on the check-your-email view: one 
   assert.notEqual(first.token, second.token);
   t = Date.now(); await pn.goto(first.url); await pn.locator('.identity-panel .identity-error').waitFor({ timeout: 15000 });
   assert.deepEqual(posts(PN, t), [['/api/auth/verify-email/check', 400]]);
-  t = Date.now(); await pn.goto(second.url); await pn.locator('#displayName').waitFor({ timeout: 15000 });
+  // A new load: a goto that changes only the fragment would not restart the application.
+  await pn.goto(origin + '/'); t = Date.now(); await pn.goto(second.url); await pn.locator('#displayName').waitFor({ timeout: 15000 });
   assert.deepEqual(posts(PN, t), [['/api/auth/verify-email/check', 200]]);
   return 'two emails; the first link refused, the second accepted';
 });
@@ -210,8 +211,8 @@ async function confirm(payer) {
   await admin.locator('.donation-action button.identity-primary').first().click(); await admin.locator('.donation-ok').waitFor({ timeout: 15000 });
 }
 async function reject(payer, silent) {
-  clear(); await admin.goto(origin + '/admin/donations/' + idOf(payer)); await admin.locator('input[name=reason][value=not_received]').waitFor({ timeout: 15000 });
-  await admin.locator('input[name=reason][value=not_received]').check(); if (silent) await admin.locator('input[name=silent]').check();
+  clear(); await admin.goto(origin + '/admin/donations/' + idOf(payer)); await admin.locator('#reason').waitFor({ timeout: 15000 });
+  await admin.locator('#reason').selectOption('not_received'); if (silent) await admin.locator('input[name=silent]').check();
   await admin.locator('.donation-action button.donation-secondary').click(); await admin.locator('.donation-ok').waitFor({ timeout: 15000 });
 }
 
@@ -225,7 +226,7 @@ await check('e1-gift-guest', ENV, 'A guest gives with "Email me when this gift i
   const m = await waitMail(G, { subject: /confirmed/ });
   assert.match(m.Subject, /^Your donation is confirmed · \S+/);
   for (const part of [m.Text, html(m), JSON.stringify(m.headers)]) { assert.ok(!part.includes(code), 'the tracking code'); assert.ok(!part.includes(code.replace(/-/g, '')), 'the tracking code, ungrouped'); assert.ok(!part.includes(payer), 'the payer name'); }
-  assert.match(m.Text, /General fund/); assert.ok(!/family|famil/i.test(m.Text.replace(/vulnerable parents and their families/, '')), 'a family on a fund email');
+  assert.match(m.Text, /Fund: General fund/); assert.ok(!/Case:|family's|fundraising goal/i.test(m.Text), 'case wording on a fund email');
   assert.ok(m.Text.includes(origin + '/track'), 'Track this donation'); assert.match(m.Text, /not a tax receipt/);
   optOut = linkIn(m, origin, '/email/opt-out');
   assert.ok((m.headers['List-Unsubscribe'] ?? []).join(' ').includes(optOut.url), 'List-Unsubscribe');
@@ -261,7 +262,8 @@ await check('e1-gift-account', ENV, 'A gift reported while signed in (the change
   assert.ok(m.Text.includes(origin + '/account'), 'Manage email preferences'); assert.ok(!m.Text.includes('/email/opt-out'), 'an opt-out token');
   assert.ok(m.Text.includes(origin + '/account/gifts'), 'Track your donations');
   clear(); await pr.goto(origin + '/account/email'); const box = pr.getByLabel(/Email me when one of my gifts/); await box.waitFor({ timeout: 15000 });
-  const t = Date.now(); await box.uncheck(); await pr.getByText('Saved.').waitFor({ timeout: 15000 });
+  // The switch shows the saved value: it changes once the server has answered.
+  const t = Date.now(); await box.click(); await pr.getByText('Saved.').waitFor({ timeout: 15000 }); assert.equal(await box.isChecked(), false);
   assert.deepEqual(posts(PR, t, '/api/me/email-preferences'), [['/api/me/email-preferences', 200]]);
   const again = 'E1 Account Again ' + tag; const before = await mailCount(Rnew); await report(pr, again); await confirm(again);
   const out = await outcome(again); await sleep(20000); assert.equal(await mailCount(Rnew), before); assert.notEqual(out, 'queued');
