@@ -55,7 +55,7 @@ export function Layout() {
       }}>{t.navigationA11y.skip}</a>
       <header className="site-header" ref={header}>
         <Link className="brand" to="/" aria-label={`${SITE_NAME} — ${t.nav.home}`}>
-          <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
+          <img className="brand-logo brand-logo-light" src="/brand/apv-mark.svg" alt="" width="61" height="60" /><img className="brand-logo brand-logo-dark" src="/brand/apv-mark-dark.svg" alt="" width="61" height="60" />
           <span>{SITE_NAME}</span>
         </Link>
         <nav className="desktop-nav" aria-label={t.navigationA11y.primary}>
@@ -70,6 +70,7 @@ export function Layout() {
       <footer className="site-footer">
         <div className="footer-line" aria-hidden="true"><i /><i /><i /></div>
         <div>
+          <img className="footer-logo" src="/brand/apv-header-dark.svg" alt="" width="186" height="62" />
           <strong>{SITE_NAME}</strong>
           <p>{t.footer.note}</p>
           <p className="footer-links"><Link className="footer-record-link" to="/#record">{t.redesign.publicRecord}</Link><Link className="footer-record-link" to="/about">{site.nav.about}</Link><Link className="footer-record-link" to="/contact">{site.nav.contact}</Link><Link className="footer-record-link" to="/track">{site.nav.track}</Link></p>

@@ -1,6 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <circle cx="16" cy="16" r="15" fill="#E6EFE7" stroke="#087F5B" stroke-width="2"/>
-  <circle cx="8" cy="16" r="2.5" fill="#123D32"/>
-  <circle cx="22" cy="8" r="2.5" fill="#087F5B"/>
-  <circle cx="24" cy="23" r="2.5" fill="#123D32"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="5 5 610 600">
+<defs>
+<linearGradient id="arc" x1="0" x2="1"><stop offset="0" stop-color="#fcc94f"/><stop offset=".5" stop-color="#fcbd04"/><stop offset="1" stop-color="#fbcf4c"/></linearGradient>
+<linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1072a0"/><stop offset=".55" stop-color="#0b6290"/><stop offset="1" stop-color="#073e66"/></linearGradient>
+<linearGradient id="green" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46a02a"/><stop offset="1" stop-color="#0c6d2a"/></linearGradient>
+<linearGradient id="band" x1="0" x2="1"><stop offset="0" stop-color="#062b4c"/><stop offset="1" stop-color="#083c5e"/></linearGradient>
+<linearGradient id="leaf" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#1a7a2a"/><stop offset="1" stop-color="#8fc213"/></linearGradient>
+<linearGradient id="orange" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8a40f"/><stop offset="1" stop-color="#f7961a"/></linearGradient>
+</defs>
+<path fill="url(#arc)" d="M45 215 C110 70 230 18 310 18 C400 18 505 75 555 205 C495 100 400 48 310 48 C220 48 115 95 45 215Z"/>
+<circle cx="303" cy="172" r="45" fill="#f8a80f"/>
+<circle cx="127" cy="247" r="47" fill="#0f6e99"/>
+<circle cx="490" cy="247" r="47" fill="#439826"/>
+<path fill="url(#orange)" d="M163 185 C220 190 270 210 303 245 C336 210 386 190 447 185 C395 220 350 290 323 405 L285 405 C258 290 215 220 163 185Z"/>
+<path fill="url(#blue)" d="M16 254 C50 290 95 305 150 305 C220 305 255 345 280 405 C220 412 170 432 128 468 C60 410 25 335 16 254Z"/>
+<path fill="url(#green)" d="M604 254 C575 290 535 302 480 304 C410 307 360 345 333 402 C400 395 470 405 520 420 C570 370 598 315 604 254Z"/>
+<path fill="url(#band)" d="M140 506 C240 440 400 410 522 433 L512 448 C400 440 290 470 215 553 Z"/>
+<path fill="url(#leaf)" d="M258 576 C320 505 410 460 510 450 C480 515 400 578 258 576Z"/>
 </svg>
