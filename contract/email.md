@@ -8,6 +8,8 @@ Status: **approved** on 2026-11-30. The scope is the owner's decision of 2026-11
 
 **Version 0.8.2** (owner decision of 2026-12-01, after the independent review of the email milestone, finding E4): the site-wide pace sends in priority order, account security first, then gift emails, then sign-up emails (2.3). No change to `openapi.yaml`, which stays at 0.8.1. Marked **[0.8.2]**.
 
+**Version 0.8.3** (owner decision of 2026-12-01, after finding E2 of the same review): sign-up, resend and reset record the request and answer; the email worker then decides, in its own transaction, what the address calls for (2.2, 10, 11). Wording only: no change to `openapi.yaml` or to any answer. Marked **[0.8.3]**.
+
 Rule labels:
 
 - **[Approved]** decided by the owner, or a rule of an accepted contract, restated here.
@@ -80,6 +82,8 @@ A developer who wants email off sets `apv.email.enabled: false`, and sign-up is 
 ### 2.2 The outbox
 
 **[EMAIL-A design]** No request ever talks to the mail server. A change that sends an email writes an outbox row **in the same transaction as the change**, so the two commit together or not at all: a reset link is never sent for a reset that rolled back, and a confirmed gift is never confirmed without its email being queued.
+
+**[0.8.3]** Sign-up, resend and reset work in two steps, so that their answer cannot tell whether the address has an account (11). The request writes one row and answers: the request's kind, language and client address, and the address sealed under the outbox key exactly as an outbox recipient. The email worker then handles the row in a transaction of its own: it does what the address calls for (a pending sign-up, the sign-up link, the "already has an account" email, a reset link, or nothing), applies the per-recipient counters, writes the audit record and the outbox row, and removes the request row, all committing together. A request row the worker fails to handle five times is left alone and later removed with the stale rows; nothing is sent for it. The 30 minutes of a reset link and the hours of a sign-up link start when the worker creates the link.
 
 | Outbox row holds | Notes |
 |---|---|
@@ -484,7 +488,7 @@ What else stops abuse:
 
 ## 10. Audit
 
-Written to `audit_event` (I&S 10.1) in the transaction of the change. Details from an allowlist. Never an address, a link, a token or a body.
+Written to `audit_event` (I&S 10.1) in the transaction of the change. **[0.8.3]** For sign-up, resend and reset requests, that is the email worker's transaction that handles the request (2.2), with the client address and request identifier the request recorded. Details from an allowlist. Never an address, a link, a token or a body.
 
 | Event | Recorded |
 |---|---|
@@ -512,7 +516,7 @@ Sent emails themselves are not audit events: the outbox row, kept 30 days withou
 
 The order of I&S 4.3 applies unchanged. Step 6 also gives 403 `email_unavailable` when the operation exists only to send email and email is off (2.4), as it gives `registration_closed`. Step 8: the counters keyed on an account, a pending sign-up or a recipient (429, or "not sent" for the per-recipient one), then the secret (token, then password), then the rules.
 
-**Same work for every address.** Sign-up, resend and reset do the same work whatever the address is: the same database reads, and an outbox row or none decided inside the same transaction. Sending happens later, in the worker, so the answer's time never depends on the mail server.
+**Same work for every address.** **[0.8.3]** Sign-up, resend and reset do the same work whatever the address is: they write one request row and answer (2.2). What the address calls for, including the per-recipient counters of step 8, is decided afterwards by the email worker, and sending happens later still, so the answer's time depends neither on the address nor on the mail server. The per-client-address counters still answer 429 in the request itself.
 
 **CSRF and origin.** Every `POST` here needs the token of I&S 9.1 and passes the origin check of I&S 9.2, the opt-out included. Same origin, no CORS. `POST /me/email/verify` defines no body.
 
