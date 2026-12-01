@@ -191,12 +191,15 @@ class IdentitySecurityUnitTest {
 
     @Test
     void a5_4_thePermissionFunctionEqualsTheMatrix() {
-        List<String> own = List.of("account.read_own", "account.change_password", "donations.read_own");
+        List<String> own = List.of("account.read_own", "account.change_password", "account.picture", "donations.read_own");
         List<String> staff = List.of("cases.manage", "case_updates.post", "donation_reports.read");
         List<String> owner = List.of("donations.confirm", "funds.transfer", "payment_methods.manage", "staff.manage",
                 "contact_messages.read", "audit.read", "team.manage");
         assertThat(Permissions.planned(null, false)).isEmpty();
-        assertThat(Permissions.planned("donor", false)).containsExactlyInAnyOrderElementsOf(own);
+        List<String> donor = new ArrayList<>(own);
+        // Staff cannot delete themselves (donor-accounts.md 5).
+        donor.add("account.delete_own");
+        assertThat(Permissions.planned("donor", false)).containsExactlyInAnyOrderElementsOf(donor);
         List<String> admin = new ArrayList<>(own);
         admin.addAll(staff);
         assertThat(Permissions.planned("admin", false)).containsExactlyInAnyOrderElementsOf(admin);
@@ -204,14 +207,17 @@ class IdentitySecurityUnitTest {
         assertThat(Permissions.planned("admin", true)).containsExactlyInAnyOrderElementsOf(admin);
         admin.addAll(owner);
         assertThat(Permissions.planned("super_admin", false)).containsExactlyInAnyOrderElementsOf(admin);
-        // What is returned today: the same two for a donor and an administrator, and nothing for a visitor.
-        for (String role : List.of("donor", "admin")) {
-            assertThat(Permissions.operational(role, true)).containsExactly("account.read_own", "account.change_password");
-        }
+        // What is returned today. Contract 0.7.0 made account.picture and donations.read_own operational for
+        // every role and account.delete_own for donors (donor-accounts.md 1); nothing for a visitor.
+        assertThat(Permissions.operational("donor", false))
+                .containsExactly("account.read_own", "account.change_password", "account.delete_own", "account.picture", "donations.read_own");
+        assertThat(Permissions.operational("admin", true))
+                .containsExactly("account.read_own", "account.change_password", "account.picture", "donations.read_own");
         // donations.confirm became operational with the donation review endpoints (donation-lifecycle.md, 6.1),
         // team.manage with the operations that manage the team of the About page (team-members.md, 7.1).
         assertThat(Permissions.operational("super_admin", true))
-                .containsExactly("account.read_own", "account.change_password", "donations.confirm", "team.manage");
+                .containsExactly("account.read_own", "account.change_password", "account.picture", "donations.read_own", "donations.confirm",
+                        "team.manage");
         assertThat(Permissions.operational(null, false)).isEmpty();
     }
 

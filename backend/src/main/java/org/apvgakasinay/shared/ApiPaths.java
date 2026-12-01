@@ -6,9 +6,9 @@ public final class ApiPaths {
     private ApiPaths() {
     }
 
-    /** Sign-in, account and second-factor operations. */
+    /** Sign-in, account and second-factor operations, and the signed-in person's own data under /api/me (contract 0.7.0). */
     public static boolean isIdentity(String path) {
-        return path.equals("/api/me") || path.startsWith("/api/auth/");
+        return path.equals("/api/me") || path.startsWith("/api/me/") || path.startsWith("/api/auth/");
     }
 
     /**

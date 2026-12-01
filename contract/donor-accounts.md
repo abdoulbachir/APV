@@ -139,7 +139,7 @@ Activity moves the idle deadline and never the absolute one; the absolute deadli
 **What happens, in one transaction.** **[M3A design]**
 
 1. Every gift linked to the account is unlinked. Gifts are never deleted (DL 1.1): each stays in every total, every ledger and every donor list exactly as before.
-2. **[Approved, owner question 4]** With `hideNameOnGifts: true`, every linked gift that is listed by name is listed without the name from then on, the "show less" of DL 8.4, recorded as asked by the donor. With `false`, listings stay as they are: each name was agreed per gift, and DL 14.1 keeps a public name the donor agreed to show. The person must choose; the field has no default.
+2. **[Approved, owner question 4]** With `hideNameOnGifts: true`, every linked gift that is listed by name, or asking to be, is listed without the name from then on: the "show less" of DL 8.4 for a confirmed gift; for a gift not confirmed yet (reported, or rejected and so able to be reopened) its request is changed to anonymous and its public name cleared, so a later confirmation "as the donor asked" never shows the name. Each is recorded as asked by the donor, in the gift's history and the audit log. With `false`, listings stay as they are: each name was agreed per gift, and DL 14.1 keeps a public name the donor agreed to show. The person must choose; the field has no default.
 3. The picture is deleted with its file, and its public address answers 404 from the next request (section 6).
 4. The display name, the email address as typed and the normalized email are erased; the password hash is deleted. The normalized email is free at once: the address can sign up again. A new sign-up makes a new account with a new identifier; nothing of the old account returns, and its old gifts come back only by claiming them with their codes (section 3).
 5. Every session of the account ends, this one included, and the cookie is cleared. The answer is 204; the page fetches a new CSRF token.
@@ -198,7 +198,8 @@ The donor list shows a picture at about 40 pixels; 256 leaves room for sharp scr
 1. the gift is listed by name now (`named`, after any "show less");
 2. the gift is linked to an account (reported while signed in, or claimed);
 3. that account has a picture with `shown: true`, which implies a description;
-4. the account is not deleted.
+4. the account is not deleted;
+5. the account is not disabled. **[Approved, owner decision of 2026-11-30]** While the operator has disabled an account (I&S 8.1), its picture is on no public page and its address answers 404, as if it were not shown. When the account is enabled again and the picture is still marked `shown`, it is shown again, at the same address: its owner never withdrew it, so its token was not retired.
 
 Then `avatarUrl` is the picture's address, and `avatarAlt` and `avatarAltLanguage` carry its description. Otherwise `avatarUrl` is null and the other two are absent. They are new in 0.7.0 and optional in the schema, so that every answer of 0.6.0 stays valid; from 0.7.0 on they are present whenever `avatarUrl` shows an account's picture, which always has a description. The sample donor pictures of the development fixtures (milestone 0) belong to no account, have no description, and keep their answers unchanged: fixtures hold no accounts (I&S 10.2). An anonymous or hidden gift never shows a picture, whatever the account chose; a guest gift has none.
 

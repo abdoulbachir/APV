@@ -85,13 +85,15 @@ class AuthController {
     @IdentityOperation(states = {ANONYMOUS, MFA_REQUIRED, MFA_ENROLLMENT_REQUIRED}, limit = "signin", body = true)
     Object login(HttpServletRequest request, HttpServletResponse response) {
         Current current = Current.of(request);
-        JsonBody body = JsonBody.read(request, json, Set.of("email", "password"));
+        JsonBody body = JsonBody.read(request, json, Set.of("email", "password", "staySignedIn"));
         String email = body.email("email");
         String password = body.text("password", 1, 128);
+        // Absent means false: the box is unticked unless the person ticks it (donor-accounts.md 4).
+        boolean staySignedIn = body.bool("staySignedIn", false);
         // The request is valid, so the operation proceeds, and it proceeds as from anonymous: a
         // sign-in that was waiting for a second factor is over, whatever the password turns out to be.
         endPendingSession(request, current);
-        IdentityService.SignIn result = identity.login(email, password, request, response, current.caller());
+        IdentityService.SignIn result = identity.login(email, password, staySignedIn, request, response, current.caller());
         // The answer is built first and the session stored after: once the session is stored the
         // answer has started to leave, and nothing that could still fail may come after that.
         Object answer = result.state() == AUTHENTICATED

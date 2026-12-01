@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.apvgakasinay.audit.AuditService.Outcome;
+import org.apvgakasinay.identity.AccountDeletion;
 import org.apvgakasinay.shared.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -41,7 +42,7 @@ public class IdentityService {
      * The outcome of a successful password check. {@code attempted} is the keyed hash under
      * which the audit log names the address that was typed.
      */
-    public record SignIn(SessionState state, Account account, Instant pendingExpiresAt, String attempted) {
+    public record SignIn(SessionState state, Account account, Instant pendingExpiresAt, String attempted, boolean staysSignedIn) {
     }
 
     private final AccountRepository accounts;
@@ -53,9 +54,14 @@ public class IdentityService {
     private final Audit audit;
     private final IdentityClock clock;
     private final TransactionTemplate transaction;
+    private final org.springframework.beans.factory.ObjectProvider<AccountDeletion> deletionListeners;
+    private final PictureService pictures;
 
     public IdentityService(AccountRepository accounts, PasswordPolicy policy, PasswordHasher hasher, Throttle throttle, Keys keys,
-                           Sessions sessions, Audit audit, IdentityClock clock, PlatformTransactionManager transactions) {
+                           Sessions sessions, Audit audit, IdentityClock clock, PlatformTransactionManager transactions,
+                           org.springframework.beans.factory.ObjectProvider<AccountDeletion> deletionListeners, PictureService pictures) {
+        this.deletionListeners = deletionListeners;
+        this.pictures = pictures;
         this.accounts = accounts;
         this.policy = policy;
         this.hasher = hasher;
@@ -127,7 +133,8 @@ public class IdentityService {
      * On success the session of this request has been changed in memory and nothing more: it
      * is stored, and the sign-in recorded with it, by {@link #confirmSignIn}.
      */
-    public SignIn login(String email, String password, HttpServletRequest request, HttpServletResponse response, Caller caller) {
+    public SignIn login(String email, String password, boolean staySignedIn, HttpServletRequest request, HttpServletResponse response,
+                        Caller caller) {
         String normalizedEmail = email.toLowerCase(Locale.ROOT);
         String pair = normalizedEmail + "|" + caller.address();
         // The attempt is counted before the password is looked at.
@@ -186,8 +193,10 @@ public class IdentityService {
         SessionState state = !current.isStaff() ? SessionState.AUTHENTICATED
                 : hasFactor ? SessionState.MFA_REQUIRED : SessionState.MFA_ENROLLMENT_REQUIRED;
         // The session is issued for the account as it was under the lock, with that security version.
-        sessions.establish(request, response, current, state, now);
-        return new SignIn(state, current, state.pending() ? now.plus(Sessions.PENDING) : null, attempted);
+        // "Stay signed in" has an effect on a donor's session only (donor-accounts.md 4).
+        boolean stays = staySignedIn && state == SessionState.AUTHENTICATED && !current.isStaff();
+        sessions.establish(request, response, current, state, now, stays);
+        return new SignIn(state, current, state.pending() ? now.plus(Sessions.PENDING) : null, attempted, stays);
     }
 
     /**
@@ -208,7 +217,7 @@ public class IdentityService {
      */
     public void confirmSignIn(SignIn signIn, HttpServletRequest request, HttpServletResponse response, Caller caller) {
         sessions.withTheSession(() -> audit.eventWithin("session.sign_in", Outcome.SUCCESS, signIn.account().id(), caller,
-                Map.of("state", signIn.state().code(), "email_hash", signIn.attempted())));
+                Map.of("state", signIn.state().code(), "email_hash", signIn.attempted(), "stay_signed_in", String.valueOf(signIn.staysSignedIn()))));
         if (!sessions.storeNow(request, response)) {
             audit.event("session.sign_in", Outcome.REFUSED, signIn.account().id(), caller,
                     Map.of("reason", "session_ended", "email_hash", signIn.attempted()));
@@ -289,7 +298,67 @@ public class IdentityService {
             throw unauthenticated();
         }
         // The last thing, with the change and its record already stored: nothing after this can fail but the session's own write.
-        sessions.establish(request, response, updated, SessionState.AUTHENTICATED, identity.signedInAt());
+        // A stay-signed-in session keeps its choice and its absolute deadline: a password change never makes a session last longer.
+        sessions.establish(request, response, updated, SessionState.AUTHENTICATED, identity.signedInAt(), identity.staySignedIn());
+    }
+
+    /**
+     * Deletes the signed-in donor's own account (contract/donor-accounts.md 5). The permission was
+     * checked at step 6. Here, step 8: the password counters, the password, then, in one
+     * transaction with its audit record, everything the deletion does. Every session of the
+     * account ends, this one included.
+     *
+     * @return the storage key of the picture that was removed, for its file to be deleted once this has committed
+     */
+    public String deleteAccount(Account current, String currentPassword, boolean hideNameOnGifts, HttpServletRequest request, Caller caller) {
+        String counter = passwordCounter(current);
+        refuseIfThrottled(Throttle.PASSWORD_BY_ACCOUNT, counter, current.id(), caller, null);
+        String hash = accounts.passwordHash(current.id()).orElse(null);
+        if (!hasher.matches(PasswordPolicy.normalize(currentPassword), hash)) {
+            // About the secret only: the session stays exactly as it was.
+            audit.event("account.deletion_refused", Outcome.FAILURE, current.id(), caller, Map.of("reason", "invalid_credentials"));
+            throw invalidCredentials();
+        }
+        throttle.forgive(Throttle.PASSWORD_BY_ACCOUNT, counter);
+
+        Sessions.Identity identity = Sessions.identity(request.getSession(false));
+        Instant now = clock.now();
+        Deletion done = transaction.execute(status -> {
+            // The exclusive lock makes every write of this account made at the same moment either
+            // commit before the deletion or wait for it and be refused (I&S 6.3).
+            Account locked = accounts.findByIdForUpdate(current.id()).orElse(null);
+            if (locked == null || !locked.enabled() || locked.isStaff() || identity == null
+                    || locked.securityVersion() != identity.securityVersion() || !hash.equals(accounts.passwordHash(locked.id()).orElse(null))) {
+                return null;
+            }
+            AccountDeletion.Effect effect = AccountDeletion.Effect.NONE;
+            for (AccountDeletion listener : deletionListeners) {
+                effect = AccountDeletion.sum(effect, listener.deleting(locked.id(), hideNameOnGifts, now));
+            }
+            Deletion deletion = new Deletion(effect, pictures.discardWithin(locked.id(), now).orElse(null));
+            accounts.cancelCredentials(locked.id(), now);
+            accounts.removePassword(locked.id());
+            accounts.erase(locked.id(), now);
+            sessions.endAllOf(locked, null);
+            Map<String, String> details = new java.util.LinkedHashMap<>();
+            details.put("gifts_unlinked", String.valueOf(deletion.effect().giftsUnlinked()));
+            details.put("hide_name_on_gifts", String.valueOf(hideNameOnGifts));
+            details.put("listings_changed", String.valueOf(deletion.effect().listingsHidden()));
+            details.put("picture_removed", String.valueOf(deletion.pictureKey() != null));
+            details.put("sessions_ended", "all");
+            audit.eventWithin("account.deleted", Outcome.SUCCESS, locked.id(), caller, details);
+            return deletion;
+        });
+        Sessions.end(request);
+        if (done == null) {
+            // The identity was revoked while this request was running.
+            throw unauthenticated();
+        }
+        return done.pictureKey();
+    }
+
+    /** What the deletion's transaction did besides the account: the other modules' effect and the picture removed. */
+    private record Deletion(AccountDeletion.Effect effect, String pictureKey) {
     }
 
     /**

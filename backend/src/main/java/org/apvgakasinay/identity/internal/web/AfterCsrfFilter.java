@@ -94,8 +94,10 @@ class AfterCsrfFilter extends OncePerRequestFilter {
         Account account = null;
         if (identity != null) {
             account = accounts.findById(identity.accountId()).orElse(null);
+            // A stay-signed-in lifetime belongs to a donor's session only (donor-accounts.md 4): an
+            // account that is no longer a donor never keeps one, whatever a session row may say.
             boolean revoked = account == null || !account.enabled() || account.securityVersion() != identity.securityVersion()
-                    || !identity.boundToThisIdentifier();
+                    || !identity.boundToThisIdentifier() || identity.staySignedIn() && account.isStaff();
             if (revoked) {
                 Sessions.end(request);
                 audit.record(AuditEvent.of("session.revoked", Outcome.REFUSED).account(identity.accountId())
@@ -126,6 +128,14 @@ class AfterCsrfFilter extends OncePerRequestFilter {
 
         boolean accepted = Arrays.asList(operation.states()).contains(state);
         if (accepted && state == SessionState.AUTHENTICATED && operation.staffOnly() && !account.isStaff()) {
+            ErrorWriter.write(request, response, 403, "forbidden", "Not allowed for this account");
+            return;
+        }
+        if (accepted && state == SessionState.AUTHENTICATED && !operation.permission().isEmpty()
+                && !Permissions.operational(account.role(), account.canDisburse()).contains(operation.permission())) {
+            audit.record(AuditEvent.of("staff.permission_refused", Outcome.REFUSED).account(account.id())
+                    .request(caller.address(), caller.requestId())
+                    .details(Map.of("operation", route.method() + " " + route.pattern().getPatternString(), "permission", operation.permission())));
             ErrorWriter.write(request, response, 403, "forbidden", "Not allowed for this account");
             return;
         }

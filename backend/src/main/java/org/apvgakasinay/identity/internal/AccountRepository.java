@@ -128,6 +128,22 @@ public class AccountRepository {
                 .param("id", accountId).param("hash", hash).param("now", Timestamp.from(now)).update();
     }
 
+    /**
+     * Erases a donor account that its holder deleted (contract/donor-accounts.md 5): what named the
+     * person goes, the row stays as a tombstone, and the security version rises so no session of it
+     * can stand. The address is free at once.
+     */
+    public void erase(long accountId, java.time.Instant now) {
+        jdbc.sql("""
+                        update account
+                           set email = null, email_normalized = null, display_name = null, locale = null,
+                               enabled = false, can_disburse = false, enrollment_window_ends_at = null,
+                               deleted_at = :now, security_version = security_version + 1
+                         where id = :id and role = 'donor' and deleted_at is null
+                        """)
+                .param("now", java.sql.Timestamp.from(now)).param("id", accountId).update();
+    }
+
     public void removePassword(long accountId) {
         jdbc.sql("delete from account_password where account_id = :id").param("id", accountId).update();
     }

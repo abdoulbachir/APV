@@ -25,4 +25,7 @@ import org.apvgakasinay.identity.internal.SessionState;
 
     /** True when a signed-in account must be staff. */
     boolean staffOnly() default false;
+
+    /** The permission a signed-in account must hold, checked at step 6 before the body is read. Empty: none. */
+    String permission() default "";
 }

@@ -126,7 +126,10 @@ class ProductionProfileIT {
                 .containsExactly("FUND/fund/active");
         assertThat(jdbc.sql("select count(*) from ledger_entry").query(Long.class).single()).isZero();
         assertThat(jdbc.sql("select version from flyway_schema_history order by installed_rank desc limit 1").query(String.class).single())
-                .isEqualTo("8");
+                .isEqualTo("9");
+        // Milestone 3 (migration V9): no profile picture and no picture token on a fresh database.
+        assertThat(jdbc.sql("select (select count(*) from account_picture) + (select count(*) from account_picture_token)").query(Long.class).single())
+                .isZero();
         // Scenario 11.4 of contract/tests/team-acceptance.md: no member, no photo, no token. Real people are entered in the browser.
         assertThat(jdbc.sql("select (select count(*) from team_member) + (select count(*) from team_member_photo) + (select count(*) from team_photo_token)")
                 .query(Long.class).single()).isZero();

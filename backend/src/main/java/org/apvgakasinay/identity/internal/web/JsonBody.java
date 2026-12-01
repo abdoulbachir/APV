@@ -94,6 +94,31 @@ final class JsonBody {
         return matching(name, 6, 254, EMAIL);
     }
 
+    /** A boolean property; absent is {@code fallback} when it is optional, refused with {@code required} when it is not. */
+    boolean bool(String name, Boolean fallback) {
+        Object value = values.get(name);
+        if (value == null) {
+            if (fallback == null) {
+                throw ApiException.invalid(name, "required", name + " is required");
+            }
+            return fallback;
+        }
+        if (!(value instanceof Boolean bool)) {
+            throw ApiException.invalid(name, "invalid_type", name + " must be true or false");
+        }
+        return bool;
+    }
+
+    /** The raw value of a property, for a reader that checks it itself; null when absent or null. */
+    Object raw(String name) {
+        return values.get(name);
+    }
+
+    /** True when the property is present in the body, even as null. */
+    boolean present(String name) {
+        return values.containsKey(name);
+    }
+
     String oneOf(String name, Set<String> choices) {
         String text = text(name, 1, 64);
         if (!choices.contains(text)) {

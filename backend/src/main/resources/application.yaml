@@ -78,6 +78,19 @@ apv:
     password-blocklist-path: ${APV_PASSWORD_BLOCKLIST_PATH:}
     # Optional: the SHA-256 recorded when that list was built. When set, a list whose manifest states another is refused.
     password-blocklist-sha256: ${APV_PASSWORD_BLOCKLIST_SHA256:}
+    # The directory profile pictures are stored in (contract/donor-accounts.md 6): a directory of
+    # its own on the persistent files volume, apart from the evidence and team photo directories,
+    # outside anything the web server serves. Until it is set, accounts work and an upload
+    # answers 503.
+    picture-root: ${APV_PROFILE_PICTURE_ROOT:}
+    # All profile pictures together, in bytes (6.4): further uploads answer 503. Never below 1.
+    picture-bytes: ${APV_PROFILE_PICTURE_BYTES:1073741824}
+    # The daily sweep of that directory (PictureSweep), with the guards of the other sweeps.
+    picture-sweep:
+      share-percent: ${APV_PROFILE_PICTURE_SWEEP_SHARE_PERCENT:10}
+      floor: ${APV_PROFILE_PICTURE_SWEEP_FLOOR:2}
+      hold-days: ${APV_PROFILE_PICTURE_HOLD_DAYS:7}
+
   donations:
     # The private directory screenshots are stored in: on the persistent files volume, outside
     # anything the web server serves. Until it is set, gifts can be reported without a screenshot.

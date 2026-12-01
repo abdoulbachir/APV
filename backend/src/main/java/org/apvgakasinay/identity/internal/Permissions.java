@@ -17,11 +17,16 @@ public final class Permissions {
      * Permissions that work with the endpoints that exist today. {@code donations.confirm} became
      * operational with the donation review endpoints (contract/donation-lifecycle.md, 6.1), and
      * {@code team.manage} with the operations that manage the team of the About page
-     * (contract/team-members.md, 7.1).
+     * (contract/team-members.md, 7.1). Contract 0.7.0 made three more operational with the
+     * operations of contract/donor-accounts.md: {@code account.delete_own}, {@code account.picture}
+     * and {@code donations.read_own}. The order is the contract's {@code Permission} list.
      */
-    public static final List<String> OPERATIONAL = List.of("account.read_own", "account.change_password", "donations.confirm", "team.manage");
+    public static final List<String> OPERATIONAL = List.of("account.read_own", "account.change_password", "account.delete_own",
+            "account.picture", "donations.read_own", "donations.confirm", "team.manage");
 
-    private static final List<String> EVERY_ACCOUNT = List.of("account.read_own", "account.change_password", "donations.read_own");
+    private static final List<String> EVERY_ACCOUNT = List.of("account.read_own", "account.change_password", "account.picture", "donations.read_own");
+    /** Staff cannot delete themselves: their accounts are the operator's (donor-accounts.md 5). */
+    private static final List<String> DONOR = List.of("account.delete_own");
     private static final List<String> STAFF = List.of("cases.manage", "case_updates.post", "donation_reports.read");
     private static final List<String> SUPER_ADMIN = List.of("donations.confirm", "funds.transfer", "payment_methods.manage",
             "staff.manage", "contact_messages.read", "audit.read", "team.manage");
@@ -36,6 +41,9 @@ public final class Permissions {
             return granted;
         }
         granted.addAll(EVERY_ACCOUNT);
+        if (role.equals("donor")) {
+            granted.addAll(DONOR);
+        }
         boolean admin = role.equals("admin");
         boolean superAdmin = role.equals("super_admin");
         if (admin || superAdmin) {

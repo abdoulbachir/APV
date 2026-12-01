@@ -41,6 +41,16 @@ public class CaseResolver {
         return repository.findPublicByCode(code.toUpperCase(Locale.ROOT)).map(row -> toResolved(row, now));
     }
 
+    /**
+     * The titles of these cases in one language, for the donations module's view of a donor's own
+     * gifts (contract/donor-accounts.md 2). Codes are canonical, as stored with a gift.
+     */
+    public java.util.Map<String, String> titles(java.util.Collection<String> codes, org.apvgakasinay.shared.Language language) {
+        java.util.Map<String, String> titles = new java.util.HashMap<>();
+        repository.titles(codes).forEach((code, both) -> titles.put(code, language == org.apvgakasinay.shared.Language.FR ? both[1] : both[0]));
+        return titles;
+    }
+
     private static ResolvedCase toResolved(CaseRow row, Instant now) {
         boolean open = row.status().equals("active") || row.status().equals("funded");
         boolean beforeCutoff = row.deadlineEndsAt() == null || now.isBefore(row.deadlineEndsAt());

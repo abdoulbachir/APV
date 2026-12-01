@@ -93,9 +93,13 @@ public class ReviewService {
     private final DonationAudit audit;
     private final DonationClock clock;
 
+    private final org.apvgakasinay.identity.ProfilePictures pictures;
+
     ReviewService(DonationRepository gifts, PaymentMethodRepository methods, CaseResolver cases, CaseStatusService caseStatus,
                   LedgerWriteService ledger, StaffAccess staff, Idempotency idempotency, EvidenceStore store,
-                  OrganizationCalendar calendar, DonationAudit audit, DonationClock clock) {
+                  OrganizationCalendar calendar, DonationAudit audit, DonationClock clock,
+                  org.apvgakasinay.identity.ProfilePictures pictures) {
+        this.pictures = pictures;
         this.gifts = gifts;
         this.methods = methods;
         this.cases = cases;
@@ -350,6 +354,28 @@ public class ReviewService {
         audit.changed("donation.listing_restricted", caller, actor.id(),
                 DonationAudit.details().gift(gift.publicId()).put("from", gift.listing()).put("to", listing));
         return detail(gift.id());
+    }
+
+    /**
+     * Removes the profile picture shown beside a gift (contract/donor-accounts.md 6.5): the picture of
+     * the account the gift is linked to. The gift names the picture; the account is never named, in
+     * the answer or in the audit record's details. A guest gift and an account without a picture
+     * are answered alike.
+     *
+     * @return the storage key of the removed picture, for its file to be deleted once this has committed
+     */
+    public String removePicture(String donationId, String reason, ApiCaller caller) {
+        Actor actor = acting(caller);
+        Instant now = clock.now();
+        Optional<Long> account = gifts.lockAccountOf(donationId).orElseThrow(ReviewService::notFound);
+        String key = account.flatMap(id -> pictures.removeWithin(id, now)).orElseThrow(ReviewService::noPicture);
+        audit.changed("account.picture_removed", caller, actor.id(), DonationAudit.details().gift(donationId)
+                .put("by", "super_administrator").put("reason", reason));
+        return key;
+    }
+
+    private static ApiException noPicture() {
+        return ApiException.of(HttpStatus.NOT_FOUND, "picture_not_found", "No picture");
     }
 
     /** Deletes the screenshot of a gift before its time, for a privacy request (4.4). The gift keeps that one existed. */
