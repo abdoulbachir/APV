@@ -33,8 +33,11 @@ openssl req -x509 -newkey rsa:2048 -nodes -keyout "$HERE/env/tls.key" -out "$HER
 docker run -d --name apv-m1b-accept-dev -e POSTGRES_DB=apv -e POSTGRES_USER=apv -e POSTGRES_PASSWORD="$DEV_DB_PASSWORD" -p 127.0.0.1:55432:5432 -v apv-m1b-accept-dev:/var/lib/postgresql postgres:18.7 >/dev/null
 docker run -d --name apv-m1b-accept-prod -e POSTGRES_DB=apv -e POSTGRES_USER=apv -e POSTGRES_PASSWORD="$PROD_DB_PASSWORD" -p 127.0.0.1:55433:5432 -v apv-m1b-accept-prod:/var/lib/postgresql postgres:18.7 >/dev/null
 # The catcher of compose.yaml, with the backend's own non-secret local certificate: STARTTLS is required, as of the real provider.
-docker run -d --name apv-m1b-accept-mail -e MP_SMTP_TLS_CERT=/certs/local-catcher-cert.pem -e MP_SMTP_TLS_KEY=/certs/local-catcher-key.pem -e MP_SMTP_REQUIRE_STARTTLS=true -e MP_SMTP_AUTH_ACCEPT_ANY=true \
-  -p 127.0.0.1:51025:1025 -p 127.0.0.1:58025:8025 -v "$REPO/backend/dev/mailpit:/certs:ro" axllent/mailpit:v1.20.0 >/dev/null
+# The two files are copied in rather than mounted: Docker Desktop mounts only the folders it shares.
+docker create --name apv-m1b-accept-mail -e MP_SMTP_TLS_CERT=/certs/local-catcher-cert.pem -e MP_SMTP_TLS_KEY=/certs/local-catcher-key.pem -e MP_SMTP_REQUIRE_STARTTLS=true -e MP_SMTP_AUTH_ACCEPT_ANY=true \
+  -p 127.0.0.1:51025:1025 -p 127.0.0.1:58025:8025 axllent/mailpit:v1.20.0 >/dev/null
+docker cp "$REPO/backend/dev/mailpit/." apv-m1b-accept-mail:/certs >/dev/null
+docker start apv-m1b-accept-mail >/dev/null
 for name in apv-m1b-accept-dev apv-m1b-accept-prod; do
   for attempt in $(seq 1 60); do sleep 2; docker exec "$name" psql -U apv apv -Atc 'select 1' >/dev/null 2>&1 && break; done
 done; sleep 2
