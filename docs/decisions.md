@@ -244,3 +244,9 @@ After contract 0.8.0 was merged (PR #33), the owner redesigned sign-up. Contract
 | Review screen | `DonationDetail.updatesEmail`, optional, present only when set. |
 | Health endpoint | None (no Actuator). `email-status` and the state-change log line cover it. |
 | Dates in emails | `America/Chicago`. |
+
+## Approved on 2026-12-01: the sign-up email's status mark
+
+| Topic | Approved decision |
+|---|---|
+| Sign-up email mark | An envelope instead of the check mark, to match the owner's design: ✉ (U+2709) with U+FE0E (text presentation), in the site's green inside the same pale-green circle (`contract/email.md` 16.2). If a mail client draws it as a coloured emoji, the accepted fallback is a small inline envelope PNG by Content-ID with `alt=""`. Other emails keep their marks. |
