@@ -92,8 +92,8 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
                 }
             }
         }
-        // Contract 0.8.0 adds nine email operations, the preferences' read and change on one path.
-        assertThat(identity).as("the twelve identity operations, deleting an account, and the nine email operations").isEqualTo(22);
+        // Contract 0.8.0 adds nine email operations, the preferences' read and change on one path; 0.8.1 the link check.
+        assertThat(identity).as("the twelve identity operations, deleting an account, and the ten email operations").isEqualTo(23);
         assertThat(donations).as("the fifteen giving and donation review operations, and removing a donor's picture").isEqualTo(16);
         // Seven: the picture's read and upload share one path, with two methods.
         assertThat(own).as("the signed-in person's gifts, claim and picture").isEqualTo(7);

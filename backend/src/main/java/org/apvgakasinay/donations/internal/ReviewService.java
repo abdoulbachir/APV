@@ -578,7 +578,7 @@ public class ReviewService {
                 gift.reportedAt() == null ? null
                         : new Views.Reported(gift.reportedCaseCode(), gift.reportedAmount(), gift.paidOn().toString(), Timestamps.format(gift.reportedAt())),
                 new Views.MethodRef(gift.methodId(), gift.methodDescription()),
-                shown, gift.payerName(), gift.paymentReference(), gift.contact(),
+                shown, gift.payerName(), gift.paymentReference(), gift.contact(), gift.updatesEmail(),
                 new Views.DisplayState(gift.listing() != null ? gift.listing() : gift.displayMode(), gift.publicName()),
                 gift.accountId() != null, row.evidence(), flags(row), decision,
                 gift.ledgerEntryId() == null ? null : gifts.ledgerPublicId(gift.ledgerEntryId()).orElse(null),

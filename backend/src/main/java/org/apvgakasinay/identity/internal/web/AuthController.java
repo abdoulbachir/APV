@@ -74,13 +74,12 @@ class AuthController {
     @IdentityOperation(states = {ANONYMOUS, MFA_REQUIRED, MFA_ENROLLMENT_REQUIRED}, limit = "signup", body = true)
     ResponseEntity<Responses.RegistrationAccepted> register(HttpServletRequest request) {
         Current current = Current.of(request);
-        JsonBody body = JsonBody.read(request, json, Set.of("email", "password", "displayName", "locale"));
+        // Contract 0.8.1 (email.md 4.1): the address and the language of the sign-up page, nothing else.
+        JsonBody body = JsonBody.read(request, json, Set.of("email", "locale"));
         String email = body.email("email");
-        String password = body.text("password", 1, 128);
-        String displayName = body.text("displayName", 1, 80);
-        String locale = body.has("locale") ? body.oneOf("locale", Set.of("en", "fr")) : "en";
+        String locale = body.oneOf("locale", Set.of("en", "fr"));
         endPendingSession(request, current);
-        identity.register(email, password, displayName, locale, current.caller());
+        identity.register(email, locale, current.caller());
         return ResponseEntity.accepted().body(new Responses.RegistrationAccepted("accepted"));
     }
 

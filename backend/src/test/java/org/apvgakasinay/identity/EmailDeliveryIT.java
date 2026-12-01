@@ -71,7 +71,7 @@ class EmailDeliveryIT extends IdentityIntegration {
         Scripted down = new Scripted(settings, SmtpTransport.Result.CONNECTION, SmtpTransport.Result.TEMPORARY, SmtpTransport.Result.TIMEOUT);
         OutboxWorker worker = worker(down);
         // The request answers as usual while the server is down.
-        assertThat(signUpRequest(browser(), ADDRESS, PASSWORD).status()).isEqualTo(202);
+        assertThat(signUpRequest(browser(), ADDRESS).status()).isEqualTo(202);
         worker.sendDue();
         assertThat(count("select attempts from email_outbox")).isEqualTo(1);
         assertThat(jdbc.sql("select last_failure from email_outbox").query(String.class).single()).isEqualTo("connection");
@@ -94,7 +94,7 @@ class EmailDeliveryIT extends IdentityIntegration {
     @Test
     void e1_5_aPermanentRefusalIsAbandonedAtOnce() {
         OutboxWorker worker = worker(new Scripted(settings, SmtpTransport.Result.PERMANENT));
-        signUpRequest(browser(), ADDRESS, PASSWORD);
+        signUpRequest(browser(), ADDRESS);
         worker.sendDue();
         assertThat(count("select count(*) from email_outbox where abandon_reason = 'permanent_failure' and recipient_sealed is null")).isEqualTo(1);
     }
@@ -137,7 +137,7 @@ class EmailDeliveryIT extends IdentityIntegration {
     @Test
     void e1_17_aRowWhoseKeyIsNoLongerConfigured_isAbandoned_neverSent() {
         Scripted server = new Scripted(settings);
-        signUpRequest(browser(), ADDRESS, PASSWORD);
+        signUpRequest(browser(), ADDRESS);
         jdbc.sql("update email_outbox set key_id = '0000000000000000'").update();
         worker(server).sendDue();
         assertThat(server.sent).isZero();
@@ -150,7 +150,7 @@ class EmailDeliveryIT extends IdentityIntegration {
         for (int i = 0; i < 4; i++) {
             Browser browser = browser();
             browser.address = "198.51.100." + (60 + i);
-            signUpRequest(browser, "pace" + i + "@example.org", PASSWORD);
+            signUpRequest(browser, "pace" + i + "@example.org");
         }
         jdbc.sql("""
                 insert into email_outbox (kind, category, locale, recipient_hash, message_id, created_at, not_before, sent_at)
@@ -168,7 +168,7 @@ class EmailDeliveryIT extends IdentityIntegration {
         for (int i = 0; i < 4; i++) {
             Browser browser = browser();
             browser.address = "198.51.100." + (80 + i);
-            signUpRequest(browser, ADDRESS, PASSWORD + i);
+            signUpRequest(browser, ADDRESS);
         }
         assertThat(count("select count(*) from email_outbox")).isEqualTo(3);
         assertThat(count("select count(*) from pending_signup")).isEqualTo(3);
@@ -184,12 +184,12 @@ class EmailDeliveryIT extends IdentityIntegration {
         }
         int from = output.getAll().length();
 
-        assertThat(signUpRequest(browser(), ADDRESS, PASSWORD).status()).isEqualTo(202);
+        assertThat(signUpRequest(browser(), ADDRESS).status()).isEqualTo(202);
         MailCatcher.Mail mail = mailTo(ADDRESS);
         String token = mail.token("/auth/verify-email");
         Browser confirming = browser();
         confirming.csrf();
-        assertThat(confirming.post("/api/auth/verify-email", json("token", token, "password", PASSWORD)).status()).isEqualTo(200);
+        assertThat(confirming.post("/api/auth/verify-email", json("token", token, "displayName", "Theobald Q.", "password", PASSWORD)).status()).isEqualTo(200);
         confirming.csrf();
         assertThat(confirming.post("/api/me/email/change", json("currentPassword", PASSWORD, "newEmail", "theobald.next@example.org")).status())
                 .isEqualTo(202);
@@ -207,7 +207,7 @@ class EmailDeliveryIT extends IdentityIntegration {
         String log = output.getAll().substring(from);
         assertThat(log).as("the capture is working").contains("Email: outbox row");
         for (String secret : List.of("theobald", "quince", token, changeToken, resetToken, PASSWORD, "test-catcher-accepts-anything",
-                "Confirm your email address", "verify-email#", "confirm-email#", "set-password#", "Sample Person")) {
+                "Welcome to APV", "Theobald Q.", "verify-email#", "confirm-email#", "set-password#", "Sample Person")) {
             assertThat(log).as(secret).doesNotContain(secret);
         }
     }

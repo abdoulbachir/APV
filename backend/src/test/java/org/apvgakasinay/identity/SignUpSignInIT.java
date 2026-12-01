@@ -53,8 +53,7 @@ class SignUpSignInIT extends IdentityIntegration {
     void aSignUpOrSignInNamingAKeyTwiceIsRefused() {
         Browser browser = browser();
         browser.csrf();
-        Browser.Answer signUp = browser.post("/api/auth/register", "{\"email\":\"one@example.org\",\"email\":\"two@example.org\",\"password\":\""
-                + PASSWORD + "\",\"displayName\":\"Sample Person\"}");
+        Browser.Answer signUp = browser.post("/api/auth/register", "{\"email\":\"one@example.org\",\"email\":\"two@example.org\",\"locale\":\"en\"}");
         assertError(signUp, 400, "validation_error");
         assertThat(signUp.json().at("/error/fields/0/name").asText()).isEqualTo("email");
         assertThat(signUp.fieldCode()).isEqualTo("invalid_value");
@@ -114,7 +113,7 @@ class SignUpSignInIT extends IdentityIntegration {
             for (int i = 0; i < 20; i++) {
                 // Each from its own client address, so the per-address sign-up limit is not what is measured.
                 Browser browser = browser();
-                calls.add(() -> signUpRequest(browser, "sample.donor@example.org", PASSWORD).status());
+                calls.add(() -> signUpRequest(browser, "sample.donor@example.org").status());
             }
             for (Future<Integer> result : pool.invokeAll(calls)) {
                 assertThat(result.get()).isEqualTo(202);
@@ -230,7 +229,7 @@ class SignUpSignInIT extends IdentityIntegration {
         for (String extra : List.of("\"role\":\"super_admin\"", "\"permissions\":[\"staff.manage\"]", "\"canDisburse\":true",
                 "\"emailVerified\":true", "\"id\":\"acc_7Yk2mQ9xT1bLw4RmN8cYp3\"")) {
             Browser.Answer answer = browser.post("/api/auth/register",
-                    "{\"email\":\"sample.donor@example.org\",\"password\":\"" + PASSWORD + "\",\"displayName\":\"Sample\"," + extra + "}");
+                    "{\"email\":\"sample.donor@example.org\",\"locale\":\"en\"," + extra + "}");
             assertError(answer, 400, "validation_error");
             assertThat(answer.fieldCode()).as(extra).isEqualTo("unknown_field");
         }

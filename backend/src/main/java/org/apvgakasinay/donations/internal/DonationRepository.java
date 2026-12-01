@@ -28,7 +28,7 @@ class DonationRepository {
     /** One gift with everything recorded about it. Read by review queries only. */
     record Gift(long id, String publicId, String reference, String origin, String state, Long accountId,
                 String reportedCaseCode, Long reportedAmount, LocalDate paidOn, Instant reportedAt,
-                String payerName, String paymentReference, String contact,
+                String payerName, String paymentReference, String contact, String updatesEmail,
                 String methodId, Long detailsId, String methodDescription,
                 String displayMode, String publicName, String listing,
                 Instant decidedAt, Long decidedBy, Long confirmedCaseId, String confirmedCaseCode, Long confirmedAmount,
@@ -66,7 +66,7 @@ class DonationRepository {
     private static final String GIFT = """
             select d.id, d.public_id, d.reference, d.origin, d.state, d.account_id,
                    d.reported_case_code, d.reported_amount_cents, d.paid_on, d.reported_at,
-                   d.payer_name, d.payment_reference, d.contact,
+                   d.payer_name, d.payment_reference, d.contact, d.updates_email,
                    d.payment_method_id, d.payment_details_id, d.method_description,
                    d.display_mode, d.public_name, d.listing,
                    d.decided_at, d.decided_by_account_id, d.confirmed_case_id, d.confirmed_case_code, d.confirmed_amount_cents,
@@ -111,7 +111,7 @@ class DonationRepository {
                 rs.getObject("account_id", Long.class),
                 rs.getString("reported_case_code"), rs.getObject("reported_amount_cents", Long.class),
                 rs.getObject("paid_on", LocalDate.class), instant(rs, "reported_at"),
-                rs.getString("payer_name"), rs.getString("payment_reference"), rs.getString("contact"),
+                rs.getString("payer_name"), rs.getString("payment_reference"), rs.getString("contact"), rs.getString("updates_email"),
                 rs.getString("payment_method_id"), rs.getObject("payment_details_id", Long.class), rs.getString("method_description"),
                 rs.getString("display_mode"), rs.getString("public_name"), rs.getString("listing"),
                 instant(rs, "decided_at"), rs.getObject("decided_by_account_id", Long.class),

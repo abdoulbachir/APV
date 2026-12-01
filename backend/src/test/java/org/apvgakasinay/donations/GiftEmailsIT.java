@@ -228,6 +228,16 @@ class GiftEmailsIT extends DonationIntegration {
     }
 
     @Test
+    void theReviewDetailShowsTheGuestAddressOnlyWhenOneIsSet() {
+        Staff owner = owner();
+        Reported asked = guestReport("HELP-904", 5000, "en");
+        Browser.Answer withAddress = owner.browser().get(path(asked, ""));
+        assertThat(withAddress.json().get("updatesEmail").asText()).isEqualTo(GUEST);
+        Reported plain = report("HELP-904", 5000, details());
+        assertThat(owner.browser().get(path(plain, "")).json().has("updatesEmail")).isFalse();
+    }
+
+    @Test
     void e5_11_listUnsubscribeCarriesTheOptOutLink() {
         Reported gift = guestReport("HELP-904", 5000, "en");
         confirm(owner(), gift, "HELP-904", 5000);

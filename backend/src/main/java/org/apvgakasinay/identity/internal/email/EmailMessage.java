@@ -18,13 +18,20 @@ import org.apvgakasinay.shared.Language;
  * @param secondary   the text link under it, or null
  * @param notice      discreet small text, or null
  * @param footerLink  the footer's link for this recipient (preferences or opt-out), or null
+ * @param actionNote  a short line under the button, or null (the sign-up email's "this link expires in 24 hours")
  */
 public record EmailMessage(Language language, String subject, String preview, Mark mark, String heading, List<String> paragraphs,
-                           List<Row> panel, Action primary, Action secondary, String notice, Action footerLink) {
+                           List<Row> panel, Action primary, Action secondary, String notice, Action footerLink, String actionNote) {
 
     public EmailMessage {
         paragraphs = List.copyOf(paragraphs);
         panel = List.copyOf(panel);
+    }
+
+    /** A message with no line under the button. */
+    public EmailMessage(Language language, String subject, String preview, Mark mark, String heading, List<String> paragraphs,
+                        List<Row> panel, Action primary, Action secondary, String notice, Action footerLink) {
+        this(language, subject, preview, mark, heading, paragraphs, panel, primary, secondary, notice, footerLink, null);
     }
 
     /** The mark above the heading. */

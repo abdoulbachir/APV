@@ -27,10 +27,18 @@ class EmailIT extends IdentityIntegration {
         return browser.post("/api/auth/password-reset", json("email", email));
     }
 
+    /** Finishes a sign-up with its link, the name "Sample Person" and a password, in a browser of its own (contract 0.8.1). */
     private Browser.Answer confirm(String token, String password) {
         Browser browser = browser();
         browser.csrf();
-        return browser.post("/api/auth/verify-email", json("token", token, "password", password));
+        return browser.post("/api/auth/verify-email", json("token", token, "displayName", "Sample Person", "password", password));
+    }
+
+    /** Checks a sign-up link, in a browser of its own (contract 0.8.1). */
+    private Browser.Answer check(String token) {
+        Browser browser = browser();
+        browser.csrf();
+        return browser.post("/api/auth/verify-email/check", json("token", token));
     }
 
     private Browser signedIn(String email) {
@@ -49,9 +57,9 @@ class EmailIT extends IdentityIntegration {
 
     @Test
     void e1_8_e1_9_aSentMessageIsMultipartWithTheLogo_andItsRowKeepsNothingPrivate() {
-        assertThat(signUpRequest(browser(), ADDRESS, PASSWORD).status()).isEqualTo(202);
+        assertThat(signUpRequest(browser(), ADDRESS).status()).isEqualTo(202);
         Mail mail = mailTo(ADDRESS);
-        assertThat(mail.subject()).isEqualTo("Confirm your email address");
+        assertThat(mail.subject()).isEqualTo("Complete your APV registration");
         String raw = MailCatcher.raw(mail.id());
         assertThat(raw).contains("multipart/related").contains("multipart/alternative").contains("text/plain").contains("text/html")
                 .contains("image/png").contains("Content-ID: <apv-logo@apv-gakasinay>").contains("Auto-Submitted: auto-generated")
@@ -66,7 +74,7 @@ class EmailIT extends IdentityIntegration {
     void e1_9_linksUseTheConfiguredOrigin_neverTheRequestsHost() {
         Browser browser = browser();
         browser.extraHeaders.put("X-Forwarded-Host", "evil.example");
-        assertThat(signUpRequest(browser, ADDRESS, PASSWORD).status()).isEqualTo(202);
+        assertThat(signUpRequest(browser, ADDRESS).status()).isEqualTo(202);
         Mail mail = mailTo(ADDRESS);
         assertThat(mail.text() + mail.html()).doesNotContain("evil.example").contains(ORIGIN + "/auth/verify-email#");
     }
@@ -75,7 +83,7 @@ class EmailIT extends IdentityIntegration {
 
     @Test
     void e2_1_e11_1_theTokenIsNotStored_onlyItsKeyedHash() {
-        signUpRequest(browser(), ADDRESS, PASSWORD);
+        signUpRequest(browser(), ADDRESS);
         String token = mailTo(ADDRESS).token("/auth/verify-email");
         assertThat(token).hasSize(43).matches("[A-Za-z0-9_-]+");
         assertThat(count("select count(*) from email_link where key_label = 'apv/email-link/v1' and length(token_hash) = 32")).isEqualTo(1);
@@ -85,7 +93,7 @@ class EmailIT extends IdentityIntegration {
 
     @Test
     void e2_2_everyWrongTokenGetsTheSameAnswer() {
-        signUpRequest(browser(), ADDRESS, PASSWORD);
+        signUpRequest(browser(), ADDRESS);
         String token = mailTo(ADDRESS).token("/auth/verify-email");
         for (String wrong : List.of("x", "A".repeat(43), "A".repeat(128), token + "x", token.substring(1))) {
             Browser.Answer answer = confirm(wrong, PASSWORD);
@@ -103,7 +111,7 @@ class EmailIT extends IdentityIntegration {
 
     @Test
     void e2_3_theSameTokenTwiceAtOnce_oneSuccess() {
-        signUpRequest(browser(), ADDRESS, PASSWORD);
+        signUpRequest(browser(), ADDRESS);
         String token = mailTo(ADDRESS).token("/auth/verify-email");
         List<Integer> statuses = together(List.of(() -> confirm(token, PASSWORD).status(), () -> confirm(token, PASSWORD).status()));
         assertThat(statuses).containsExactlyInAnyOrder(200, 400);
@@ -112,14 +120,14 @@ class EmailIT extends IdentityIntegration {
 
     @Test
     void e2_4_lifetimes() {
-        signUpRequest(browser(), ADDRESS, PASSWORD);
+        signUpRequest(browser(), ADDRESS);
         String token = mailTo(ADDRESS).token("/auth/verify-email");
         advance(Duration.ofHours(24).plusSeconds(1));
         assertError(confirm(token, PASSWORD), 400, "credential_invalid");
 
         clock.pin(START);
         String other = "other.person@example.org";
-        signUpRequest(browser(), other, PASSWORD);
+        signUpRequest(browser(), other);
         String fresh = mailTo(other).token("/auth/verify-email");
         advance(Duration.ofHours(24).minusSeconds(1));
         assertThat(confirm(fresh, PASSWORD).status()).isEqualTo(200);
@@ -171,90 +179,183 @@ class EmailIT extends IdentityIntegration {
         assertThat(count("select count(*) from email_link where purpose = 'reset' and invalidated_at is not null")).isEqualTo(1);
     }
 
-    // ------------------------------------------------------------------ 3. sign-up
+    // ------------------------------------------------------------------ 3. sign-up (contract 0.8.1)
 
     @Test
-    void e3_1_to_e3_3_signUpCreatesNoAccountUntilTheLinkIsUsedWithThePassword() {
-        Browser.Answer answer = signUpRequest(browser(), ADDRESS, PASSWORD);
+    void e3_1_e3_2_e3_4_signUpTakesTheAddressOnly_theAccountComesWithTheLink() {
+        Browser.Answer answer = signUpRequest(browser(), ADDRESS);
         assertThat(answer.status()).isEqualTo(202);
         assertThat(answer.json().get("status").asText()).isEqualTo("accepted");
         assertThat(count("select count(*) from account")).isZero();
-        assertThat(count("select count(*) from pending_signup")).isEqualTo(1);
+        assertThat(count("select count(*) from pending_signup where email = '" + ADDRESS + "' and locale = 'en'")).isEqualTo(1);
         Mail mail = mailTo(ADDRESS);
-        assertThat(mail.text() + mail.html()).doesNotContain("Sample Person");
+        assertThat(mail.subject()).isEqualTo("Complete your APV registration");
+        assertThat(mail.text()).contains("Welcome to APV").contains("Complete my registration: " + ORIGIN + "/auth/verify-email#")
+                .contains("For your security, this link expires in 24 hours.")
+                .contains("If you did not request to create an APV account, you can safely ignore this email. No account will be created.")
+                .doesNotContain("/email/opt-out");
 
-        // 3.2: before confirming, the address signs in like an unknown one.
-        Browser early = browser();
-        assertError(early.login(ADDRESS, PASSWORD), 401, "invalid_credentials");
+        // 3.2: before finishing, the address signs in like an unknown one.
+        assertError(browser().login(ADDRESS, PASSWORD), 401, "invalid_credentials");
 
-        Browser.Answer confirmed = confirm(mail.token("/auth/verify-email"), PASSWORD);
+        Browser finishing = browser();
+        finishing.csrf();
+        Browser.Answer confirmed = finishing.post("/api/auth/verify-email",
+                json("token", mail.token("/auth/verify-email"), "displayName", "Zephyrine C.", "password", PASSWORD));
         assertThat(confirmed.status()).as(confirmed.body()).isEqualTo(200);
         assertThat(confirmed.json().at("/account/emailVerified").asBoolean()).isTrue();
+        assertThat(confirmed.json().at("/account/displayName").asText()).isEqualTo("Zephyrine C.");
         assertThat(confirmed.json().at("/account/permissions").toString()).contains("account.change_email");
         assertThat(count("select count(*) from pending_signup")).isZero();
         assertThat(count("select count(*) from audit_event where event_type = 'account.sign_up_confirmed'")).isEqualTo(1);
+        assertThat(count("select count(*) from audit_event where event_type = 'session.signed_in_by_sign_up'")).isEqualTo(1);
+        // The link is used: a check now refuses it.
+        assertError(check(mail.token("/auth/verify-email")), 400, "credential_invalid");
     }
 
     @Test
-    void e3_4_e3_5_fiveWrongPasswordsKillTheLink() {
-        signUpRequest(browser(), ADDRESS, PASSWORD);
-        String token = mailTo(ADDRESS).token("/auth/verify-email");
-        for (int i = 0; i < 4; i++) {
-            assertError(confirm(token, OTHER_PASSWORD), 401, "invalid_credentials");
+    void e3_1a_signUpRefusesAPasswordOrANameAndNeedsItsLanguage() {
+        Browser browser = browser();
+        browser.csrf();
+        assertThat(browser.post("/api/auth/register", json("email", ADDRESS, "locale", "en", "password", PASSWORD)).fieldCode())
+                .isEqualTo("unknown_field");
+        assertThat(browser.post("/api/auth/register", json("email", ADDRESS, "locale", "en", "displayName", "Sample Person")).fieldCode())
+                .isEqualTo("unknown_field");
+        Browser.Answer noLanguage = browser.post("/api/auth/register", json("email", ADDRESS));
+        assertError(noLanguage, 400, "validation_error");
+        assertThat(noLanguage.fieldCode()).isEqualTo("required");
+        assertThat(count("select count(*) from pending_signup")).isZero();
+    }
+
+    @Test
+    void e3_3_theCheckShowsTheAddress_usesNothing_andChangesNoSession() {
+        Browser typed = browser();
+        typed.csrf();
+        assertThat(typed.post("/api/auth/register", json("email", "Zephyrine.Calloway@Example.org", "locale", "fr")).status()).isEqualTo(202);
+        String token = mailTo("Zephyrine.Calloway@Example.org").token("/auth/verify-email");
+        Browser browser = browser();
+        browser.csrf();
+        String session = browser.storedSessionId();
+        for (int i = 0; i < 2; i++) {
+            Browser.Answer checked = browser.post("/api/auth/verify-email/check", json("token", token));
+            assertThat(checked.status()).as(checked.body()).isEqualTo(200);
+            assertThat(checked.body()).isEqualTo("{\"email\":\"Zephyrine.Calloway@Example.org\"}");
         }
-        assertError(confirm(token, OTHER_PASSWORD), 401, "invalid_credentials");
-        assertError(confirm(token, PASSWORD), 400, "credential_invalid");
-        assertThat(count("select count(*) from account")).isZero();
+        assertThat(browser.storedSessionId()).isEqualTo(session);
+        assertThat(count("select count(*) from email_link where used_at is not null")).isZero();
+        assertThat(count("select count(*) from audit_event where event_type like 'account.sign_up_%'")).isZero();
+        assertThat(confirm(token, PASSWORD).status()).isEqualTo(200);
     }
 
     @Test
-    void e3_6_theLinkAloneCreatesNothingForAStranger() {
-        // A stranger signs up with someone else's address and a password of their own.
-        signUpRequest(browser(), ADDRESS, "the stranger's own long passphrase");
+    void e3_3a_e3_3b_theCheckRefusesEveryDeadLinkAlike_andCountsTowardTheLinkLimit() {
+        register(browser(), "has.account@example.org", PASSWORD);
+        resetRequest(browser(), "has.account@example.org");
+        String reset = mailTo("has.account@example.org").token("/auth/set-password");
+        signUpRequest(browser(), ADDRESS);
         String token = mailTo(ADDRESS).token("/auth/verify-email");
-        // The address owner clicks and types a password of their own.
-        assertError(confirm(token, PASSWORD), 401, "invalid_credentials");
+        String body = null;
+        for (String wrong : List.of("x", "A".repeat(43), token + "x", reset)) {
+            Browser.Answer answer = check(wrong);
+            assertError(answer, 400, "credential_invalid");
+            String withoutId = answer.body().replaceAll("\"requestId\":\"[^\"]+\"", "");
+            body = body == null ? withoutId : body;
+            assertThat(withoutId).isEqualTo(body);
+        }
+        advance(Duration.ofHours(24).plusSeconds(1));
+        assertError(check(token), 400, "credential_invalid");
+
+        Browser one = browser();
+        one.address = "203.0.113.77";
+        one.csrf();
+        for (int i = 0; i < 10; i++) {
+            one.post("/api/auth/verify-email/check", json("token", "x"));
+        }
+        assertError(one.post("/api/auth/verify-email/check", json("token", "x")), 429, "rate_limited");
+    }
+
+    @Test
+    void e3_5_theNameAndPasswordFollowTheRules_andTheLinkStillWorks() {
+        signUpRequest(browser(), ADDRESS);
+        String token = mailTo(ADDRESS).token("/auth/verify-email");
+        Browser browser = browser();
+        browser.csrf();
+        Browser.Answer tooShort = browser.post("/api/auth/verify-email", json("token", token, "displayName", "Sample Person", "password", "short"));
+        assertError(tooShort, 400, "validation_error");
+        assertThat(tooShort.fieldCode()).isEqualTo("too_short");
+        Browser.Answer fromAddress = browser.post("/api/auth/verify-email",
+                json("token", token, "displayName", "Sample Person", "password", "zephyrinecalloway"));
+        assertThat(fromAddress.fieldCode()).isEqualTo("compromised");
+        Browser.Answer fromName = browser.post("/api/auth/verify-email",
+                json("token", token, "displayName", "Quintessa Brightwater", "password", "quintessabrightwater1"));
+        assertThat(fromName.fieldCode()).isEqualTo("compromised");
+        Browser.Answer longName = browser.post("/api/auth/verify-email", json("token", token, "displayName", "x".repeat(81), "password", PASSWORD));
+        assertThat(longName.fieldCode()).isEqualTo("too_long");
+        Browser.Answer noName = browser.post("/api/auth/verify-email", json("token", token, "password", PASSWORD));
+        assertThat(noName.fieldCode()).isEqualTo("required");
         assertThat(count("select count(*) from account")).isZero();
+        assertThat(check(token).status()).isEqualTo(200);
+        assertThat(confirm(token, PASSWORD).status()).isEqualTo(200);
+    }
+
+    @Test
+    void e3_6_aStrangersSignUp_finishedByTheAddressOwner_isTheOwnersAccount() {
+        // A stranger types someone else's address; the owner follows the unexpected link and chooses their own password.
+        signUpRequest(browser(), ADDRESS);
+        String token = mailTo(ADDRESS).token("/auth/verify-email");
+        assertThat(confirm(token, PASSWORD).status()).isEqualTo(200);
+        assertThat(browser().login(ADDRESS, PASSWORD).status()).isEqualTo(200);
+        assertError(browser().login(ADDRESS, "the stranger's own long passphrase"), 401, "invalid_credentials");
     }
 
     @Test
     void e3_7_e3_8_anExistingAddressGetsTheSameAnswer_andItsOwnerIsTold() {
         register(browser(), ADDRESS, PASSWORD);
         MailCatcher.clear();
-        Browser.Answer again = signUpRequest(browser(), ADDRESS, OTHER_PASSWORD);
+        Browser.Answer again = signUpRequest(browser(), ADDRESS);
         assertThat(again.status()).isEqualTo(202);
         assertThat(again.body()).isEqualTo("{\"status\":\"accepted\"}");
         Mail mail = mailTo(ADDRESS);
         assertThat(mail.subject()).isEqualTo("You already have an account");
         assertThat(mail.text()).doesNotContain("Sample Person").contains(ORIGIN + "/sign-in");
         assertThat(count("select count(*) from pending_signup")).isZero();
-        // The existing password is unchanged.
         assertThat(signedIn(ADDRESS)).isNotNull();
     }
 
     @Test
-    void e3_9_threePendingSignUpsAtMost_eachWithItsOwnPassword() {
-        String[] passwords = {"first harmless passphrase 2026", "second harmless passphrase 2026", "third harmless passphrase 2026",
-                "fourth harmless passphrase 2026"};
-        for (int i = 0; i < 3; i++) {
+    void e3_9_threePendingSignUpsAtMost_anyLinkFinishes_theOthersDie() {
+        for (int i = 0; i < 4; i++) {
             Browser browser = browser();
             browser.address = "198.51.100." + (10 + i);
-            signUpRequest(browser, ADDRESS, passwords[i]);
+            signUpRequest(browser, ADDRESS);
+            if (i == 2) {
+                // The per-recipient limit allows three an hour; the fourth comes the next hour.
+                advance(Duration.ofHours(1).plusSeconds(1));
+            }
         }
         assertThat(count("select count(*) from pending_signup")).isEqualTo(3);
         outboxWorker.sendDue();
         List<Mail> mails = MailCatcher.to(ADDRESS);
-        assertThat(mails).hasSize(3);
-        // The second, by its own link and password; the others die with it.
-        String second = mails.get(1).token("/auth/verify-email");
-        assertThat(confirm(second, passwords[1]).status()).isEqualTo(200);
+        assertThat(mails).hasSize(4);
+        // The first one was replaced: its link is dead.
+        assertError(check(mails.get(3).token("/auth/verify-email")), 400, "credential_invalid");
+        assertThat(confirm(mails.get(1).token("/auth/verify-email"), PASSWORD).status()).isEqualTo(200);
         assertThat(count("select count(*) from pending_signup")).isZero();
-        assertError(confirm(mails.get(0).token("/auth/verify-email"), passwords[2]), 400, "credential_invalid");
+        assertError(check(mails.get(0).token("/auth/verify-email")), 400, "credential_invalid");
+    }
+
+    @Test
+    void e3_12a_theSameLinkTwiceAtOnce_oneAccount() {
+        signUpRequest(browser(), ADDRESS);
+        String token = mailTo(ADDRESS).token("/auth/verify-email");
+        List<Integer> statuses = together(List.of(() -> confirm(token, PASSWORD).status(), () -> confirm(token, OTHER_PASSWORD).status()));
+        assertThat(statuses).containsExactlyInAnyOrder(200, 400);
+        assertThat(count("select count(*) from account")).isEqualTo(1);
     }
 
     @Test
     void e3_10_aPendingSignUpIsGoneAfter24Hours() {
-        signUpRequest(browser(), ADDRESS, PASSWORD);
+        signUpRequest(browser(), ADDRESS);
         advance(Duration.ofHours(24).minusSeconds(1));
         assertThat(emailRows.removeExpiredPending(clock.now(), 100)).isZero();
         advance(Duration.ofSeconds(1));
@@ -265,7 +366,7 @@ class EmailIT extends IdentityIntegration {
 
     @Test
     void e3_11_resendSendsOnlyForAPendingSignUp_andTheEarlierLinkDies() {
-        signUpRequest(browser(), ADDRESS, PASSWORD);
+        signUpRequest(browser(), ADDRESS);
         String first = mailTo(ADDRESS).token("/auth/verify-email");
         MailCatcher.clear();
         Browser browser = browser();
@@ -292,9 +393,10 @@ class EmailIT extends IdentityIntegration {
     void e3_13_confirmingFromASignedInSessionIs409() {
         register(browser(), "already.in@example.org", PASSWORD);
         Browser in = signedIn("already.in@example.org");
-        signUpRequest(browser(), ADDRESS, PASSWORD);
+        signUpRequest(browser(), ADDRESS);
         String token = mailTo(ADDRESS).token("/auth/verify-email");
-        assertError(in.post("/api/auth/verify-email", json("token", token, "password", PASSWORD)), 409, "already_signed_in");
+        assertError(in.post("/api/auth/verify-email", json("token", token, "displayName", "Sample Person", "password", PASSWORD)), 409, "already_signed_in");
+        assertError(in.post("/api/auth/verify-email/check", json("token", token)), 409, "already_signed_in");
     }
 
     // ------------------------------------------------------------------ 4. password reset
@@ -305,7 +407,7 @@ class EmailIT extends IdentityIntegration {
         createStaff("team.member@example.org", "admin");
         register(browser(), "disabled.donor@example.org", PASSWORD);
         staffAdministration.setEnabled("disabled.donor@example.org", false, "test-operator");
-        signUpRequest(browser(), "pending.only@example.org", PASSWORD);
+        signUpRequest(browser(), "pending.only@example.org");
         outboxWorker.sendDue();
         MailCatcher.clear();
         String body = null;
@@ -512,7 +614,7 @@ class EmailIT extends IdentityIntegration {
 
     @Test
     void e8_7_countersAndOutboxHoldNoAddress() {
-        signUpRequest(browser(), ADDRESS, PASSWORD);
+        signUpRequest(browser(), ADDRESS);
         outboxWorker.sendDue();
         assertThat(count("select count(*) from auth_throttle where encode(key_hash, 'escape') like '%zephyrine%'")).isZero();
         assertThat(count("select count(*) from email_outbox where encode(recipient_hash, 'escape') like '%zephyrine%'")).isZero();
@@ -599,8 +701,8 @@ class EmailIT extends IdentityIntegration {
     void aSignUpEmailIsInTheLanguageOfTheSignUpPage() {
         Browser browser = browser();
         browser.csrf();
-        assertThat(browser.post("/api/auth/register", json("email", ADDRESS, "password", PASSWORD, "displayName", "Sample Person", "locale", "fr"))
+        assertThat(browser.post("/api/auth/register", json("email", ADDRESS, "locale", "fr"))
                 .status()).isEqualTo(202);
-        assertThat(mailTo(ADDRESS).subject()).isEqualTo("Confirmez votre adresse e-mail");
+        assertThat(mailTo(ADDRESS).subject()).isEqualTo("Finalisez votre inscription à APV");
     }
 }

@@ -175,19 +175,27 @@ public final class Wording {
 
     // ------------------------------------------------------------------ sign-up and password (16.2)
 
+    /**
+     * The sign-up email (16.2, contract 0.8.1): the owner's English wording, approved on 2026-11-30;
+     * the French waits for the owner's review. No name, nothing typed by the requester, no opt-out.
+     */
     public EmailMessage confirmSignUp(Language language, String link) {
-        String heading = pick(language, "Confirm your email address", "Confirmez votre adresse e-mail");
-        return new EmailMessage(language, heading,
-                pick(language, "Open the link and enter your password to finish creating your account.",
-                        "Ouvrez le lien et saisissez votre mot de passe pour terminer la création de votre compte."),
-                Mark.SUCCESS, heading,
-                List.of(pick(language,
-                        "Someone, probably you, used this address to create an account on APV-GAKASINAY. To finish, open the link and enter the password you chose. The link works for 24 hours.",
-                        "Quelqu'un, sans doute vous, a utilisé cette adresse pour créer un compte sur APV-GAKASINAY. Pour terminer, ouvrez le lien et saisissez le mot de passe que vous avez choisi. Le lien est valable 24 heures.")),
-                List.of(), new Action(pick(language, "Confirm my address", "Confirmer mon adresse"), link), null,
-                pick(language, "If you did not ask for this, ignore this email: no account is created without your password.",
-                        "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : aucun compte n'est créé sans votre mot de passe."),
-                null);
+        return new EmailMessage(language,
+                pick(language, "Complete your APV registration", "Finalisez votre inscription à APV"),
+                pick(language, "Verify your email address and join the APV community.",
+                        "Vérifiez votre adresse e-mail et rejoignez la communauté APV."),
+                Mark.SUCCESS,
+                pick(language, "Welcome to APV", "Bienvenue chez APV"),
+                List.of(pick(language, "Thank you for your interest in joining our community.",
+                                "Merci de l'intérêt que vous portez à notre communauté."),
+                        pick(language,
+                                "You're one step away from creating your account and becoming part of a community dedicated to helping vulnerable parents and their families in Niger.",
+                                "Plus qu'une étape pour créer votre compte et rejoindre une communauté engagée aux côtés des parents vulnérables et de leurs familles au Niger.")),
+                List.of(), new Action(pick(language, "Complete my registration", "Finaliser mon inscription"), link), null,
+                pick(language, "If you did not request to create an APV account, you can safely ignore this email. No account will be created.",
+                        "Si vous n'avez pas demandé la création d'un compte APV, vous pouvez ignorer cet e-mail en toute sécurité. Aucun compte ne sera créé."),
+                null,
+                pick(language, "For your security, this link expires in 24 hours.", "Pour votre sécurité, ce lien expire dans 24 heures."));
     }
 
     public EmailMessage alreadyRegistered(Language language, boolean donor) {

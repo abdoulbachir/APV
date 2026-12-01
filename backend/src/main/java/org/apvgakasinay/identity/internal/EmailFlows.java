@@ -49,7 +49,6 @@ public class EmailFlows implements GiftMail {
     static final int UNSOLICITED_PER_HOUR = 3;
     static final int UNSOLICITED_PER_DAY = 6;
     static final int GIFT_PER_DAY = 5;
-    static final int WRONG_PASSWORDS_PER_SIGNUP = 5;
 
     public static final Throttle.Limit EMAIL_REQUESTS_BY_ADDRESS = new Throttle.Limit("email.request.address", Duration.ofHours(1), 5, null);
     public static final Throttle.Limit CHANGES_BY_ACCOUNT_HOURLY = new Throttle.Limit("email.change.account.h", Duration.ofHours(1), 3, null);
@@ -124,13 +123,12 @@ public class EmailFlows implements GiftMail {
     // ------------------------------------------------------------------ 4. sign-up
 
     /**
-     * Sign-up (4.1, 4.2). The same work and the same answer for every address: the password is
-     * hashed, and exactly one email is queued (a link, or "you already have an account"), unless
-     * the per-recipient limit holds it back, in which case nothing at all is recorded.
+     * Sign-up (4.1, 4.2, contract 0.8.1): the address and the language only. The same work and the
+     * same answer for every address: exactly one email is queued (the sign-up link, or "you
+     * already have an account"), unless the per-recipient limit holds it back, in which case
+     * nothing at all is recorded.
      */
-    public void register(String email, String password, String displayName, String locale, Caller caller) {
-        String normalizedPassword = policy.accept("password", password, IdentityService.context(email, displayName));
-        String hash = hasher.hash(normalizedPassword);
+    public void register(String email, String locale, Caller caller) {
         Instant now = clock.now();
         String normalized = email.toLowerCase(Locale.ROOT);
         Language language = language(locale);
@@ -148,7 +146,7 @@ public class EmailFlows implements GiftMail {
                 audit.eventWithin("account.sign_up", AuditService.Outcome.SUCCESS, null, caller, details("outcome", "already_registered", "email_hash", addressHashHex(email)));
                 return;
             }
-            EmailRows.Recorded recorded = rows.insertPending(email, normalized, displayName, locale, hash, now, now.plus(SIGNUP_LIFETIME));
+            EmailRows.Recorded recorded = rows.insertPending(email, normalized, locale, now, now.plus(SIGNUP_LIFETIME));
             EmailRows.Issued issued = rows.issue("signup", recorded.id(), null, null, null, null, now, now.plus(SIGNUP_LIFETIME));
             outbox.queue(new EmailOutbox.Queued("signup", Category.UNSOLICITED, email, null, null, issued.id(),
                     wording().confirmSignUp(language, link("/auth/verify-email", issued.token())), null, now), now);
@@ -157,49 +155,53 @@ public class EmailFlows implements GiftMail {
         });
     }
 
+    /** The pending sign-up a link names, if the link is a sign-up link that is alive. */
+    private Optional<EmailRows.Pending> pendingOf(String token, Instant now) {
+        return rows.find(token).filter(found -> found.purpose().equals("signup") && found.alive(now))
+                .flatMap(link -> rows.pending(link.pendingSignupId()));
+    }
+
     /**
-     * Finishes a sign-up with its link and the password chosen at sign-up (4.4). Step 8, in this
-     * order: the token (before any hashing), the counters, the password, then the account. On
-     * success the session is signed in under a new identifier, exactly as a sign-in.
+     * Checks a sign-up link (4.4, contract 0.8.1): the address it was sent to, as typed. Does not
+     * use the link, changes no session, records nothing; the per-address counter of link uses
+     * was advanced at step 5.
      */
-    public IdentityService.SignIn confirmSignUp(String token, String password, boolean staySignedIn, HttpServletRequest request,
-                                                HttpServletResponse response, Caller caller) {
+    public String checkSignUp(String token) {
+        return pendingOf(token, clock.now()).map(EmailRows.Pending::email).orElseThrow(IdentityService::credentialInvalid);
+    }
+
+    /**
+     * Finishes a sign-up (4.4, contract 0.8.1): the link's token, a display name and a new
+     * password. The rules of the name and the password that need no address are step 7; then the
+     * token, before any hashing; then the rule that a password must not be built from the address;
+     * then, in one transaction, the link is used and the account created. On success the session
+     * is signed in under a new identifier, exactly as a sign-in.
+     */
+    public IdentityService.SignIn confirmSignUp(String token, String displayName, String password, boolean staySignedIn,
+                                                HttpServletRequest request, HttpServletResponse response, Caller caller) {
+        policy.accept("password", password, List.of(displayName));
         Instant now = clock.now();
         EmailRows.Link link = rows.find(token).filter(found -> found.purpose().equals("signup") && found.alive(now)).orElse(null);
         EmailRows.Pending pending = link == null ? null : rows.pending(link.pendingSignupId()).orElse(null);
-        if (pending == null || pending.wrongPasswords() >= WRONG_PASSWORDS_PER_SIGNUP) {
+        if (pending == null) {
             audit.event("account.sign_up_confirmation", AuditService.Outcome.REFUSED, null, caller, details("reason", "link"));
             throw IdentityService.credentialInvalid();
         }
-        long wait = throttle.count(Throttle.SIGN_IN_BY_ADDRESS, caller.address());
-        if (wait > 0) {
-            throw Throttle.tooMany(wait);
-        }
-        if (!hasher.matches(PasswordPolicy.normalize(password), pending.passwordHash())) {
-            int wrong = transaction.execute(status -> {
-                int count = rows.wrongPassword(pending.id());
-                if (count >= WRONG_PASSWORDS_PER_SIGNUP) {
-                    // The fifth wrong password: the link is dead.
-                    rows.invalidatePendingLinks(pending.id(), now);
-                }
-                return count;
-            });
-            audit.event("account.sign_up_confirmation", AuditService.Outcome.FAILURE, null, caller, details("reason", "invalid_credentials", "wrong", String.valueOf(wrong)));
-            throw IdentityService.invalidCredentials();
-        }
+        String normalizedPassword = policy.accept("password", password, IdentityService.context(pending.email(), displayName));
+        String hash = hasher.hash(normalizedPassword);
         Account created = transaction.execute(status -> {
             EmailRows.Pending locked = rows.lockPending(pending.id()).orElse(null);
             if (locked == null || !rows.use(link.id(), now)) {
                 return null;
             }
-            Optional<Long> id = rows.insertVerifiedDonor(Keys.accountPublicId(), locked.email(), locked.normalized(), locked.displayName(),
+            Optional<Long> id = rows.insertVerifiedDonor(Keys.accountPublicId(), locked.email(), locked.normalized(), displayName,
                     locked.locale(), now);
             if (id.isEmpty()) {
                 // An account for the address was created meanwhile: nothing is created (4.4).
                 status.setRollbackOnly();
                 return null;
             }
-            accounts.setPassword(id.get(), locked.passwordHash(), now);
+            accounts.setPassword(id.get(), hash, now);
             // Every other pending sign-up of the address, and its links, end with this one.
             rows.deletePendingFor(locked.normalized());
             audit.eventWithin("account.sign_up_confirmed", AuditService.Outcome.SUCCESS, id.get(), caller);

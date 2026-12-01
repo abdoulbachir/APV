@@ -105,6 +105,9 @@ class EmailWordingTest {
         for (EmailMessage.Action action : new EmailMessage.Action[] {message.primary(), message.secondary()}) {
             if (action != null) {
                 parts.add(action.label());
+                if (action == message.primary() && message.actionNote() != null) {
+                    parts.add(message.actionNote());
+                }
                 // The address is written out in the plain text and is the link's target in the HTML.
                 assertThat(text).contains(action.url());
                 assertThat(html).contains("href=\"" + EmailLayout.escape(action.url()) + "\"");
@@ -129,6 +132,29 @@ class EmailWordingTest {
             textAt = inText;
             htmlAt = inHtml;
         }
+    }
+
+    @Test
+    void theSignUpEmailCarriesTheOwnersApprovedEnglishWording() {
+        EmailMessage message = WORDING.confirmSignUp(Language.EN, ORIGIN + "/auth/verify-email#tok");
+        assertThat(message.subject()).isEqualTo("Complete your APV registration");
+        assertThat(message.preview()).isEqualTo("Verify your email address and join the APV community.");
+        assertThat(message.heading()).isEqualTo("Welcome to APV");
+        assertThat(message.paragraphs()).containsExactly("Thank you for your interest in joining our community.",
+                "You're one step away from creating your account and becoming part of a community dedicated to helping vulnerable parents and their families in Niger.");
+        assertThat(message.primary()).isEqualTo(new EmailMessage.Action("Complete my registration", ORIGIN + "/auth/verify-email#tok"));
+        assertThat(message.actionNote()).isEqualTo("For your security, this link expires in 24 hours.");
+        assertThat(message.notice()).isEqualTo("If you did not request to create an APV account, you can safely ignore this email. No account will be created.");
+        assertThat(message.footerLink()).isNull();
+        assertThat(message.mark()).isEqualTo(EmailMessage.Mark.SUCCESS);
+        String text = EmailLayout.text(message, ORIGIN, REPLY_TO);
+        String html = EmailLayout.html(message, ORIGIN, REPLY_TO);
+        sameWords(message, text, html);
+        // The line under the button comes right after it, in both parts.
+        assertThat(text.indexOf("For your security")).isGreaterThan(text.indexOf("Complete my registration"));
+        assertThat(html.indexOf("For your security")).isGreaterThan(html.indexOf("Complete my registration"));
+        // French: written in the same frame, for the owner's review.
+        assertThat(WORDING.confirmSignUp(Language.FR, ORIGIN + "/auth/verify-email#tok").subject()).isEqualTo("Finalisez votre inscription à APV");
     }
 
     @Test

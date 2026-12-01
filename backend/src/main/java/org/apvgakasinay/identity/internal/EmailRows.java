@@ -27,8 +27,7 @@ public class EmailRows {
     public static final String LINK_KEY_LABEL = "apv/email-link/v1";
 
     /** A pending sign-up (4.1). */
-    public record Pending(long id, String email, String normalized, String displayName, String locale, String passwordHash,
-                          int wrongPasswords, Instant createdAt, Instant expiresAt) {
+    public record Pending(long id, String email, String normalized, String locale, Instant createdAt, Instant expiresAt) {
     }
 
     /** An emailed link, as stored. */
@@ -66,8 +65,7 @@ public class EmailRows {
     // ------------------------------------------------------------------ pending sign-ups
 
     private static Pending pending(ResultSet rs, int row) throws SQLException {
-        return new Pending(rs.getLong("id"), rs.getString("email"), rs.getString("email_normalized"), rs.getString("display_name"),
-                rs.getString("locale"), rs.getString("password_hash"), rs.getInt("wrong_passwords"),
+        return new Pending(rs.getLong("id"), rs.getString("email"), rs.getString("email_normalized"), rs.getString("locale"),
                 rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("expires_at").toInstant());
     }
 
@@ -80,7 +78,7 @@ public class EmailRows {
     public record Recorded(long id, boolean replaced) {
     }
 
-    Recorded insertPending(String email, String normalized, String displayName, String locale, String passwordHash, Instant now, Instant expiresAt) {
+    Recorded insertPending(String email, String normalized, String locale, Instant now, Instant expiresAt) {
         jdbc.sql("select pg_advisory_xact_lock(hashtext('pending_signup|' || :address))").param("address", normalized).query((rs, n) -> 0).list();
         List<Long> existing = jdbc.sql("select id from pending_signup where email_normalized = :address and expires_at > :now order by created_at, id")
                 .param("address", normalized).param("now", Timestamp.from(now)).query(Long.class).list();
@@ -90,12 +88,12 @@ public class EmailRows {
             replaced = true;
         }
         long id = jdbc.sql("""
-                        insert into pending_signup (email, email_normalized, display_name, locale, password_hash, created_at, expires_at)
-                        values (:email, :normalized, :displayName, :locale, :hash, :now, :expires)
+                        insert into pending_signup (email, email_normalized, locale, created_at, expires_at)
+                        values (:email, :normalized, :locale, :now, :expires)
                         returning id
                         """)
-                .param("email", email).param("normalized", normalized).param("displayName", displayName).param("locale", locale)
-                .param("hash", passwordHash).param("now", Timestamp.from(now)).param("expires", Timestamp.from(expiresAt))
+                .param("email", email).param("normalized", normalized).param("locale", locale)
+                .param("now", Timestamp.from(now)).param("expires", Timestamp.from(expiresAt))
                 .query(Long.class).single();
         return new Recorded(id, replaced);
     }
@@ -114,12 +112,6 @@ public class EmailRows {
                          order by created_at desc, id desc limit 1 for update
                         """)
                 .param("address", normalized).param("now", Timestamp.from(now)).query(EmailRows::pending).optional();
-    }
-
-    /** One more wrong password; returns the new count. */
-    int wrongPassword(long id) {
-        return jdbc.sql("update pending_signup set wrong_passwords = least(wrong_passwords + 1, 5) where id = :id returning wrong_passwords")
-                .param("id", id).query(Integer.class).optional().orElse(5);
     }
 
     void extendPending(long id, Instant expiresAt) {

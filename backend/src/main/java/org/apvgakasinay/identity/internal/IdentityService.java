@@ -111,13 +111,13 @@ public class IdentityService {
     }
 
     /**
-     * Sign-up (contract/email.md 4): no account until the emailed link is used with the password
-     * chosen here. The same work is done and the same answer is given whatever the address: the
-     * password is always hashed, an existing account is left untouched and its owner is told by
-     * email instead.
+     * Sign-up (contract/email.md 4, version 0.8.1): the address and the language only; no account
+     * until the emailed link is used, with a name and a password chosen then. The same work is done
+     * and the same answer is given whatever the address: an existing account is left untouched and
+     * its owner is told by email instead.
      */
-    public void register(String emailAddress, String password, String displayName, String locale, Caller caller) {
-        email.register(emailAddress, password, displayName, locale, caller);
+    public void register(String emailAddress, String locale, Caller caller) {
+        email.register(emailAddress, locale, caller);
     }
 
     /**

@@ -51,20 +51,36 @@ class EmailController {
         return ResponseEntity.accepted().body(new Accepted("accepted"));
     }
 
-    /** Finishes a sign-up with the link's token and the password chosen at sign-up (4.4). */
+    record LinkCheck(String email) {
+    }
+
+    /**
+     * Checks a sign-up link when its page opens (4.4, contract 0.8.1): the address it was sent to.
+     * Uses nothing up, changes no session; counts toward the link-use limit at step 5.
+     */
+    @PostMapping("/api/auth/verify-email/check")
+    @IdentityOperation(states = {ANONYMOUS, MFA_REQUIRED, MFA_ENROLLMENT_REQUIRED}, limit = "credential", body = true)
+    LinkCheck checkSignUp(HttpServletRequest request) {
+        JsonBody body = JsonBody.read(request, json, Set.of("token"));
+        String token = body.text("token", 1, 128);
+        return new LinkCheck(email.checkSignUp(token));
+    }
+
+    /** Finishes a sign-up with the link's token, a display name and a new password (4.4, contract 0.8.1). */
     @PostMapping("/api/auth/verify-email")
     @IdentityOperation(states = {ANONYMOUS, MFA_REQUIRED, MFA_ENROLLMENT_REQUIRED}, limit = "credential", body = true)
     Responses.SignedIn confirmSignUp(HttpServletRequest request, HttpServletResponse response) {
         Current current = Current.of(request);
-        JsonBody body = JsonBody.read(request, json, Set.of("token", "password", "staySignedIn"));
+        JsonBody body = JsonBody.read(request, json, Set.of("token", "displayName", "password", "staySignedIn"));
         // Any text is a syntactically valid token: a wrong one is answered credential_invalid, whatever its shape.
         String token = body.text("token", 1, 128);
+        String displayName = body.text("displayName", 1, 80);
         String password = body.text("password", 1, 128);
         boolean staySignedIn = body.bool("staySignedIn", false);
         if (current.state().pending()) {
             Sessions.end(request);
         }
-        IdentityService.SignIn result = email.confirmSignUp(token, password, staySignedIn, request, response, current.caller());
+        IdentityService.SignIn result = email.confirmSignUp(token, displayName, password, staySignedIn, request, response, current.caller());
         Responses.SignedIn answer = new Responses.SignedIn("authenticated", views.of(result.account(), request.getSession(false)));
         identity.confirmSignUpSession(result, request, response, current.caller());
         return answer;

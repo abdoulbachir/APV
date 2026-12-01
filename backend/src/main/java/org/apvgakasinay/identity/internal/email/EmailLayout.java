@@ -69,6 +69,9 @@ public final class EmailLayout {
         if (message.primary() != null) {
             out.append(message.primary().label()).append(separator(message.language())).append(message.primary().url()).append('\n');
         }
+        if (message.actionNote() != null) {
+            out.append(message.actionNote()).append('\n');
+        }
         if (message.secondary() != null) {
             out.append(message.secondary().label()).append(separator(message.language())).append(message.secondary().url()).append('\n');
         }
@@ -169,6 +172,11 @@ public final class EmailLayout {
                     .append("<a href=\"").append(escape(message.primary().url())).append("\" style=\"display:inline-block;padding:14px 28px;")
                     .append("font-family:").append(FONT).append(";font-size:16px;font-weight:700;line-height:1.2;color:#ffffff;text-decoration:none;border-radius:8px;\">")
                     .append(escape(message.primary().label())).append("</a></td></tr></table>\n");
+        }
+        if (message.actionNote() != null) {
+            out.append("<p style=\"margin:0 0 18px 0;text-align:center;color:").append(SECONDARY)
+                    .append(";font-size:13px;line-height:1.5;font-family:").append(FONT).append(";\">")
+                    .append(escape(message.actionNote())).append("</p>\n");
         }
         if (message.secondary() != null) {
             out.append("<p style=\"margin:0 0 20px 0;text-align:center;font-size:15px;line-height:1.5;font-family:").append(FONT).append(";\">")

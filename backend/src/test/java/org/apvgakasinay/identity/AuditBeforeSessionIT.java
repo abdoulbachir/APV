@@ -305,14 +305,14 @@ class AuditBeforeSessionIT extends IdentityIntegration {
         int from = output.getAll().length();
 
         ConnectionCut.at(jdbc, "audit_event", "insert", recordOf("account.sign_up"));
-        Browser.Answer answer = browser.post("/api/auth/register", json("email", "shape.signup@example.org", "password", PASSWORD, "displayName", "Sample Person"));
+        Browser.Answer answer = browser.post("/api/auth/register", json("email", "shape.signup@example.org", "locale", "en"));
         ConnectionCut.nowhere(jdbc);
 
         assertNothingWasDone(answer, output, from);
         // Since contract 0.8.0 a sign-up records a pending sign-up and its email, not an account (email.md 4.1).
         assertThat(count("select count(*) from pending_signup")).isZero();
         assertThat(count("select count(*) from email_outbox")).isZero();
-        Browser.Answer again = browser.post("/api/auth/register", json("email", "shape.signup@example.org", "password", PASSWORD, "displayName", "Sample Person"));
+        Browser.Answer again = browser.post("/api/auth/register", json("email", "shape.signup@example.org", "locale", "en"));
         assertThat(again.status()).as(again.body()).isEqualTo(202);
         assertThat(count("select count(*) from pending_signup")).isEqualTo(1);
         assertThat(count("select count(*) from email_outbox")).isEqualTo(1);
@@ -385,7 +385,7 @@ class AuditBeforeSessionIT extends IdentityIntegration {
 
         // 202, 200 with a new session, 401 after the session was ended by the answer itself, 409, and 204.
         Browser.Answer registration = AfterTheAnswerStarted.refusing(() ->
-                browser.post("/api/auth/register", json("email", "q1.signup@example.org", "password", PASSWORD, "displayName", "Sample Person")));
+                browser.post("/api/auth/register", json("email", "q1.signup@example.org", "locale", "en")));
         assertThat(registration.status()).as(registration.body()).isEqualTo(202);
         // Since contract 0.8.0 the account exists once the emailed link is used (email.md 4).
         confirmSignUp("q1.signup@example.org", PASSWORD);

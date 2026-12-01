@@ -1,7 +1,7 @@
 -- Email (contract 0.8.0, contract/email.md).
 --
--- 1. Sign-up creates no account until the emailed link is used with the password chosen at
---    sign-up (section 4): pending sign-ups.
+-- 1. Sign-up creates no account until the emailed link is used; the name and the password are
+--    chosen then (section 4, contract 0.8.1): pending sign-ups hold an address and a language.
 -- 2. Every emailed link's token, stored as a keyed hash (section 3).
 -- 3. The outbox: one row per message, written in the transaction of the change, sent by a
 --    worker; recipient and message encrypted, erased once sent (section 2.2).
@@ -16,10 +16,7 @@ create table pending_signup (
     id                bigint generated always as identity primary key,
     email             text not null check (char_length(email) between 6 and 254),
     email_normalized  text collate "C" not null check (email_normalized = lower(email_normalized)),
-    display_name      text not null check (char_length(display_name) between 1 and 80),
     locale            text not null check (locale in ('en', 'fr')),
-    password_hash     text not null,
-    wrong_passwords   integer not null default 0 check (wrong_passwords between 0 and 5),
     created_at        timestamptz not null,
     expires_at        timestamptz not null,
     constraint pending_signup_expires_after_creation check (expires_at > created_at)
@@ -28,7 +25,7 @@ create table pending_signup (
 create index pending_signup_by_address on pending_signup (email_normalized, created_at);
 create index pending_signup_by_expiry on pending_signup (expires_at);
 
-comment on table pending_signup is 'A sign-up waiting for its emailed link (contract/email.md 4.1). Not an account: grants nothing, holds nothing after 24 hours. At most three per address.';
+comment on table pending_signup is 'A sign-up waiting for its emailed link (contract/email.md 4.1): an address, a language and an expiry, no name and no password. Not an account: grants nothing, holds nothing after 24 hours. At most three per address.';
 
 
 -- ------------------------------------------------------------------ 2. links

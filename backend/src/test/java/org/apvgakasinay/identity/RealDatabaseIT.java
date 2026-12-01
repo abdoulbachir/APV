@@ -119,7 +119,7 @@ class RealDatabaseIT {
                 .doesNotContainIgnoringCase("Domain=").doesNotContainIgnoringCase("Max-Age").doesNotContainIgnoringCase("Expires");
         browser.token = csrf.json().get("token").asText();
         Browser.Answer register = browser.post("/api/auth/register",
-                "{\"email\":\"sample.donor@example.org\",\"password\":\"" + PASSWORD + "\",\"displayName\":\"Sample\"}");
+                "{\"email\":\"sample.donor@example.org\",\"locale\":\"en\"}");
         assertThat(register.status()).isEqualTo(403);
         assertThat(register.code()).isEqualTo("registration_closed");
     }

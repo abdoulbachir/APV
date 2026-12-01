@@ -187,7 +187,7 @@ class IdentitySecurityConfiguration {
                         .requestMatchers("/api/auth/csrf", "/api/auth/options", "/api/auth/register", "/api/auth/login",
                                 "/api/auth/logout", "/api/auth/set-password").permitAll()
                         // Email (contract/email.md): the emailed links work in any session state; the token is the proof.
-                        .requestMatchers("/api/auth/verify-email", "/api/auth/verify-email/resend", "/api/auth/password-reset",
+                        .requestMatchers("/api/auth/verify-email", "/api/auth/verify-email/check", "/api/auth/verify-email/resend", "/api/auth/password-reset",
                                 "/api/auth/email-change/confirm", "/api/email/opt-out").permitAll()
                         .requestMatchers("/api/auth/mfa/verify", "/api/auth/mfa/enroll", "/api/auth/mfa/confirm").access(awaitingSecondFactor)
                         .requestMatchers("/api/me", "/api/auth/change-password", "/api/auth/mfa/recovery-codes").access(fullySignedIn)

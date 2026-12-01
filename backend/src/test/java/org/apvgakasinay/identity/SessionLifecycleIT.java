@@ -181,7 +181,7 @@ class SessionLifecycleIT extends IdentityIntegration {
         String credential = createStaff("sample.admin@example.org", "admin");
 
         assertError(donor.post("/api/auth/login", json("email", "other.donor@example.org", "password", PASSWORD)), 409, "already_signed_in");
-        assertError(donor.post("/api/auth/register", json("email", "third@example.org", "password", PASSWORD, "displayName", "Third")), 409, "already_signed_in");
+        assertError(donor.post("/api/auth/register", json("email", "third@example.org", "locale", "en")), 409, "already_signed_in");
         assertError(donor.post("/api/auth/set-password", json("credential", credential, "newPassword", PASSWORD)), 409, "already_signed_in");
 
         // Nothing changed: same account, no third account, the credential is still unused.
