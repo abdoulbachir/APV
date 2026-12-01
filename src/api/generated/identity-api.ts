@@ -1,4 +1,4 @@
-// Generated from contract/openapi.yaml (v0.8.0). Do not edit.
+// Generated from contract/openapi.yaml (v0.8.1). Do not edit.
 // Run: cd contract && npm run generate:types
 // Private to the signed-in account. Never use these types in a public page's data.
 
@@ -29,7 +29,7 @@ export type DonationHistoryEntry = { "at": Timestamp; "action": "reported" | "ev
 export type DonationDuplicateHint = { "id": DonationId; "reference": DonationReference; "state": DonationState; "amount": DonationAmount; "reportedAt": Timestamp; };
 export type DonationListItem = { "id": DonationId; "reference": DonationReference; "origin": "reported" | "staff_entry"; "state": DonationState; "caseCode": string; "reportedAmount": DonationAmount | null; "confirmedAmount": DonationAmount | null; "netAmount": Cents | null; "methodId": PaymentMethodId | null; "payerName": string | null; "reportedAt": Timestamp; "decidedAt": Timestamp | null; "evidence": "none" | "attached" | "deleted"; "flags": Array<"superseded_details" | "possible_duplicate" | "shortfall" | "reentered" | "different_case">; };
 export type DonationPage = { "items": Array<DonationListItem>; "page": PageNumber; "pageSize": PageSizeValue; "totalItems": TotalItems; "totalPages": TotalPages; "pendingCount": number; };
-export type DonationDetail = { "id": DonationId; "reference": DonationReference; "origin": "reported" | "staff_entry"; "state": DonationState; "reported": DonationReported | null; "method": DonationMethodRef; "shownDetails": ShownDetails | null; "payerName": string | null; "paymentReference": string | null; "contact": string | null; "display": DonationDisplayState; "linkedAccount": boolean; "evidence": "none" | "attached" | "deleted"; "flags": Array<"superseded_details" | "possible_duplicate" | "shortfall" | "reentered" | "different_case">; "decision": DonationDecision | null; "ledgerEntryId": string | null; "netAmount": Cents | null; "corrections": Array<DonationCorrection>; "reentryOf": DonationId | null; "reenteredAs": DonationId | null; "possibleDuplicates": Array<DonationDuplicateHint>; "history": Array<DonationHistoryEntry>; "privateDetailsErasedAt": Timestamp | null; };
+export type DonationDetail = { "id": DonationId; "reference": DonationReference; "origin": "reported" | "staff_entry"; "state": DonationState; "reported": DonationReported | null; "method": DonationMethodRef; "shownDetails": ShownDetails | null; "payerName": string | null; "paymentReference": string | null; "contact": string | null; "updatesEmail"?: EmailAddress; "display": DonationDisplayState; "linkedAccount": boolean; "evidence": "none" | "attached" | "deleted"; "flags": Array<"superseded_details" | "possible_duplicate" | "shortfall" | "reentered" | "different_case">; "decision": DonationDecision | null; "ledgerEntryId": string | null; "netAmount": Cents | null; "corrections": Array<DonationCorrection>; "reentryOf": DonationId | null; "reenteredAs": DonationId | null; "possibleDuplicates": Array<DonationDuplicateHint>; "history": Array<DonationHistoryEntry>; "privateDetailsErasedAt": Timestamp | null; };
 export type DonationDisplayState = { "mode": "named" | "anonymous" | "hidden"; "publicName": string | null; };
 export type MyDonation = { "reference": DonationReference; "state": DonationState; "linkedBy": "report" | "claim"; "caseCode": string; "caseTitle": string; "reportedAmount": DonationAmount | null; "recordedAt": Timestamp; "decidedAt": Timestamp | null; "confirmedAmount": DonationAmount | null; "confirmedCaseCode": string | null; "confirmedCaseTitle": string | null; "netAmount": Cents | null; "corrections": Array<MyDonationCorrection>; "rejectionReason": "not_received" | "duplicate" | "other" | null; "listing": "named" | "anonymous" | "hidden" | null; "reentryOf": DonationReference | null; "evidenceAttached": boolean; };
 export type MyDonationCorrection = { "kind": "donation_reversal" | "refund"; "amount": DonationAmount; "at": Timestamp; };
@@ -57,15 +57,16 @@ export type ExistingPassword = string;
 export type TotpCode = string;
 export type OneTimeCredential = string;
 export type RecoveryCode = string;
-export type RegisterRequest = { "email": EmailAddress; "password": NewPassword; "displayName": DisplayName; "locale"?: Locale; };
+export type RegisterRequest = { "email": EmailAddress; "locale": Locale; };
 export type LoginRequest = { "email": EmailAddress; "password": ExistingPassword; "staySignedIn"?: boolean; };
 export type ChangePasswordRequest = { "currentPassword": ExistingPassword; "newPassword": NewPassword; };
 export type SetPasswordRequest = { "credential": OneTimeCredential; "newPassword": NewPassword; };
 export type EmailLinkToken = string;
-export type ConfirmSignUpRequest = { "token": EmailLinkToken; "password": ExistingPassword; "staySignedIn"?: boolean; };
+export type ConfirmSignUpRequest = { "token": EmailLinkToken; "displayName": DisplayName; "password": NewPassword; "staySignedIn"?: boolean; };
 export type EmailLinkRequest = { "token": EmailLinkToken; };
 export type EmailOnlyRequest = { "email": EmailAddress; };
 export type EmailChangeRequest = { "currentPassword": ExistingPassword; "newEmail": EmailAddress; };
+export type SignUpLinkCheck = { "email": EmailAddress; };
 export type EmailRequestAccepted = { "status": "accepted"; };
 export type EmailPreferences = { "giftEmails": boolean; };
 export type MfaVerifyRequest = TotpVerification | RecoveryCodeVerification;
@@ -211,6 +212,7 @@ export const accountPaths = {
 /** Email (contract/email.md, version 0.8.0): confirming a sign-up, password reset, changing the address, gift-email settings. */
 export interface EmailOperations {
   confirmSignUp: { method: "POST"; request: ConfirmSignUpRequest; response: SignedIn; status: 200; query: {  }; path: {  }; allowedStates: "anonymous" | "mfa_required" | "mfa_enrollment_required"; };
+  checkSignUpLink: { method: "POST"; request: EmailLinkRequest; response: SignUpLinkCheck; status: 200; query: {  }; path: {  }; allowedStates: "anonymous" | "mfa_required" | "mfa_enrollment_required"; };
   resendSignUpLink: { method: "POST"; request: EmailOnlyRequest; response: EmailRequestAccepted; status: 202; query: {  }; path: {  }; allowedStates: "anonymous" | "mfa_required" | "mfa_enrollment_required"; };
   requestPasswordReset: { method: "POST"; request: EmailOnlyRequest; response: EmailRequestAccepted; status: 202; query: {  }; path: {  }; allowedStates: "anonymous" | "mfa_required" | "mfa_enrollment_required"; };
   confirmEmailChange: { method: "POST"; request: EmailLinkRequest; response: null; status: 204; query: {  }; path: {  }; allowedStates: "anonymous" | "mfa_required" | "mfa_enrollment_required" | "authenticated"; };
@@ -223,6 +225,7 @@ export interface EmailOperations {
 
 export const emailPaths = {
   confirmSignUp: "/auth/verify-email",
+  checkSignUpLink: "/auth/verify-email/check",
   resendSignUpLink: "/auth/verify-email/resend",
   requestPasswordReset: "/auth/password-reset",
   confirmEmailChange: "/auth/email-change/confirm",

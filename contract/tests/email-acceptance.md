@@ -67,23 +67,29 @@ These tests rest on the owner's answers to `../EMAIL-review.md`, approved on 202
 
 ## 3. Sign-up
 
+Version 0.8.1: sign-up takes the address and the language; the name and the password are chosen with the link (E 4).
+
 | # | Test | Expected | B |
 |---|---|---|---|
-| 3.1 | Sign up with a new address | 202 `{status: accepted}`; no account row; one pending sign-up; one email with a sign-up link and no display name | B |
-| 3.2 | Sign in with that address and password before confirming | 401 `invalid_credentials`, as for an unknown address | |
-| 3.3 | `POST /auth/verify-email` with the token and the password | 200 `SignedIn`, `emailVerified: true`; new session identifier; the pending sign-up gone | B |
-| 3.4 | The token with a wrong password, four times, then the right one | Four 401 `invalid_credentials`, then 200 | |
-| 3.5 | The token with a wrong password five times, then the right one | Five 401, then 400 `credential_invalid`; no account | |
-| 3.6 | Someone signs up with another person's address and their own password; the address owner uses the link with a password of their own | 401; no account. The link alone creates nothing (question 4) | |
-| 3.7 | Sign up with an address that has an account | Same answer as 3.1, same work (one hash, one outbox row); the existing password unchanged; the email says an account exists and names nothing typed in the attempt | |
+| 3.1 | Sign up with a new address and a language | 202 `{status: accepted}`; no account row; one pending sign-up holding the address, the language and an expiry, and no name or password; one email, "Complete your APV registration", with a link | B |
+| 3.1a | Sign up sending a password or a display name; without a language | 400 `unknown_field`; 400 `required` | |
+| 3.2 | Sign in with that address before finishing | 401 `invalid_credentials`, as for an unknown address | |
+| 3.3 | `POST /auth/verify-email/check` with the token, twice | 200 `{email}`, the address as typed, both times; the link still works; no session changes; nothing recorded but the counter | B |
+| 3.3a | The check with a wrong, expired, used or invalidated token, or one of another purpose | 400 `credential_invalid`, all alike | |
+| 3.3b | Eleven checks from one client address in an hour | The eleventh is 429 (shared with every link use) | |
+| 3.4 | `POST /auth/verify-email` with the token, a display name and a password | 200 `SignedIn`, `emailVerified: true`, the name; new session identifier; the pending sign-up gone; the link used (a check now answers 400) | B |
+| 3.5 | The same with a password that is too short, blocked, or built from the address or the name; a name of 81 characters | 400 `validation_error` on the field; the link still works | |
+| 3.6 | Someone signs up with another person's address; the address owner follows the link and chooses their own name and password | The account is the owner's; the one who typed the address received nothing and can sign in to nothing | |
+| 3.7 | Sign up with an address that has an account | Same answer as 3.1, same work (one outbox row); the account unchanged; the email says an account exists and names nothing typed in the attempt | |
 | 3.8 | Same as 3.7 for a staff address and a disabled account | Same answer; nothing changes | |
-| 3.9 | Three people sign up with one address, then a fourth | Four sign-up emails; the first pending sign-up is replaced; any of the last three can be confirmed with its own password | |
+| 3.9 | Three sign-ups with one address, then a fourth | Four sign-up emails; the first pending sign-up is replaced; any of the last three links finishes the sign-up, and the others die with it | |
 | 3.10 | A pending sign-up 24 hours old | Deleted by the scheduled task; its link `credential_invalid` | |
 | 3.11 | Resend for an address with a pending sign-up, with none, with an account | Same 202 each time; only the first sends, and the earlier link of that sign-up stops working | |
-| 3.12 | Confirming while an account was created meanwhile for the address | 400 `credential_invalid`; no second account | |
-| 3.13 | Confirm from a fully signed-in session; from a pending second-factor session | 409 `already_signed_in`; the pending sign-in is discarded and the confirmation proceeds | |
-| 3.14 | `staySignedIn: true` on confirmation | The cookie carries `Max-Age` as on sign-in | |
-| 3.15 | Sign-up's request and answer schemas | Unchanged from 0.7.0 | |
+| 3.12 | Finishing while an account was created meanwhile for the address | 400 `credential_invalid`; no second account | |
+| 3.12a | The same link used twice at the same instant | One 200, one 400 `credential_invalid`; one account | |
+| 3.13 | Check or finish from a fully signed-in session; from a pending second-factor session | 409 `already_signed_in`; the check leaves the pending sign-in as it is, finishing discards it and proceeds | |
+| 3.14 | `staySignedIn: true` when finishing | The cookie carries `Max-Age` as on sign-in | |
+| 3.15 | The sign-up email in English and in French | The approved English wording of E 16.2 word for word; the French for review; no opt-out link; the link expires in 24 hours | |
 
 ## 4. Password reset
 
