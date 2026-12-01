@@ -1,7 +1,7 @@
 // Env A: dev profile (open sign-up, fictional fixtures, disposable database) behind the project's
 // production preview server with its enforced HTTP policy. Donor journeys, public pages, presentation.
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
-import { reachAccount, ROOT, EVIDENCE, assert, check, record, psql, resetThrottle, profile, closeBrowser, secret, sleep, trail, staleTokenOnce, loseAnswerOnce, totpAt, findSecrets,
+import { reachAccount, ROOT, EVIDENCE, assert, check, record, psql, resetThrottle, profile, closeBrowser, secret, sleep, trail, staleTokenOnce, loseAnswerOnce, totpAt, findSecrets, waitMail, mailCount, linkIn,
   waitHeading, waitForm, fill, submit, settle, pathOf, signIn, signOut, fieldError, noticeText } from './lib.mjs';
 import { sweep, keyboard, fields, errorSemantics } from './ui-checks.mjs';
 
@@ -51,41 +51,58 @@ await check('9.x-framing', ENV, 'The application cannot be framed by another ori
   return 'an iframe on http://localhost:4173 (another origin) pointing at the sign-in page shows nothing';
 });
 
-// ---- sign-up: stale token, lost answer, then 1.1
-await page.goto(origin + '/sign-up'); await waitHeading(page, 'Create an account'); await waitForm(page);
-fieldChecks.push(await fields(page, 'sign-up', { displayName: 'name', email: 'username', password: 'new-password' }));
+// ---- sign-up (contract 0.8.1): the address alone, then the emailed link. Stale token, lost answer, then 1.1
+await page.goto(origin + '/sign-up'); await waitHeading(page, 'Join our community'); await waitForm(page);
+fieldChecks.push(await fields(page, 'sign-up', { email: 'email' }));
 keys.push(await keyboard(page, 'sign-up'));
 sweeps.push(await sweep(P, page, 'sign-up')); await waitForm(page);
 let stop = await staleTokenOnce(P, '/api/auth/register'); let t0 = Date.now();
-await fill(page, { displayName: D.name, email: D.email, password: D.password }); await submit(page); await settle(page); await sleep(1500); await stop();
-await check('4.14', ENV, 'Stale token on sign-up: one POST reaches the server (403 csrf_invalid), then one GET /auth/csrf and one GET /me, the out-of-date message, fields cleared, no resend, no account created', async () => {
+await fill(page, { email: D.email }); await submit(page); await settle(page); await sleep(1500); await stop();
+await check('4.14', ENV, 'Stale token on sign-up: one POST reaches the server (403 csrf_invalid), then one GET /auth/csrf and one GET /me, the out-of-date message, field cleared, no resend, nothing recorded and no email', async () => {
   assert.deepEqual(trail(P, t0).slice(0, 3), ['POST /auth/register 403', 'GET /auth/csrf 200', 'GET /me 401']); assert.equal(P.sentPosts(t0).length, 1);
   assert.match(await noticeText(page), /out of date\. Your request was not repeated/);
   assert.ok((await page.locator('.identity-panel input').evaluateAll(e => e.map(x => x.value))).every(v => v === ''));
-  assert.equal(psql(DB, `select count(*) from account where email_normalized='${D.email}'`), '0');
+  assert.equal(psql(DB, `select count(*) from pending_signup where email_normalized='${D.email}'`), '0');
+  await sleep(20000); assert.equal(await mailCount(D.email), 0, 'an email was sent');
+  return 'no pending sign-up; no email after 20 s (the outbox worker runs every 15 s)';
 });
 await waitForm(page);
 const lostSignUp = await loseAnswerOnce(P, '/api/auth/register'); t0 = Date.now();
-await fill(page, { displayName: D.name, email: D.email, password: D.password }); await submit(page); await settle(page); await sleep(1500); await lostSignUp.stop();
-await check('3.17', ENV, 'Answer of sign-up dropped after the server created the account: the page says the result could not be confirmed and to try signing in; the sign-up is not sent again', async () => {
-  assert.equal(lostSignUp.status, 202); assert.equal(P.sentPosts(t0).length, 1); assert.match(await noticeText(page), /could not be confirmed\. Try signing in before registering again/);
-  assert.equal(psql(DB, `select count(*) from account where email_normalized='${D.email}'`), '1');
-  return 'after: ' + trail(P, t0).join(' , ');
+await fill(page, { email: D.email }); await submit(page); await settle(page); await sleep(1500); await lostSignUp.stop();
+await check('3.17', ENV, 'Answer of sign-up dropped after the server recorded it: the page says the request could not be confirmed and to look for the email; the sign-up is not sent again; the email arrives', async () => {
+  assert.equal(lostSignUp.status, 202); assert.equal(P.sentPosts(t0).length, 1); assert.match(await noticeText(page), /could not confirm that your sign-up was received\. Check your email/);
+  assert.equal(psql(DB, `select count(*) from pending_signup where email_normalized='${D.email}'`), '1');
+  assert.equal(psql(DB, `select count(*) from account where email_normalized='${D.email}'`), '0');
+  await waitMail(D.email, { since: t0 });
+  return 'after: ' + trail(P, t0).join(' , ') + '; one pending sign-up, no account, the email arrived';
 });
 await check('4.15', ENV, 'After the stale refusal the sign-up was submitted again and accepted with the new token (202)', async () => { assert.equal(lostSignUp.status, 202); });
 // a second, undisturbed sign-up for 1.1
 const D2 = { email: `donor.${crypto.randomBytes(3).toString('hex')}@example.test`, name: 'Second Fictional Donor', password: secret('password', 'Hs4 nimbus-cedar falcon 7350') };
-await page.goto(origin + '/sign-up'); await waitHeading(page, 'Create an account'); await waitForm(page);
-t0 = Date.now(); await fill(page, { displayName: D2.name, email: D2.email, password: D2.password }); await submit(page); await settle(page);
-await check('1.1', ENV, 'Sign up with a new address in the real UI, then sign in: 202 accepted and not signed in by sign-up; sign-in 200 authenticated; the account is a donor with an unverified address', async () => {
-  const reg = P.posts(t0)[0]; assert.equal(reg.status, 202); assert.deepEqual(reg.body, { status: 'accepted' }); assert.equal(pathOf(page), '/sign-in'); assert.match(await noticeText(page), /account is ready\. Sign in/);
-  assert.equal(P.log.responses.filter(r => r.at >= t0 && r.path === '/api/me').at(-1).status, 401);
-  const t = Date.now(); await signIn(page, D2.email, D2.password); const login = P.posts(t)[0]; assert.equal(login.status, 200); assert.equal(login.body.status, 'authenticated'); assert.equal(login.body.account.email, D2.email);
-  await reachAccount(page); const m = P.log.responses.filter(r => r.path === '/api/me' && r.status === 200).at(-1).body;
-  assert.equal(m.role, 'donor'); assert.equal(m.emailVerified, false); assert.match(await page.locator('dl.identity-account').innerText(), /Donor[\s\S]*Not verified/);
+await page.goto(origin + '/sign-up'); await waitHeading(page, 'Join our community'); await waitForm(page);
+t0 = Date.now(); await fill(page, { email: D2.email }); await submit(page); await waitHeading(page, 'Check your email');
+const reg = P.posts(t0)[0];
+const signUpLink = linkIn(await waitMail(D2.email, { since: t0 }), origin, '/auth/verify-email');
+const tLink = Date.now(); await page.goto(signUpLink.url); await waitHeading(page, 'Create your account'); await page.locator('#displayName').waitFor({ timeout: 15000 });
+fieldChecks.push(await fields(page, 'finish sign-up', { displayName: 'name', password: 'new-password', passwordConfirm: 'new-password' }));
+keys.push(await keyboard(page, 'finish sign-up'));
+const tFinish = Date.now(); await fill(page, { displayName: D2.name, password: D2.password, passwordConfirm: D2.password }); await submit(page); await waitHeading(page, 'You’re part of the community!', 20000);
+await check('1.1', ENV, 'Sign up with a new address in the real UI: the address alone (202, the check-your-email view, nothing created); the emailed link opens the finishing page, which checks the link (200, the address shown) and, with the name and the password, creates the account and signs the person in (200), then welcomes them; the account is a donor with a verified address; signing out and in again works', async () => {
+  assert.equal(reg.path, '/api/auth/register'); assert.equal(reg.status, 202); assert.deepEqual(reg.body, { status: 'accepted' });
+  assert.equal(psql(DB, `select count(*) from account where email_normalized='${D2.email}'`), '1', 'one account after the finishing page');
+  assert.deepEqual(P.posts(tLink).filter(r => r.at < tFinish).map(r => [r.path, r.status]), [['/api/auth/verify-email/check', 200]]);
+  assert.equal(P.posts(tLink)[0].body.email, D2.email);
+  const done = P.posts(tFinish).find(r => r.path === '/api/auth/verify-email'); assert.equal(done.status, 200); assert.equal(done.body.status, 'authenticated'); assert.equal(done.body.account.email, D2.email);
+  assert.equal(pathOf(page), '/auth/verify-email'); assert.ok(!page.url().includes('#'));
+  await page.getByRole('link', { name: 'Go to my account' }).click(); await waitHeading(page, 'My account');
+  let m = P.log.responses.filter(r => r.path === '/api/me' && r.status === 200).at(-1).body;
+  assert.equal(m.role, 'donor'); assert.equal(m.emailVerified, true); assert.match(await page.locator('dl.identity-account').innerText(), /Donor[\s\S]*Verified/);
   const idle = (Date.parse(m.session.idleExpiresAt) - Date.now()) / 3600000, abs = (Date.parse(m.session.absoluteExpiresAt) - Date.now()) / 3600000;
   assert.ok(idle > 1.98 && idle <= 2.001, 'idle hours ' + idle); assert.ok(abs > 23.98 && abs <= 24.001, 'absolute hours ' + abs);
-  return 'donor lifetimes reported as 2 h idle and 24 h absolute from the real time';
+  await waitForm(page); await signOut(page);
+  const t = Date.now(); await signIn(page, D2.email, D2.password); const login = P.posts(t)[0]; assert.equal(login.status, 200); assert.equal(login.body.status, 'authenticated');
+  await reachAccount(page);
+  return 'donor, verified; lifetimes 2 h idle and 24 h absolute from the real time; the password chosen on the finishing page signs in';
 });
 await check('3.11', ENV, 'Dev cookie: HttpOnly, SameSite=Lax, host-only, not readable by page scripts (not Secure on plain HTTP, by design of the dev profile)', async () => {
   const c = await P.cookie(); assert.equal(c.name, 'apv_session'); assert.equal(c.httpOnly, true); assert.equal(c.sameSite, 'Lax'); assert.equal(await page.evaluate(() => document.cookie), '');

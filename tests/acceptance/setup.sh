@@ -3,6 +3,9 @@
 #   two PostgreSQL 18.7 containers with their own names, ports and volumes
 #     apv-m1b-accept-dev   127.0.0.1:55432  marked disposable at creation (fixtures, dev accounts)
 #     apv-m1b-accept-prod  127.0.0.1:55433  never marked (production rules, operator commands)
+#   a local mail catcher for environment A (contract/email.md 2.1), no volume
+#     apv-m1b-accept-mail  127.0.0.1:51025 (SMTP, STARTTLS required)  127.0.0.1:58025 (its API)
+#   Environment B keeps email off, as production does until the provider is configured.
 #   test-only database passwords and keys, a self-signed certificate for https://localhost:8443,
 #   a synthetic breached-password list of production size (2 GB, not breach data),
 #   the backend jar, the real-mode frontend build, the two backends, the preview server and the HTTPS front.
@@ -10,10 +13,10 @@
 # Needs: Docker, Java 21, Node 24, openssl. Run from anywhere; teardown.sh removes all of it.
 set -Eeuo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
-for port in 8080 8081 4173 8443 55432 55433; do
+for port in 8080 8081 4173 8443 55432 55433 51025 58025; do
   if ss -ltn 2>/dev/null | grep -q -E ":$port\s"; then echo "Refused: port $port is in use. Stop what is listening there, or run teardown.sh if it is from an earlier run." >&2; exit 1; fi
 done
-for name in apv-m1b-accept-dev apv-m1b-accept-prod; do
+for name in apv-m1b-accept-dev apv-m1b-accept-prod apv-m1b-accept-mail; do
   if docker ps -a --format '{{.Names}}' | grep -qx "$name" || docker volume ls -q | grep -qx "$name"; then
     echo "Refused: a container or volume named $name already exists. Run teardown.sh first if it is from an earlier run." >&2; exit 1
   fi
@@ -29,6 +32,9 @@ openssl req -x509 -newkey rsa:2048 -nodes -keyout "$HERE/env/tls.key" -out "$HER
 
 docker run -d --name apv-m1b-accept-dev -e POSTGRES_DB=apv -e POSTGRES_USER=apv -e POSTGRES_PASSWORD="$DEV_DB_PASSWORD" -p 127.0.0.1:55432:5432 -v apv-m1b-accept-dev:/var/lib/postgresql postgres:18.7 >/dev/null
 docker run -d --name apv-m1b-accept-prod -e POSTGRES_DB=apv -e POSTGRES_USER=apv -e POSTGRES_PASSWORD="$PROD_DB_PASSWORD" -p 127.0.0.1:55433:5432 -v apv-m1b-accept-prod:/var/lib/postgresql postgres:18.7 >/dev/null
+# The catcher of compose.yaml, with the backend's own non-secret local certificate: STARTTLS is required, as of the real provider.
+docker run -d --name apv-m1b-accept-mail -e MP_SMTP_TLS_CERT=/certs/local-catcher-cert.pem -e MP_SMTP_TLS_KEY=/certs/local-catcher-key.pem -e MP_SMTP_REQUIRE_STARTTLS=true -e MP_SMTP_AUTH_ACCEPT_ANY=true \
+  -p 127.0.0.1:51025:1025 -p 127.0.0.1:58025:8025 -v "$REPO/backend/dev/mailpit:/certs:ro" axllent/mailpit:v1.20.0 >/dev/null
 for name in apv-m1b-accept-dev apv-m1b-accept-prod; do
   for attempt in $(seq 1 60); do sleep 2; docker exec "$name" psql -U apv apv -Atc 'select 1' >/dev/null 2>&1 && break; done
 done; sleep 2

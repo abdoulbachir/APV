@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, waitHeading, waitForm, fill, submit, settle, signIn, staffSignIn, reachAccount, freshTotp } from './lib.mjs';
+import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, waitHeading, waitForm, fill, submit, settle, signIn, signOut, staffSignIn, reachAccount, freshTotp, signUpByEmail } from './lib.mjs';
 import { sweep, keyboard } from './ui-checks.mjs';
 const ENV = 'A: dev profile, HTTP preview', origin = 'http://127.0.0.1:4173', DB = 'apv-m1b-accept-dev';
 const log = fs.readFileSync(path.join(EVIDENCE, 'backend-dev.log'), 'utf8');
@@ -37,9 +37,11 @@ async function report(page, amount, payer, publicName) {
 const idOf = payer => psql(DB, `select public_id from donation where payer_name = '${payer}' order by id desc limit 1`);
 
 // ---------------------------------------------------------------- accounts
-const N = await profile(origin); const leaver = await N.open('/sign-up');
-await waitHeading(leaver, 'Create an account'); await waitForm(leaver);
-await fill(leaver, { displayName: fresh.name, email: fresh.email, password: fresh.password }); await submit(leaver); await settle(leaver);
+// Sign-up by its emailed link signs the person in (contract 0.8.1); signed out again here, so that
+// m3-stay tests the sign-in form's box.
+const N = await profile(origin); const leaver = await N.open();
+await signUpByEmail(N, leaver, { email: fresh.email, name: fresh.name, password: fresh.password });
+await leaver.goto(origin + '/account'); await waitHeading(leaver, 'My account'); await waitForm(leaver); await signOut(leaver);
 
 const D = await profile(origin); const page = await D.context.newPage();
 const S = await profile(origin); const admin = await S.context.newPage();

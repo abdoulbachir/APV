@@ -2,7 +2,7 @@
 // 2026-11-25 and 26: "Sign in" or "My account" in the header, one error message for a wrong password,
 // the short-password mark, the header that stays at the top, and no page that reads GET /me twice.
 import crypto from 'node:crypto';
-import { assert, check, resetThrottle, profile, closeBrowser, secret, waitHeading, waitForm, fill, submit, settle, signIn, signOut, sleep } from './lib.mjs';
+import { assert, check, resetThrottle, profile, closeBrowser, secret, waitHeading, waitForm, fill, submit, settle, signIn, signOut, sleep, waitMail, linkIn } from './lib.mjs';
 const ENV='A: dev profile, HTTP preview with enforced policy', DB='apv-m1b-accept-dev', origin='http://127.0.0.1:4173'; resetThrottle(DB);
 const P=await profile(origin); const page=await P.open('/'); await settle(page);
 const header=async()=>{await sleep(500);const a=page.locator('.header-account');return `${(await a.innerText()).trim()} -> ${await a.getAttribute('href')}`;};
@@ -12,13 +12,18 @@ await check('header-anonymous',ENV,'Anonymous visitor on a public page: the head
   await page.reload(); await settle(page); assert.equal(await header(),'Sign in -> /sign-in'); assert.deepEqual(meSince(t),[401]);
 });
 const email=`header.${crypto.randomBytes(3).toString('hex')}@example.test`, password=secret('password','Rk6 walnut-ember pelican 3308');
-await page.goto(origin+'/sign-up'); await waitHeading(page,'Create an account'); await waitForm(page);
-await check('short-password',ENV,'A new password under 15 characters is marked while typing: red edge, a count, aria-invalid; cleared at 15',async()=>{
+// Sign-up asks for the address only (contract 0.8.1); the password is chosen on the page the emailed link opens.
+const since=Date.now(); await page.goto(origin+'/sign-up'); await waitHeading(page,'Join our community'); await waitForm(page);
+await fill(page,{email}); await submit(page); await waitHeading(page,'Check your email');
+await page.goto(linkIn(await waitMail(email,{since}),origin,'/auth/verify-email').url); await waitHeading(page,'Create your account'); await page.locator('#password').waitFor();
+await check('short-password',ENV,'A new password under 15 characters is marked while typing on the finishing page: red edge, a count, aria-invalid; cleared at 15',async()=>{
   await page.locator('#password').fill('short pass'); assert.equal(await page.locator('#password').getAttribute('aria-invalid'),'true');
   assert.match(await page.locator('#password-length').innerText(),/10 of 15/); assert.ok((await page.locator('#password').getAttribute('aria-describedby')).includes('password-length'));
   await page.locator('#password').fill('fifteen chars ok'); assert.equal(await page.locator('#password').getAttribute('aria-invalid'),null); assert.equal(await page.locator('#password-length').count(),0);
 });
-await fill(page,{displayName:'Fictional Reader',email,password}); await submit(page); await settle(page);
+await fill(page,{displayName:'Fictional Reader',password,passwordConfirm:password}); await submit(page); await waitHeading(page,'You’re part of the community!');
+// Signed in by the sign-up itself: sign out, to test the sign-in form.
+await page.goto(origin+'/account'); await waitHeading(page,'My account'); await waitForm(page); await signOut(page);
 await waitHeading(page,'Sign in'); await waitForm(page); await fill(page,{email,password:'not the password at all 00'}); await submit(page); await settle(page);
 await check('one-message',ENV,'A wrong password is reported once, on the password field, as an alert; the sign-in field itself carries no length mark',async()=>{
   const message=await page.locator('#password-error').innerText(); const all=await page.locator('.identity-panel p').allInnerTexts();

@@ -3,6 +3,7 @@
 // Statistical: the order cannot be forced from outside. Talks to the dev backend on 8080.
 // Usage: node r1.mjs [rounds]   Exit code 1 if any round leaves someone signed in.
 import crypto from 'node:crypto';
+import { donorByEmail } from './lib.mjs';
 import { execFileSync } from 'node:child_process';
 const base = 'http://127.0.0.1:8080'; const rounds = Number(process.argv[2] ?? 150);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -14,9 +15,8 @@ async function call(method, path, body, token, cookie) {
 }
 async function round(delay) {
   const email = `r1.${crypto.randomBytes(5).toString('hex')}@example.test`, p1 = 'Wd2 quartz-heron timber 9015', p2 = 'Wd2 quartz-heron timber 9016';
+  await donorByEmail(base, email, p1, 'Race');
   let c = await call('GET', '/api/auth/csrf'); let cookie = c.cookie;
-  await call('POST', '/api/auth/register', { email, password: p1, displayName: 'Race' }, c.body.token, cookie);
-  c = await call('GET', '/api/auth/csrf', null, null, cookie); cookie = c.cookie ?? cookie;
   const login = await call('POST', '/api/auth/login', { email, password: p1 }, c.body.token, cookie);
   if (login.status !== 200) throw new Error('sign-in answered ' + login.status);
   cookie = login.cookie; const token = (await call('GET', '/api/auth/csrf', null, null, cookie)).body.token;

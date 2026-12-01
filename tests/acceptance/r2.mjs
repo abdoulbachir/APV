@@ -2,6 +2,7 @@
 // R3: a session cookie that is not an identifier is an unknown cookie, never a 500.
 // Deterministic. Talks to the dev backend on 8080. Exit 1 if a victim is signed out or a 5xx is seen.
 import crypto from 'node:crypto';
+import { donorByEmail } from './lib.mjs';
 import { execFileSync } from 'node:child_process';
 const base = 'http://127.0.0.1:8080';
 const clear = () => execFileSync('docker', ['exec', 'apv-m1b-accept-dev', 'psql', '-U', 'apv', 'apv', '-Atc', 'delete from auth_throttle']);
@@ -13,9 +14,8 @@ async function call(method, path, body, token, cookie) {
 /** A signed-in donor: every identifier its session has had, oldest first, and its password. */
 async function person(changes) {
   clear(); const email = `r2.${crypto.randomBytes(5).toString('hex')}@example.test`; let pw = 'Wd2 quartz-heron timber 9015'; const ids = [];
+  await donorByEmail(base, email, pw, 'R');
   let c = await call('GET', '/api/auth/csrf'); let cookie = c.cookie; ids.push(cookie);
-  await call('POST', '/api/auth/register', { email, password: pw, displayName: 'R' }, c.body.token, cookie);
-  c = await call('GET', '/api/auth/csrf', null, null, cookie);
   const login = await call('POST', '/api/auth/login', { email, password: pw }, c.body.token, cookie); if (login.status !== 200) throw new Error('sign-in ' + login.status);
   cookie = login.cookie; ids.push(cookie);
   for (let i = 0; i < changes; i++) { const t = (await call('GET', '/api/auth/csrf', null, null, cookie)).body.token; const next = pw.slice(0, -1) + (i + 6);

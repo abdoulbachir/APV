@@ -147,7 +147,10 @@ function useSubmission(lease:FormLease){
    if(result.kind==='success'){await onSuccess(result.value);return;}
    if(result.reconciliation){
     const r=result.reconciliation;
-    setNotice(result.kind==='uncertain'?(operation==='confirmMfaEnrollment'||operation==='regenerateRecoveryCodes'?'codesLost':operation==='changePassword'?'passwordUncertain':operation==='setPasswordWithCredential'?'credentialUncertain':operation==='register'?'registerUncertain':'uncertain'):result.error.code==='csrf_invalid'?'stale':result.error.code==='unauthenticated'?'lost':result.error.code==='already_signed_in'?'already':null);
+    // A lost answer to finishing a sign-up: a signed-in session means it worked (email.md 4.4), so the person is welcomed.
+    const reconciled=r.kind==='prepared'?r.form.session:r.kind==='session'?r.session:null;
+    if(operation==='confirmSignUp'&&result.kind==='uncertain'&&reconciled?.status==='authenticated'){forgetLinkToken();setNotice('welcome');}
+    else setNotice(result.kind==='uncertain'?(operation==='confirmMfaEnrollment'||operation==='regenerateRecoveryCodes'?'codesLost':operation==='changePassword'?'passwordUncertain':operation==='setPasswordWithCredential'?'credentialUncertain':operation==='register'?'registerUncertain':'uncertain'):result.error.code==='csrf_invalid'?'stale':result.error.code==='unauthenticated'?'lost':result.error.code==='already_signed_in'?'already':null);
     if(r.kind==='prepared')store.reconcile(lease.generation,r.form.session,r.form);
     else if(r.kind==='session')store.reconcile(lease.generation,r.session);
     else store.reconcile(lease.generation,{status:'unavailable',error:r.error});
