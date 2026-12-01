@@ -16,9 +16,9 @@ import './identity.css';
 
 function useCopy(){return identityCopy(useI18n().locale);}
 const destinations:Record<SessionState,string>={anonymous:'/sign-in',authenticated:'/account',mfa_required:'/auth/mfa',mfa_enrollment_required:'/auth/enroll'};
-function Panel({title,children,eyebrow}:{title:string;children:ReactNode;eyebrow?:string}){
+function Panel({title,children,eyebrow,icon,centred}:{title:string;children:ReactNode;eyebrow?:string;icon?:'mail'|'check';centred?:boolean}){
  const t=useCopy();
- return <section className="identity-wrap"><div className="identity-panel"><p className="identity-eyebrow">{eyebrow??t.eyebrow}</p><h1>{title}</h1>{children}<Link className="identity-home" to="/">{t.home}</Link></div></section>;
+ return <section className="identity-wrap"><div className={'identity-panel'+(icon||centred?' identity-centred':'')}><p className="identity-eyebrow">{eyebrow??t.eyebrow}</p>{icon&&<Mark kind={icon}/>}<h1>{title}</h1>{children}<Link className="identity-home" to="/">{t.home}</Link></div></section>;
 }
 export function IdentityRoutes(){
  const t=useCopy();
@@ -95,16 +95,19 @@ function FormError({error,secretOnField=false}:{error:IdentityError|null;secretO
 // The contract counts a password in Unicode code points after NFC normalization (identity-and-security 3).
 const MIN_PASSWORD_LENGTH=15;
 const passwordLength=(value:string)=>[...value.normalize('NFC')].length;
-function Field({name,label,type='text',autoComplete,hint,inputMode,error,minLength,marked=true,secretText}:{name:string;label:string;type?:string;autoComplete?:string;hint?:string;inputMode?:'numeric'|'email';error:IdentityError|null;minLength?:number;marked?:boolean;secretText?:string}){
+function Field({name,label,type='text',autoComplete,hint,inputMode,error,minLength,marked=true,secretText,reveal,problem}:{name:string;label:string;type?:string;autoComplete?:string;hint?:string;inputMode?:'numeric'|'email';error:IdentityError|null;minLength?:number;marked?:boolean;secretText?:string;reveal?:{show:string;hide:string};problem?:string|null}){
  const t=useCopy();const field=error?.fields.find(x=>x.name===name);
+ // A password can be shown while typed; the choice is not kept.
+ const [shown,setShown]=useState(false);
  // Only the length is kept, never the value. It is read again after a refused submit, which empties the field.
  const input=useRef<HTMLInputElement>(null);const [length,setLength]=useState(0);
  useEffect(()=>{if(minLength&&input.current)setLength(passwordLength(input.current.value));},[error,minLength]);
  const short=minLength!==undefined&&length>0&&length<minLength;
  const secretError=((name==='password'||name==='currentPassword')&&error?.code==='invalid_credentials')||(name==='credential'&&error?.code==='credential_invalid')||(name==='code'&&error?.code==='mfa_code_invalid');
- const message=field?(t.fields[field.code as keyof typeof t.fields]??t.fields.invalid_value):secretError&&error?secretText??errorText(t,error.code):null;
+ const message=problem??(field?(t.fields[field.code as keyof typeof t.fields]??t.fields.invalid_value):secretError&&error?secretText??errorText(t,error.code):null);
  const desc=[hint?name+'-hint':null,short?name+'-length':null,message?name+'-error':null].filter(Boolean).join(' ')||undefined;
- return <div className="identity-field"><label htmlFor={name}>{label}{marked&&<RequiredMark/>}</label><input ref={input} id={name} name={name} type={type} autoComplete={autoComplete} inputMode={inputMode} required aria-invalid={message||short?true:undefined} aria-describedby={desc} autoCapitalize="none" spellCheck={false} onInput={minLength?e=>setLength(passwordLength(e.currentTarget.value)):undefined}/>{hint&&<small id={name+'-hint'}>{hint}</small>}{short&&<p className="identity-field-length" id={name+'-length'}>{t.passwordTooShort.replace('{count}',String(length)).replace('{min}',String(minLength))}</p>}{message&&<p className="identity-field-error" id={name+'-error'} role={secretError?'alert':undefined}>{message}</p>}</div>;
+ return <div className="identity-field"><label htmlFor={name}>{label}{marked&&<RequiredMark/>}</label>{(()=>{const box=<input ref={input} id={name} name={name} type={reveal&&shown?'text':type} autoComplete={autoComplete} inputMode={inputMode} required aria-invalid={message||short?true:undefined} aria-describedby={desc} autoCapitalize="none" spellCheck={false} onInput={minLength?e=>setLength(passwordLength(e.currentTarget.value)):undefined}/>;
+  return reveal?<div className="identity-reveal">{box}<button type="button" className="identity-reveal-button" aria-label={shown?reveal.hide:reveal.show} aria-pressed={shown} aria-controls={name} onClick={()=>setShown(v=>!v)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>{shown&&<path d="M4 4l16 16"/>}</svg></button></div>:box;})()}{hint&&<small id={name+'-hint'}>{hint}</small>}{short&&<p className="identity-field-length" id={name+'-length'}>{t.passwordTooShort.replace('{count}',String(length)).replace('{min}',String(minLength))}</p>}{message&&<p className="identity-field-error" id={name+'-error'} role={secretError?'alert':undefined}>{message}</p>}</div>;
 }
 // Each screen owns its token lease. Revalidation remounts the guarded screen;
 // form values are never copied into router state or shared account state.
@@ -189,27 +192,36 @@ function LoginScreen(){
  return <Panel title={t.login}><p>{t.loginIntro}</p><Notice/><Prepared>{lease=><LoginForm lease={lease}/>}</Prepared>{options.emailAvailable?<Link to="/auth/forgot-password">{e.forgot}</Link>:<Link to="/auth/set-password">{t.setPassword}</Link>}{options.value==='open'&&<Link to="/sign-up">{t.create}</Link>}{options.value==='error'&&<p>{t.registrationUnknown} <button type="button" className="identity-link" onClick={options.retry}>{t.retry}</button></p>}</Panel>;
 }
 export function SignInPage(){return <Guard allowed={['anonymous']}>{()=> <LoginScreen/>}</Guard>;}
+/** A round mark above a title: a letter for "check your email", a tick for success. Decorative. */
+function Mark({kind}:{kind:'mail'|'check'}){
+ return <span className="identity-mark" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{kind==='mail'?<><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></>:<><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></>}</svg></span>;
+}
+// Sign-up asks for the address only (email.md 4.1, 0.8.1); the name and the password are chosen
+// on the page the emailed link opens. No account exists until then.
 function RegisterForm({lease,onAccepted}:{lease:FormLease;onAccepted:(email:string)=>void}){
- const t=useCopy();const {locale}=useI18n();const {setNotice}=useIdentitySession();
+ const t=useCopy();const e=emailCopy(useI18n().locale);const {locale}=useI18n();const {setNotice}=useIdentitySession();
  const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
- function onSubmit(e:FormEvent<HTMLFormElement>){
-  e.preventDefault();const form=e.currentTarget;const data=new FormData(form);
-  const body={email:textValue(data,'email').trim(),displayName:textValue(data,'displayName'),password:textValue(data,'password'),locale};
-  clearSecret(form,'password');
-  // The same answer for every address (email.md 4.1): no account exists until the emailed link is used.
+ function onSubmit(ev:FormEvent<HTMLFormElement>){
+  ev.preventDefault();const body={email:textValue(new FormData(ev.currentTarget),'email').trim(),locale};
+  // The same answer for every address.
   void submit('register',body,()=>{setNotice(null);onAccepted(body.email);});
  }
  if(error?.code==='registration_closed')return <p role="status">{t.closed}</p>;
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="displayName" label={t.name} autoComplete="name" error={error}/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><Field name="password" label={t.password} type="password" autoComplete="new-password" hint={t.passwordHint} minLength={MIN_PASSWORD_LENGTH} error={error}/><FormError error={error}/><button className="identity-primary" type="submit">{busy?t.busy:t.submitRegister}</button></fieldset></form>;
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><Field name="email" label={t.email} type="email" autoComplete="email" marked={false} error={error}/><FormError error={error}/><button className="identity-primary identity-wide" type="submit">{busy?t.busy:<>{e.joinSubmit} <span aria-hidden="true">→</span></>}</button></fieldset></form>;
 }
 function RegisterScreen(){
  const t=useCopy();const e=emailCopy(useI18n().locale);const options=useOptions();
- // The address typed is kept in memory only, to send the link again; never the password.
+ // The address typed is kept in memory only, to show it and to send the link again.
  const [sentTo,setSentTo]=useState<string|null>(null);
- if(sentTo!==null)return <Panel title={e.checkTitle}><p role="status">{e.checkBody}</p><Prepared>{lease=><ResendForm lease={lease} email={sentTo}/>}</Prepared><Link to="/sign-in">{t.existing}</Link></Panel>;
- return <Panel title={t.register}><Notice/>{options.value==='loading'?<p role="status">{t.checking}</p>:options.value==='error'?<><p role="alert">{t.registrationUnknown}</p><button type="button" className="identity-primary" onClick={options.retry}>{t.retry}</button></>:options.value==='closed'?<p>{t.closed}</p>:<><p>{e.registerIntro}</p><Prepared>{lease=><RegisterForm lease={lease} onAccepted={setSentTo}/>}</Prepared></>}<Link to="/sign-in">{t.existing}</Link></Panel>;
+ if(sentTo!==null)return <Panel title={e.checkTitle} eyebrow={e.slogan} icon="mail">
+  <p role="status">{e.checkBody}</p><p className="identity-address">{sentTo}</p><p className="identity-quiet">{e.checkOpen}</p>
+  <div className="identity-help"><strong>{e.checkHelpTitle}</strong><span>{e.checkHelp}</span></div>
+  <Prepared>{lease=><ResendForm lease={lease} email={sentTo}/>}</Prepared>
+  <button type="button" className="identity-link" onClick={()=>setSentTo(null)}><span aria-hidden="true">← </span>{e.differentEmail}</button>
+ </Panel>;
+ return <Panel title={e.joinTitle} eyebrow={e.slogan} centred><Notice/>{options.value==='loading'?<p role="status">{t.checking}</p>:options.value==='error'?<><p role="alert">{t.registrationUnknown}</p><button type="button" className="identity-primary" onClick={options.retry}>{t.retry}</button></>:options.value==='closed'?<p>{t.closed}</p>:<><p className="identity-quiet">{e.joinIntro}</p><Prepared>{lease=><RegisterForm lease={lease} onAccepted={setSentTo}/>}</Prepared></>}<p className="identity-quiet">{e.haveAccount} <Link to="/sign-in">{t.login}</Link></p><p className="identity-foot">{e.joinFoot}</p></Panel>;
 }
-/** "Send it again": one request per press, the same answer whatever the address (email.md 4.3). With no address known, it asks for one. */
+/** "Resend email": one request per press, the same answer whatever the address (email.md 4.3). With no address known, it asks for one. */
 function ResendForm({lease,email}:{lease:FormLease;email?:string}){
  const t=useCopy();const e=emailCopy(useI18n().locale);
  const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
@@ -219,7 +231,7 @@ function ResendForm({lease,email}:{lease:FormLease;email?:string}){
   setSent(false);
   void submit('resendSignUpLink',{email:typed},()=>{setSent(true);});
  }
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}>{email===undefined&&<><p>{e.resendIntro}</p><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/></>}<FormError error={error}/>{sent&&<p className="identity-notice" role="status">{e.resent}</p>}<button className={email===undefined?'identity-primary':'identity-secondary'} type="submit">{busy?t.busy:e.resend}</button></fieldset></form>;
+ return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}>{email===undefined&&<><p>{e.resendIntro}</p><Field name="email" label={t.email} type="email" autoComplete="email" error={error}/></>}<FormError error={error}/>{sent&&<p className="identity-notice" role="status">{e.resent}</p>}<button className={email===undefined?'identity-primary':'identity-secondary identity-wide'} type="submit">{busy?t.busy:e.resend}</button></fieldset></form>;
 }
 export function SignUpPage(){return <Guard allowed={['anonymous']}>{()=> <RegisterScreen/>}</Guard>;}
 function ChallengeForm({lease}:{lease:FormLease}){
@@ -381,22 +393,49 @@ export function ForgotPasswordPage(){
 function useLinkToken(path:LinkPath){return useState(()=>linkTokenFor(path))[0];}
 
 /** Finishing a sign-up: the link's token with the password chosen at sign-up (email.md 4.4). */
+// Finishing a sign-up (email.md 4.4, 0.8.1). The page first checks the link without using it up,
+// to show the address or say at once that the link no longer works; then the person chooses a
+// display name and a password. On success the person is signed in and welcomed on this page.
 function VerifyForm({lease,token}:{lease:FormLease;token:string}){
  const t=useCopy();const e=emailCopy(useI18n().locale);const a=accountCopy(useI18n().locale);const {refresh,setNotice}=useIdentitySession();
- const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
+ const check=useSubmission(lease);const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
+ const [address,setAddress]=useState<string|null>(null);
+ const [mismatch,setMismatch]=useState(false);
+ const asked=useRef(false);
+ useEffect(()=>{if(asked.current)return;asked.current=true;void check.submit('checkSignUpLink',{token},v=>{setAddress(v.email);});},[]);// eslint-disable-line react-hooks/exhaustive-deps
  function onSubmit(ev:FormEvent<HTMLFormElement>){
   ev.preventDefault();const form=ev.currentTarget;const data=new FormData(form);
-  const body={token,password:textValue(data,'password'),...(data.get('staySignedIn')==='on'?{staySignedIn:true}:{})};
-  clearSecret(form,'password');
-  // Signed in on success: the session store reads the new session and the page moves on.
-  void submit('confirmSignUp',body,async()=>{forgetLinkToken();setNotice(null);await refresh(true);});
+  const password=textValue(data,'password');
+  // The second copy is only compared here; it is never sent.
+  if(password!==textValue(data,'passwordConfirm')){setMismatch(true);clearSecret(form,'passwordConfirm');form.querySelector<HTMLInputElement>('#passwordConfirm')?.focus();return;}
+  setMismatch(false);
+  const body={token,displayName:textValue(data,'displayName').trim(),password,...(data.get('staySignedIn')==='on'?{staySignedIn:true}:{})};
+  clearSecret(form,'password');clearSecret(form,'passwordConfirm');
+  void submit('confirmSignUp',body,async()=>{forgetLinkToken();setNotice('welcome');await refresh(true);});
  }
- if(error?.code==='credential_invalid')return <><p className="identity-error" role="alert" tabIndex={-1}>{e.linkDead}</p><ResendForm lease={lease}/></>;
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="password" label={t.password} type="password" autoComplete="current-password" error={error}/><label className="identity-check"><input type="checkbox" name="staySignedIn" aria-describedby="staySignedIn-hint"/><span>{a.stay.label}</span></label><small className="identity-check-hint" id="staySignedIn-hint">{a.stay.hint}</small><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:e.verifySubmit}</button></fieldset></form>;
+ const dead=check.error?.code==='credential_invalid'||error?.code==='credential_invalid';
+ if(dead)return <><p className="identity-error" role="alert" tabIndex={-1}>{e.linkDead}</p><ResendForm lease={lease}/></>;
+ if(check.error)return <><FormError error={check.error}/><button type="button" className="identity-primary" onClick={()=>{asked.current=false;void check.submit('checkSignUpLink',{token},v=>{setAddress(v.email);});}}>{t.retry}</button></>;
+ if(address===null)return <p role="status">{e.verifying}</p>;
+ return <><p className="identity-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg>{e.verifiedBadge}</p>
+  <p className="identity-quiet">{e.verifyIntro}</p>
+  <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/>
+   <div className="identity-field"><label htmlFor="verifiedEmail">{t.email}</label><input id="verifiedEmail" type="email" value={address} readOnly aria-describedby="verifiedEmail-hint" className="identity-readonly"/><small id="verifiedEmail-hint" className="identity-sr">{e.verifiedBadge}</small></div>
+   <Field name="displayName" label={t.name} autoComplete="name" hint={e.nameHint} error={error}/>
+   <Field name="password" label={t.password} type="password" autoComplete="new-password" hint={t.passwordHint} minLength={MIN_PASSWORD_LENGTH} reveal={{show:e.showPassword,hide:e.hidePassword}} error={error}/>
+   <Field name="passwordConfirm" label={e.passwordConfirm} type="password" autoComplete="new-password" reveal={{show:e.showPassword,hide:e.hidePassword}} problem={mismatch?e.passwordMismatch:null} error={null}/>
+   <label className="identity-check"><input type="checkbox" name="staySignedIn" aria-describedby="staySignedIn-hint"/><span>{a.stay.label}</span></label><small className="identity-check-hint" id="staySignedIn-hint">{a.stay.hint}</small>
+   <FormError error={error}/><button className="identity-primary identity-wide" type="submit">{busy?t.busy:e.verifySubmit}</button></fieldset></form></>;
+}
+function Welcome(){
+ const e=emailCopy(useI18n().locale);
+ return <Panel title={e.welcomeTitle} eyebrow={e.slogan} icon="check"><p className="identity-quiet">{e.welcomeBody}</p><Link className="identity-primary identity-button-link" to="/cases">{e.welcomeExplore}</Link><Link to="/account">{e.welcomeAccount}</Link></Panel>;
 }
 export function VerifyEmailPage(){
- const t=useCopy();const e=emailCopy(useI18n().locale);const token=useLinkToken('/auth/verify-email');
- return <Guard allowed={['anonymous']}>{()=> <Panel title={e.verifyTitle}><Notice/>{token?<><p>{e.verifyIntro}</p><Prepared>{lease=><VerifyForm lease={lease} token={token}/>}</Prepared></>:<><p role="alert">{e.linkMissing}</p><Prepared>{lease=><ResendForm lease={lease}/>}</Prepared></>}<Link to="/sign-in">{t.login}</Link></Panel>}</Guard>;
+ const t=useCopy();const e=emailCopy(useI18n().locale);const token=useLinkToken('/auth/verify-email');const {notice}=useIdentitySession();
+ // Signed in by this page: the welcome. Signed in already, any other way: the account.
+ return <Guard allowed={['anonymous','authenticated']}>{account=> account?(notice==='welcome'?<Welcome/>:<Navigate replace to="/account"/>):
+  <Panel title={e.verifyTitle} eyebrow={e.slogan} centred><Notice/>{token?<Prepared>{lease=><VerifyForm lease={lease} token={token}/>}</Prepared>:<><p role="alert">{e.linkMissing}</p><Prepared>{lease=><ResendForm lease={lease}/>}</Prepared></>}<Link to="/sign-in">{t.login}</Link></Panel>}</Guard>;
 }
 
 /** Confirming a new address, or the current one (email.md 7.2, 7.3). Works in any session state. */

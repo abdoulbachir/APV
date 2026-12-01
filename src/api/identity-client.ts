@@ -6,7 +6,7 @@ import { csrfHeaderName, identityPaths, emailPaths, type IdentityOperations, typ
 import type { ErrorCode, Locale } from './generated/public-api';
 
 /** The link operations of email.md that use the identity screens' session and token. */
-type EmailLinkOperation = 'confirmSignUp' | 'resendSignUpLink' | 'requestPasswordReset' | 'confirmEmailChange' | 'optOutOfGiftEmails';
+type EmailLinkOperation = 'checkSignUpLink' | 'confirmSignUp' | 'resendSignUpLink' | 'requestPasswordReset' | 'confirmEmailChange' | 'optOutOfGiftEmails';
 export type IdentityOps = IdentityOperations & Pick<EmailOperations, EmailLinkOperation>;
 type Operation = keyof IdentityOps;
 export type IdentityRead = { [K in Operation]: IdentityOps[K]['method'] extends 'GET' ? K : never }[Operation];
@@ -15,7 +15,7 @@ type RequestOf<K extends Operation> = IdentityOps[K]['request'];
 type ResponseOf<K extends Operation> = IdentityOps[K]['response'];
 const paths: { [K in Operation]: string } = {
  ...identityPaths,
- confirmSignUp: emailPaths.confirmSignUp, resendSignUpLink: emailPaths.resendSignUpLink, requestPasswordReset: emailPaths.requestPasswordReset,
+ checkSignUpLink: emailPaths.checkSignUpLink, confirmSignUp: emailPaths.confirmSignUp, resendSignUpLink: emailPaths.resendSignUpLink, requestPasswordReset: emailPaths.requestPasswordReset,
  confirmEmailChange: emailPaths.confirmEmailChange, optOutOfGiftEmails: emailPaths.optOutOfGiftEmails,
 };
 type FieldIssue = { name: string; code: string };
@@ -24,13 +24,13 @@ const methods = {
  getCsrfToken:'GET', getAuthOptions:'GET', getMyAccount:'GET',
  register:'POST', login:'POST', logout:'POST', changePassword:'POST', setPasswordWithCredential:'POST',
  verifyMfa:'POST', beginMfaEnrollment:'POST', confirmMfaEnrollment:'POST', regenerateRecoveryCodes:'POST',
- confirmSignUp:'POST', resendSignUpLink:'POST', requestPasswordReset:'POST', confirmEmailChange:'POST', optOutOfGiftEmails:'POST',
+ checkSignUpLink:'POST', confirmSignUp:'POST', resendSignUpLink:'POST', requestPasswordReset:'POST', confirmEmailChange:'POST', optOutOfGiftEmails:'POST',
 } as const satisfies { [K in Operation]: IdentityOps[K]['method'] };
 const statuses = {
  getCsrfToken:200, getAuthOptions:200, getMyAccount:200, register:202, login:200, logout:204,
  changePassword:204, setPasswordWithCredential:204, verifyMfa:200, beginMfaEnrollment:200,
  confirmMfaEnrollment:200, regenerateRecoveryCodes:200,
- confirmSignUp:200, resendSignUpLink:202, requestPasswordReset:202, confirmEmailChange:204, optOutOfGiftEmails:204,
+ checkSignUpLink:200, confirmSignUp:200, resendSignUpLink:202, requestPasswordReset:202, confirmEmailChange:204, optOutOfGiftEmails:204,
 } as const satisfies { [K in Operation]: IdentityOps[K]['status'] };
 
 const errorCodes = [

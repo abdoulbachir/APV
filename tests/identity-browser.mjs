@@ -62,6 +62,7 @@ async function run(locale,theme,width){
    if(path.endsWith('/logout')){state='anonymous';return send(204);}
    // Email links (contract/email.md): the same answer for every address; tokens only in bodies.
    if(path.endsWith('/auth/verify-email/resend')||path.endsWith('/auth/password-reset'))return send(202,{status:'accepted'});
+   if(path.endsWith('/auth/verify-email/check'))return send(200,{email:'browser@example.invalid'});
    if(path.endsWith('/auth/verify-email')){state='authenticated';return send(200,{status:state,account:account(role)});}
    if(path.endsWith('/auth/email-change/confirm')){state='anonymous';return send(204);}
    if(path.endsWith('/email/opt-out'))return send(204);
@@ -110,13 +111,17 @@ async function run(locale,theme,width){
   registration=false;await go('/sign-up','.identity-panel h1');
   await page.locator('.identity-panel p').filter({hasText:locale==='fr'?'inscriptions publiques':'Public registration'}).waitFor({state:'visible'});
   assert.equal(await page.locator('[name=password]').count(),0);
-  registration=true;await go('/sign-up','[name=displayName]');
-  // Sign-up creates nothing until the emailed link is used (email.md 4.1): the page says to check the inbox.
-  await fill('displayName','Browser Test');await fill('email','browser@example.invalid');await fill('password',fixtures.password);await submit();
+  registration=true;await go('/sign-up','[name=email]');
+  // Sign-up asks for the address only and creates nothing until the emailed link is used (email.md 4.1, 0.8.1).
+  assert.equal(await page.locator('[name=password]').count(),0);assert.equal(await page.locator('[name=displayName]').count(),0);
+  await fill('email','browser@example.invalid');await submit();
   await page.locator('.identity-panel h1').filter({hasText:locale==='fr'?'Consultez vos e-mails':'Check your email'}).waitFor({state:'visible'});
-  assert.equal(new URL(page.url()).pathname,'/sign-up');assert.equal(await page.locator('[name=password]').count(),0);
-  await page.locator('.identity-secondary').click();await page.locator('.identity-notice[role=status]').waitFor({state:'visible'});
+  assert.equal(new URL(page.url()).pathname,'/sign-up');
+  assert.deepEqual(JSON.parse(calls.filter(c=>c.path==='/api/auth/register').at(-1).body),{email:'browser@example.invalid',locale});
+  assert.equal(await page.locator('.identity-address').textContent(),'browser@example.invalid');
+  await page.locator('button.identity-secondary').click();await page.locator('.identity-notice[role=status]').waitFor({state:'visible'});
   assert.equal(JSON.parse(calls.filter(c=>c.path==='/api/auth/verify-email/resend').at(-1).body).email,'browser@example.invalid');
+  await page.locator('button.identity-link').click();await page.locator('[name=email]').waitFor({state:'visible'});
   // "Forgot your password?" answers the same for every address (email.md 5.1).
   await go('/sign-in','[name=password]');await page.locator('a[href="/auth/forgot-password"]').waitFor({state:'visible'});
   await go('/auth/forgot-password','[name=email]');
@@ -129,11 +134,22 @@ async function run(locale,theme,width){
   // The operator's one-time credential still works without a link.
   await go('/auth/set-password','[name=credential]');
   await fill('credential',fixtures.credential);await fill('newPassword',fixtures.newPassword);await submit();await expectPath('/sign-in');
-  // Finishing a sign-up: the link's token with the password chosen at sign-up, then signed in.
-  await go('/auth/verify-email#'+fixtures.link,'[name=password]');assert.equal(new URL(page.url()).hash,'');
-  assert.equal(await page.locator('[name=password]').getAttribute('autocomplete'),'current-password');
-  await fill('password',fixtures.password);await submit();await expectPath('/');
-  assert.deepEqual(JSON.parse(calls.filter(c=>c.path==='/api/auth/verify-email').at(-1).body),{token:fixtures.link,password:fixtures.password});
+  // Finishing a sign-up: the page checks the link first, shows the address, then takes a name and a new password.
+  await go('/auth/verify-email#'+fixtures.link,'[name=displayName]');assert.equal(new URL(page.url()).hash,'');
+  assert.equal(JSON.parse(calls.filter(c=>c.path==='/api/auth/verify-email/check').at(-1).body).token,fixtures.link);
+  assert.equal(await page.locator('#verifiedEmail').inputValue(),'browser@example.invalid');
+  assert.equal(await page.locator('[name=password]').getAttribute('autocomplete'),'new-password');
+  await page.locator('.identity-reveal-button').first().click();assert.equal(await page.locator('[name=password]').getAttribute('type'),'text');
+  await page.locator('.identity-reveal-button').first().click();assert.equal(await page.locator('[name=password]').getAttribute('type'),'password');
+  // Two different passwords: refused on the page, nothing sent.
+  const posts=calls.filter(c=>c.method==='POST').length;
+  await fill('displayName','Browser Test');await fill('password',fixtures.password);await fill('passwordConfirm',fixtures.newPassword);await submit();
+  await page.locator('#passwordConfirm-error').waitFor({state:'visible'});assert.equal(calls.filter(c=>c.method==='POST').length,posts);
+  await fill('password',fixtures.password);await fill('passwordConfirm',fixtures.password);await submit();
+  await page.locator('.identity-panel h1').filter({hasText:locale==='fr'?'communauté':'community'}).waitFor({state:'visible'});
+  assert.equal(new URL(page.url()).pathname,'/auth/verify-email');
+  assert.deepEqual(JSON.parse(calls.filter(c=>c.path==='/api/auth/verify-email').at(-1).body),{token:fixtures.link,displayName:'Browser Test',password:fixtures.password});
+  await page.locator('.identity-panel a[href="/account"]').waitFor({state:'visible'});await page.locator('.identity-panel a[href="/cases"]').waitFor({state:'visible'});
   // Confirming an address: nothing is sent until the button is pressed; every session then ends.
   const opened=calls.length;await go('/auth/confirm-email#'+fixtures.link,'.identity-primary');assert.equal(new URL(page.url()).hash,'');
   assert.equal(calls.slice(opened).filter(c=>c.method==='POST').length,0);
