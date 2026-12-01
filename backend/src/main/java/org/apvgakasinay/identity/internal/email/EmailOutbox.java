@@ -49,6 +49,25 @@ public class EmailOutbox {
     /** What to queue. {@code linkId} is the link the message carries; such a message is never sent once its link is dead. */
     public record Queued(String kind, Category category, String recipient, Long accountId, Long giftId, Long linkId,
                          EmailMessage message, String listUnsubscribe, Instant notBefore) {
+
+        /** Never the recipient or the message. */
+        @Override
+        public String toString() {
+            return "Queued[not shown]";
+        }
+    }
+
+    /**
+     * The class of a message for the hourly pace (contract/email.md 2.3, 0.8.2): 1 account
+     * security (reset links, address links, security notices), 2 gift emails, 3 sign-up emails
+     * (the link, its resend, "already registered"). Each free place in the hour goes to the
+     * oldest row of the highest class waiting.
+     */
+    static int priority(String kind, Category category) {
+        if (kind.equals("signup") || kind.equals("already_registered")) {
+            return 3;
+        }
+        return category == Category.GIFT ? 2 : 1;
     }
 
     private final JdbcClient jdbc;
@@ -86,13 +105,14 @@ public class EmailOutbox {
             throw new IllegalStateException("a List-Unsubscribe address does not start with the configured public origin");
         }
         return jdbc.sql("""
-                        insert into email_outbox (kind, category, locale, recipient_hash, account_id, gift_id, link_id, link_required,
+                        insert into email_outbox (kind, category, priority, locale, recipient_hash, account_id, gift_id, link_id, link_required,
                                                   message_id, key_id, recipient_sealed, message_sealed, created_at, not_before)
-                        values (:kind, :category, :locale, :recipientHash, :accountId, :giftId, :linkId, :linkRequired,
+                        values (:kind, :category, :priority, :locale, :recipientHash, :accountId, :giftId, :linkId, :linkRequired,
                                 :messageId, :keyId, :recipient, :message, :now, :notBefore)
                         returning id
                         """)
-                .param("kind", queued.kind()).param("category", queued.category().stored()).param("locale", rendered.language())
+                .param("kind", queued.kind()).param("category", queued.category().stored())
+                .param("priority", priority(queued.kind(), queued.category())).param("locale", rendered.language())
                 .param("recipientHash", addressHash(queued.recipient())).param("accountId", queued.accountId()).param("giftId", queued.giftId())
                 .param("linkId", queued.linkId()).param("linkRequired", queued.linkId() != null)
                 .param("messageId", messageId()).param("keyId", cipher.currentKeyId())

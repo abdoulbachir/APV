@@ -30,6 +30,12 @@ public class OutboxCipher {
 
     /** A message as rendered when it was queued. {@code listUnsubscribe} is empty when the message has none. */
     public record Rendered(String language, String subject, String text, String html, String listUnsubscribe) {
+
+        /** Never the message. */
+        @Override
+        public String toString() {
+            return "Rendered[not shown]";
+        }
     }
 
     /** Raised when a row's key is no longer configured, or its value does not decrypt with it. */

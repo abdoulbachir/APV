@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
@@ -31,6 +32,12 @@ public class EmailSettings {
 
     /** One outbox key: its identifier (a short fingerprint, never the key) and the key itself. */
     public record OutboxKey(String id, byte[] key) {
+
+        /** Never the key. */
+        @Override
+        public String toString() {
+            return "OutboxKey[not shown]";
+        }
     }
 
     private static final SecureRandom RANDOM = new SecureRandom();
@@ -51,6 +58,7 @@ public class EmailSettings {
     private final Map<String, OutboxKey> keys;
     private final int connectTimeoutMillis;
     private final int readTimeoutMillis;
+    private final Duration runBudget;
 
     public EmailSettings(Environment environment) {
         Set<String> profiles = Set.of(environment.getActiveProfiles());
@@ -71,9 +79,15 @@ public class EmailSettings {
         this.maxPerHour = environment.getProperty("apv.email.max-per-hour", Integer.class, 200);
         this.connectTimeoutMillis = environment.getProperty("apv.email.smtp.connect-timeout-millis", Integer.class, 10_000);
         this.readTimeoutMillis = environment.getProperty("apv.email.smtp.read-timeout-millis", Integer.class, 30_000);
+        // How long one run of the worker may go on taking rows (E3 of the email review): a mail server that hangs
+        // costs at most this and one attempt's timeouts, never the whole batch.
+        this.runBudget = duration(environment.getProperty("apv.email.worker-run-budget", "PT1M").strip(), "apv.email.worker-run-budget");
         String trusted = environment.getProperty("apv.email.smtp.trusted-certificate", "").strip();
         this.trustedCertificate = trusted.isEmpty() ? null : Path.of(trusted);
 
+        if (runBudget.isNegative() || runBudget.isZero()) {
+            throw new IllegalStateException("apv.email.worker-run-budget must be positive.");
+        }
         if (maxPerHour < 1) {
             throw new IllegalStateException("apv.email.max-per-hour must be at least 1.");
         }
@@ -242,6 +256,28 @@ public class EmailSettings {
 
     public int maxPerHour() {
         return maxPerHour;
+    }
+
+    private static Duration duration(String value, String name) {
+        try {
+            return Duration.parse(value);
+        } catch (java.time.format.DateTimeParseException wrong) {
+            throw new IllegalStateException(name + " is not a duration such as PT1M.");
+        }
+    }
+
+    /** How long one worker run may go on taking rows. */
+    public Duration runBudget() {
+        return runBudget;
+    }
+
+    /**
+     * How long a row stays claimed by the send in progress: longer than any one SMTP conversation
+     * can take with the configured timeouts. A claim that lapses (the process stopped mid-send)
+     * lets the row be tried again.
+     */
+    public Duration sendingLease() {
+        return Duration.ofMillis(connectTimeoutMillis + 6L * readTimeoutMillis).plusMinutes(1);
     }
 
     Path trustedCertificate() {

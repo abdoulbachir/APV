@@ -299,21 +299,23 @@ class AuditBeforeSessionIT extends IdentityIntegration {
     // ------------------------------------------------------------------ the same shape in the other identity operations
 
     @Test
-    void anAccountIsNotCreatedWithoutItsRecord(CapturedOutput output) {
+    void aSignUpIsNotRecordedWithoutItsRecord() {
         Browser browser = browser();
         browser.csrf();
-        int from = output.getAll().length();
-
-        ConnectionCut.at(jdbc, "audit_event", "insert", recordOf("account.sign_up"));
+        // Since the email review (E2) the request is answered once recorded; the email worker records the pending
+        // sign-up, its email and the audit record together, or nothing, and keeps the request for its next run.
         Browser.Answer answer = browser.post("/api/auth/register", json("email", "shape.signup@example.org", "locale", "en"));
+        assertThat(answer.status()).as(answer.body()).isEqualTo(202);
+        ConnectionCut.at(jdbc, "audit_event", "insert", recordOf("account.sign_up"));
+        handleEmailRequests();
         ConnectionCut.nowhere(jdbc);
 
-        assertNothingWasDone(answer, output, from);
-        // Since contract 0.8.0 a sign-up records a pending sign-up and its email, not an account (email.md 4.1).
         assertThat(count("select count(*) from pending_signup")).isZero();
         assertThat(count("select count(*) from email_outbox")).isZero();
-        Browser.Answer again = browser.post("/api/auth/register", json("email", "shape.signup@example.org", "locale", "en"));
-        assertThat(again.status()).as(again.body()).isEqualTo(202);
+        assertThat(count("select count(*) from email_request where attempts = 1")).isEqualTo(1);
+        assertThat(successes("account.sign_up")).isZero();
+        handleEmailRequests();
+        assertThat(count("select count(*) from email_request")).isZero();
         assertThat(count("select count(*) from pending_signup")).isEqualTo(1);
         assertThat(count("select count(*) from email_outbox")).isEqualTo(1);
         assertThat(successes("account.sign_up")).isEqualTo(1);

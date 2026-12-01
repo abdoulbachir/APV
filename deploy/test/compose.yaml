@@ -1,5 +1,6 @@
 # A private test site that runs under production rules: HTTPS, no development profile, no
-# fictional data, public sign-up closed, staff created with the operator command.
+# fictional data, staff created with the operator command. Email is off and public sign-up closed
+# unless deploy/test/.env turns both on (README, "Email").
 # It is for testing by hand before any real deployment. It is not the production deployment.
 # Read deploy/test/README.md first.
 #
@@ -47,6 +48,21 @@ services:
       # Gift screenshots and team photos: two separate private folders, as the backend requires.
       APV_EVIDENCE_ROOT: /var/lib/apv/evidence
       APV_TEAM_PHOTO_ROOT: /var/lib/apv/team-photos
+      # Email (contract/email.md 2.1, 2.4). Off unless .env says APV_EMAIL_ENABLED=true; then every line
+      # below must be set, or the backend refuses to start and names the missing setting.
+      APV_EMAIL_ENABLED: ${APV_EMAIL_ENABLED:-false}
+      APV_SMTP_HOST: ${APV_SMTP_HOST:-}
+      APV_SMTP_PORT: ${APV_SMTP_PORT:-587}
+      APV_SMTP_USERNAME: ${APV_SMTP_USERNAME:-}
+      APV_SMTP_TOKEN: ${APV_SMTP_TOKEN:-}
+      APV_EMAIL_FROM: ${APV_EMAIL_FROM:-}
+      APV_EMAIL_REPLY_TO: ${APV_EMAIL_REPLY_TO:-}
+      APV_EMAIL_OUTBOX_KEY: ${APV_EMAIL_OUTBOX_KEY:-}
+      APV_EMAIL_MAX_PER_HOUR: ${APV_EMAIL_MAX_PER_HOUR:-200}
+      # Every link in an email starts with the site's own origin.
+      APV_PUBLIC_ORIGIN: ${APV_PUBLIC_ORIGIN:?Set it in deploy/test/.env}
+      # Public sign-up: allowed only when email is fully set up (the backend refuses to start otherwise).
+      APV_REGISTRATION_OPEN: ${APV_REGISTRATION_OPEN:-false}
     volumes:
       - ${APV_BLOCKLIST_DIR:?Set it in deploy/test/.env}:/var/lib/apv/blocklist:ro
       - apv-test-evidence:/var/lib/apv/evidence

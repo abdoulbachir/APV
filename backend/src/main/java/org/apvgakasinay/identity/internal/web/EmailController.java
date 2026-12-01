@@ -51,7 +51,13 @@ class EmailController {
         return ResponseEntity.accepted().body(new Accepted("accepted"));
     }
 
+    /** The answer of the link check: the address the link was sent to. Never in a log (2.6, E1 of the email review). */
     record LinkCheck(String email) {
+
+        @Override
+        public String toString() {
+            return "LinkCheck[not shown]";
+        }
     }
 
     /**

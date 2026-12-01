@@ -24,7 +24,9 @@ class EmailIT extends IdentityIntegration {
 
     private Browser.Answer resetRequest(Browser browser, String email) {
         browser.csrf();
-        return browser.post("/api/auth/password-reset", json("email", email));
+        Browser.Answer answer = browser.post("/api/auth/password-reset", json("email", email));
+        handleEmailRequests();
+        return answer;
     }
 
     /** Finishes a sign-up with its link, the name "Sample Person" and a password, in a browser of its own (contract 0.8.1). */
@@ -645,6 +647,8 @@ class EmailIT extends IdentityIntegration {
             assertError(browser.post(post[0], post[1]), 403, "forbidden");
             browser.extraHeaders.remove("Origin");
         }
+        handleEmailRequests();
+        assertThat(count("select count(*) from email_request")).isZero();
         assertThat(outbox("true")).isZero();
     }
 
