@@ -1,0 +1,4148 @@
+{
+ "chromium": {
+  "1.10": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Sign-up closed in production: real GET /auth/options answers registrationOpen=false, the page shows the closed message and offers no form — forced POST from the page: 403 registration_closed, no account row",
+    "at": "2026-12-01T02:44:27.690Z"
+   }
+  ],
+  "7.2": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Operator command creates the first super administrator on the unmarked database and prints a one-time activation credential (browser redemption follows) — exit 0; database marked real; the command line carries only the command name",
+    "at": "2026-12-01T02:44:29.619Z"
+   }
+  ],
+  "10.2": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A fragment on /auth/set-password is removed from the address and the history entry before the application starts, and is never sent — address has no fragment after load and after back/forward; credential field empty",
+    "at": "2026-12-01T02:44:29.747Z"
+   }
+  ],
+  "7.x-wrong": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A wrong one-time credential is refused on the credential field; nothing else changes",
+    "at": "2026-12-01T02:44:30.125Z"
+   }
+  ],
+  "7.3": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The activation credential is redeemed in the real frontend: one POST /auth/set-password (204), then the sign-in screen — notice shown, credential spent",
+    "at": "2026-12-01T02:44:30.475Z"
+   }
+  ],
+  "6.1": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Activated staff signs in: mfa_enrollment_required with pendingExpiresAt and no account; the enrollment screen is shown and private screens are unreachable",
+    "at": "2026-12-01T02:44:31.146Z"
+   }
+  ],
+  "10.6e": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Reloading while pending enrollment shows the enrollment screen, never the generic sign-in screen",
+    "at": "2026-12-01T02:44:31.184Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Reloading while pending a second factor shows the challenge, never the generic sign-in screen",
+    "at": "2026-12-01T02:44:34.624Z"
+   }
+  ],
+  "6.23": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The enrollment QR is drawn in the page; decoded offline it is exactly the otpauth URI the server issued; no request carries the secret or the URI — label APV-GAKASINAY:<email>, SHA1, 6 digits, 30 s; manual secret equals the QR secret; zero external requests",
+    "at": "2026-12-01T02:44:31.449Z"
+   }
+  ],
+  "6.x-wrong-confirm": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A wrong code at enrollment confirmation: error on the code field, field cleared, enrollment screen and QR kept",
+    "at": "2026-12-01T02:44:32.640Z"
+   }
+  ],
+  "6.2": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Enrollment confirmed with a correct code: ten recovery codes shown once, session authenticated, identifier rotated — role super_admin, mfa.enrolled true, 10 codes remaining, session cookie value changed",
+    "at": "2026-12-01T02:44:32.723Z"
+   }
+  ],
+  "3.9": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Production session cookie over HTTPS as the browser stored it: __Host- prefix, Secure, HttpOnly, SameSite=Lax, host-only, path /, session lifetime — exactly one cookie in the jar",
+    "at": "2026-12-01T02:44:32.724Z"
+   }
+  ],
+  "3.11": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Page scripts cannot read the session cookie",
+    "at": "2026-12-01T02:44:32.725Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Dev cookie: HttpOnly, SameSite=Lax, host-only, not readable by page scripts (not Secure on plain HTTP, by design of the dev profile)",
+    "at": "2026-12-01T02:57:17.278Z"
+   }
+  ],
+  "codes-lifetime": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Recovery codes are page-local: a reload shows the account without them, and they are in no storage",
+    "at": "2026-12-01T02:44:33.030Z"
+   }
+  ],
+  "3.6": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Sign out in the browser; the old cookie then answers 401 unauthenticated on GET /me and 403 csrf_invalid on a POST with the old token; the session row is gone",
+    "at": "2026-12-01T02:44:33.554Z"
+   }
+  ],
+  "10.5": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "After sign-out the account screens are left and no account data remains in the page",
+    "at": "2026-12-01T02:44:33.851Z"
+   }
+  ],
+  "10.8": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Back button after signing out: no private screen; GET /me is re-read first — history navigation re-read /me (401) and showed the sign-in screen",
+    "at": "2026-12-01T02:44:34.166Z"
+   }
+  ],
+  "10.6b": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Wrong authenticator code at sign-in, attempts one to four: the challenge stays, the error is on the code field, the field is cleared and focused",
+    "at": "2026-12-01T02:44:35.923Z"
+   }
+  ],
+  "6.6": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff with a second factor: sign-in answers mfa_required; a correct code after four wrong ones gives authenticated with an account",
+    "at": "2026-12-01T02:45:00.773Z"
+   }
+  ],
+  "6.8": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "An accepted authenticator code cannot be used again (replayed within the same 30-second window from the real UI) — same code, still inside its time step: 401 mfa_code_invalid",
+    "at": "2026-12-01T02:45:01.720Z"
+   }
+  ],
+  "6.11": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A recovery code completes the challenge; the account then shows nine remaining",
+    "at": "2026-12-01T02:45:02.071Z"
+   }
+  ],
+  "6.12": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A used recovery code is refused when replayed; a different unused code then works",
+    "at": "2026-12-01T02:45:03.371Z"
+   }
+  ],
+  "3.2": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff session lifetimes as the real /me reports them: 30 minutes idle, 12 hours absolute — idle 30.0 min, absolute 11.99 h",
+    "at": "2026-12-01T02:45:30.538Z"
+   }
+  ],
+  "10.6d": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Wrong code on recovery-code regeneration: error on the code field, still signed in on the same screen",
+    "at": "2026-12-01T02:45:30.965Z"
+   }
+  ],
+  "6.17": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Regeneration with password and a fresh code shows ten new codes once; the session continues; the account shows ten remaining — codes are not shown again after leaving the page (back button included)",
+    "at": "2026-12-01T02:46:00.961Z"
+   }
+  ],
+  "10.6a": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Wrong current password on the password-change screen: error on that field, still signed in on the same screen, GET /me 200",
+    "at": "2026-12-01T02:46:01.379Z"
+   }
+  ],
+  "8.x-policy": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "New-password rules through the real UI: too short, on the breached list and equal to the current one are each refused on the new-password field; still signed in — the list consulted is the synthetic production-size file, not real breach data",
+    "at": "2026-12-01T02:46:02.669Z"
+   }
+  ],
+  "3.8": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Password changed in browser A: A continues signed in on a rotated identifier; the other browsers are ended — exactly one signed-in session row remains",
+    "at": "2026-12-01T02:47:01.058Z"
+   }
+  ],
+  "10.6": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Session lost while a private form is shown, then a POST (browser B): 403 csrf_invalid, one token fetch, GET /me 401, sign-in screen, the POST is not sent again",
+    "at": "2026-12-01T02:47:02.888Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Session lost while a private screen is shown, then a GET (browser C): 401 unauthenticated, private state cleared, sign-in screen",
+    "at": "2026-12-01T02:47:03.188Z"
+   }
+  ],
+  "14.11": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Follow-up after a POST on a session that no longer exists: exactly one GET /auth/csrf and one GET /me (401 unauthenticated), private state cleared, sign-in screen, nothing resent — session ended by a password change elsewhere rather than by sign-out; same server state (no session row)",
+    "at": "2026-12-01T02:47:02.889Z"
+   }
+  ],
+  "1.6": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Sign-in with the old password after the change, and with an unknown address: the same refusal on the password field (two of the four cases; see env A for the UI comparison)",
+    "at": "2026-12-01T02:47:03.817Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Wrong password, unknown address, not-activated staff account and disabled account with its correct password, each typed into the real sign-in screen: the same 401 invalid_credentials body and the same message — answer times 28 ms, 25 ms, 27 ms, 29 ms (single samples; the timing comparison is the backend suite's)",
+    "at": "2026-12-01T02:55:06.848Z"
+   }
+  ],
+  "3.14": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Fully signed in: /sign-in, /sign-up and /auth/set-password in the UI lead to the staff dashboard; forced POSTs with a valid token answer 409 already_signed_in; the session is unchanged — register answers 409 before its closed-sign-up check, as the order of checks requires",
+    "at": "2026-12-01T02:47:04.008Z"
+   }
+  ],
+  "4.4": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A token fetched before sign-in is refused after sign-in (403 csrf_invalid); a fresh token is accepted — the fresh token passes the token check and reaches the session-state answer",
+    "at": "2026-12-01T02:47:30.442Z"
+   }
+  ],
+  "4.17": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The CSRF token is in memory only: not in a cookie, storage, the address, the DOM or a global",
+    "at": "2026-12-01T02:47:30.444Z"
+   }
+  ],
+  "3.3": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff session idle for 31 minutes (stored session aged in the isolated database), then a POST: 403 csrf_invalid, GET /me 401, sign-in screen, nothing resent — time was simulated by moving the stored last-access time back; nobody waited 30 minutes",
+    "at": "2026-12-01T02:47:32.069Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff session idle for 29 minutes: still signed in",
+    "at": "2026-12-01T02:48:00.913Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff session idle for 31 minutes, then a GET: 401 unauthenticated and the sign-in screen",
+    "at": "2026-12-01T02:48:01.285Z"
+   }
+  ],
+  "3.4": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Session past its absolute deadline while in active use (stored deadline moved into the past): GET /me 401, sign-in screen — activity does not extend it: the session had been used seconds earlier",
+    "at": "2026-12-01T02:48:30.610Z"
+   }
+  ],
+  "10.6f": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Pending sign-in expired under the challenge, then a correct code is submitted: 403 csrf_invalid, token fetch, GET /me 401 unauthenticated, back at the password step, the code is not sent again — expiry simulated by moving the stored deadlines into the past",
+    "at": "2026-12-01T02:49:01.762Z"
+   }
+  ],
+  "10.6c": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Fifth wrong code: back at the password step with a message, nothing of the pending sign-in remains; a forced further code is refused and not resent — a correct code forced with the pending session's token: 403 csrf_invalid; the account is not locked",
+    "at": "2026-12-01T02:49:31.317Z"
+   }
+  ],
+  "6.19": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "After five wrong codes the account can still sign in normally; an old (regenerated-away) recovery code is refused",
+    "at": "2026-12-01T02:50:00.176Z"
+   }
+  ],
+  "4.14": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Stale token on each POST in turn (set-password, sign-in, enrollment start, enrollment confirmation, sign-out, second-factor verification, password change, recovery-code regeneration): one request reaches the real server and is answered 403 csrf_invalid, then one GET /auth/csrf and one GET /me, the out-of-date message, fields cleared, no resend — sign-up is covered in env A",
+    "at": "2026-12-01T02:52:30.253Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Stale token on sign-up: one POST reaches the server (403 csrf_invalid), then one GET /auth/csrf and one GET /me, the out-of-date message, fields cleared, no resend, no account created",
+    "at": "2026-12-01T02:57:14.499Z"
+   }
+  ],
+  "4.15": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "After each stale refusal the person submits again and the request succeeds with the new token (set-password, sign-in, enrollment start, enrollment confirmation, sign-out, second-factor verification, password change, recovery-code regeneration)",
+    "at": "2026-12-01T02:52:30.254Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "After the stale refusal the sign-up was submitted again and accepted with the new token (202)",
+    "at": "2026-12-01T02:57:16.442Z"
+   }
+  ],
+  "3.17": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Answer dropped after real server processing, for each of: recovery-code regeneration; password change; sign-in (nothing of the answer arrived); sign-in (cookie arrived, body lost); second-factor verification; sign-out; set password; enrollment start; enrollment confirmation. The frontend reached the right state through GET /me and never resent a password, code or credential — sign-up is covered in env A",
+    "at": "2026-12-01T02:54:00.450Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Answer of sign-up dropped after the server created the account: the page says the result could not be confirmed and to try signing in; the sign-up is not sent again — after: GET /me 401 , GET /auth/csrf 200 , GET /me 401",
+    "at": "2026-12-01T02:57:16.441Z"
+   }
+  ],
+  "4.13": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Tab A shows account X; the same browser signs out and signs in as Y without telling tab A; tab A submits a password change: refused csrf_invalid, token fetched, GET /me shows another identity, X's screen cleared, nothing resent, Y's password unchanged — tab A ended on /account/password as Y with an empty form",
+    "at": "2026-12-01T02:54:02.688Z"
+   }
+  ],
+  "4.16a": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Tab A on X's challenge; the same browser becomes pending as Y; tab A submits its code: one POST, refused csrf_invalid, GET /me answers mfa_required (indistinguishable), the challenge is shown again empty, nothing is resent — X's code was never checked against Y's pending sign-in (its failure count is still 0)",
+    "at": "2026-12-01T02:54:32.052Z"
+   }
+  ],
+  "10.7": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Another tab signs out: this tab leaves the private screen for the sign-in screen without being used, and what was typed is gone",
+    "at": "2026-12-01T02:55:00.605Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Another tab signs in as another account: this tab shows that account's state without being used",
+    "at": "2026-12-01T02:55:01.059Z"
+   }
+  ],
+  "7.19": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Process list captured while an operator command was waiting for its answers: the command line holds the command name only; the email, the name and the credential never appear in it — shell history was not inspected: the harness starts the command without a shell, so a human operator's history remains a manual check",
+    "at": "2026-12-01T02:55:03.451Z"
+   }
+  ],
+  "7.7": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A password reset credential keeps the second factor: after redemption the account signs in with the new password and its existing authenticator",
+    "at": "2026-12-01T02:55:30.528Z"
+   }
+  ],
+  "10.1": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Whole staff journey (reset credential, sign-in, second factor, regeneration, password change): no password, code, recovery code, secret, credential, token or session identifier in any request URL, navigation URL or Referer header — 125 requests and 18 navigations inspected against 51 secret values",
+    "at": "2026-12-01T02:56:00.764Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "No password, code, secret or token in any request URL, navigation URL or Referer header of this journey — 1121 requests inspected",
+    "at": "2026-12-01T02:57:40.476Z"
+   }
+  ],
+  "10.3": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Browser storage after the whole staff journey: only the language and theme preferences; nothing about the account, session or permissions",
+    "at": "2026-12-01T02:56:00.764Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Browser storage after the donor and staff journeys: only the language and theme preferences; no IndexedDB, no cache storage, no script-readable cookie",
+    "at": "2026-12-01T02:57:40.475Z"
+   }
+  ],
+  "10.4": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Console output during the whole staff journey, refusals included: no secret; no reporting request to any other origin — 18 console lines",
+    "at": "2026-12-01T02:56:00.765Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Console output during the journey, failures included, holds no secret; no error or analytics reporting request exists — 96 console lines (expected failed-request notices only)",
+    "at": "2026-12-01T02:57:40.484Z"
+   }
+  ],
+  "9.8": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Server logs of the whole acceptance run (production-rule backend at INFO, the HTTPS front): no session identifier in either form, no CSRF token, no password, code, credential or authenticator secret — 42 log lines against 51 secret values; DEBUG and TRACE were not enabled in this run (the backend suite covers those levels)",
+    "at": "2026-12-01T02:56:00.765Z"
+   }
+  ],
+  "dev-log": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile",
+    "note": "The dev profile prints development passwords and authenticator secrets to its console by design; apart from that block its log holds no session identifier or token",
+    "at": "2026-12-01T02:56:00.765Z"
+   }
+  ],
+  "10.x-audit": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Audit rows written during the run hold no password, code, credential, token, secret or session identifier — 164 audit rows inspected",
+    "at": "2026-12-01T02:56:00.851Z"
+   }
+  ],
+  "10.10": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Real-API mode with the backend stopped: a private screen and the sign-in screen both show an error and a retry control; no account data, no mock account, no mock sign-in — the front answered 200/502 for the API while the backend process was stopped",
+    "at": "2026-12-01T02:56:03.700Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Backend back: Try again re-reads the session; the same person is still signed in (sessions and keys survive a restart) and nothing was resent meanwhile — restart included the full digest check of the 2 GB list",
+    "at": "2026-12-01T02:56:08.394Z"
+   }
+  ],
+  "m2p-fund": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "On a real database the general fund exists, empty, with its approved text, and the home page shows it — GET /cases/FUND 200; title \"General fund\"",
+    "at": "2026-12-01T02:56:09.401Z"
+   }
+  ],
+  "m2p-closed": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "With no active payment method, giving is not open: the page says so and shows no form",
+    "at": "2026-12-01T02:56:09.463Z"
+   }
+  ],
+  "m2p-operator": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The operator creates a method, publishes its recipient details from a file and activates it with an eligibility attestation; each step is audited and nothing sensitive is on the command line — 3 audit rows; activation without details was refused first",
+    "at": "2026-12-01T02:56:16.814Z"
+   }
+  ],
+  "m2p-report": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A guest reports over HTTPS with the published details: receipt, __Host- cookie, screenshot stored, public total unchanged",
+    "at": "2026-12-01T02:56:18.511Z"
+   }
+  ],
+  "m2p-confirm": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A super administrator created by the operator reviews it: screenshot shown, confirmed with typed values, the public total rises by exactly that amount",
+    "at": "2026-12-01T02:56:32.654Z"
+   }
+  ],
+  "m2p-details-changed": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Recipient details replaced while the form is open: on submit the page reads them again, sends nothing, shows the new details and asks; \"not yet\" keeps the form, \"already paid\" sends the report once — two replacements; 0 reports before the answer, 1 after \"already paid\"",
+    "at": "2026-12-01T02:56:36.652Z"
+   }
+  ],
+  "m2p-admin-no-permission": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "An administrator who is not the super administrator has no review link, is told so on the page, and the API answers 403 without saying whether the gift exists",
+    "at": "2026-12-01T02:56:40.466Z"
+   }
+  ],
+  "m2p-leaks": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Nothing private in the server log, any address or browser storage: payer name, contact, tracking code, passwords, authenticator secrets — server log, request addresses, referrers and audit details searched",
+    "at": "2026-12-01T02:56:41.046Z"
+   }
+  ],
+  "n1-reports-two-addresses": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The reviewer's reproduction: 12 reports at once from two addresses, six each, with a public read at the same moment — 12 requests: statuses {\"201\":12}, slowest 103 ms; public read 200 in 32 ms",
+    "at": "2026-12-01T02:56:41.531Z"
+   }
+  ],
+  "n1-reports-many-addresses": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "24 reports at once from 24 addresses, with a public read at the same moment — 24 requests: statuses {\"201\":24}, slowest 124 ms; public read 200 in 28 ms",
+    "at": "2026-12-01T02:56:41.749Z"
+   }
+  ],
+  "n1-status-lookups": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "40 status lookups at once from 40 addresses (unknown codes), with a public read at the same moment — 40 requests: statuses {\"404\":40}, slowest 53 ms; public read 200 in 34 ms",
+    "at": "2026-12-01T02:56:41.935Z"
+   }
+  ],
+  "tp-empty": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "On a real database nothing is seeded: the public read answers an empty list, cacheable with revalidation, and the About page shows no team section and no name",
+    "at": "2026-12-01T02:56:43.019Z"
+   }
+  ],
+  "tp-manage": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A super administrator made by the operator creates a member, uploads a photo (stored private), and publishes with both statements: the member and a re-encoded photo of at most 800 pixels are public over HTTPS — stored 800x600 from 1200x900",
+    "at": "2026-12-01T02:57:02.411Z"
+   }
+  ],
+  "tp-admin-no-permission": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "An administrator who is not the super administrator has no team link, is told so on the page, and the API answers 403 for the list, a member and a photo alike",
+    "at": "2026-12-01T02:57:06.201Z"
+   }
+  ],
+  "tp-unpublish": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Unpublishing removes the member and its photo from public reach at once; the About page has no team section again",
+    "at": "2026-12-01T02:57:06.783Z"
+   }
+  ],
+  "tp-leaks": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Nothing private in the server log, any address or the audit details: passwords, authenticator secrets, and the name of a member while it was not public — 4 team audit rows",
+    "at": "2026-12-01T02:57:07.371Z"
+   }
+  ],
+  "10.9-headers": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Every application page, including deep links, is served with the enforced policy and framing headers — served by the project's preview server; a production host must send the same headers (not yet configured anywhere)",
+    "at": "2026-12-01T02:57:07.939Z"
+   }
+  ],
+  "10.9a": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "The colour theme is applied by the self-hosted initializer before the application script runs, in both themes, with no inline script — with the application bundle blocked, html[data-theme] is already set from theme-init.js",
+    "at": "2026-12-01T02:57:08.050Z"
+   }
+  ],
+  "9.x-framing": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "The application cannot be framed by another origin — an iframe on http://localhost:4173 (another origin) pointing at the sign-in page shows nothing",
+    "at": "2026-12-01T02:57:09.584Z"
+   }
+  ],
+  "1.1": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Sign up with a new address in the real UI, then sign in: 202 accepted and not signed in by sign-up; sign-in 200 authenticated; the account is a donor with an unverified address — donor lifetimes reported as 2 h idle and 24 h absolute from the real time",
+    "at": "2026-12-01T02:57:17.276Z"
+   }
+  ],
+  "6.16": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "A donor opening the recovery-codes screen is told the request is refused and offered no form",
+    "at": "2026-12-01T02:57:20.318Z"
+   }
+  ],
+  "10.14-enter": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Sign-in works with the keyboard alone: type, Tab, Enter",
+    "at": "2026-12-01T02:57:27.440Z"
+   }
+  ],
+  "dev-clock": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Dev profile: a staff member can complete the challenge with a code from a real authenticator (the current time)",
+    "at": "2026-12-01T02:57:34.808Z"
+   }
+  ],
+  "10.9": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Identity screens (sign-up, account (donor), change password, sign-in, set password, second-factor challenge, account (staff), recovery-code regeneration) loaded from the production build with the policy enforced over HTTP, 64 loads: 0 policy violations, 0 requests to another origin",
+    "at": "2026-12-01T02:57:40.484Z"
+   }
+  ],
+  "10.12": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Each of those screens in English and French: html lang follows, and no visible text is identical in both",
+    "at": "2026-12-01T02:57:40.484Z"
+   }
+  ],
+  "10.13": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Each screen in light and dark at 360 and 1440 px: no horizontal overflow, nothing clipped, text contrast at least 4.5:1 (3:1 large); lowest measured 5:1",
+    "at": "2026-12-01T02:57:40.485Z"
+   }
+  ],
+  "10.14": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Keyboard only on sign-up, account (donor), change password, sign-in, set password, second-factor challenge, recovery-code regeneration: Tab reaches every control in document order with a visible focus indicator; Enter submits; focus moves to the field in error",
+    "at": "2026-12-01T02:57:40.485Z"
+   }
+  ],
+  "10.15": [
+   {
+    "status": "PARTIAL",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Error semantics for change password, wrong current password; change password, new password too short; sign-in, wrong password; set password, wrong credential; second-factor challenge, wrong code: aria-invalid, aria-describedby to the message, text not colour, focus on the field — attributes verified; no screen reader was run",
+    "at": "2026-12-01T02:57:40.485Z"
+   }
+  ],
+  "10.16": [
+   {
+    "status": "PARTIAL",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Autofill hints on sign-up, change password, sign-in, set password, second-factor challenge, recovery-code regeneration: username, current-password, new-password, one-time-code as appropriate; labels present; paste not blocked — attributes verified; no password manager was run",
+    "at": "2026-12-01T02:57:40.486Z"
+   }
+  ],
+  "public": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Public pages under the enforced policy while a signed-in session cookie is present: home, case directory, one case; pictures load from the same origin; public reads set no cookie; no policy violation — 8 public API reads all 200, 4 pictures on the case page, 4 identity calls made by public pages",
+    "at": "2026-12-01T02:57:43.617Z"
+   }
+  ],
+  "header-anonymous": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Anonymous visitor on a public page: the header offers \"Sign in\"; the page reads GET /me once",
+    "at": "2026-12-01T02:57:45.299Z"
+   }
+  ],
+  "short-password": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "A new password under 15 characters is marked while typing: red edge, a count, aria-invalid; cleared at 15",
+    "at": "2026-12-01T02:57:45.371Z"
+   }
+  ],
+  "one-message": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "A wrong password is reported once, on the password field, as an alert; the sign-in field itself carries no length mark",
+    "at": "2026-12-01T02:57:46.046Z"
+   }
+  ],
+  "header-signed-in": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "After a real sign-in a donor lands on the home page; the header reads \"My account\" and adds no GET /me of its own — GET /me after sign-in: 1 (the session store); none from the header",
+    "at": "2026-12-01T02:57:46.882Z"
+   }
+  ],
+  "header-public-in-app": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Going to a public page inside the application keeps \"My account\" without a further GET /me",
+    "at": "2026-12-01T02:57:48.013Z"
+   }
+  ],
+  "header-public-load": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Loading a public page afresh while signed in: \"My account\", one GET /me, no cookie set by it",
+    "at": "2026-12-01T02:57:48.798Z"
+   }
+  ],
+  "header-french": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "In French the header reads \"Mon compte\"",
+    "at": "2026-12-01T02:57:49.858Z"
+   }
+  ],
+  "header-sticky": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "The header stays at the top of the window while the page is scrolled (desktop width)",
+    "at": "2026-12-01T02:57:50.641Z"
+   }
+  ],
+  "header-other-tab": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Sign-out in one tab: a public page open in another tab goes back to \"Sign in\"",
+    "at": "2026-12-01T02:57:52.342Z"
+   }
+  ],
+  "m2-methods": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The giving page reads the active payment methods from the real backend and shows the recipient details — 2 methods offered",
+    "at": "2026-12-01T02:57:53.134Z"
+   }
+  ],
+  "m2-report": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A guest reports a gift to the general fund: 201, a reference and a tracking code shown once; nothing public changes — public received total unchanged; the code is in no address or storage",
+    "at": "2026-12-01T02:57:53.648Z"
+   }
+  ],
+  "m2-evidence": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The receipt accepts one screenshot: 204, and the page says it is attached",
+    "at": "2026-12-01T02:57:53.767Z"
+   }
+  ],
+  "m2-status-reported": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The tracking code shows the gift waiting, with no personal detail; a wrong code is refused alike",
+    "at": "2026-12-01T02:57:54.019Z"
+   }
+  ],
+  "m2-queue": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The super administrator reaches the queue from the account page and sees the reported gift with its screenshot flag",
+    "at": "2026-12-01T02:58:00.799Z"
+   }
+  ],
+  "m2-detail": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The gift page shows what was reported, the private payer name, and the screenshot from the authenticated route — picture decoded in the page; served no-store",
+    "at": "2026-12-01T02:58:00.803Z"
+   }
+  ],
+  "m2-confirm": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Confirming with a typed case and amount: one POST, the gift is confirmed, and the public total rises by exactly that amount at that moment — received +$40; the fund shows it",
+    "at": "2026-12-01T02:58:01.799Z"
+   }
+  ],
+  "m2-status-confirmed": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The donor's status page now says verified, with the amount",
+    "at": "2026-12-01T02:58:01.933Z"
+   }
+  ],
+  "m2-refund": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A partial refund with its required note: the net amount and the public total fall by it; an amount above what stands is refused and changes nothing — net $25 after a $15 refund; a $30 reversal refused (409)",
+    "at": "2026-12-01T02:58:03.838Z"
+   }
+  ],
+  "m2-reject-reopen": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A second report is rejected (the donor sees the reason), then reopened; neither touches a public total",
+    "at": "2026-12-01T02:58:05.505Z"
+   }
+  ],
+  "m2-manual-entry": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Manual entry records a gift confirmed at once and the public total rises by it",
+    "at": "2026-12-01T02:58:07.028Z"
+   }
+  ],
+  "m2-donor-cannot-review": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "An anonymous browser is sent to sign-in from the review pages, and the API answers 401 without saying whether a gift exists",
+    "at": "2026-12-01T02:58:07.071Z"
+   }
+  ],
+  "m2-over-goal": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A case that reached its goal still takes gifts and says so, on the case page and on the giving page — case HELP-103",
+    "at": "2026-12-01T02:58:07.245Z"
+   }
+  ],
+  "m2-clean": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "No content-policy violation or page error in either browser during the run",
+    "at": "2026-12-01T02:58:07.246Z"
+   }
+  ],
+  "m2-present-give": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Report form in English and French, light and dark, 360 and 1440 px: language, theme, no overflow, no clipped control, contrast, no untranslated text, no policy violation — 8 combinations, lowest contrast 5",
+    "at": "2026-12-01T02:58:10.790Z"
+   }
+  ],
+  "m2-keyboard-give": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Report form with the keyboard alone: Tab reaches every control in order with a visible focus — 13 controls",
+    "at": "2026-12-01T02:58:10.830Z"
+   }
+  ],
+  "m2-present-track": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Status page in the eight combinations — lowest contrast 5",
+    "at": "2026-12-01T02:58:13.419Z"
+   }
+  ],
+  "m2-lost-answer": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The answer to a report is lost: the page says so and resends nothing; the person submits again and gets the receipt of the one gift that exists — first POST processed (201) and lost; the same key and body returned the receipt; one row",
+    "at": "2026-12-01T02:58:15.784Z"
+   }
+  ],
+  "m2-stale-token": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A report sent with another session's token: 403 csrf_invalid, a message, one request, nothing recorded; the entries are kept and a second submit succeeds",
+    "at": "2026-12-01T02:58:18.066Z"
+   }
+  ],
+  "m2-double-submit": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Pressing the button twice sends one report",
+    "at": "2026-12-01T02:58:18.299Z"
+   }
+  ],
+  "m2-card-number": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A card-shaped value in a text field: refused by the page before anything is sent (the server refuses it too: backend 2.10), the field says why, nothing stored or logged",
+    "at": "2026-12-01T02:58:19.172Z"
+   }
+  ],
+  "m2-french-phone": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "In French at 390 px: the form, the receipt and the status are in French with no sideways scroll",
+    "at": "2026-12-01T02:58:20.940Z"
+   }
+  ],
+  "m2-donor-account": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A signed-in donor account at the review pages: told it cannot review; the API answers 403 forbidden",
+    "at": "2026-12-01T02:58:21.480Z"
+   }
+  ],
+  "m2-admin-french-phone": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Review queue and a gift page in French at 390 px: translated, no sideways scroll",
+    "at": "2026-12-01T02:58:30.740Z"
+   }
+  ],
+  "m2-provider-reference": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "One payment is counted once: a report confirmed with a provider reference, then a manual entry with the same reference and method is refused and nothing is added — method zelle; 409 duplicate_payment_reference",
+    "at": "2026-12-01T02:58:31.848Z"
+   }
+  ],
+  "m2-admin-session-lost": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The staff session ends while a confirmation is being typed: the POST is refused 403, is not sent again, the sign-in screen follows, and the gift is still waiting",
+    "at": "2026-12-01T02:58:34.605Z"
+   }
+  ],
+  "m2-clean-2": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "No content-policy violation or page error in any browser during this part",
+    "at": "2026-12-01T02:58:34.606Z"
+   }
+  ],
+  "u-scroll-top": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A link inside the site opens the next page at its top; Back returns to where the previous page was — home scrolled to 2500; About and Contact opened at 0",
+    "at": "2026-12-01T02:58:37.060Z"
+   }
+  ],
+  "u-give-all-at-once-en": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Giving form (en): amount 0, a date after tomorrow, a card number as payer name and an empty public name are all reported at once, on their fields and in a summary that takes the focus; nothing is sent — 4 fields marked, 4 lines in the summary, focus on it, error colour rgb(163, 33, 26)",
+    "at": "2026-12-01T02:58:38.131Z"
+   }
+  ],
+  "u-give-all-at-once-fr": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Giving form (fr): amount 0, a date after tomorrow, a card number as payer name and an empty public name are all reported at once, on their fields and in a summary that takes the focus; nothing is sent — 4 fields marked, 4 lines in the summary, focus on it, error colour rgb(163, 33, 26)",
+    "at": "2026-12-01T02:58:40.564Z"
+   }
+  ],
+  "u-give-server-field": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A refusal the page cannot foresee (an invisible character in the payer name) is shown on its field, in words — Remove spaces at the start or end, and unusual characters.",
+    "at": "2026-12-01T02:58:41.085Z"
+   }
+  ],
+  "u-cases-fund-entry": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The case list always offers the general fund: give, and the fund's own page",
+    "at": "2026-12-01T02:58:41.138Z"
+   }
+  ],
+  "u-fund-page": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The fund has its own page at /fund, told as a fund (no goal, no beneficiary line, fund rules); /cases/FUND leads there",
+    "at": "2026-12-01T02:58:41.197Z"
+   }
+  ],
+  "u-fund-see-who": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The home page's fund panel links to who gave, and the link lands on that part of the fund page",
+    "at": "2026-12-01T02:58:42.114Z"
+   }
+  ],
+  "u-dock-footer": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The floating give button steps aside while the footer is in view — hidden over the footer (visibility hidden, opacity 0)",
+    "at": "2026-12-01T02:58:42.742Z"
+   }
+  ],
+  "u-give-date-zone": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The giving form judges the date where the organization is (its time zone from /api/site): at 22:00 in Chicago, a day two days ahead there is refused on the page, with the other problems, even though it is only tomorrow in UTC — Chicago 2026-11-30 22:00; 2026-12-02 refused on the page with the card number",
+    "at": "2026-12-01T02:58:43.883Z"
+   }
+  ],
+  "u-required-marks-en": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Required fields (en) carry a red asterisk hidden from screen readers (they hear \"required\"), optional ones carry none and no \"(optional)\", and the form says once what the asterisk means; one-box forms are not marked — marked: amount, paidOn, payerName; unmarked: paymentReference, contact; colour rgb(163, 33, 26)",
+    "at": "2026-12-01T02:58:44.522Z"
+   }
+  ],
+  "u-required-marks-fr": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Required fields (fr) carry a red asterisk hidden from screen readers (they hear \"required\"), optional ones carry none and no \"(optional)\", and the form says once what the asterisk means; one-box forms are not marked — marked: amount, paidOn, payerName; unmarked: paymentReference, contact; colour rgb(163, 33, 26)",
+    "at": "2026-12-01T02:58:45.158Z"
+   }
+  ],
+  "u-ticker": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Recent supporters move only from five names, are hidden from screen readers (the list below has them), pause on request, and do not move for a visitor who asked for less motion — no case in the fixture shows five listed donors: not shown, as intended",
+    "at": "2026-12-01T02:58:54.681Z"
+   }
+  ],
+  "u-home-supporters": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The home page shows recent supporters of all cases from GET /api/donors/recent: names or \"Anonymous\" with where they gave, no amount; the moving row is hidden from screen readers and the same names are given once, still — 20 supporters",
+    "at": "2026-12-01T02:58:55.252Z"
+   }
+  ],
+  "u-french-wording": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "French wording batch: the header and footer say \"Se connecter\"; a colon written by the code and the copy's question marks get French no-break spaces; the home page speaks of gifts, not dollars, in both languages — Se connecter in header and footer; \"Disponible : \" and \"apparaître ?\" with no-break spaces; no dollar on either home page",
+    "at": "2026-12-01T02:58:56.917Z"
+   }
+  ],
+  "u-completed-cases": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Completed cases have their own page at /completed, reached from the home page: exactly the cases the API lists as completed, each with its status instead of a deadline, no sort menu; a case opened from it shows its status and leads back to it — 2 completed case(s) (HELP-903, HELP-905), statuses Support delivered, Closed",
+    "at": "2026-12-01T02:58:58.556Z"
+   }
+  ],
+  "u-signin-returns": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Signing in from the header on the giving page comes back to the giving page",
+    "at": "2026-12-01T02:58:59.187Z"
+   }
+  ],
+  "u-staff-dashboard": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Staff land on the dashboard after signing in: gifts waiting, review, record by hand, team, account, and what comes later — 4 waiting to be verified; the team page leads back to the dashboard",
+    "at": "2026-12-01T02:59:00.373Z"
+   }
+  ],
+  "u-review-search": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The review list finds a gift by its reference typed loosely (lower case, no dash, a whole tracking code works too); only the reference goes to the server — JWJE-M3GF",
+    "at": "2026-12-01T02:59:01.350Z"
+   }
+  ],
+  "u-confirm-form": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Confirming: \"How to list it\" starts at \"As the donor asked\"; an empty case and amount are reported at once on their fields; nothing is sent — caseCode, confirmedAmount, receivedOn",
+    "at": "2026-12-01T02:59:02.885Z"
+   }
+  ],
+  "u-manual-entry": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Recording by hand: the method is chosen from a list by name or \"another way\" with a description; the correction of an earlier entry is folded away; empty fields are reported at once — — | Zelle | PayPal | Another way (describe it)",
+    "at": "2026-12-01T02:59:03.459Z"
+   }
+  ],
+  "u-staff-landing": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Staff who sign in from a public page (the home page) land on the dashboard; staff sent to sign in from a staff page they tried to open (a saved link to the review list) come back to it — from the home page: /admin; from /admin/donations: back to /admin/donations",
+    "at": "2026-12-01T03:00:00.306Z"
+   }
+  ],
+  "u-hidden-keeps": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A private screen hidden and shown again (another app on a phone) is covered while hidden, re-checked with GET /me on return, and keeps what it held for the same person — covered while hidden; one GET /me on return; the form kept its content",
+    "at": "2026-12-01T03:00:00.404Z"
+   }
+  ],
+  "t-about": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The About page shows the published members from the server, a photo with its description, and the title in the language of the page; the Contact page shows the address — 2 members, one with a photo",
+    "at": "2026-12-01T03:00:01.262Z"
+   }
+  ],
+  "t-other": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The giving page offers \"Another way\" after the listed methods; it leads to the contact page and sends no request",
+    "at": "2026-12-01T03:00:01.364Z"
+   }
+  ],
+  "t-no-access": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Scenario 7.12: without the permission the managing screen is not offered; an anonymous browser is sent to sign-in and the API answers 401",
+    "at": "2026-12-01T03:00:01.396Z"
+   }
+  ],
+  "t-list": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The super administrator reaches the team from the account page and sees every member",
+    "at": "2026-12-01T03:00:30.597Z"
+   }
+  ],
+  "t-create": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Half of a language pair is refused before anything is sent; a value the server refuses is tied to its field; a created member is not public and its name is shown as text (8.2)",
+    "at": "2026-12-01T03:00:33.065Z"
+   }
+  ],
+  "t-publish": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Scenario 7.11: both statements are shown in full with unticked boxes; nothing is sent without the first; published without a photo, the member is public with no picture",
+    "at": "2026-12-01T03:00:33.235Z"
+   }
+  ],
+  "t-photo": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Scenarios 6a.15 and 6a.16: for a published member the statement is shown with an unticked box each time a picture is chosen; no upload leaves without it; with it the photo is public at once; the tick is not kept for the next upload, which the server refuses without the header — first upload without the tick: 0 requests; with it: 1 request, photo public",
+    "at": "2026-12-01T03:00:33.928Z"
+   }
+  ],
+  "t-replace": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Replacing the photo of a published member in one step: a new public address, the old one answers 404 at once, the screen shows the new picture, and the member stays published",
+    "at": "2026-12-01T03:00:34.080Z"
+   }
+  ],
+  "t-order": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Scenario 4.10: moving a member in the list changes the public order",
+    "at": "2026-12-01T03:00:34.591Z"
+   }
+  ],
+  "t-screens": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The list and the member page in French, dark theme, at phone width: French wording, no sideways scrolling, every field labelled",
+    "at": "2026-12-01T03:00:36.603Z"
+   }
+  ],
+  "t-unpublish-delete": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Unpublishing takes the member and its photo off the site at once; deleting asks first and then removes the member for good",
+    "at": "2026-12-01T03:00:36.815Z"
+   }
+  ],
+  "t-clean": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "No content-policy violation, page error or request to another site in either browser during the run",
+    "at": "2026-12-01T03:00:36.816Z"
+   }
+  ],
+  "m3-stay": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Stay signed in: a donor who ticks the box gets a cookie that survives closing the browser, ending with the 30-day deadline; without it, a cookie that ends with the browser; a staff member who ticks it still gets the ordinary staff cookie — donor with the box: 30.00 days; donor without and staff with the box: browser-session cookies",
+    "at": "2026-12-01T03:01:00.501Z"
+   }
+  ],
+  "m3-my-gifts": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A gift reported while signed in is in My gifts with its reference and state, and nothing private (payer name, contact, tracking code) — listed as reported, waiting, without payer name or code",
+    "at": "2026-12-01T03:01:31.300Z"
+   }
+  ],
+  "m3-claim": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A guest gift is added to the account with its tracking code: one POST, the field is emptied, the gift appears marked as added; the code goes into no address or storage; a second account gets the \"already linked\" answer; a wrong code is refused as on the status page — claimed (200), refused for a second account (409), wrong code 404; the code stayed out of addresses and storage",
+    "at": "2026-12-01T03:02:02.440Z"
+   }
+  ],
+  "m3-confirm-named": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The super administrator confirms the donor's named gift; it is listed by name on the fund — confirmed; listed by name, no picture yet",
+    "at": "2026-12-01T03:02:03.550Z"
+   }
+  ],
+  "m3-picture": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A picture uploaded is stored hidden; showing it without a description is refused on the page with nothing sent; with a description and the consent it appears beside the named gift with that description as its text alternative — shown at /media/public/TOKEN/thumb.png with its description",
+    "at": "2026-12-01T03:02:03.887Z"
+   }
+  ],
+  "m3-picture-removal": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The super administrator removes the picture from the gift's page, naming the gift and a reason; it leaves the public list at once and the donor's page shows no picture — removed (204); public avatar null; the donor sees no picture",
+    "at": "2026-12-01T03:02:04.148Z"
+   }
+  ],
+  "m3-present": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "My gifts and Delete my account in English and French, light and dark, 360 and 1440 px: no overflow, no clipped control, contrast, no untranslated text, no policy violation; keyboard order with visible focus — lowest contrast 5; 5 controls by keyboard",
+    "at": "2026-12-01T03:02:09.498Z"
+   }
+  ],
+  "m3-delete": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Deleting a donor account: a wrong password is refused on its field and changes nothing; with the password, the name choice and the confirmation, the account is erased, the person lands on sign-in told so, the old password no longer works, and the gift stays, unlinked and listed without the name — account erased; gift kept unlinked; the old password is refused",
+    "at": "2026-12-01T03:02:41.479Z"
+   }
+  ],
+  "m3-leaks": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "No tracking code or password in any address, Referer or storage during the run — 540 requests inspected",
+    "at": "2026-12-01T03:02:41.480Z"
+   }
+  ]
+ },
+ "firefox": {
+  "1.10": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Sign-up closed in production: real GET /auth/options answers registrationOpen=false, the page shows the closed message and offers no form — forced POST from the page: 403 registration_closed, no account row",
+    "at": "2026-12-01T01:00:20.463Z"
+   }
+  ],
+  "7.2": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Operator command creates the first super administrator on the unmarked database and prints a one-time activation credential (browser redemption follows) — exit 0; database marked real; the command line carries only the command name",
+    "at": "2026-12-01T01:00:22.722Z"
+   }
+  ],
+  "10.2": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A fragment on /auth/set-password is removed from the address and the history entry before the application starts, and is never sent — address has no fragment after load and after back/forward; credential field empty",
+    "at": "2026-12-01T01:00:23.065Z"
+   }
+  ],
+  "7.x-wrong": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A wrong one-time credential is refused on the credential field; nothing else changes",
+    "at": "2026-12-01T01:00:23.599Z"
+   }
+  ],
+  "7.3": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The activation credential is redeemed in the real frontend: one POST /auth/set-password (204), then the sign-in screen — notice shown, credential spent",
+    "at": "2026-12-01T01:00:24.003Z"
+   }
+  ],
+  "6.1": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Activated staff signs in: mfa_enrollment_required with pendingExpiresAt and no account; the enrollment screen is shown and private screens are unreachable",
+    "at": "2026-12-01T01:00:24.857Z"
+   }
+  ],
+  "10.6e": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Reloading while pending enrollment shows the enrollment screen, never the generic sign-in screen",
+    "at": "2026-12-01T01:00:25.067Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Reloading while pending a second factor shows the challenge, never the generic sign-in screen",
+    "at": "2026-12-01T01:00:33.009Z"
+   }
+  ],
+  "6.23": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The enrollment QR is drawn in the page; decoded offline it is exactly the otpauth URI the server issued; no request carries the secret or the URI — label APV-GAKASINAY:<email>, SHA1, 6 digits, 30 s; manual secret equals the QR secret; zero external requests",
+    "at": "2026-12-01T01:00:25.344Z"
+   }
+  ],
+  "6.x-wrong-confirm": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A wrong code at enrollment confirmation: error on the code field, field cleared, enrollment screen and QR kept",
+    "at": "2026-12-01T01:00:25.699Z"
+   }
+  ],
+  "6.2": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Enrollment confirmed with a correct code: ten recovery codes shown once, session authenticated, identifier rotated — role super_admin, mfa.enrolled true, 10 codes remaining, session cookie value changed",
+    "at": "2026-12-01T01:00:30.336Z"
+   }
+  ],
+  "3.9": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Production session cookie over HTTPS as the browser stored it: __Host- prefix, Secure, HttpOnly, SameSite=Lax, host-only, path /, session lifetime — exactly one cookie in the jar",
+    "at": "2026-12-01T01:00:30.337Z"
+   }
+  ],
+  "3.11": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Page scripts cannot read the session cookie",
+    "at": "2026-12-01T01:00:30.348Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Dev cookie: HttpOnly, SameSite=Lax, host-only, not readable by page scripts (not Secure on plain HTTP, by design of the dev profile)",
+    "at": "2026-12-01T01:13:21.158Z"
+   }
+  ],
+  "codes-lifetime": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Recovery codes are page-local: a reload shows the account without them, and they are in no storage",
+    "at": "2026-12-01T01:00:30.824Z"
+   }
+  ],
+  "3.6": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Sign out in the browser; the old cookie then answers 401 unauthenticated on GET /me and 403 csrf_invalid on a POST with the old token; the session row is gone",
+    "at": "2026-12-01T01:00:31.488Z"
+   }
+  ],
+  "10.5": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "After sign-out the account screens are left and no account data remains in the page",
+    "at": "2026-12-01T01:00:31.848Z"
+   }
+  ],
+  "10.8": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Back button after signing out: no private screen; GET /me is re-read first — history navigation re-read /me (401) and showed the sign-in screen",
+    "at": "2026-12-01T01:00:32.254Z"
+   }
+  ],
+  "10.6b": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Wrong authenticator code at sign-in, attempts one to four: the challenge stays, the error is on the code field, the field is cleared and focused",
+    "at": "2026-12-01T01:00:34.392Z"
+   }
+  ],
+  "6.6": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff with a second factor: sign-in answers mfa_required; a correct code after four wrong ones gives authenticated with an account",
+    "at": "2026-12-01T01:01:00.790Z"
+   }
+  ],
+  "6.8": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "An accepted authenticator code cannot be used again (replayed within the same 30-second window from the real UI) — same code, still inside its time step: 401 mfa_code_invalid",
+    "at": "2026-12-01T01:01:01.885Z"
+   }
+  ],
+  "6.11": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A recovery code completes the challenge; the account then shows nine remaining",
+    "at": "2026-12-01T01:01:02.260Z"
+   }
+  ],
+  "6.12": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A used recovery code is refused when replayed; a different unused code then works",
+    "at": "2026-12-01T01:01:03.650Z"
+   }
+  ],
+  "3.2": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff session lifetimes as the real /me reports them: 30 minutes idle, 12 hours absolute — idle 30.0 min, absolute 11.99 h",
+    "at": "2026-12-01T01:01:30.376Z"
+   }
+  ],
+  "10.6d": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Wrong code on recovery-code regeneration: error on the code field, still signed in on the same screen",
+    "at": "2026-12-01T01:01:30.936Z"
+   }
+  ],
+  "6.17": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Regeneration with password and a fresh code shows ten new codes once; the session continues; the account shows ten remaining — codes are not shown again after leaving the page (back button included)",
+    "at": "2026-12-01T01:02:01.052Z"
+   }
+  ],
+  "10.6a": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Wrong current password on the password-change screen: error on that field, still signed in on the same screen, GET /me 200",
+    "at": "2026-12-01T01:02:01.581Z"
+   }
+  ],
+  "8.x-policy": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "New-password rules through the real UI: too short, on the breached list and equal to the current one are each refused on the new-password field; still signed in — the list consulted is the synthetic production-size file, not real breach data",
+    "at": "2026-12-01T01:02:02.970Z"
+   }
+  ],
+  "3.8": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Password changed in browser A: A continues signed in on a rotated identifier; the other browsers are ended — exactly one signed-in session row remains",
+    "at": "2026-12-01T01:03:01.113Z"
+   }
+  ],
+  "10.6": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Session lost while a private form is shown, then a POST (browser B): 403 csrf_invalid, one token fetch, GET /me 401, sign-in screen, the POST is not sent again",
+    "at": "2026-12-01T01:03:02.961Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Session lost while a private screen is shown, then a GET (browser C): 401 unauthenticated, private state cleared, sign-in screen",
+    "at": "2026-12-01T01:03:03.477Z"
+   }
+  ],
+  "14.11": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Follow-up after a POST on a session that no longer exists: exactly one GET /auth/csrf and one GET /me (401 unauthenticated), private state cleared, sign-in screen, nothing resent — session ended by a password change elsewhere rather than by sign-out; same server state (no session row)",
+    "at": "2026-12-01T01:03:02.961Z"
+   }
+  ],
+  "1.6": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Sign-in with the old password after the change, and with an unknown address: the same refusal on the password field (two of the four cases; see env A for the UI comparison)",
+    "at": "2026-12-01T01:03:04.238Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Wrong password, unknown address, not-activated staff account and disabled account with its correct password, each typed into the real sign-in screen: the same 401 invalid_credentials body and the same message — answer times 35 ms, 30 ms, 39 ms, 31 ms (single samples; the timing comparison is the backend suite's)",
+    "at": "2026-12-01T01:11:08.887Z"
+   }
+  ],
+  "3.14": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Fully signed in: /sign-in, /sign-up and /auth/set-password in the UI lead to the staff dashboard; forced POSTs with a valid token answer 409 already_signed_in; the session is unchanged — register answers 409 before its closed-sign-up check, as the order of checks requires",
+    "at": "2026-12-01T01:03:04.687Z"
+   }
+  ],
+  "4.4": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A token fetched before sign-in is refused after sign-in (403 csrf_invalid); a fresh token is accepted — the fresh token passes the token check and reaches the session-state answer",
+    "at": "2026-12-01T01:03:30.445Z"
+   }
+  ],
+  "4.17": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The CSRF token is in memory only: not in a cookie, storage, the address, the DOM or a global",
+    "at": "2026-12-01T01:03:30.450Z"
+   }
+  ],
+  "3.3": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff session idle for 31 minutes (stored session aged in the isolated database), then a POST: 403 csrf_invalid, GET /me 401, sign-in screen, nothing resent — time was simulated by moving the stored last-access time back; nobody waited 30 minutes",
+    "at": "2026-12-01T01:03:32.191Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff session idle for 29 minutes: still signed in",
+    "at": "2026-12-01T01:04:00.833Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff session idle for 31 minutes, then a GET: 401 unauthenticated and the sign-in screen",
+    "at": "2026-12-01T01:04:01.402Z"
+   }
+  ],
+  "3.4": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Session past its absolute deadline while in active use (stored deadline moved into the past): GET /me 401, sign-in screen — activity does not extend it: the session had been used seconds earlier",
+    "at": "2026-12-01T01:04:31.037Z"
+   }
+  ],
+  "10.6f": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Pending sign-in expired under the challenge, then a correct code is submitted: 403 csrf_invalid, token fetch, GET /me 401 unauthenticated, back at the password step, the code is not sent again — expiry simulated by moving the stored deadlines into the past",
+    "at": "2026-12-01T01:05:01.783Z"
+   }
+  ],
+  "10.6c": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Fifth wrong code: back at the password step with a message, nothing of the pending sign-in remains; a forced further code is refused and not resent — a correct code forced with the pending session's token: 403 csrf_invalid; the account is not locked",
+    "at": "2026-12-01T01:05:31.459Z"
+   }
+  ],
+  "6.19": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "After five wrong codes the account can still sign in normally; an old (regenerated-away) recovery code is refused",
+    "at": "2026-12-01T01:06:00.486Z"
+   }
+  ],
+  "4.14": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Stale token on each POST in turn (set-password, sign-in, enrollment start, enrollment confirmation, sign-out, second-factor verification, password change, recovery-code regeneration): one request reaches the real server and is answered 403 csrf_invalid, then one GET /auth/csrf and one GET /me, the out-of-date message, fields cleared, no resend — sign-up is covered in env A",
+    "at": "2026-12-01T01:08:30.388Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Stale token on sign-up: one POST reaches the server (403 csrf_invalid), then one GET /auth/csrf and one GET /me, the out-of-date message, fields cleared, no resend, no account created",
+    "at": "2026-12-01T01:13:18.212Z"
+   }
+  ],
+  "4.15": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "After each stale refusal the person submits again and the request succeeds with the new token (set-password, sign-in, enrollment start, enrollment confirmation, sign-out, second-factor verification, password change, recovery-code regeneration)",
+    "at": "2026-12-01T01:08:30.388Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "After the stale refusal the sign-up was submitted again and accepted with the new token (202)",
+    "at": "2026-12-01T01:13:20.175Z"
+   }
+  ],
+  "3.17": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Answer dropped after real server processing, for each of: recovery-code regeneration; password change; sign-in (nothing of the answer arrived); sign-in (cookie arrived, body lost); second-factor verification; sign-out; set password; enrollment start; enrollment confirmation. The frontend reached the right state through GET /me and never resent a password, code or credential — sign-up is covered in env A",
+    "at": "2026-12-01T01:10:00.283Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Answer of sign-up dropped after the server created the account: the page says the result could not be confirmed and to try signing in; the sign-up is not sent again — after: GET /me 401 , GET /auth/csrf 200 , GET /me 401",
+    "at": "2026-12-01T01:13:20.175Z"
+   }
+  ],
+  "4.13": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Tab A shows account X; the same browser signs out and signs in as Y without telling tab A; tab A submits a password change: refused csrf_invalid, token fetched, GET /me shows another identity, X's screen cleared, nothing resent, Y's password unchanged — tab A ended on /account/password as Y with an empty form",
+    "at": "2026-12-01T01:10:02.623Z"
+   }
+  ],
+  "4.16a": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Tab A on X's challenge; the same browser becomes pending as Y; tab A submits its code: one POST, refused csrf_invalid, GET /me answers mfa_required (indistinguishable), the challenge is shown again empty, nothing is resent — X's code was never checked against Y's pending sign-in (its failure count is still 0)",
+    "at": "2026-12-01T01:10:32.120Z"
+   }
+  ],
+  "10.7": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Another tab signs out: this tab leaves the private screen for the sign-in screen without being used, and what was typed is gone",
+    "at": "2026-12-01T01:11:01.097Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Another tab signs in as another account: this tab shows that account's state without being used",
+    "at": "2026-12-01T01:11:01.629Z"
+   }
+  ],
+  "7.19": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Process list captured while an operator command was waiting for its answers: the command line holds the command name only; the email, the name and the credential never appear in it — shell history was not inspected: the harness starts the command without a shell, so a human operator's history remains a manual check",
+    "at": "2026-12-01T01:11:04.992Z"
+   }
+  ],
+  "7.7": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A password reset credential keeps the second factor: after redemption the account signs in with the new password and its existing authenticator",
+    "at": "2026-12-01T01:11:30.621Z"
+   }
+  ],
+  "10.1": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Whole staff journey (reset credential, sign-in, second factor, regeneration, password change): no password, code, recovery code, secret, credential, token or session identifier in any request URL, navigation URL or Referer header — 94 requests and 22 navigations inspected against 58 secret values",
+    "at": "2026-12-01T01:12:01.141Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "No password, code, secret or token in any request URL, navigation URL or Referer header of this journey — 868 requests inspected",
+    "at": "2026-12-01T01:13:55.662Z"
+   }
+  ],
+  "10.3": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Browser storage after the whole staff journey: only the language and theme preferences; nothing about the account, session or permissions",
+    "at": "2026-12-01T01:12:01.142Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Browser storage after the donor and staff journeys: only the language and theme preferences; no IndexedDB, no cache storage, no script-readable cookie",
+    "at": "2026-12-01T01:13:55.661Z"
+   }
+  ],
+  "10.4": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Console output during the whole staff journey, refusals included: no secret; no reporting request to any other origin — 0 console lines",
+    "at": "2026-12-01T01:12:01.142Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Console output during the journey, failures included, holds no secret; no error or analytics reporting request exists — 0 console lines (expected failed-request notices only)",
+    "at": "2026-12-01T01:13:55.662Z"
+   }
+  ],
+  "9.8": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Server logs of the whole acceptance run (production-rule backend at INFO, the HTTPS front): no session identifier in either form, no CSRF token, no password, code, credential or authenticator secret — 42 log lines against 58 secret values; DEBUG and TRACE were not enabled in this run (the backend suite covers those levels)",
+    "at": "2026-12-01T01:12:01.143Z"
+   }
+  ],
+  "dev-log": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile",
+    "note": "The dev profile prints development passwords and authenticator secrets to its console by design; apart from that block its log holds no session identifier or token",
+    "at": "2026-12-01T01:12:01.143Z"
+   }
+  ],
+  "10.x-audit": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Audit rows written during the run hold no password, code, credential, token, secret or session identifier — 164 audit rows inspected",
+    "at": "2026-12-01T01:12:01.232Z"
+   }
+  ],
+  "10.10": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Real-API mode with the backend stopped: a private screen and the sign-in screen both show an error and a retry control; no account data, no mock account, no mock sign-in — the front answered 200/502 for the API while the backend process was stopped",
+    "at": "2026-12-01T01:12:04.212Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Backend back: Try again re-reads the session; the same person is still signed in (sessions and keys survive a restart) and nothing was resent meanwhile — restart included the full digest check of the 2 GB list",
+    "at": "2026-12-01T01:12:08.914Z"
+   }
+  ],
+  "m2p-fund": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "On a real database the general fund exists, empty, with its approved text, and the home page shows it — GET /cases/FUND 200; title \"General fund\"",
+    "at": "2026-12-01T01:12:11.085Z"
+   }
+  ],
+  "m2p-closed": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "With no active payment method, giving is not open: the page says so and shows no form",
+    "at": "2026-12-01T01:12:11.212Z"
+   }
+  ],
+  "m2p-operator": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The operator creates a method, publishes its recipient details from a file and activates it with an eligibility attestation; each step is audited and nothing sensitive is on the command line — 3 audit rows; activation without details was refused first",
+    "at": "2026-12-01T01:12:18.706Z"
+   }
+  ],
+  "m2p-report": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A guest reports over HTTPS with the published details: receipt, __Host- cookie, screenshot stored, public total unchanged",
+    "at": "2026-12-01T01:12:19.153Z"
+   }
+  ],
+  "m2p-confirm": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A super administrator created by the operator reviews it: screenshot shown, confirmed with typed values, the public total rises by exactly that amount",
+    "at": "2026-12-01T01:12:31.038Z"
+   }
+  ],
+  "m2p-details-changed": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Recipient details replaced while the form is open: on submit the page reads them again, sends nothing, shows the new details and asks; \"not yet\" keeps the form, \"already paid\" sends the report once — two replacements; 0 reports before the answer, 1 after \"already paid\"",
+    "at": "2026-12-01T01:12:35.197Z"
+   }
+  ],
+  "m2p-admin-no-permission": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "An administrator who is not the super administrator has no review link, is told so on the page, and the API answers 403 without saying whether the gift exists",
+    "at": "2026-12-01T01:12:39.461Z"
+   }
+  ],
+  "m2p-leaks": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Nothing private in the server log, any address or browser storage: payer name, contact, tracking code, passwords, authenticator secrets — server log, request addresses, referrers and audit details searched",
+    "at": "2026-12-01T01:12:40.044Z"
+   }
+  ],
+  "n1-reports-two-addresses": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The reviewer's reproduction: 12 reports at once from two addresses, six each, with a public read at the same moment — 12 requests: statuses {\"201\":12}, slowest 99 ms; public read 200 in 33 ms",
+    "at": "2026-12-01T01:12:40.946Z"
+   }
+  ],
+  "n1-reports-many-addresses": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "24 reports at once from 24 addresses, with a public read at the same moment — 24 requests: statuses {\"201\":24}, slowest 121 ms; public read 200 in 23 ms",
+    "at": "2026-12-01T01:12:41.159Z"
+   }
+  ],
+  "n1-status-lookups": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "40 status lookups at once from 40 addresses (unknown codes), with a public read at the same moment — 40 requests: statuses {\"404\":40}, slowest 54 ms; public read 200 in 31 ms",
+    "at": "2026-12-01T01:12:41.348Z"
+   }
+  ],
+  "tp-empty": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "On a real database nothing is seeded: the public read answers an empty list, cacheable with revalidation, and the About page shows no team section and no name",
+    "at": "2026-12-01T01:12:43.294Z"
+   }
+  ],
+  "tp-manage": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A super administrator made by the operator creates a member, uploads a photo (stored private), and publishes with both statements: the member and a re-encoded photo of at most 800 pixels are public over HTTPS — stored 800x600 from 1200x900",
+    "at": "2026-12-01T01:13:02.278Z"
+   }
+  ],
+  "tp-admin-no-permission": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "An administrator who is not the super administrator has no team link, is told so on the page, and the API answers 403 for the list, a member and a photo alike",
+    "at": "2026-12-01T01:13:06.447Z"
+   }
+  ],
+  "tp-unpublish": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Unpublishing removes the member and its photo from public reach at once; the About page has no team section again",
+    "at": "2026-12-01T01:13:07.108Z"
+   }
+  ],
+  "tp-leaks": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Nothing private in the server log, any address or the audit details: passwords, authenticator secrets, and the name of a member while it was not public — 4 team audit rows",
+    "at": "2026-12-01T01:13:07.699Z"
+   }
+  ],
+  "10.9-headers": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Every application page, including deep links, is served with the enforced policy and framing headers — served by the project's preview server; a production host must send the same headers (not yet configured anywhere)",
+    "at": "2026-12-01T01:13:09.329Z"
+   }
+  ],
+  "10.9a": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "The colour theme is applied by the self-hosted initializer before the application script runs, in both themes, with no inline script — with the application bundle blocked, html[data-theme] is already set from theme-init.js",
+    "at": "2026-12-01T01:13:09.926Z"
+   }
+  ],
+  "9.x-framing": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "The application cannot be framed by another origin — an iframe on http://localhost:4173 (another origin) pointing at the sign-in page shows nothing",
+    "at": "2026-12-01T01:13:11.640Z"
+   }
+  ],
+  "1.1": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Sign up with a new address in the real UI, then sign in: 202 accepted and not signed in by sign-up; sign-in 200 authenticated; the account is a donor with an unverified address — donor lifetimes reported as 2 h idle and 24 h absolute from the real time",
+    "at": "2026-12-01T01:13:21.156Z"
+   }
+  ],
+  "6.16": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "A donor opening the recovery-codes screen is told the request is refused and offered no form",
+    "at": "2026-12-01T01:13:25.765Z"
+   }
+  ],
+  "10.14-enter": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Sign-in works with the keyboard alone: type, Tab, Enter",
+    "at": "2026-12-01T01:13:36.071Z"
+   }
+  ],
+  "dev-clock": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Dev profile: a staff member can complete the challenge with a code from a real authenticator (the current time)",
+    "at": "2026-12-01T01:13:46.822Z"
+   }
+  ],
+  "10.9": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Identity screens (sign-up, account (donor), change password, sign-in, set password, second-factor challenge, account (staff), recovery-code regeneration) loaded from the production build with the policy enforced over HTTP, 64 loads: 0 policy violations, 0 requests to another origin",
+    "at": "2026-12-01T01:13:55.662Z"
+   }
+  ],
+  "10.12": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Each of those screens in English and French: html lang follows, and no visible text is identical in both",
+    "at": "2026-12-01T01:13:55.663Z"
+   }
+  ],
+  "10.13": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Each screen in light and dark at 360 and 1440 px: no horizontal overflow, nothing clipped, text contrast at least 4.5:1 (3:1 large); lowest measured 5:1",
+    "at": "2026-12-01T01:13:55.663Z"
+   }
+  ],
+  "10.14": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Keyboard only on sign-up, account (donor), change password, sign-in, set password, second-factor challenge, recovery-code regeneration: Tab reaches every control in document order with a visible focus indicator; Enter submits; focus moves to the field in error",
+    "at": "2026-12-01T01:13:55.663Z"
+   }
+  ],
+  "10.15": [
+   {
+    "status": "PARTIAL",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Error semantics for change password, wrong current password; change password, new password too short; sign-in, wrong password; set password, wrong credential; second-factor challenge, wrong code: aria-invalid, aria-describedby to the message, text not colour, focus on the field — attributes verified; no screen reader was run",
+    "at": "2026-12-01T01:13:55.663Z"
+   }
+  ],
+  "10.16": [
+   {
+    "status": "PARTIAL",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Autofill hints on sign-up, change password, sign-in, set password, second-factor challenge, recovery-code regeneration: username, current-password, new-password, one-time-code as appropriate; labels present; paste not blocked — attributes verified; no password manager was run",
+    "at": "2026-12-01T01:13:55.664Z"
+   }
+  ],
+  "public": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Public pages under the enforced policy while a signed-in session cookie is present: home, case directory, one case; pictures load from the same origin; public reads set no cookie; no policy violation — 8 public API reads all 200, 1 pictures on the case page, 3 identity calls made by public pages",
+    "at": "2026-12-01T01:14:00.280Z"
+   }
+  ],
+  "header-anonymous": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Anonymous visitor on a public page: the header offers \"Sign in\"; the page reads GET /me once",
+    "at": "2026-12-01T01:14:03.343Z"
+   }
+  ],
+  "short-password": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "A new password under 15 characters is marked while typing: red edge, a count, aria-invalid; cleared at 15",
+    "at": "2026-12-01T01:14:03.502Z"
+   }
+  ],
+  "one-message": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "A wrong password is reported once, on the password field, as an alert; the sign-in field itself carries no length mark",
+    "at": "2026-12-01T01:14:04.245Z"
+   }
+  ],
+  "header-signed-in": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "After a real sign-in a donor lands on the home page; the header reads \"My account\" and adds no GET /me of its own — GET /me after sign-in: 1 (the session store); none from the header",
+    "at": "2026-12-01T01:14:05.127Z"
+   }
+  ],
+  "header-public-in-app": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Going to a public page inside the application keeps \"My account\" without a further GET /me",
+    "at": "2026-12-01T01:14:06.316Z"
+   }
+  ],
+  "header-public-load": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Loading a public page afresh while signed in: \"My account\", one GET /me, no cookie set by it",
+    "at": "2026-12-01T01:14:07.197Z"
+   }
+  ],
+  "header-french": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "In French the header reads \"Mon compte\"",
+    "at": "2026-12-01T01:14:08.580Z"
+   }
+  ],
+  "header-sticky": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "The header stays at the top of the window while the page is scrolled (desktop width)",
+    "at": "2026-12-01T01:14:09.420Z"
+   }
+  ],
+  "header-other-tab": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Sign-out in one tab: a public page open in another tab goes back to \"Sign in\"",
+    "at": "2026-12-01T01:14:11.348Z"
+   }
+  ],
+  "m2-methods": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The giving page reads the active payment methods from the real backend and shows the recipient details — 2 methods offered",
+    "at": "2026-12-01T01:14:13.551Z"
+   }
+  ],
+  "m2-report": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A guest reports a gift to the general fund: 201, a reference and a tracking code shown once; nothing public changes — public received total unchanged; the code is in no address or storage",
+    "at": "2026-12-01T01:14:13.830Z"
+   }
+  ],
+  "m2-evidence": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The receipt accepts one screenshot: 204, and the page says it is attached",
+    "at": "2026-12-01T01:14:13.907Z"
+   }
+  ],
+  "m2-status-reported": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The tracking code shows the gift waiting, with no personal detail; a wrong code is refused alike",
+    "at": "2026-12-01T01:14:14.177Z"
+   }
+  ],
+  "m2-queue": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The super administrator reaches the queue from the account page and sees the reported gift with its screenshot flag",
+    "at": "2026-12-01T01:14:30.603Z"
+   }
+  ],
+  "m2-detail": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The gift page shows what was reported, the private payer name, and the screenshot from the authenticated route — picture decoded in the page; served no-store",
+    "at": "2026-12-01T01:14:30.612Z"
+   }
+  ],
+  "m2-confirm": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Confirming with a typed case and amount: one POST, the gift is confirmed, and the public total rises by exactly that amount at that moment — received +$40; the fund shows it",
+    "at": "2026-12-01T01:14:30.770Z"
+   }
+  ],
+  "m2-status-confirmed": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The donor's status page now says verified, with the amount",
+    "at": "2026-12-01T01:14:30.938Z"
+   }
+  ],
+  "m2-refund": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A partial refund with its required note: the net amount and the public total fall by it; an amount above what stands is refused and changes nothing — net $25 after a $15 refund; a $30 reversal refused (409)",
+    "at": "2026-12-01T01:14:31.225Z"
+   }
+  ],
+  "m2-reject-reopen": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A second report is rejected (the donor sees the reason), then reopened; neither touches a public total",
+    "at": "2026-12-01T01:14:32.682Z"
+   }
+  ],
+  "m2-manual-entry": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Manual entry records a gift confirmed at once and the public total rises by it",
+    "at": "2026-12-01T01:14:32.930Z"
+   }
+  ],
+  "m2-donor-cannot-review": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "An anonymous browser is sent to sign-in from the review pages, and the API answers 401 without saying whether a gift exists",
+    "at": "2026-12-01T01:14:33.047Z"
+   }
+  ],
+  "m2-over-goal": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A case that reached its goal still takes gifts and says so, on the case page and on the giving page — case HELP-103",
+    "at": "2026-12-01T01:14:33.343Z"
+   }
+  ],
+  "m2-clean": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "No content-policy violation or page error in either browser during the run",
+    "at": "2026-12-01T01:14:33.344Z"
+   }
+  ],
+  "m2-present-give": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Report form in English and French, light and dark, 360 and 1440 px: language, theme, no overflow, no clipped control, contrast, no untranslated text, no policy violation — 8 combinations, lowest contrast 5",
+    "at": "2026-12-01T01:14:39.864Z"
+   }
+  ],
+  "m2-keyboard-give": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Report form with the keyboard alone: Tab reaches every control in order with a visible focus — 13 controls",
+    "at": "2026-12-01T01:14:39.941Z"
+   }
+  ],
+  "m2-present-track": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Status page in the eight combinations — lowest contrast 5",
+    "at": "2026-12-01T01:14:44.025Z"
+   }
+  ],
+  "m2-lost-answer": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The answer to a report is lost: the page says so and resends nothing; the person submits again and gets the receipt of the one gift that exists — first POST processed (201) and lost; the same key and body returned the receipt; one row",
+    "at": "2026-12-01T01:14:46.129Z"
+   }
+  ],
+  "m2-stale-token": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A report sent with another session's token: 403 csrf_invalid, a message, one request, nothing recorded; the entries are kept and a second submit succeeds",
+    "at": "2026-12-01T01:14:48.120Z"
+   }
+  ],
+  "m2-double-submit": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Pressing the button twice sends one report",
+    "at": "2026-12-01T01:14:48.407Z"
+   }
+  ],
+  "m2-card-number": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A card-shaped value in a text field: refused by the page before anything is sent (the server refuses it too: backend 2.10), the field says why, nothing stored or logged",
+    "at": "2026-12-01T01:14:49.022Z"
+   }
+  ],
+  "m2-french-phone": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "In French at 390 px: the form, the receipt and the status are in French with no sideways scroll",
+    "at": "2026-12-01T01:14:50.324Z"
+   }
+  ],
+  "m2-donor-account": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A signed-in donor account at the review pages: told it cannot review; the API answers 403 forbidden",
+    "at": "2026-12-01T01:14:51.144Z"
+   }
+  ],
+  "m2-admin-french-phone": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Review queue and a gift page in French at 390 px: translated, no sideways scroll",
+    "at": "2026-12-01T01:15:00.709Z"
+   }
+  ],
+  "m2-provider-reference": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "One payment is counted once: a report confirmed with a provider reference, then a manual entry with the same reference and method is refused and nothing is added — method zelle; 409 duplicate_payment_reference",
+    "at": "2026-12-01T01:15:02.176Z"
+   }
+  ],
+  "m2-admin-session-lost": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The staff session ends while a confirmation is being typed: the POST is refused 403, is not sent again, the sign-in screen follows, and the gift is still waiting",
+    "at": "2026-12-01T01:15:04.111Z"
+   }
+  ],
+  "m2-clean-2": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "No content-policy violation or page error in any browser during this part",
+    "at": "2026-12-01T01:15:04.112Z"
+   }
+  ],
+  "u-scroll-top": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A link inside the site opens the next page at its top; Back returns to where the previous page was — home scrolled to 854; About and Contact opened at 0",
+    "at": "2026-12-01T01:15:07.875Z"
+   }
+  ],
+  "u-give-all-at-once-en": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Giving form (en): amount 0, a date after tomorrow, a card number as payer name and an empty public name are all reported at once, on their fields and in a summary that takes the focus; nothing is sent — 4 fields marked, 4 lines in the summary, focus on it, error colour rgb(163, 33, 26)",
+    "at": "2026-12-01T01:15:08.743Z"
+   }
+  ],
+  "u-give-all-at-once-fr": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Giving form (fr): amount 0, a date after tomorrow, a card number as payer name and an empty public name are all reported at once, on their fields and in a summary that takes the focus; nothing is sent — 4 fields marked, 4 lines in the summary, focus on it, error colour rgb(163, 33, 26)",
+    "at": "2026-12-01T01:15:09.586Z"
+   }
+  ],
+  "u-give-server-field": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A refusal the page cannot foresee (an invisible character in the payer name) is shown on its field, in words — Remove spaces at the start or end, and unusual characters.",
+    "at": "2026-12-01T01:15:09.864Z"
+   }
+  ],
+  "u-cases-fund-entry": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The case list always offers the general fund: give, and the fund's own page",
+    "at": "2026-12-01T01:15:09.966Z"
+   }
+  ],
+  "u-fund-page": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The fund has its own page at /fund, told as a fund (no goal, no beneficiary line, fund rules); /cases/FUND leads there",
+    "at": "2026-12-01T01:15:10.071Z"
+   }
+  ],
+  "u-fund-see-who": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The home page's fund panel links to who gave, and the link lands on that part of the fund page",
+    "at": "2026-12-01T01:15:11.063Z"
+   }
+  ],
+  "u-dock-footer": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The floating give button steps aside while the footer is in view — hidden over the footer (visibility hidden, opacity 0)",
+    "at": "2026-12-01T01:15:11.803Z"
+   }
+  ],
+  "u-give-date-zone": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The giving form judges the date where the organization is (its time zone from /api/site): at 22:00 in Chicago, a day two days ahead there is refused on the page, with the other problems, even though it is only tomorrow in UTC — Chicago 2026-11-30 22:00; 2026-12-02 refused on the page with the card number",
+    "at": "2026-12-01T01:15:12.769Z"
+   }
+  ],
+  "u-required-marks-en": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Required fields (en) carry a red asterisk hidden from screen readers (they hear \"required\"), optional ones carry none and no \"(optional)\", and the form says once what the asterisk means; one-box forms are not marked — marked: amount, paidOn, payerName; unmarked: paymentReference, contact; colour rgb(163, 33, 26)",
+    "at": "2026-12-01T01:15:13.487Z"
+   }
+  ],
+  "u-required-marks-fr": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Required fields (fr) carry a red asterisk hidden from screen readers (they hear \"required\"), optional ones carry none and no \"(optional)\", and the form says once what the asterisk means; one-box forms are not marked — marked: amount, paidOn, payerName; unmarked: paymentReference, contact; colour rgb(163, 33, 26)",
+    "at": "2026-12-01T01:15:14.200Z"
+   }
+  ],
+  "u-ticker": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Recent supporters move only from five names, are hidden from screen readers (the list below has them), pause on request, and do not move for a visitor who asked for less motion — no case in the fixture shows five listed donors: not shown, as intended",
+    "at": "2026-12-01T01:15:31.869Z"
+   }
+  ],
+  "u-home-supporters": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The home page shows recent supporters of all cases from GET /api/donors/recent: names or \"Anonymous\" with where they gave, no amount; the moving row is hidden from screen readers and the same names are given once, still — 20 supporters",
+    "at": "2026-12-01T01:15:32.859Z"
+   }
+  ],
+  "u-french-wording": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "French wording batch: the header and footer say \"Se connecter\"; a colon written by the code and the copy's question marks get French no-break spaces; the home page speaks of gifts, not dollars, in both languages — Se connecter in header and footer; \"Disponible : \" and \"apparaître ?\" with no-break spaces; no dollar on either home page",
+    "at": "2026-12-01T01:15:34.751Z"
+   }
+  ],
+  "u-completed-cases": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Completed cases have their own page at /completed, reached from the home page: exactly the cases the API lists as completed, each with its status instead of a deadline, no sort menu; a case opened from it shows its status and leads back to it — 2 completed case(s) (HELP-903, HELP-905), statuses Support delivered, Closed",
+    "at": "2026-12-01T01:15:35.585Z"
+   }
+  ],
+  "u-signin-returns": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Signing in from the header on the giving page comes back to the giving page",
+    "at": "2026-12-01T01:15:36.373Z"
+   }
+  ],
+  "u-staff-dashboard": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Staff land on the dashboard after signing in: gifts waiting, review, record by hand, team, account, and what comes later — 4 waiting to be verified; the team page leads back to the dashboard",
+    "at": "2026-12-01T01:15:37.882Z"
+   }
+  ],
+  "u-review-search": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The review list finds a gift by its reference typed loosely (lower case, no dash, a whole tracking code works too); only the reference goes to the server — E138-EWR8",
+    "at": "2026-12-01T01:15:38.960Z"
+   }
+  ],
+  "u-confirm-form": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Confirming: \"How to list it\" starts at \"As the donor asked\"; an empty case and amount are reported at once on their fields; nothing is sent — caseCode, confirmedAmount, receivedOn",
+    "at": "2026-12-01T01:15:39.743Z"
+   }
+  ],
+  "u-manual-entry": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Recording by hand: the method is chosen from a list by name or \"another way\" with a description; the correction of an earlier entry is folded away; empty fields are reported at once — — | Zelle | PayPal | Another way (describe it)",
+    "at": "2026-12-01T01:15:40.425Z"
+   }
+  ],
+  "u-staff-landing": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Staff who sign in from a public page (the home page) land on the dashboard; staff sent to sign in from a staff page they tried to open (a saved link to the review list) come back to it — from the home page: /admin; from /admin/donations: back to /admin/donations",
+    "at": "2026-12-01T01:16:30.275Z"
+   }
+  ],
+  "u-hidden-keeps": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A private screen hidden and shown again (another app on a phone) is covered while hidden, re-checked with GET /me on return, and keeps what it held for the same person — covered while hidden; one GET /me on return; the form kept its content",
+    "at": "2026-12-01T01:16:30.455Z"
+   }
+  ],
+  "t-about": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The About page shows the published members from the server, a photo with its description, and the title in the language of the page; the Contact page shows the address — 2 members, one with a photo",
+    "at": "2026-12-01T01:16:32.832Z"
+   }
+  ],
+  "t-other": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The giving page offers \"Another way\" after the listed methods; it leads to the contact page and sends no request",
+    "at": "2026-12-01T01:16:33.026Z"
+   }
+  ],
+  "t-no-access": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Scenario 7.12: without the permission the managing screen is not offered; an anonymous browser is sent to sign-in and the API answers 401",
+    "at": "2026-12-01T01:16:33.103Z"
+   }
+  ],
+  "t-list": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The super administrator reaches the team from the account page and sees every member",
+    "at": "2026-12-01T01:17:00.431Z"
+   }
+  ],
+  "t-create": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Half of a language pair is refused before anything is sent; a value the server refuses is tied to its field; a created member is not public and its name is shown as text (8.2)",
+    "at": "2026-12-01T01:17:01.661Z"
+   }
+  ],
+  "t-publish": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Scenario 7.11: both statements are shown in full with unticked boxes; nothing is sent without the first; published without a photo, the member is public with no picture",
+    "at": "2026-12-01T01:17:01.919Z"
+   }
+  ],
+  "t-photo": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Scenarios 6a.15 and 6a.16: for a published member the statement is shown with an unticked box each time a picture is chosen; no upload leaves without it; with it the photo is public at once; the tick is not kept for the next upload, which the server refuses without the header — first upload without the tick: 0 requests; with it: 1 request, photo public",
+    "at": "2026-12-01T01:17:02.379Z"
+   }
+  ],
+  "t-replace": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Replacing the photo of a published member in one step: a new public address, the old one answers 404 at once, the screen shows the new picture, and the member stays published",
+    "at": "2026-12-01T01:17:02.564Z"
+   }
+  ],
+  "t-order": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Scenario 4.10: moving a member in the list changes the public order",
+    "at": "2026-12-01T01:17:03.145Z"
+   }
+  ],
+  "t-screens": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The list and the member page in French, dark theme, at phone width: French wording, no sideways scrolling, every field labelled",
+    "at": "2026-12-01T01:17:05.717Z"
+   }
+  ],
+  "t-unpublish-delete": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Unpublishing takes the member and its photo off the site at once; deleting asks first and then removes the member for good",
+    "at": "2026-12-01T01:17:06.047Z"
+   }
+  ],
+  "t-clean": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "No content-policy violation, page error or request to another site in either browser during the run",
+    "at": "2026-12-01T01:17:06.047Z"
+   }
+  ],
+  "m3-stay": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Stay signed in: a donor who ticks the box gets a cookie that survives closing the browser, ending with the 30-day deadline; without it, a cookie that ends with the browser; a staff member who ticks it still gets the ordinary staff cookie — donor with the box: 30.00 days; donor without and staff with the box: browser-session cookies",
+    "at": "2026-12-01T01:17:30.281Z"
+   }
+  ],
+  "m3-my-gifts": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A gift reported while signed in is in My gifts with its reference and state, and nothing private (payer name, contact, tracking code) — listed as reported, waiting, without payer name or code",
+    "at": "2026-12-01T01:18:00.924Z"
+   }
+  ],
+  "m3-claim": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A guest gift is added to the account with its tracking code: one POST, the field is emptied, the gift appears marked as added; the code goes into no address or storage; a second account gets the \"already linked\" answer; a wrong code is refused as on the status page — claimed (200), refused for a second account (409), wrong code 404; the code stayed out of addresses and storage",
+    "at": "2026-12-01T01:18:31.979Z"
+   }
+  ],
+  "m3-confirm-named": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The super administrator confirms the donor's named gift; it is listed by name on the fund — confirmed; listed by name, no picture yet",
+    "at": "2026-12-01T01:18:32.322Z"
+   }
+  ],
+  "m3-picture": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A picture uploaded is stored hidden; showing it without a description is refused on the page with nothing sent; with a description and the consent it appears beside the named gift with that description as its text alternative — shown at /media/public/TOKEN/thumb.png with its description",
+    "at": "2026-12-01T01:18:32.869Z"
+   }
+  ],
+  "m3-picture-removal": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The super administrator removes the picture from the gift's page, naming the gift and a reason; it leaves the public list at once and the donor's page shows no picture — removed (204); public avatar null; the donor sees no picture",
+    "at": "2026-12-01T01:18:33.279Z"
+   }
+  ],
+  "m3-present": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "My gifts and Delete my account in English and French, light and dark, 360 and 1440 px: no overflow, no clipped control, contrast, no untranslated text, no policy violation; keyboard order with visible focus — lowest contrast 5; 5 controls by keyboard",
+    "at": "2026-12-01T01:18:41.787Z"
+   }
+  ],
+  "m3-delete": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Deleting a donor account: a wrong password is refused on its field and changes nothing; with the password, the name choice and the confirmation, the account is erased, the person lands on sign-in told so, the old password no longer works, and the gift stays, unlinked and listed without the name — account erased; gift kept unlinked; the old password is refused",
+    "at": "2026-12-01T01:19:13.712Z"
+   }
+  ],
+  "m3-leaks": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "No tracking code or password in any address, Referer or storage during the run — 405 requests inspected",
+    "at": "2026-12-01T01:19:13.713Z"
+   }
+  ]
+ },
+ "webkit": {
+  "1.10": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Sign-up closed in production: real GET /auth/options answers registrationOpen=false, the page shows the closed message and offers no form — forced POST from the page: 403 registration_closed, no account row",
+    "at": "2026-12-01T01:22:14.284Z"
+   }
+  ],
+  "7.2": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Operator command creates the first super administrator on the unmarked database and prints a one-time activation credential (browser redemption follows) — exit 0; database marked real; the command line carries only the command name",
+    "at": "2026-12-01T01:22:16.265Z"
+   }
+  ],
+  "10.2": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A fragment on /auth/set-password is removed from the address and the history entry before the application starts, and is never sent — address has no fragment after load and after back/forward; credential field empty",
+    "at": "2026-12-01T01:22:16.427Z"
+   }
+  ],
+  "7.x-wrong": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A wrong one-time credential is refused on the credential field; nothing else changes",
+    "at": "2026-12-01T01:22:16.862Z"
+   }
+  ],
+  "7.3": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The activation credential is redeemed in the real frontend: one POST /auth/set-password (204), then the sign-in screen — notice shown, credential spent",
+    "at": "2026-12-01T01:22:17.217Z"
+   }
+  ],
+  "6.1": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Activated staff signs in: mfa_enrollment_required with pendingExpiresAt and no account; the enrollment screen is shown and private screens are unreachable",
+    "at": "2026-12-01T01:22:17.951Z"
+   }
+  ],
+  "10.6e": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Reloading while pending enrollment shows the enrollment screen, never the generic sign-in screen",
+    "at": "2026-12-01T01:22:18.001Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Reloading while pending a second factor shows the challenge, never the generic sign-in screen",
+    "at": "2026-12-01T01:22:32.145Z"
+   }
+  ],
+  "6.23": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The enrollment QR is drawn in the page; decoded offline it is exactly the otpauth URI the server issued; no request carries the secret or the URI — label APV-GAKASINAY:<email>, SHA1, 6 digits, 30 s; manual secret equals the QR secret; zero external requests",
+    "at": "2026-12-01T01:22:18.212Z"
+   }
+  ],
+  "6.x-wrong-confirm": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A wrong code at enrollment confirmation: error on the code field, field cleared, enrollment screen and QR kept",
+    "at": "2026-12-01T01:22:18.532Z"
+   }
+  ],
+  "6.2": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Enrollment confirmed with a correct code: ten recovery codes shown once, session authenticated, identifier rotated — role super_admin, mfa.enrolled true, 10 codes remaining, session cookie value changed",
+    "at": "2026-12-01T01:22:30.142Z"
+   }
+  ],
+  "3.9": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Production session cookie over HTTPS as the browser stored it: __Host- prefix, Secure, HttpOnly, SameSite=Lax, host-only, path /, session lifetime — exactly one cookie in the jar",
+    "at": "2026-12-01T01:22:30.143Z"
+   }
+  ],
+  "3.11": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Page scripts cannot read the session cookie",
+    "at": "2026-12-01T01:22:30.145Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Dev cookie: HttpOnly, SameSite=Lax, host-only, not readable by page scripts (not Secure on plain HTTP, by design of the dev profile)",
+    "at": "2026-12-01T01:35:17.932Z"
+   }
+  ],
+  "codes-lifetime": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Recovery codes are page-local: a reload shows the account without them, and they are in no storage",
+    "at": "2026-12-01T01:22:30.461Z"
+   }
+  ],
+  "3.6": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Sign out in the browser; the old cookie then answers 401 unauthenticated on GET /me and 403 csrf_invalid on a POST with the old token; the session row is gone",
+    "at": "2026-12-01T01:22:31.019Z"
+   }
+  ],
+  "10.5": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "After sign-out the account screens are left and no account data remains in the page",
+    "at": "2026-12-01T01:22:31.321Z"
+   }
+  ],
+  "10.8": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Back button after signing out: no private screen; GET /me is re-read first — history navigation re-read /me (401) and showed the sign-in screen",
+    "at": "2026-12-01T01:22:31.651Z"
+   }
+  ],
+  "10.6b": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Wrong authenticator code at sign-in, attempts one to four: the challenge stays, the error is on the code field, the field is cleared and focused",
+    "at": "2026-12-01T01:22:33.428Z"
+   }
+  ],
+  "6.6": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff with a second factor: sign-in answers mfa_required; a correct code after four wrong ones gives authenticated with an account",
+    "at": "2026-12-01T01:23:00.787Z"
+   }
+  ],
+  "6.8": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "An accepted authenticator code cannot be used again (replayed within the same 30-second window from the real UI) — same code, still inside its time step: 401 mfa_code_invalid",
+    "at": "2026-12-01T01:23:01.765Z"
+   }
+  ],
+  "6.11": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A recovery code completes the challenge; the account then shows nine remaining",
+    "at": "2026-12-01T01:23:02.123Z"
+   }
+  ],
+  "6.12": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A used recovery code is refused when replayed; a different unused code then works",
+    "at": "2026-12-01T01:23:03.410Z"
+   }
+  ],
+  "3.2": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff session lifetimes as the real /me reports them: 30 minutes idle, 12 hours absolute — idle 30.0 min, absolute 11.99 h",
+    "at": "2026-12-01T01:23:30.212Z"
+   }
+  ],
+  "10.6d": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Wrong code on recovery-code regeneration: error on the code field, still signed in on the same screen",
+    "at": "2026-12-01T01:23:30.664Z"
+   }
+  ],
+  "6.17": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Regeneration with password and a fresh code shows ten new codes once; the session continues; the account shows ten remaining — codes are not shown again after leaving the page (back button included)",
+    "at": "2026-12-01T01:24:00.648Z"
+   }
+  ],
+  "10.6a": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Wrong current password on the password-change screen: error on that field, still signed in on the same screen, GET /me 200",
+    "at": "2026-12-01T01:24:01.081Z"
+   }
+  ],
+  "8.x-policy": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "New-password rules through the real UI: too short, on the breached list and equal to the current one are each refused on the new-password field; still signed in — the list consulted is the synthetic production-size file, not real breach data",
+    "at": "2026-12-01T01:24:02.345Z"
+   }
+  ],
+  "3.8": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Password changed in browser A: A continues signed in on a rotated identifier; the other browsers are ended — exactly one signed-in session row remains",
+    "at": "2026-12-01T01:25:01.011Z"
+   }
+  ],
+  "10.6": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Session lost while a private form is shown, then a POST (browser B): 403 csrf_invalid, one token fetch, GET /me 401, sign-in screen, the POST is not sent again",
+    "at": "2026-12-01T01:25:02.836Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Session lost while a private screen is shown, then a GET (browser C): 401 unauthenticated, private state cleared, sign-in screen",
+    "at": "2026-12-01T01:25:03.154Z"
+   }
+  ],
+  "14.11": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Follow-up after a POST on a session that no longer exists: exactly one GET /auth/csrf and one GET /me (401 unauthenticated), private state cleared, sign-in screen, nothing resent — session ended by a password change elsewhere rather than by sign-out; same server state (no session row)",
+    "at": "2026-12-01T01:25:02.837Z"
+   }
+  ],
+  "1.6": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Sign-in with the old password after the change, and with an unknown address: the same refusal on the password field (two of the four cases; see env A for the UI comparison)",
+    "at": "2026-12-01T01:25:03.825Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Wrong password, unknown address, not-activated staff account and disabled account with its correct password, each typed into the real sign-in screen: the same 401 invalid_credentials body and the same message — answer times 33 ms, 33 ms, 33 ms, 34 ms (single samples; the timing comparison is the backend suite's)",
+    "at": "2026-12-01T01:33:08.455Z"
+   }
+  ],
+  "3.14": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Fully signed in: /sign-in, /sign-up and /auth/set-password in the UI lead to the staff dashboard; forced POSTs with a valid token answer 409 already_signed_in; the session is unchanged — register answers 409 before its closed-sign-up check, as the order of checks requires",
+    "at": "2026-12-01T01:25:04.065Z"
+   }
+  ],
+  "4.4": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A token fetched before sign-in is refused after sign-in (403 csrf_invalid); a fresh token is accepted — the fresh token passes the token check and reaches the session-state answer",
+    "at": "2026-12-01T01:25:30.514Z"
+   }
+  ],
+  "4.17": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The CSRF token is in memory only: not in a cookie, storage, the address, the DOM or a global",
+    "at": "2026-12-01T01:25:30.517Z"
+   }
+  ],
+  "3.3": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff session idle for 31 minutes (stored session aged in the isolated database), then a POST: 403 csrf_invalid, GET /me 401, sign-in screen, nothing resent — time was simulated by moving the stored last-access time back; nobody waited 30 minutes",
+    "at": "2026-12-01T01:25:32.175Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff session idle for 29 minutes: still signed in",
+    "at": "2026-12-01T01:26:00.534Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Staff session idle for 31 minutes, then a GET: 401 unauthenticated and the sign-in screen",
+    "at": "2026-12-01T01:26:00.911Z"
+   }
+  ],
+  "3.4": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Session past its absolute deadline while in active use (stored deadline moved into the past): GET /me 401, sign-in screen — activity does not extend it: the session had been used seconds earlier",
+    "at": "2026-12-01T01:26:30.777Z"
+   }
+  ],
+  "10.6f": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Pending sign-in expired under the challenge, then a correct code is submitted: 403 csrf_invalid, token fetch, GET /me 401 unauthenticated, back at the password step, the code is not sent again — expiry simulated by moving the stored deadlines into the past",
+    "at": "2026-12-01T01:27:01.896Z"
+   }
+  ],
+  "10.6c": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Fifth wrong code: back at the password step with a message, nothing of the pending sign-in remains; a forced further code is refused and not resent — a correct code forced with the pending session's token: 403 csrf_invalid; the account is not locked",
+    "at": "2026-12-01T01:27:31.319Z"
+   }
+  ],
+  "6.19": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "After five wrong codes the account can still sign in normally; an old (regenerated-away) recovery code is refused",
+    "at": "2026-12-01T01:28:00.194Z"
+   }
+  ],
+  "4.14": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Stale token on each POST in turn (set-password, sign-in, enrollment start, enrollment confirmation, sign-out, second-factor verification, password change, recovery-code regeneration): one request reaches the real server and is answered 403 csrf_invalid, then one GET /auth/csrf and one GET /me, the out-of-date message, fields cleared, no resend — sign-up is covered in env A",
+    "at": "2026-12-01T01:30:30.299Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Stale token on sign-up: one POST reaches the server (403 csrf_invalid), then one GET /auth/csrf and one GET /me, the out-of-date message, fields cleared, no resend, no account created",
+    "at": "2026-12-01T01:35:15.106Z"
+   }
+  ],
+  "4.15": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "After each stale refusal the person submits again and the request succeeds with the new token (set-password, sign-in, enrollment start, enrollment confirmation, sign-out, second-factor verification, password change, recovery-code regeneration)",
+    "at": "2026-12-01T01:30:30.299Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "After the stale refusal the sign-up was submitted again and accepted with the new token (202)",
+    "at": "2026-12-01T01:35:17.044Z"
+   }
+  ],
+  "3.17": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Answer dropped after real server processing, for each of: recovery-code regeneration; password change; sign-in (nothing of the answer arrived); sign-in (cookie arrived, body lost); second-factor verification; sign-out; set password; enrollment start; enrollment confirmation. The frontend reached the right state through GET /me and never resent a password, code or credential — sign-up is covered in env A",
+    "at": "2026-12-01T01:32:00.400Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Answer of sign-up dropped after the server created the account: the page says the result could not be confirmed and to try signing in; the sign-up is not sent again — after: GET /me 401 , GET /auth/csrf 200 , GET /me 401",
+    "at": "2026-12-01T01:35:17.043Z"
+   }
+  ],
+  "4.13": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Tab A shows account X; the same browser signs out and signs in as Y without telling tab A; tab A submits a password change: refused csrf_invalid, token fetched, GET /me shows another identity, X's screen cleared, nothing resent, Y's password unchanged — tab A ended on /account/password as Y with an empty form",
+    "at": "2026-12-01T01:32:02.672Z"
+   }
+  ],
+  "4.16a": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Tab A on X's challenge; the same browser becomes pending as Y; tab A submits its code: one POST, refused csrf_invalid, GET /me answers mfa_required (indistinguishable), the challenge is shown again empty, nothing is resent — X's code was never checked against Y's pending sign-in (its failure count is still 0)",
+    "at": "2026-12-01T01:32:32.068Z"
+   }
+  ],
+  "10.7": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Another tab signs out: this tab leaves the private screen for the sign-in screen without being used, and what was typed is gone",
+    "at": "2026-12-01T01:33:01.364Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Another tab signs in as another account: this tab shows that account's state without being used",
+    "at": "2026-12-01T01:33:01.851Z"
+   }
+  ],
+  "7.19": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Process list captured while an operator command was waiting for its answers: the command line holds the command name only; the email, the name and the credential never appear in it — shell history was not inspected: the harness starts the command without a shell, so a human operator's history remains a manual check",
+    "at": "2026-12-01T01:33:04.651Z"
+   }
+  ],
+  "7.7": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A password reset credential keeps the second factor: after redemption the account signs in with the new password and its existing authenticator",
+    "at": "2026-12-01T01:33:30.517Z"
+   }
+  ],
+  "10.1": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Whole staff journey (reset credential, sign-in, second factor, regeneration, password change): no password, code, recovery code, secret, credential, token or session identifier in any request URL, navigation URL or Referer header — 100 requests and 18 navigations inspected against 58 secret values",
+    "at": "2026-12-01T01:34:00.822Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "No password, code, secret or token in any request URL, navigation URL or Referer header of this journey — 804 requests inspected",
+    "at": "2026-12-01T01:35:43.101Z"
+   }
+  ],
+  "10.3": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Browser storage after the whole staff journey: only the language and theme preferences; nothing about the account, session or permissions",
+    "at": "2026-12-01T01:34:00.822Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Browser storage after the donor and staff journeys: only the language and theme preferences; no IndexedDB, no cache storage, no script-readable cookie",
+    "at": "2026-12-01T01:35:43.100Z"
+   }
+  ],
+  "10.4": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Console output during the whole staff journey, refusals included: no secret; no reporting request to any other origin — 18 console lines",
+    "at": "2026-12-01T01:34:00.823Z"
+   },
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Console output during the journey, failures included, holds no secret; no error or analytics reporting request exists — 96 console lines (expected failed-request notices only)",
+    "at": "2026-12-01T01:35:43.109Z"
+   }
+  ],
+  "9.8": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Server logs of the whole acceptance run (production-rule backend at INFO, the HTTPS front): no session identifier in either form, no CSRF token, no password, code, credential or authenticator secret — 42 log lines against 58 secret values; DEBUG and TRACE were not enabled in this run (the backend suite covers those levels)",
+    "at": "2026-12-01T01:34:00.823Z"
+   }
+  ],
+  "dev-log": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile",
+    "note": "The dev profile prints development passwords and authenticator secrets to its console by design; apart from that block its log holds no session identifier or token",
+    "at": "2026-12-01T01:34:00.824Z"
+   }
+  ],
+  "10.x-audit": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Audit rows written during the run hold no password, code, credential, token, secret or session identifier — 164 audit rows inspected",
+    "at": "2026-12-01T01:34:00.910Z"
+   }
+  ],
+  "10.10": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Real-API mode with the backend stopped: a private screen and the sign-in screen both show an error and a retry control; no account data, no mock account, no mock sign-in — the front answered 200/502 for the API while the backend process was stopped",
+    "at": "2026-12-01T01:34:03.793Z"
+   },
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Backend back: Try again re-reads the session; the same person is still signed in (sessions and keys survive a restart) and nothing was resent meanwhile — restart included the full digest check of the 2 GB list",
+    "at": "2026-12-01T01:34:08.503Z"
+   }
+  ],
+  "m2p-fund": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "On a real database the general fund exists, empty, with its approved text, and the home page shows it — GET /cases/FUND 200; title \"General fund\"",
+    "at": "2026-12-01T01:34:10.153Z"
+   }
+  ],
+  "m2p-closed": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "With no active payment method, giving is not open: the page says so and shows no form",
+    "at": "2026-12-01T01:34:10.256Z"
+   }
+  ],
+  "m2p-operator": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The operator creates a method, publishes its recipient details from a file and activates it with an eligibility attestation; each step is audited and nothing sensitive is on the command line — 3 audit rows; activation without details was refused first",
+    "at": "2026-12-01T01:34:17.632Z"
+   }
+  ],
+  "m2p-report": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A guest reports over HTTPS with the published details: receipt, __Host- cookie, screenshot stored, public total unchanged",
+    "at": "2026-12-01T01:34:18.008Z"
+   }
+  ],
+  "m2p-confirm": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A super administrator created by the operator reviews it: screenshot shown, confirmed with typed values, the public total rises by exactly that amount",
+    "at": "2026-12-01T01:34:31.329Z"
+   }
+  ],
+  "m2p-details-changed": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Recipient details replaced while the form is open: on submit the page reads them again, sends nothing, shows the new details and asks; \"not yet\" keeps the form, \"already paid\" sends the report once — two replacements; 0 reports before the answer, 1 after \"already paid\"",
+    "at": "2026-12-01T01:34:35.415Z"
+   }
+  ],
+  "m2p-admin-no-permission": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "An administrator who is not the super administrator has no review link, is told so on the page, and the API answers 403 without saying whether the gift exists",
+    "at": "2026-12-01T01:34:39.015Z"
+   }
+  ],
+  "m2p-leaks": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Nothing private in the server log, any address or browser storage: payer name, contact, tracking code, passwords, authenticator secrets — server log, request addresses, referrers and audit details searched",
+    "at": "2026-12-01T01:34:39.603Z"
+   }
+  ],
+  "n1-reports-two-addresses": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "The reviewer's reproduction: 12 reports at once from two addresses, six each, with a public read at the same moment — 12 requests: statuses {\"201\":12}, slowest 101 ms; public read 200 in 34 ms",
+    "at": "2026-12-01T01:34:40.121Z"
+   }
+  ],
+  "n1-reports-many-addresses": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "24 reports at once from 24 addresses, with a public read at the same moment — 24 requests: statuses {\"201\":24}, slowest 125 ms; public read 200 in 28 ms",
+    "at": "2026-12-01T01:34:40.345Z"
+   }
+  ],
+  "n1-status-lookups": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "40 status lookups at once from 40 addresses (unknown codes), with a public read at the same moment — 40 requests: statuses {\"404\":40}, slowest 55 ms; public read 200 in 33 ms",
+    "at": "2026-12-01T01:34:40.539Z"
+   }
+  ],
+  "tp-empty": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "On a real database nothing is seeded: the public read answers an empty list, cacheable with revalidation, and the About page shows no team section and no name",
+    "at": "2026-12-01T01:34:42.207Z"
+   }
+  ],
+  "tp-manage": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "A super administrator made by the operator creates a member, uploads a photo (stored private), and publishes with both statements: the member and a re-encoded photo of at most 800 pixels are public over HTTPS — stored 800x600 from 1200x900",
+    "at": "2026-12-01T01:35:01.312Z"
+   }
+  ],
+  "tp-admin-no-permission": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "An administrator who is not the super administrator has no team link, is told so on the page, and the API answers 403 for the list, a member and a photo alike",
+    "at": "2026-12-01T01:35:04.887Z"
+   }
+  ],
+  "tp-unpublish": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Unpublishing removes the member and its photo from public reach at once; the About page has no team section again",
+    "at": "2026-12-01T01:35:05.517Z"
+   }
+  ],
+  "tp-leaks": [
+   {
+    "status": "PASS",
+    "env": "B: production rules, HTTPS",
+    "note": "Nothing private in the server log, any address or the audit details: passwords, authenticator secrets, and the name of a member while it was not public — 4 team audit rows",
+    "at": "2026-12-01T01:35:06.103Z"
+   }
+  ],
+  "10.9-headers": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Every application page, including deep links, is served with the enforced policy and framing headers — served by the project's preview server; a production host must send the same headers (not yet configured anywhere)",
+    "at": "2026-12-01T01:35:07.095Z"
+   }
+  ],
+  "10.9a": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "The colour theme is applied by the self-hosted initializer before the application script runs, in both themes, with no inline script — with the application bundle blocked, html[data-theme] is already set from theme-init.js",
+    "at": "2026-12-01T01:35:07.578Z"
+   }
+  ],
+  "9.x-framing": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "The application cannot be framed by another origin — an iframe on http://localhost:4173 (another origin) pointing at the sign-in page shows nothing",
+    "at": "2026-12-01T01:35:09.505Z"
+   }
+  ],
+  "1.1": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Sign up with a new address in the real UI, then sign in: 202 accepted and not signed in by sign-up; sign-in 200 authenticated; the account is a donor with an unverified address — donor lifetimes reported as 2 h idle and 24 h absolute from the real time",
+    "at": "2026-12-01T01:35:17.930Z"
+   }
+  ],
+  "6.16": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "A donor opening the recovery-codes screen is told the request is refused and offered no form",
+    "at": "2026-12-01T01:35:21.274Z"
+   }
+  ],
+  "10.14-enter": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Sign-in works with the keyboard alone: type, Tab, Enter",
+    "at": "2026-12-01T01:35:28.923Z"
+   }
+  ],
+  "dev-clock": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Dev profile: a staff member can complete the challenge with a code from a real authenticator (the current time)",
+    "at": "2026-12-01T01:35:36.805Z"
+   }
+  ],
+  "10.9": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Identity screens (sign-up, account (donor), change password, sign-in, set password, second-factor challenge, account (staff), recovery-code regeneration) loaded from the production build with the policy enforced over HTTP, 64 loads: 0 policy violations, 0 requests to another origin",
+    "at": "2026-12-01T01:35:43.109Z"
+   }
+  ],
+  "10.12": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Each of those screens in English and French: html lang follows, and no visible text is identical in both",
+    "at": "2026-12-01T01:35:43.110Z"
+   }
+  ],
+  "10.13": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Each screen in light and dark at 360 and 1440 px: no horizontal overflow, nothing clipped, text contrast at least 4.5:1 (3:1 large); lowest measured 5:1",
+    "at": "2026-12-01T01:35:43.110Z"
+   }
+  ],
+  "10.14": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Keyboard only on sign-up, account (donor), change password, sign-in, set password, second-factor challenge, recovery-code regeneration: Tab reaches every control in document order with a visible focus indicator; Enter submits; focus moves to the field in error",
+    "at": "2026-12-01T01:35:43.111Z"
+   }
+  ],
+  "10.15": [
+   {
+    "status": "PARTIAL",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Error semantics for change password, wrong current password; change password, new password too short; sign-in, wrong password; set password, wrong credential; second-factor challenge, wrong code: aria-invalid, aria-describedby to the message, text not colour, focus on the field — attributes verified; no screen reader was run",
+    "at": "2026-12-01T01:35:43.111Z"
+   }
+  ],
+  "10.16": [
+   {
+    "status": "PARTIAL",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Autofill hints on sign-up, change password, sign-in, set password, second-factor challenge, recovery-code regeneration: username, current-password, new-password, one-time-code as appropriate; labels present; paste not blocked — attributes verified; no password manager was run",
+    "at": "2026-12-01T01:35:43.111Z"
+   }
+  ],
+  "public": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Public pages under the enforced policy while a signed-in session cookie is present: home, case directory, one case; pictures load from the same origin; public reads set no cookie; no policy violation — 8 public API reads all 200, 1 pictures on the case page, 3 identity calls made by public pages",
+    "at": "2026-12-01T01:35:47.007Z"
+   }
+  ],
+  "header-anonymous": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Anonymous visitor on a public page: the header offers \"Sign in\"; the page reads GET /me once",
+    "at": "2026-12-01T01:35:49.280Z"
+   }
+  ],
+  "short-password": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "A new password under 15 characters is marked while typing: red edge, a count, aria-invalid; cleared at 15",
+    "at": "2026-12-01T01:35:49.416Z"
+   }
+  ],
+  "one-message": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "A wrong password is reported once, on the password field, as an alert; the sign-in field itself carries no length mark",
+    "at": "2026-12-01T01:35:50.111Z"
+   }
+  ],
+  "header-signed-in": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "After a real sign-in a donor lands on the home page; the header reads \"My account\" and adds no GET /me of its own — GET /me after sign-in: 1 (the session store); none from the header",
+    "at": "2026-12-01T01:35:50.948Z"
+   }
+  ],
+  "header-public-in-app": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Going to a public page inside the application keeps \"My account\" without a further GET /me",
+    "at": "2026-12-01T01:35:52.114Z"
+   }
+  ],
+  "header-public-load": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Loading a public page afresh while signed in: \"My account\", one GET /me, no cookie set by it",
+    "at": "2026-12-01T01:35:52.974Z"
+   }
+  ],
+  "header-french": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "In French the header reads \"Mon compte\"",
+    "at": "2026-12-01T01:35:54.225Z"
+   }
+  ],
+  "header-sticky": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "The header stays at the top of the window while the page is scrolled (desktop width)",
+    "at": "2026-12-01T01:35:55.026Z"
+   }
+  ],
+  "header-other-tab": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview with enforced policy",
+    "note": "Sign-out in one tab: a public page open in another tab goes back to \"Sign in\"",
+    "at": "2026-12-01T01:35:57.447Z"
+   }
+  ],
+  "m2-methods": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The giving page reads the active payment methods from the real backend and shows the recipient details — 2 methods offered",
+    "at": "2026-12-01T01:35:59.263Z"
+   }
+  ],
+  "m2-report": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A guest reports a gift to the general fund: 201, a reference and a tracking code shown once; nothing public changes — public received total unchanged; the code is in no address or storage",
+    "at": "2026-12-01T01:35:59.459Z"
+   }
+  ],
+  "m2-evidence": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The receipt accepts one screenshot: 204, and the page says it is attached",
+    "at": "2026-12-01T01:35:59.571Z"
+   }
+  ],
+  "m2-status-reported": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The tracking code shows the gift waiting, with no personal detail; a wrong code is refused alike",
+    "at": "2026-12-01T01:35:59.811Z"
+   }
+  ],
+  "m2-queue": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The super administrator reaches the queue from the account page and sees the reported gift with its screenshot flag",
+    "at": "2026-12-01T01:36:00.756Z"
+   }
+  ],
+  "m2-detail": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The gift page shows what was reported, the private payer name, and the screenshot from the authenticated route — picture decoded in the page; served no-store",
+    "at": "2026-12-01T01:36:00.764Z"
+   }
+  ],
+  "m2-confirm": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Confirming with a typed case and amount: one POST, the gift is confirmed, and the public total rises by exactly that amount at that moment — received +$40; the fund shows it",
+    "at": "2026-12-01T01:36:01.125Z"
+   }
+  ],
+  "m2-status-confirmed": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The donor's status page now says verified, with the amount",
+    "at": "2026-12-01T01:36:01.222Z"
+   }
+  ],
+  "m2-refund": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A partial refund with its required note: the net amount and the public total fall by it; an amount above what stands is refused and changes nothing — net $25 after a $15 refund; a $30 reversal refused (409)",
+    "at": "2026-12-01T01:36:01.405Z"
+   }
+  ],
+  "m2-reject-reopen": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A second report is rejected (the donor sees the reason), then reopened; neither touches a public total",
+    "at": "2026-12-01T01:36:02.738Z"
+   }
+  ],
+  "m2-manual-entry": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Manual entry records a gift confirmed at once and the public total rises by it",
+    "at": "2026-12-01T01:36:02.960Z"
+   }
+  ],
+  "m2-donor-cannot-review": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "An anonymous browser is sent to sign-in from the review pages, and the API answers 401 without saying whether a gift exists",
+    "at": "2026-12-01T01:36:03.046Z"
+   }
+  ],
+  "m2-over-goal": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A case that reached its goal still takes gifts and says so, on the case page and on the giving page — case HELP-103",
+    "at": "2026-12-01T01:36:03.341Z"
+   }
+  ],
+  "m2-clean": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "No content-policy violation or page error in either browser during the run",
+    "at": "2026-12-01T01:36:03.341Z"
+   }
+  ],
+  "m2-present-give": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Report form in English and French, light and dark, 360 and 1440 px: language, theme, no overflow, no clipped control, contrast, no untranslated text, no policy violation — 8 combinations, lowest contrast 5",
+    "at": "2026-12-01T01:36:08.023Z"
+   }
+  ],
+  "m2-keyboard-give": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Report form with the keyboard alone: Tab reaches every control in order with a visible focus — 13 controls",
+    "at": "2026-12-01T01:36:08.079Z"
+   }
+  ],
+  "m2-present-track": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Status page in the eight combinations — lowest contrast 5",
+    "at": "2026-12-01T01:36:11.094Z"
+   }
+  ],
+  "m2-lost-answer": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The answer to a report is lost: the page says so and resends nothing; the person submits again and gets the receipt of the one gift that exists — first POST processed (201) and lost; the same key and body returned the receipt; one row",
+    "at": "2026-12-01T01:36:13.134Z"
+   }
+  ],
+  "m2-stale-token": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A report sent with another session's token: 403 csrf_invalid, a message, one request, nothing recorded; the entries are kept and a second submit succeeds",
+    "at": "2026-12-01T01:36:15.101Z"
+   }
+  ],
+  "m2-double-submit": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Pressing the button twice sends one report",
+    "at": "2026-12-01T01:36:15.410Z"
+   }
+  ],
+  "m2-card-number": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A card-shaped value in a text field: refused by the page before anything is sent (the server refuses it too: backend 2.10), the field says why, nothing stored or logged",
+    "at": "2026-12-01T01:36:15.964Z"
+   }
+  ],
+  "m2-french-phone": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "In French at 390 px: the form, the receipt and the status are in French with no sideways scroll",
+    "at": "2026-12-01T01:36:16.307Z"
+   }
+  ],
+  "m2-donor-account": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A signed-in donor account at the review pages: told it cannot review; the API answers 403 forbidden",
+    "at": "2026-12-01T01:36:17.533Z"
+   }
+  ],
+  "m2-admin-french-phone": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Review queue and a gift page in French at 390 px: translated, no sideways scroll",
+    "at": "2026-12-01T01:36:30.608Z"
+   }
+  ],
+  "m2-provider-reference": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "One payment is counted once: a report confirmed with a provider reference, then a manual entry with the same reference and method is refused and nothing is added — method zelle; 409 duplicate_payment_reference",
+    "at": "2026-12-01T01:36:31.465Z"
+   }
+  ],
+  "m2-admin-session-lost": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The staff session ends while a confirmation is being typed: the POST is refused 403, is not sent again, the sign-in screen follows, and the gift is still waiting",
+    "at": "2026-12-01T01:36:33.535Z"
+   }
+  ],
+  "m2-clean-2": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "No content-policy violation or page error in any browser during this part",
+    "at": "2026-12-01T01:36:33.536Z"
+   }
+  ],
+  "u-scroll-top": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A link inside the site opens the next page at its top; Back returns to where the previous page was — home scrolled to 2500; About and Contact opened at 0",
+    "at": "2026-12-01T01:36:36.673Z"
+   }
+  ],
+  "u-give-all-at-once-en": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Giving form (en): amount 0, a date after tomorrow, a card number as payer name and an empty public name are all reported at once, on their fields and in a summary that takes the focus; nothing is sent — 4 fields marked, 4 lines in the summary, focus on it, error colour rgb(163, 33, 26)",
+    "at": "2026-12-01T01:36:39.155Z"
+   }
+  ],
+  "u-give-all-at-once-fr": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Giving form (fr): amount 0, a date after tomorrow, a card number as payer name and an empty public name are all reported at once, on their fields and in a summary that takes the focus; nothing is sent — 4 fields marked, 4 lines in the summary, focus on it, error colour rgb(163, 33, 26)",
+    "at": "2026-12-01T01:36:41.800Z"
+   }
+  ],
+  "u-give-server-field": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A refusal the page cannot foresee (an invisible character in the payer name) is shown on its field, in words — Remove spaces at the start or end, and unusual characters.",
+    "at": "2026-12-01T01:36:42.002Z"
+   }
+  ],
+  "u-cases-fund-entry": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The case list always offers the general fund: give, and the fund's own page",
+    "at": "2026-12-01T01:36:42.138Z"
+   }
+  ],
+  "u-fund-page": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The fund has its own page at /fund, told as a fund (no goal, no beneficiary line, fund rules); /cases/FUND leads there",
+    "at": "2026-12-01T01:36:42.241Z"
+   }
+  ],
+  "u-fund-see-who": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The home page's fund panel links to who gave, and the link lands on that part of the fund page",
+    "at": "2026-12-01T01:36:43.237Z"
+   }
+  ],
+  "u-dock-footer": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The floating give button steps aside while the footer is in view — hidden over the footer (visibility hidden, opacity 0)",
+    "at": "2026-12-01T01:36:44.070Z"
+   }
+  ],
+  "u-give-date-zone": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The giving form judges the date where the organization is (its time zone from /api/site): at 22:00 in Chicago, a day two days ahead there is refused on the page, with the other problems, even though it is only tomorrow in UTC — Chicago 2026-11-30 22:00; 2026-12-02 refused on the page with the card number",
+    "at": "2026-12-01T01:36:46.347Z"
+   }
+  ],
+  "u-required-marks-en": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Required fields (en) carry a red asterisk hidden from screen readers (they hear \"required\"), optional ones carry none and no \"(optional)\", and the form says once what the asterisk means; one-box forms are not marked — marked: amount, paidOn, payerName; unmarked: paymentReference, contact; colour rgb(163, 33, 26)",
+    "at": "2026-12-01T01:36:47.060Z"
+   }
+  ],
+  "u-required-marks-fr": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Required fields (fr) carry a red asterisk hidden from screen readers (they hear \"required\"), optional ones carry none and no \"(optional)\", and the form says once what the asterisk means; one-box forms are not marked — marked: amount, paidOn, payerName; unmarked: paymentReference, contact; colour rgb(163, 33, 26)",
+    "at": "2026-12-01T01:36:47.814Z"
+   }
+  ],
+  "u-ticker": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Recent supporters move only from five names, are hidden from screen readers (the list below has them), pause on request, and do not move for a visitor who asked for less motion — no case in the fixture shows five listed donors: not shown, as intended",
+    "at": "2026-12-01T01:37:05.009Z"
+   }
+  ],
+  "u-home-supporters": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The home page shows recent supporters of all cases from GET /api/donors/recent: names or \"Anonymous\" with where they gave, no amount; the moving row is hidden from screen readers and the same names are given once, still — 20 supporters",
+    "at": "2026-12-01T01:37:05.876Z"
+   }
+  ],
+  "u-french-wording": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "French wording batch: the header and footer say \"Se connecter\"; a colon written by the code and the copy's question marks get French no-break spaces; the home page speaks of gifts, not dollars, in both languages — Se connecter in header and footer; \"Disponible : \" and \"apparaître ?\" with no-break spaces; no dollar on either home page",
+    "at": "2026-12-01T01:37:07.859Z"
+   }
+  ],
+  "u-completed-cases": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Completed cases have their own page at /completed, reached from the home page: exactly the cases the API lists as completed, each with its status instead of a deadline, no sort menu; a case opened from it shows its status and leads back to it — 2 completed case(s) (HELP-903, HELP-905), statuses Support delivered, Closed",
+    "at": "2026-12-01T01:37:09.018Z"
+   }
+  ],
+  "u-signin-returns": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Signing in from the header on the giving page comes back to the giving page",
+    "at": "2026-12-01T01:37:09.778Z"
+   }
+  ],
+  "u-staff-dashboard": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Staff land on the dashboard after signing in: gifts waiting, review, record by hand, team, account, and what comes later — 4 waiting to be verified; the team page leads back to the dashboard",
+    "at": "2026-12-01T01:37:11.654Z"
+   }
+  ],
+  "u-review-search": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The review list finds a gift by its reference typed loosely (lower case, no dash, a whole tracking code works too); only the reference goes to the server — 75H1-008Y",
+    "at": "2026-12-01T01:37:12.668Z"
+   }
+  ],
+  "u-confirm-form": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Confirming: \"How to list it\" starts at \"As the donor asked\"; an empty case and amount are reported at once on their fields; nothing is sent — caseCode, confirmedAmount, receivedOn",
+    "at": "2026-12-01T01:37:13.587Z"
+   }
+  ],
+  "u-manual-entry": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Recording by hand: the method is chosen from a list by name or \"another way\" with a description; the correction of an earlier entry is folded away; empty fields are reported at once — — | Zelle | PayPal | Another way (describe it)",
+    "at": "2026-12-01T01:37:14.218Z"
+   }
+  ],
+  "u-staff-landing": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Staff who sign in from a public page (the home page) land on the dashboard; staff sent to sign in from a staff page they tried to open (a saved link to the review list) come back to it — from the home page: /admin; from /admin/donations: back to /admin/donations",
+    "at": "2026-12-01T01:38:00.390Z"
+   }
+  ],
+  "u-hidden-keeps": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A private screen hidden and shown again (another app on a phone) is covered while hidden, re-checked with GET /me on return, and keeps what it held for the same person — covered while hidden; one GET /me on return; the form kept its content",
+    "at": "2026-12-01T01:38:00.512Z"
+   }
+  ],
+  "t-about": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The About page shows the published members from the server, a photo with its description, and the title in the language of the page; the Contact page shows the address — 2 members, one with a photo",
+    "at": "2026-12-01T01:38:02.722Z"
+   }
+  ],
+  "t-other": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The giving page offers \"Another way\" after the listed methods; it leads to the contact page and sends no request",
+    "at": "2026-12-01T01:38:02.869Z"
+   }
+  ],
+  "t-no-access": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Scenario 7.12: without the permission the managing screen is not offered; an anonymous browser is sent to sign-in and the API answers 401",
+    "at": "2026-12-01T01:38:02.942Z"
+   }
+  ],
+  "t-list": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The super administrator reaches the team from the account page and sees every member",
+    "at": "2026-12-01T01:38:30.318Z"
+   }
+  ],
+  "t-create": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Half of a language pair is refused before anything is sent; a value the server refuses is tied to its field; a created member is not public and its name is shown as text (8.2)",
+    "at": "2026-12-01T01:38:30.543Z"
+   }
+  ],
+  "t-publish": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Scenario 7.11: both statements are shown in full with unticked boxes; nothing is sent without the first; published without a photo, the member is public with no picture",
+    "at": "2026-12-01T01:38:30.732Z"
+   }
+  ],
+  "t-photo": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Scenarios 6a.15 and 6a.16: for a published member the statement is shown with an unticked box each time a picture is chosen; no upload leaves without it; with it the photo is public at once; the tick is not kept for the next upload, which the server refuses without the header — first upload without the tick: 0 requests; with it: 1 request, photo public",
+    "at": "2026-12-01T01:38:31.074Z"
+   }
+  ],
+  "t-replace": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Replacing the photo of a published member in one step: a new public address, the old one answers 404 at once, the screen shows the new picture, and the member stays published",
+    "at": "2026-12-01T01:38:31.236Z"
+   }
+  ],
+  "t-order": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Scenario 4.10: moving a member in the list changes the public order",
+    "at": "2026-12-01T01:38:31.772Z"
+   }
+  ],
+  "t-screens": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The list and the member page in French, dark theme, at phone width: French wording, no sideways scrolling, every field labelled",
+    "at": "2026-12-01T01:38:34.122Z"
+   }
+  ],
+  "t-unpublish-delete": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Unpublishing takes the member and its photo off the site at once; deleting asks first and then removes the member for good",
+    "at": "2026-12-01T01:38:34.350Z"
+   }
+  ],
+  "t-clean": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "No content-policy violation, page error or request to another site in either browser during the run",
+    "at": "2026-12-01T01:38:34.350Z"
+   }
+  ],
+  "m3-stay": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Stay signed in: a donor who ticks the box gets a cookie that survives closing the browser, ending with the 30-day deadline; without it, a cookie that ends with the browser; a staff member who ticks it still gets the ordinary staff cookie — donor with the box: 30.00 days; donor without and staff with the box: browser-session cookies",
+    "at": "2026-12-01T01:39:00.256Z"
+   }
+  ],
+  "m3-my-gifts": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A gift reported while signed in is in My gifts with its reference and state, and nothing private (payer name, contact, tracking code) — listed as reported, waiting, without payer name or code",
+    "at": "2026-12-01T01:39:30.738Z"
+   }
+  ],
+  "m3-claim": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A guest gift is added to the account with its tracking code: one POST, the field is emptied, the gift appears marked as added; the code goes into no address or storage; a second account gets the \"already linked\" answer; a wrong code is refused as on the status page — claimed (200), refused for a second account (409), wrong code 404; the code stayed out of addresses and storage",
+    "at": "2026-12-01T01:40:01.749Z"
+   }
+  ],
+  "m3-confirm-named": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The super administrator confirms the donor's named gift; it is listed by name on the fund — confirmed; listed by name, no picture yet",
+    "at": "2026-12-01T01:40:02.223Z"
+   }
+  ],
+  "m3-picture": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "A picture uploaded is stored hidden; showing it without a description is refused on the page with nothing sent; with a description and the consent it appears beside the named gift with that description as its text alternative — shown at /media/public/TOKEN/thumb.png with its description",
+    "at": "2026-12-01T01:40:02.726Z"
+   }
+  ],
+  "m3-picture-removal": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "The super administrator removes the picture from the gift's page, naming the gift and a reason; it leaves the public list at once and the donor's page shows no picture — removed (204); public avatar null; the donor sees no picture",
+    "at": "2026-12-01T01:40:03.051Z"
+   }
+  ],
+  "m3-present": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "My gifts and Delete my account in English and French, light and dark, 360 and 1440 px: no overflow, no clipped control, contrast, no untranslated text, no policy violation; keyboard order with visible focus — lowest contrast 5; 5 controls by keyboard",
+    "at": "2026-12-01T01:40:09.435Z"
+   }
+  ],
+  "m3-delete": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "Deleting a donor account: a wrong password is refused on its field and changes nothing; with the password, the name choice and the confirmation, the account is erased, the person lands on sign-in told so, the old password no longer works, and the gift stays, unlinked and listed without the name — account erased; gift kept unlinked; the old password is refused",
+    "at": "2026-12-01T01:40:41.177Z"
+   }
+  ],
+  "m3-leaks": [
+   {
+    "status": "PASS",
+    "env": "A: dev profile, HTTP preview",
+    "note": "No tracking code or password in any address, Referer or storage during the run — 400 requests inspected",
+    "at": "2026-12-01T01:40:41.178Z"
+   }
+  ]
+ }
+}
