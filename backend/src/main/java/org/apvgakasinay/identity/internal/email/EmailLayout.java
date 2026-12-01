@@ -131,12 +131,19 @@ public final class EmailLayout {
 
         out.append("<tr><td class=\"apv-pad\" style=\"padding:32px 40px 8px 40px;font-family:").append(FONT).append(";\">\n");
         if (message.mark() != EmailMessage.Mark.NONE) {
-            boolean success = message.mark() == EmailMessage.Mark.SUCCESS;
+            // The sign-up email's envelope (owner decision of 2026-12-01) shares the success mark's pale green circle.
+            boolean success = message.mark() == EmailMessage.Mark.SUCCESS || message.mark() == EmailMessage.Mark.ENVELOPE;
+            String symbol = switch (message.mark()) {
+                case SUCCESS -> "&#10003;";
+                // U+2709 with U+FE0E: the text presentation, drawn in the circle's green rather than as a coloured emoji.
+                case ENVELOPE -> "&#9993;&#65038;";
+                default -> "i";
+            };
             out.append("<table role=\"presentation\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:0 auto 18px auto;\"><tr>")
                     .append("<td width=\"56\" height=\"56\" align=\"center\" valign=\"middle\" style=\"width:56px;height:56px;border-radius:28px;background-color:")
                     .append(success ? SUCCESS_BACKGROUND : NEUTRAL_BACKGROUND).append(";color:").append(success ? GREEN : NAVY)
                     .append(";font-size:28px;line-height:56px;font-weight:bold;font-family:").append(FONT).append(";\" aria-hidden=\"true\">")
-                    .append(success ? "&#10003;" : "i").append("</td></tr></table>\n");
+                    .append(symbol).append("</td></tr></table>\n");
         }
         out.append("<h1 class=\"apv-heading\" style=\"margin:0 0 16px 0;text-align:center;color:").append(NAVY)
                 .append(";font-size:26px;line-height:1.3;font-weight:700;font-family:").append(FONT).append(";\">")

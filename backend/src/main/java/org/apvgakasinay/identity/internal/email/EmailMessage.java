@@ -38,6 +38,8 @@ public record EmailMessage(Language language, String subject, String preview, Ma
     public enum Mark {
         /** A check in a pale green circle. */
         SUCCESS,
+        /** An envelope in a pale green circle: the sign-up email only (owner decision of 2026-12-01). */
+        ENVELOPE,
         /** A neutral sign in a pale grey circle, for notices and refusals. */
         NEUTRAL,
         NONE

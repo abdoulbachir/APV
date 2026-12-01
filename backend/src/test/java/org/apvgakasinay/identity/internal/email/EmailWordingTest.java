@@ -146,9 +146,14 @@ class EmailWordingTest {
         assertThat(message.actionNote()).isEqualTo("For your security, this link expires in 24 hours.");
         assertThat(message.notice()).isEqualTo("If you did not request to create an APV account, you can safely ignore this email. No account will be created.");
         assertThat(message.footerLink()).isNull();
-        assertThat(message.mark()).isEqualTo(EmailMessage.Mark.SUCCESS);
+        // Owner decision of 2026-12-01: an envelope, U+2709 with U+FE0E (text presentation), in the pale green circle.
+        assertThat(message.mark()).isEqualTo(EmailMessage.Mark.ENVELOPE);
         String text = EmailLayout.text(message, ORIGIN, REPLY_TO);
         String html = EmailLayout.html(message, ORIGIN, REPLY_TO);
+        assertThat(html).contains("&#9993;&#65038;").doesNotContain("&#10003;").doesNotContain("<img src=\"cid:apv-envelope");
+        // Every other email keeps its mark: the confirmed gift its check.
+        assertThat(EmailLayout.html(WORDING.gift(confirmed("HELP-014"), Language.EN, recipient(true)), ORIGIN, REPLY_TO))
+                .contains("&#10003;").doesNotContain("&#9993;");
         sameWords(message, text, html);
         // The line under the button comes right after it, in both parts.
         assertThat(text.indexOf("For your security")).isGreaterThan(text.indexOf("Complete my registration"));

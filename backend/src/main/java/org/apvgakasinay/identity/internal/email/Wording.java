@@ -184,7 +184,7 @@ public final class Wording {
                 pick(language, "Complete your APV registration", "Finalisez votre inscription à APV"),
                 pick(language, "Verify your email address and join the APV community.",
                         "Vérifiez votre adresse e-mail et rejoignez la communauté APV."),
-                Mark.SUCCESS,
+                Mark.ENVELOPE,
                 pick(language, "Welcome to APV", "Bienvenue chez APV"),
                 List.of(pick(language, "Thank you for your interest in joining our community.",
                                 "Merci de l'intérêt que vous portez à notre communauté."),
