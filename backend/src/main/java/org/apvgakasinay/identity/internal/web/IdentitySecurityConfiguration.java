@@ -155,7 +155,9 @@ class IdentitySecurityConfiguration {
     SecurityFilterChain apiFilterChain(HttpSecurity http, CsrfTokenRepository csrfTokens, SecurityContextRepository contexts,
                                        ObjectProvider<RequestMappingHandlerMapping> mappings, IdentityProperties properties,
                                        IdentityClock clock, Throttle throttle, AccountRepository accounts, AuditService audit,
-                                       ObjectProvider<AddressLimiter> limiters) throws Exception {
+                                       ObjectProvider<AddressLimiter> limiters,
+                                       org.apvgakasinay.identity.internal.email.EmailSettings email,
+                                       org.apvgakasinay.identity.internal.EmailFlows flows) throws Exception {
         AuthorizationManagerFactory<RequestAuthorizationContext> factors = AuthorizationManagerFactories
                 .<RequestAuthorizationContext>multiFactor()
                 .when(IdentitySecurityConfiguration::isStaff)
@@ -171,7 +173,7 @@ class IdentitySecurityConfiguration {
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(new CsrfTokenHandler()))
                 .securityContext(context -> context.securityContextRepository(contexts))
                 .addFilterBefore(new BeforeCsrfFilter(new Routes(mappings), properties, clock, csrfTokens), CsrfFilter.class)
-                .addFilterAfter(new AfterCsrfFilter(throttle, accounts, properties, audit, clock, limiters), CsrfFilter.class)
+                .addFilterAfter(new AfterCsrfFilter(throttle, accounts, properties, audit, clock, limiters, email, flows), CsrfFilter.class)
                 .headers(headers -> headers
                         // Caching is set per path by RequestIdFilter: no-cache for public reads, no-store for identity.
                         .cacheControl(cache -> cache.disable())

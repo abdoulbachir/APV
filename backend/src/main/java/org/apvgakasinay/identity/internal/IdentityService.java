@@ -56,10 +56,13 @@ public class IdentityService {
     private final TransactionTemplate transaction;
     private final org.springframework.beans.factory.ObjectProvider<AccountDeletion> deletionListeners;
     private final PictureService pictures;
+    private final EmailFlows email;
 
     public IdentityService(AccountRepository accounts, PasswordPolicy policy, PasswordHasher hasher, Throttle throttle, Keys keys,
                            Sessions sessions, Audit audit, IdentityClock clock, PlatformTransactionManager transactions,
-                           org.springframework.beans.factory.ObjectProvider<AccountDeletion> deletionListeners, PictureService pictures) {
+                           org.springframework.beans.factory.ObjectProvider<AccountDeletion> deletionListeners, PictureService pictures,
+                           EmailFlows email) {
+        this.email = email;
         this.deletionListeners = deletionListeners;
         this.pictures = pictures;
         this.accounts = accounts;
@@ -108,22 +111,13 @@ public class IdentityService {
     }
 
     /**
-     * Sign-up. The same work is done and the same answer is given whether or not the address
-     * already had an account: the password is always hashed, and an existing account is left
-     * untouched.
+     * Sign-up (contract/email.md 4): no account until the emailed link is used with the password
+     * chosen here. The same work is done and the same answer is given whatever the address: the
+     * password is always hashed, an existing account is left untouched and its owner is told by
+     * email instead.
      */
-    public void register(String email, String password, String displayName, String locale, Caller caller) {
-        String normalizedPassword = policy.accept("password", password, context(email, displayName));
-        String hash = hasher.hash(normalizedPassword);
-        Instant now = clock.now();
-        transaction.execute(status -> {
-            Optional<Long> id = accounts.insertIfAbsent(Keys.accountPublicId(), email, email.toLowerCase(Locale.ROOT),
-                    displayName, locale, "donor", true, now);
-            id.ifPresent(accountId -> accounts.setPassword(accountId, hash, now));
-            // Whether an account was created is recorded here and nowhere the requester can see.
-            audit.eventWithin("account.sign_up", Outcome.SUCCESS, id.orElse(null), caller, Map.of("created", String.valueOf(id.isPresent())));
-            return id;
-        });
+    public void register(String emailAddress, String password, String displayName, String locale, Caller caller) {
+        email.register(emailAddress, password, displayName, locale, caller);
     }
 
     /**
@@ -289,6 +283,8 @@ public class IdentityService {
             accounts.setPassword(locked.id(), newHash, now);
             accounts.raiseSecurityVersion(locked.id());
             sessions.endAllOf(locked, session.getId());
+            // The account's reset and change links end, and the owner is told (contract/email.md 3, 8).
+            email.passwordChangedWithin(locked, now);
             audit.eventWithin("account.password_change", Outcome.SUCCESS, locked.id(), caller, Map.of("sessions_ended", "others"));
             return accounts.findById(locked.id()).orElseThrow();
         });
@@ -336,6 +332,8 @@ public class IdentityService {
                 effect = AccountDeletion.sum(effect, listener.deleting(locked.id(), hideNameOnGifts, now));
             }
             Deletion deletion = new Deletion(effect, pictures.discardWithin(locked.id(), now).orElse(null));
+            // The notice goes to the address the account had, queued before the address is erased (contract/email.md 8).
+            email.deletingWithin(locked, now);
             accounts.cancelCredentials(locked.id(), now);
             accounts.removePassword(locked.id());
             accounts.erase(locked.id(), now);
@@ -368,6 +366,12 @@ public class IdentityService {
     public void setPassword(String credential, String newPassword, Caller caller) {
         // Rules that need no knowledge of the account come first.
         policy.accept("newPassword", newPassword, List.of());
+        // An emailed reset link's token is sent as the credential (contract/email.md 5.2).
+        Optional<EmailRows.Link> resetLink = email.resetLink(credential);
+        if (resetLink.isPresent()) {
+            setPasswordByLink(resetLink.get(), newPassword, caller);
+            return;
+        }
         Instant now = clock.now();
         byte[] credentialHash = Keys.sha256(credential);
         AccountRepository.Redeemed pending = accounts.peekCredential(credentialHash, now).orElse(null);
@@ -397,6 +401,37 @@ public class IdentityService {
         }));
         if (!redeemed) {
             audit.event("credential.redeem", Outcome.REFUSED, account.id(), caller);
+            throw credentialInvalid();
+        }
+    }
+
+    /**
+     * Sets a donor's password with an emailed reset link (contract/email.md 5.2): the same rules as
+     * the operator's credential, and every session of the account ends. Using the link proves the
+     * address; the account's other links end; a notice is queued.
+     */
+    private void setPasswordByLink(EmailRows.Link link, String newPassword, Caller caller) {
+        Account account = accounts.findById(link.accountId()).orElse(null);
+        if (account == null || !account.enabled() || account.isStaff() || account.email() == null) {
+            audit.event("credential.redeem", Outcome.REFUSED, account == null ? null : account.id(), caller, Map.of("purpose", "email_reset"));
+            throw credentialInvalid();
+        }
+        String normalized = policy.accept("newPassword", newPassword, context(account.email(), account.displayName()));
+        String hash = hasher.hash(normalized);
+        Instant now = clock.now();
+        boolean redeemed = Boolean.TRUE.equals(transaction.execute(status -> {
+            Account locked = accounts.findByIdForUpdate(account.id()).orElse(null);
+            if (locked == null || !locked.enabled() || locked.isStaff() || !email.redeemResetWithin(link, locked, now)) {
+                return false;
+            }
+            accounts.setPassword(locked.id(), hash, now);
+            accounts.raiseSecurityVersion(locked.id());
+            sessions.endAllOf(locked, null);
+            audit.eventWithin("credential.redeem", Outcome.SUCCESS, locked.id(), caller, Map.of("purpose", "email_reset", "sessions_ended", "all"));
+            return true;
+        }));
+        if (!redeemed) {
+            audit.event("credential.redeem", Outcome.REFUSED, account.id(), caller, Map.of("purpose", "email_reset"));
             throw credentialInvalid();
         }
     }

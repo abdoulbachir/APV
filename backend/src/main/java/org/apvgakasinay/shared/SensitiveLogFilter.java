@@ -59,7 +59,11 @@ public final class SensitiveLogFilter extends TurboFilter {
             "org.postgresql",
             "com.zaxxer.hikari.pool.ProxyConnection",
             "org.springframework.jdbc.core.StatementCreatorUtils",
-            "org.springframework.security.web.authentication.session");
+            "org.springframework.security.web.authentication.session",
+            // The SMTP library: below INFO it can print recipients and the conversation (contract/email.md 2.6).
+            "org.eclipse.angus",
+            "jakarta.mail",
+            "jakarta.activation");
 
     static final String ID = "[redacted-id]";
     static final String HASH = "[redacted-hash]";

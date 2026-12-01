@@ -144,6 +144,24 @@ public class AccountRepository {
                 .param("now", java.sql.Timestamp.from(now)).param("id", accountId).update();
     }
 
+    /**
+     * Ends every emailed link of an account and abandons its queued emails (contract/email.md 3):
+     * used when the account is disabled. Here rather than in the email classes because the operator
+     * command, which disables accounts, runs without them.
+     */
+    public void endEmailOf(long accountId, Instant now) {
+        jdbc.sql("""
+                        update email_link set invalidated_at = :now
+                         where account_id = :account and used_at is null and invalidated_at is null
+                        """)
+                .param("now", Timestamp.from(now)).param("account", accountId).update();
+        jdbc.sql("""
+                        update email_outbox set abandoned_at = :now, abandon_reason = 'account_gone', recipient_sealed = null, message_sealed = null
+                         where account_id = :account and sent_at is null and abandoned_at is null
+                        """)
+                .param("now", Timestamp.from(now)).param("account", accountId).update();
+    }
+
     public void removePassword(long accountId) {
         jdbc.sql("delete from account_password where account_id = :id").param("id", accountId).update();
     }

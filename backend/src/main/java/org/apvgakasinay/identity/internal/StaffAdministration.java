@@ -110,6 +110,8 @@ public class StaffAdministration {
         if (!enabled) {
             keepASuperAdministrator(account, operator, "disable");
             accounts.cancelCredentials(account.id(), clock.now());
+            // Every emailed link of the account ends and its queued emails are abandoned (contract/email.md 3).
+            accounts.endEmailOf(account.id(), clock.now());
         }
         sessions.endAllOf(account, null);
         audit.operator(enabled ? "account.enabled" : "account.disabled", Outcome.SUCCESS, account.id(), operator, Map.of());

@@ -38,7 +38,10 @@ public class Retention {
     private final DonationAudit audit;
     private final DonationClock clock;
 
-    Retention(DonationRepository gifts, EvidenceStore store, DonationAudit audit, DonationClock clock) {
+    private final org.apvgakasinay.identity.GiftMail giftMail;
+
+    Retention(DonationRepository gifts, EvidenceStore store, DonationAudit audit, DonationClock clock, org.apvgakasinay.identity.GiftMail giftMail) {
+        this.giftMail = giftMail;
         this.gifts = gifts;
         this.store = store;
         this.audit = audit;
@@ -82,6 +85,8 @@ public class Retention {
         if (erased.isEmpty()) {
             return false;
         }
+        // The guest's opt-out links end with the address they were for (contract/email.md 6.3).
+        giftMail.retireOptOut(donationId);
         String publicId = gifts.publicIdOf(donationId).orElseThrow();
         audit.retention("donation.private_details_erased", DonationAudit.details().gift(publicId).put("fields", String.join(",", erased.get())));
         return true;

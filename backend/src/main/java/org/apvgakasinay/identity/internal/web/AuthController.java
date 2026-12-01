@@ -41,8 +41,11 @@ class AuthController {
     private final IdentityProperties properties;
     private final IdentityClock clock;
     private final JsonMapper json;
+    private final boolean emailAvailable;
 
-    AuthController(IdentityService identity, MfaService mfa, AccountViews views, IdentityProperties properties, IdentityClock clock, JsonMapper json) {
+    AuthController(IdentityService identity, MfaService mfa, AccountViews views, IdentityProperties properties, IdentityClock clock, JsonMapper json,
+                   org.apvgakasinay.identity.internal.email.EmailSettings email) {
+        this.emailAvailable = email.enabled();
         this.identity = identity;
         this.mfa = mfa;
         this.views = views;
@@ -64,7 +67,7 @@ class AuthController {
     @GetMapping("/options")
     @IdentityOperation(states = {ANONYMOUS, MFA_REQUIRED, MFA_ENROLLMENT_REQUIRED, AUTHENTICATED}, limit = "token")
     Responses.AuthOptions options() {
-        return new Responses.AuthOptions(properties.registrationOpen());
+        return new Responses.AuthOptions(properties.registrationOpen(), emailAvailable);
     }
 
     @PostMapping("/register")

@@ -21,7 +21,7 @@ final class Responses {
         }
     }
 
-    record AuthOptions(boolean registrationOpen) {
+    record AuthOptions(boolean registrationOpen, boolean emailAvailable) {
     }
 
     record RegistrationAccepted(String status) {

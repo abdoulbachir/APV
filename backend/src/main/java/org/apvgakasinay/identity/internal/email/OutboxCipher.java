@@ -1,0 +1,128 @@
+package org.apvgakasinay.identity.internal.email;
+
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.SecureRandom;
+import java.util.Arrays;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+import org.springframework.stereotype.Component;
+
+/**
+ * Encrypts what an outbox row holds until it is sent: the recipient address and the rendered
+ * message (contract/email.md 2.2), with AES-256-GCM under the outbox key, which is its own
+ * secret and shared with no other use (2.1). Each sealed value starts with a random nonce; the
+ * row names the key by its identifier, so a key can be replaced while rows wait (rotation).
+ */
+@Component
+public class OutboxCipher {
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int NONCE_BYTES = 12;
+    private static final int TAG_BITS = 128;
+    private static final byte[] CONTEXT = "apv/email-outbox/v1".getBytes(StandardCharsets.UTF_8);
+
+    /** A message as rendered when it was queued. {@code listUnsubscribe} is empty when the message has none. */
+    public record Rendered(String language, String subject, String text, String html, String listUnsubscribe) {
+    }
+
+    /** Raised when a row's key is no longer configured, or its value does not decrypt with it. */
+    public static class KeyMissing extends RuntimeException {
+        KeyMissing() {
+            super("the outbox key of this row is not configured");
+        }
+    }
+
+    private final EmailSettings settings;
+
+    public OutboxCipher(EmailSettings settings) {
+        this.settings = settings;
+    }
+
+    /** The identifier of the key new rows are sealed with. */
+    public String currentKeyId() {
+        if (settings.currentKey() == null) {
+            throw new IllegalStateException("no outbox key is configured");
+        }
+        return settings.currentKey().id();
+    }
+
+    public byte[] sealText(String value) {
+        return seal(value.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public String openText(String keyId, byte[] sealed) {
+        return new String(open(keyId, sealed), StandardCharsets.UTF_8);
+    }
+
+    public byte[] sealMessage(Rendered message) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            out.writeByte(1);
+            for (String part : new String[] {message.language(), message.subject(), message.text(), message.html(), message.listUnsubscribe()}) {
+                byte[] utf8 = part.getBytes(StandardCharsets.UTF_8);
+                out.writeInt(utf8.length);
+                out.write(utf8);
+            }
+        } catch (IOException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+        return seal(bytes.toByteArray());
+    }
+
+    public Rendered openMessage(String keyId, byte[] sealed) {
+        try (DataInputStream in = new DataInputStream(new java.io.ByteArrayInputStream(open(keyId, sealed)))) {
+            if (in.readByte() != 1) {
+                throw new KeyMissing();
+            }
+            String[] parts = new String[5];
+            for (int i = 0; i < parts.length; i++) {
+                byte[] utf8 = new byte[in.readInt()];
+                in.readFully(utf8);
+                parts[i] = new String(utf8, StandardCharsets.UTF_8);
+            }
+            return new Rendered(parts[0], parts[1], parts[2], parts[3], parts[4]);
+        } catch (IOException damaged) {
+            throw new KeyMissing();
+        }
+    }
+
+    private byte[] seal(byte[] plain) {
+        EmailSettings.OutboxKey key = settings.currentKey();
+        if (key == null) {
+            throw new IllegalStateException("no outbox key is configured");
+        }
+        try {
+            byte[] nonce = new byte[NONCE_BYTES];
+            RANDOM.nextBytes(nonce);
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key.key(), "AES"), new GCMParameterSpec(TAG_BITS, nonce));
+            cipher.updateAAD(CONTEXT);
+            byte[] sealed = cipher.doFinal(plain);
+            return ByteBuffer.allocate(nonce.length + sealed.length).put(nonce).put(sealed).array();
+        } catch (GeneralSecurityException failure) {
+            throw new IllegalStateException("encryption failed", failure);
+        }
+    }
+
+    private byte[] open(String keyId, byte[] sealed) {
+        EmailSettings.OutboxKey key = keyId == null ? null : settings.key(keyId);
+        if (key == null || sealed == null || sealed.length <= NONCE_BYTES) {
+            throw new KeyMissing();
+        }
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key.key(), "AES"), new GCMParameterSpec(TAG_BITS, sealed, 0, NONCE_BYTES));
+            cipher.updateAAD(CONTEXT);
+            return cipher.doFinal(Arrays.copyOfRange(sealed, NONCE_BYTES, sealed.length));
+        } catch (GeneralSecurityException failure) {
+            throw new KeyMissing();
+        }
+    }
+}

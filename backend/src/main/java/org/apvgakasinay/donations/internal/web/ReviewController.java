@@ -170,11 +170,13 @@ class ReviewController {
     @ApiOperation(access = Access.SIGNED_IN, permission = PERMISSION, body = Body.JSON)
     Views.Detail reject(@PathVariable String donationId, HttpServletRequest request) {
         String id = id(donationId);
-        JsonRequest body = JsonRequest.read(request, json, Set.of("reason", "note"));
+        JsonRequest body = JsonRequest.read(request, json, Set.of("reason", "note", "notifyDonor"));
         String reason = body.oneOf("reason", Set.of("not_received", "duplicate", "other"));
         String note = body.text("note", 1, 500, reason.equals("other"), true);
+        // Absent means true: the donor is told, unless the super administrator says not to (contract/email.md 6.2).
+        boolean notifyDonor = body.bool("notifyDonor", true);
         ApiCaller caller = ApiCaller.of(request);
-        return boundary.staffWrite(caller, () -> review.reject(id, new ReviewService.Reject(reason, note), caller));
+        return boundary.staffWrite(caller, () -> review.reject(id, new ReviewService.Reject(reason, note, notifyDonor), caller));
     }
 
     @PostMapping("/{donationId}/reopen")

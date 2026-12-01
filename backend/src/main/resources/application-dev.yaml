@@ -13,10 +13,26 @@ apv:
     session-cookie:
       name: apv_session
       secure: false
-    # Sign-up is open here so it can be built and tested. It is closed in production.
+    # Sign-up is open here so it can be built and tested. Sign-up needs email: the dev profile
+    # sends to the local mail catcher of compose.yaml (contract/email.md 2.1).
     registration-open: true
     # Development only: the profile pictures of development accounts, in the temporary directory.
     picture-root: ${APV_PROFILE_PICTURE_ROOT:${java.io.tmpdir}/apv-dev-profile-pictures}
+
+  # Development only: every email goes to the local mail catcher (Mailpit, compose.yaml). Its web
+  # page, http://localhost:8025, shows what was sent. No real provider and no real token here.
+  email:
+    enabled: ${APV_EMAIL_ENABLED:true}
+    smtp:
+      host: ${APV_SMTP_HOST:localhost}
+      port: ${APV_MAILPIT_SMTP_PORT:1025}
+      username: dev
+      token: dev-catcher-accepts-anything
+      # The catcher's own certificate (backend/dev/mailpit), trusted in the dev and test profiles only.
+      trusted-certificate: ${APV_MAILPIT_CERTIFICATE:dev/mailpit/local-catcher-cert.pem}
+    from-address: info@apv.life
+    reply-to: info@apv.life
+    public-origin: ${APV_PUBLIC_ORIGIN:http://localhost:5173}
 
   donations:
     # Development only: screenshots of fictional gifts, in the temporary directory.

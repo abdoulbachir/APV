@@ -137,16 +137,16 @@ class DonationRepository {
     /** Records a reported gift. Empty when the random reference is already taken: the caller draws another. */
     Optional<Long> insertReported(String publicId, String reference, byte[] secret, Long accountId, String caseCode, long amount,
                                   LocalDate paidOn, Instant now, String payerName, String paymentReference, String contact,
-                                  String methodId, long detailsId, String displayMode, String publicName) {
+                                  String methodId, long detailsId, String displayMode, String publicName, String updatesEmail, String language) {
         return jdbc.sql("""
                         insert into donation (public_id, reference, secret, origin, state, account_id,
                                               reported_case_code, reported_amount_cents, paid_on, reported_at,
                                               payer_name, payment_reference, contact, payment_method_id, payment_details_id,
-                                              display_mode, public_name, created_at, updated_at)
+                                              display_mode, public_name, updates_email, report_language, created_at, updated_at)
                         values (:publicId, :reference, :secret, 'reported', 'reported', :account,
                                 :caseCode, :amount, :paidOn, :now,
                                 :payer, :paymentReference, :contact, :method, :details,
-                                :display, :publicName, :now, :now)
+                                :display, :publicName, :updatesEmail, :language, :now, :now)
                         on conflict (reference) do nothing
                         returning id
                         """)
@@ -154,6 +154,7 @@ class DonationRepository {
                 .param("caseCode", caseCode).param("amount", amount).param("paidOn", paidOn).param("now", Timestamp.from(now))
                 .param("payer", payerName).param("paymentReference", paymentReference).param("contact", contact)
                 .param("method", methodId).param("details", detailsId).param("display", displayMode).param("publicName", publicName)
+                .param("updatesEmail", updatesEmail).param("language", language)
                 .query(Long.class).optional();
     }
 
@@ -506,7 +507,8 @@ class DonationRepository {
     /** Links guest gifts to an account by a claim. Only a gift linked to nobody changes. */
     int claim(List<Long> ids, long accountId, Instant now) {
         return jdbc.sql("""
-                        update donation set account_id = :account, linked_by = 'claim', linked_at = :now, updated_at = :now
+                        update donation set account_id = :account, linked_by = 'claim', linked_at = :now, updated_at = :now,
+                                            updates_email = null
                          where id in (:ids) and account_id is null
                         """)
                 .param("account", accountId).param("now", Timestamp.from(now)).param("ids", ids).update();
@@ -610,7 +612,7 @@ class DonationRepository {
     Optional<List<String>> erasePrivateDetails(long id, Instant rejectedBefore, Instant confirmedBefore, Instant now) {
         Optional<List<String>> held = jdbc.sql("""
                         select payer_name is not null as payer_name, payment_reference is not null as payment_reference,
-                               contact is not null as contact, note is not null as note,
+                               contact is not null as contact, note is not null as note, updates_email is not null as updates_email,
                                exists (select 1 from donation_correction c where c.donation_id = d.id and c.note is not null) as correction_notes
                           from donation d
                          where d.id = :id and d.private_details_erased_at is null
@@ -621,7 +623,7 @@ class DonationRepository {
                 .param("id", id).param("rejectedBefore", Timestamp.from(rejectedBefore)).param("confirmedBefore", Timestamp.from(confirmedBefore))
                 .query((rs, row) -> {
                     List<String> fields = new java.util.ArrayList<>();
-                    for (String field : List.of("payer_name", "payment_reference", "contact", "note", "correction_notes")) {
+                    for (String field : List.of("payer_name", "payment_reference", "contact", "note", "updates_email", "correction_notes")) {
                         if (rs.getBoolean(field)) {
                             fields.add(field);
                         }
@@ -634,7 +636,7 @@ class DonationRepository {
         }
         jdbc.sql("""
                         update donation
-                           set payer_name = null, payment_reference = null, contact = null, note = null,
+                           set payer_name = null, payment_reference = null, contact = null, note = null, updates_email = null,
                                private_details_erased_at = :now, updated_at = :now
                          where id = :id
                         """)

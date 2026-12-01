@@ -48,7 +48,9 @@ class AfterCsrfFilter extends OncePerRequestFilter {
             "signup", Throttle.SIGN_UP_BY_ADDRESS,
             "credential", Throttle.CREDENTIAL_BY_ADDRESS,
             "token", Throttle.TOKEN_BY_ADDRESS,
-            "protected", Throttle.PROTECTED_BY_ADDRESS);
+            "protected", Throttle.PROTECTED_BY_ADDRESS,
+            // Password reset and sign-up link requests, shared (contract/email.md 9).
+            "email", org.apvgakasinay.identity.internal.EmailFlows.EMAIL_REQUESTS_BY_ADDRESS);
 
     private final Throttle throttle;
     private final AccountRepository accounts;
@@ -56,9 +58,14 @@ class AfterCsrfFilter extends OncePerRequestFilter {
     private final AuditService audit;
     private final IdentityClock clock;
     private final ObjectProvider<AddressLimiter> limiters;
+    private final org.apvgakasinay.identity.internal.email.EmailSettings email;
+    private final org.apvgakasinay.identity.internal.EmailFlows flows;
 
     AfterCsrfFilter(Throttle throttle, AccountRepository accounts, IdentityProperties properties, AuditService audit, IdentityClock clock,
-                    ObjectProvider<AddressLimiter> limiters) {
+                    ObjectProvider<AddressLimiter> limiters, org.apvgakasinay.identity.internal.email.EmailSettings email,
+                    org.apvgakasinay.identity.internal.EmailFlows flows) {
+        this.email = email;
+        this.flows = flows;
         this.throttle = throttle;
         this.accounts = accounts;
         this.properties = properties;
@@ -120,6 +127,9 @@ class AfterCsrfFilter extends OncePerRequestFilter {
             }
         }
         SessionState state = identity == null ? SessionState.ANONYMOUS : identity.state();
+        if (state == SessionState.AUTHENTICATED) {
+            followLanguage(request, account);
+        }
 
         if (operation == null) {
             moduleOperation(request, response, chain, route, caller, identity, account, state);
@@ -148,6 +158,10 @@ class AfterCsrfFilter extends OncePerRequestFilter {
             refuse(request, response, operation, state);
             return;
         }
+        if (operation.needsEmail() && !email.enabled()) {
+            ErrorWriter.write(request, response, 403, "email_unavailable", "This server does not send email");
+            return;
+        }
         if (route.pattern().getPatternString().equals("/api/auth/register") && !properties.registrationOpen()) {
             audit.record(AuditEvent.of("account.sign_up_closed", Outcome.REFUSED).request(caller.address(), caller.requestId()));
             ErrorWriter.write(request, response, 403, "registration_closed", "Sign-up is closed");
@@ -155,6 +169,22 @@ class AfterCsrfFilter extends OncePerRequestFilter {
         }
         request.setAttribute(Current.ATTRIBUTE, new Current(account, state, caller));
         chain.doFilter(request, response);
+    }
+
+    /**
+     * The account's locale follows the language of its last signed-in use (contract/email.md 2.5):
+     * a signed-in request whose language differs from the stored locale updates it. A request
+     * without a language says nothing about it and changes nothing.
+     */
+    private void followLanguage(HttpServletRequest request, Account account) {
+        String header = request.getHeader("Accept-Language");
+        if (account == null || header == null || header.isBlank()) {
+            return;
+        }
+        org.apvgakasinay.shared.Language language = org.apvgakasinay.shared.Language.negotiate(header);
+        if (!language.tag().equals(account.locale())) {
+            flows.followLanguage(account.id(), language);
+        }
     }
 
     private long identityLimit(String name, Caller caller) {

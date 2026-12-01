@@ -30,6 +30,9 @@ final class JsonRequest {
     static final Pattern DONATION_ID = Pattern.compile("^don_[A-Za-z0-9]{22}$");
     static final Pattern DETAILS_ID = Pattern.compile("^pmd_[A-Za-z0-9]{22}$");
     static final Pattern METHOD_ID = Pattern.compile("^[a-z][a-z0-9_]{1,31}$");
+    /** An email address as the contract's EmailAddress schema states it: ASCII, no surrounding white space (I&S 2.1). */
+    static final Pattern EMAIL = Pattern.compile(
+            "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$");
     static final long MAX_AMOUNT = 10_000_000_000L;
 
     private final String prefix;
@@ -106,6 +109,40 @@ final class JsonRequest {
             throw ApiException.invalid(prefix + name, "invalid_type", prefix + name + " must be text");
         }
         return text;
+    }
+
+    /** An optional email address (contract/email.md 6.1): 6 to 254 characters, the EmailAddress pattern. Null when absent. */
+    String email(String name) {
+        String field = prefix + name;
+        Object value = values.get(name);
+        if (value == null) {
+            return null;
+        }
+        if (!(value instanceof String text)) {
+            throw ApiException.invalid(field, "invalid_type", field + " must be text");
+        }
+        if (text.length() < 6) {
+            throw ApiException.invalid(field, "too_short", field + " is too short");
+        }
+        if (text.length() > 254) {
+            throw ApiException.invalid(field, "too_long", field + " is too long");
+        }
+        if (!EMAIL.matcher(text).matches()) {
+            throw ApiException.invalid(field, "invalid_format", field + " is not an email address");
+        }
+        return text;
+    }
+
+    /** An optional true or false. The fallback when absent. */
+    boolean bool(String name, boolean fallback) {
+        Object value = values.get(name);
+        if (value == null) {
+            return fallback;
+        }
+        if (!(value instanceof Boolean flag)) {
+            throw ApiException.invalid(prefix + name, "invalid_type", prefix + name + " must be true or false");
+        }
+        return flag;
     }
 
     /** A nested object, closed like the body itself. Null when absent and not required. */

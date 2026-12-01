@@ -64,7 +64,7 @@ public class ReviewService {
     public record Confirm(String caseCode, long amount, LocalDate receivedOn, String providerReference, String listing, String note) {
     }
 
-    public record Reject(String reason, String note) {
+    public record Reject(String reason, String note, boolean notifyDonor) {
     }
 
     public record Entry(String caseCode, long amount, LocalDate receivedOn, String providerReference, String methodId,
@@ -94,11 +94,13 @@ public class ReviewService {
     private final DonationClock clock;
 
     private final org.apvgakasinay.identity.ProfilePictures pictures;
+    private final GiftEmails giftEmails;
 
     ReviewService(DonationRepository gifts, PaymentMethodRepository methods, CaseResolver cases, CaseStatusService caseStatus,
                   LedgerWriteService ledger, StaffAccess staff, Idempotency idempotency, EvidenceStore store,
                   OrganizationCalendar calendar, DonationAudit audit, DonationClock clock,
-                  org.apvgakasinay.identity.ProfilePictures pictures) {
+                  org.apvgakasinay.identity.ProfilePictures pictures, GiftEmails giftEmails) {
+        this.giftEmails = giftEmails;
         this.pictures = pictures;
         this.gifts = gifts;
         this.methods = methods;
@@ -181,6 +183,8 @@ public class ReviewService {
             throw refused(gift, actor, caller, "duplicate_payment_reference", duplicateReference());
         }
         gifts.history(gift.id(), "confirmed", actor.id(), now);
+        // The donor is emailed after the hold, if nothing later changes the gift (contract/email.md 6.4).
+        giftEmails.happened(gift.id(), "confirmed", null, now);
         audit.changed("donation.confirmed", caller, actor.id(), DonationAudit.details().gift(gift.publicId())
                 .put("reported_amount", gift.reportedAmount()).put("confirmed_amount", request.amount())
                 .put("reported_case", gift.reportedCaseCode()).put("confirmed_case", aidCase.code())
@@ -199,7 +203,11 @@ public class ReviewService {
             throw stateConflict();
         }
         gifts.history(gift.id(), "rejected", actor.id(), now);
-        audit.changed("donation.rejected", caller, actor.id(), DonationAudit.details().gift(gift.publicId()).put("reason", request.reason()));
+        if (request.notifyDonor()) {
+            giftEmails.happened(gift.id(), "rejected", null, now);
+        }
+        audit.changed("donation.rejected", caller, actor.id(), DonationAudit.details().gift(gift.publicId()).put("reason", request.reason())
+                .put("notify_donor", request.notifyDonor()));
         return detail(gift.id());
     }
 
@@ -212,6 +220,8 @@ public class ReviewService {
             throw stateConflict();
         }
         gifts.history(gift.id(), "reopened", actor.id(), now);
+        // A rejection email still held is not sent (6.4).
+        giftEmails.happened(gift.id(), "reopened", null, now);
         audit.changed("donation.reopened", caller, actor.id(), DonationAudit.details().gift(gift.publicId()).put("reason", gift.rejectionReason()));
         return detail(gift.id());
     }
@@ -272,6 +282,11 @@ public class ReviewService {
             throw refused(original, actor, caller, "duplicate_payment_reference", duplicateReference());
         }
         gifts.history(id, "entered", actor.id(), now);
+        if (original != null) {
+            // The re-entry is emailed about as the confirmation of the payment, to whoever the original's emails went to (6.2).
+            giftEmails.reentered(id, original.id());
+            giftEmails.happened(id, "reentered", null, now);
+        }
         audit.changed("donation.entered", caller, actor.id(), DonationAudit.details().gift(publicId)
                 .put("case", aidCase.code()).put("amount", request.amount())
                 .put("method", request.methodId() == null ? "described" : request.methodId())
@@ -332,6 +347,7 @@ public class ReviewService {
         }
         gifts.insertCorrection(gift.id(), entry.entryId(), kind.stored(), amount, reason, refundedOn, providerReference, note, actor.id(), now);
         gifts.history(gift.id(), kind == CorrectionKind.REFUND ? "refunded" : "reversed", actor.id(), now);
+        giftEmails.happened(gift.id(), kind == CorrectionKind.REFUND ? "refunded" : "reversed", entry.entryId(), now);
         audit.changed(kind == CorrectionKind.REFUND ? "donation.refunded" : "donation.reversed", caller, actor.id(),
                 DonationAudit.details().gift(gift.publicId()).put("amount", amount).put("reason", reason)
                         .put("ledger_entry", entry.entryPublicId()).put("remaining", entry.remainingCents()));
