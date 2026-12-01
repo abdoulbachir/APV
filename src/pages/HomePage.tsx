@@ -81,7 +81,7 @@ export function HomePage() {
     <section className="how-section section-wrap" id="how" tabIndex={-1} aria-labelledby="how-heading">
       <header className="v2-heading" data-motion="reveal"><p className="eyebrow"><span />{t.home.howEyebrow}</p><div><h2 id="how-heading">{t.redesign.howLead}</h2></div></header>
       <ol className="how-steps" data-motion="steps">{t.home.steps.map(step => <li key={step.number}><span>{step.number}</span><div><h3>{step.title}</h3><p>{step.text}</p></div></li>)}</ol>
-      <div className="completed-callout" data-motion="reveal"><span aria-hidden="true">↘</span><p>{t.home.completed}</p><span className="future-link">{t.redesign.completedUnavailable}</span></div>
+      <div className="completed-callout" data-motion="reveal"><span aria-hidden="true">↘</span><p>{t.home.completed}</p><Link className="future-link" to="/completed">{t.directory.toCompleted}<span aria-hidden="true">↗</span></Link></div>
       {APP_CONFIG.sampleData && <p className="preview-notice">{t.redesign.givingPreview}</p>}
     </section>
   </div>;

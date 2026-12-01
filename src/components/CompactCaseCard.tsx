@@ -7,6 +7,11 @@ import { APP_CONFIG } from '../config';
 import { Portrait } from './Portrait';
 import { getCaseArtwork } from '../assets/case-artwork';
 import { colon } from '../i18n/typography';
+import type { Translation } from '../i18n/translations';
+
+/** A case whose support was delivered or that was closed: its deadline no longer matters. */
+export const completed = (item: Case) => item.status === 'delivered' || item.status === 'closed';
+export const statusLabel = (item: Case, t: Translation) => item.status === 'delivered' ? t.caseCard.statusDelivered : t.caseCard.statusClosed;
 
 export function CompactCaseCard({ item, from, categoryLabel }: { item: Case; from?: string; categoryLabel?: string }) {
   const { t, locale } = useI18n();
@@ -29,7 +34,8 @@ export function CompactCaseCard({ item, from, categoryLabel }: { item: Case; fro
         <p className="compact-goal">{t.casePage.goal}{colon(locale)}{item.goal === null ? '—' : formatMoney(item.goal, locale)}</p>
         {ratio !== null && <><div className="funding-track" aria-hidden="true"><span className="funding-received" style={{width: Math.min(100, ratio * 100) + '%'}}/></div><p className="compact-percent">{percent} {t.caseCard.ofGoal}</p></>}
         <p className="compact-delivered">{t.stats.delivered}{colon(locale)}<strong>{formatMoney(item.delivered, locale)}</strong></p>
-        <p className="compact-deadline">{item.deadline ? t.home.deadlineLabel + ' ' + formatDate(item.deadline, locale, true) : t.directory.noDeadline}</p>
+        {completed(item) ? <p className="compact-deadline compact-status">{statusLabel(item, t)}</p>
+          : <p className="compact-deadline">{item.deadline ? t.home.deadlineLabel + ' ' + formatDate(item.deadline, locale, true) : t.directory.noDeadline}</p>}
         <Link className="action action-outline compact-link" to={'/cases/' + encodeURIComponent(item.code)} state={from ? { directoryFrom: from } : undefined} aria-label={fill(t.caseCard.openCase, { name: item.publicName })}>{t.redesign.readStory}<span aria-hidden="true">↗</span></Link>
       </div>
     </article>

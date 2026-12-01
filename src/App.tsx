@@ -15,6 +15,7 @@ const router = createBrowserRouter([
   { element: <Layout />, errorElement: <RouteErrorState />, children: [
     { path: '/', element: <HomePage /> },
     { path: '/cases', element: <CaseDirectoryPage /> },
+    { path: '/completed', element: <CaseDirectoryPage group="completed" /> },
     { path: '/cases/:code', element: <CasePage /> },
     { path: '/fund', element: <FundPage /> },
     { path: '/about', element: <AboutPage /> },

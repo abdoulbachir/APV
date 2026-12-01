@@ -169,6 +169,25 @@ await check('u-french-wording', ENV, 'French wording batch: the header and foote
   return 'Se connecter in header and footer; "Disponible : " and "apparaître ?" with no-break spaces; no dollar on either home page';
 });
 
+await check('u-completed-cases', ENV, 'Completed cases have their own page at /completed, reached from the home page: exactly the cases the API lists as completed, each with its status instead of a deadline, no sort menu; a case opened from it shows its status and leads back to it', async () => {
+  await setLocale(page, 'en');
+  const api = await (await fetch(origin + '/api/cases?status=completed&pageSize=48')).json();
+  await page.goto(origin + '/'); await page.locator('.completed-callout a').click(); await page.waitForURL(u => new URL(u).pathname === '/completed');
+  await page.locator('h1', { hasText: 'Support that has arrived.' }).waitFor();
+  if (api.totalItems === 0) { await page.locator('.directory-empty').waitFor(); return 'no completed case in this database: the empty state is shown'; }
+  await page.locator('.compact-case').first().waitFor(); await page.waitForLoadState('networkidle');
+  const codes = await page.locator('.compact-code').allInnerTexts();
+  assert.deepEqual(codes, api.items.slice(0, codes.length).map(c => c.code));
+  const statuses = await page.locator('.compact-status').allInnerTexts();
+  assert.deepEqual(statuses, api.items.slice(0, codes.length).map(c => c.status === 'delivered' ? 'Support delivered' : 'Closed'));
+  assert.equal(await page.getByText('Support by', { exact: false }).count(), 0, 'no deadline on a completed case');
+  assert.equal(await page.locator('.directory-controls select').count(), 1, 'category only, no sort menu');
+  await page.locator('.compact-link').first().click(); await page.locator('.deadline-pill').waitFor();
+  assert.equal(await page.locator('.deadline-pill').innerText(), statuses[0]);
+  await page.locator('.back-link').click(); await page.waitForURL(u => new URL(u).pathname === '/completed');
+  return `${codes.length} completed case(s) (${codes.join(', ')}), statuses ${statuses.join(', ')}`;
+});
+
 // ---------------------------------------------------------------- sign-in destination
 await setLocale(page, 'en');
 await check('u-signin-returns', ENV, 'Signing in from the header on the giving page comes back to the giving page', async () => {
