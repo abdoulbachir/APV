@@ -6,6 +6,8 @@ Status: **approved** on 2026-11-30. The scope is the owner's decision of 2026-11
 
 **Version 0.8.1** (owner decisions of 2026-11-30, after the 0.8.0 merge): sign-up asks only for the address and the language; the name and the password are chosen on the page the emailed link opens, which first checks the link (`POST /auth/verify-email/check`). The rule that the link needed the password chosen at sign-up, and its counter, are gone (4). The health-endpoint sentence of 2.3 is removed. `DonationDetail` gains `updatesEmail` (6.1). Marked **[0.8.1]**.
 
+**Version 0.8.2** (owner decision of 2026-12-01, after the independent review of the email milestone, finding E4): the site-wide pace sends in priority order, account security first, then gift emails, then sign-up emails (2.3). No change to `openapi.yaml`, which stays at 0.8.1. Marked **[0.8.2]**.
+
 Rule labels:
 
 - **[Approved]** decided by the owner, or a rule of an accepted contract, restated here.
@@ -113,7 +115,15 @@ A worker sends rows whose earliest send instant has passed, taking each with `se
 
 The operator sees it without reading addresses: the operator command `email-status` prints counts by kind and state and the age of the oldest unsent row, and each change between "sending" and "failing" writes one log line, with counts only. **[0.8.1]** There is no health endpoint (owner decision of 2026-11-30: no Actuator).
 
-**Site-wide pace.** At most `apv.email.max-per-hour` messages are handed to the mail server per hour (configuration, default 200, never below one), so a burst never exceeds the provider's limits. Over it, rows wait; they are not dropped. Bounces that come back to `info@apv.life` later are read by the organisers; the site does not process them in this milestone.
+**Site-wide pace.** At most `apv.email.max-per-hour` messages are handed to the mail server per hour (configuration, default 200, never below one), so a burst never exceeds the provider's limits. Over it, rows wait; they are not dropped. **[0.8.2]** Rows are handed over in priority order, not in the order they were queued:
+
+1. **Account security:** password reset links (5), address-change and address-proof links (7.1, 7.3) and security notices (8).
+2. **Gift emails** (6).
+3. **Sign-up emails:** the sign-up link, its resend and the "already has an account" email (4.1 to 4.3).
+
+A row waits for every row of a higher class and for the rows of its own class queued before it: each free place in the hour goes to the oldest row of the highest class waiting. No share of the hour is reserved for a class. Anyone can trigger sign-up emails, so they can delay other sign-up emails but never a reset link, a security notice or a gift email; a row of the lowest class can wait until its link expires or 72 hours pass, and is then abandoned as above.
+
+Bounces that come back to `info@apv.life` later are read by the organisers; the site does not process them in this milestone.
 
 ### 2.4 Email not configured, and opening sign-up
 
