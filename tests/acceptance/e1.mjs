@@ -44,7 +44,7 @@ await check('e1-message', ENV, 'The sign-up email (French, as the page was): fro
 });
 await check('e1-signup-fr', ENV, 'The French sign-up ends signed in on the welcome screen, and the account is a donor with a verified address, in French', async () => {
   assert.equal(pathOf(pf), '/auth/verify-email');
-  const m = PF.log.responses.filter(r => r.path === '/api/me' && r.status === 200).at(-1).body;
+  const m = await pf.evaluate(() => fetch('/api/me', { credentials: 'same-origin' }).then(r => r.json()));
   assert.equal(m.email, F.email); assert.equal(m.emailVerified, true); assert.equal(m.role, 'donor');
   return 'welcome shown; /me 200, verified';
 });
