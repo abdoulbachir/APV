@@ -142,7 +142,8 @@ export async function profile(origin, { locale = 'en', theme = 'light', width = 
 // ---------------------------------------------------------------- page actions (what a person does)
 export const heading = page => page.locator('.identity-panel h1').innerText();
 export async function waitHeading(page, text, timeout = 15000) {
-  await page.waitForFunction(t => document.querySelector('.identity-panel h1')?.textContent === t, text, { timeout });
+  // French text is typeset with no-break spaces before "!", "?" and ":"; any space matches any space.
+  await page.waitForFunction(t => { const plain = s => s?.replace(/[\u00a0\u202f]/g, ' '); return plain(document.querySelector('.identity-panel h1')?.textContent) === plain(t); }, text, { timeout });
 }
 export async function waitForm(page) { await page.locator('.identity-panel button.identity-primary:not([disabled])').first().waitFor({ state: 'visible', timeout: 15000 }); }
 export async function fill(page, fields) { for (const [name, value] of Object.entries(fields)) await page.locator('#' + name).fill(value); }

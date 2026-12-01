@@ -24,7 +24,8 @@ await check('short-password',ENV,'A new password under 15 characters is marked w
 await fill(page,{displayName:'Fictional Reader',password,passwordConfirm:password}); await submit(page); await waitHeading(page,'You’re part of the community!');
 // Signed in by the sign-up itself: sign out, to test the sign-in form.
 await page.goto(origin+'/account'); await waitHeading(page,'My account'); await waitForm(page); await signOut(page);
-await waitHeading(page,'Sign in'); await waitForm(page); await fill(page,{email,password:'not the password at all 00'}); await submit(page); await settle(page);
+// Signed out from the account page, the next sign-in would return there: start from the home page, as the check expects.
+await page.goto(origin+'/'); await settle(page); await page.locator('.header-account').click(); await waitHeading(page,'Sign in'); await waitForm(page); await fill(page,{email,password:'not the password at all 00'}); await submit(page); await settle(page);
 await check('one-message',ENV,'A wrong password is reported once, on the password field, as an alert; the sign-in field itself carries no length mark',async()=>{
   const message=await page.locator('#password-error').innerText(); const all=await page.locator('.identity-panel p').allInnerTexts();
   assert.equal(all.filter(x=>x===message).length,1); assert.equal(await page.locator('#password-error').getAttribute('role'),'alert'); assert.equal(await page.locator('.identity-panel [role=alert]').count(),1);

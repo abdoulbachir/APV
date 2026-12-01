@@ -54,7 +54,8 @@ await check('10.2', ENV, 'A fragment on /auth/set-password is removed from the a
   assert.equal(me.sentPosts(tf).length, 0, 'opening the page sends nothing');
   await page.goBack().catch(() => {}); await page.goForward().catch(() => {});
   assert.ok(!(await page.evaluate(() => location.href)).includes('#'));
-  await page.goto(origin + '/auth/set-password#' + fakeFragment); await waitHeading(page, 'Choose a new password'); await waitForm(page);
+  // A new load: a goto that changes only the fragment of the current address would not reload the application.
+  await page.goto(origin + '/'); await page.goto(origin + '/auth/set-password#' + fakeFragment); await waitHeading(page, 'Choose a new password'); await waitForm(page);
   tf = Date.now(); await fill(page, { newPassword: 'Kc5 harbor-violet anvil 4417' }); await submit(page); await settle(page);
   assert.deepEqual(me.posts(tf).map(r => [r.path, r.status, r.body?.error?.code]), [['/api/auth/set-password', 400, 'credential_invalid']]);
   assert.match(await alertText(page), /no longer works/);

@@ -55,7 +55,8 @@ await check('9.x-framing', ENV, 'The application cannot be framed by another ori
 await page.goto(origin + '/sign-up'); await waitHeading(page, 'Join our community'); await waitForm(page);
 fieldChecks.push(await fields(page, 'sign-up', { email: 'email' }));
 keys.push(await keyboard(page, 'sign-up'));
-sweeps.push(await sweep(P, page, 'sign-up')); await waitForm(page);
+// The slogan is the owner's, in French on every page by design.
+sweeps.push(await sweep(P, page, 'sign-up', { allowSame: ['SOLIDARITÉ · ENTRAIDE · IMPACT'] })); await waitForm(page);
 let stop = await staleTokenOnce(P, '/api/auth/register'); let t0 = Date.now();
 await fill(page, { email: D.email }); await submit(page); await settle(page); await sleep(1500); await stop();
 await check('4.14', ENV, 'Stale token on sign-up: one POST reaches the server (403 csrf_invalid), then one GET /auth/csrf and one GET /me, the out-of-date message, field cleared, no resend, nothing recorded and no email', async () => {
@@ -95,7 +96,7 @@ await check('1.1', ENV, 'Sign up with a new address in the real UI: the address 
   const done = P.posts(tFinish).find(r => r.path === '/api/auth/verify-email'); assert.equal(done.status, 200); assert.equal(done.body.status, 'authenticated'); assert.equal(done.body.account.email, D2.email);
   assert.equal(pathOf(page), '/auth/verify-email'); assert.ok(!page.url().includes('#'));
   await page.getByRole('link', { name: 'Go to my account' }).click(); await waitHeading(page, 'My account');
-  let m = P.log.responses.filter(r => r.path === '/api/me' && r.status === 200).at(-1).body;
+  const m = await page.evaluate(async () => (await fetch('/api/me', { cache: 'no-store' })).json());
   assert.equal(m.role, 'donor'); assert.equal(m.emailVerified, true); assert.match(await page.locator('dl.identity-account').innerText(), /Donor[\s\S]*Verified/);
   const idle = (Date.parse(m.session.idleExpiresAt) - Date.now()) / 3600000, abs = (Date.parse(m.session.absoluteExpiresAt) - Date.now()) / 3600000;
   assert.ok(idle > 1.98 && idle <= 2.001, 'idle hours ' + idle); assert.ok(abs > 23.98 && abs <= 24.001, 'absolute hours ' + abs);
@@ -160,7 +161,9 @@ await page.goto(origin + '/account'); await waitHeading(page, 'My account'); awa
 // ---- 10.3 storage, 10.4 console, 10.1 URLs for this profile's whole journey
 await page.goto(origin + '/account'); await waitHeading(page, 'My account');
 const storage = await page.evaluate(async () => ({ local: Object.entries(localStorage), session: Object.entries(sessionStorage), idb: (await indexedDB.databases()).map(d => d.name), cookie: document.cookie, caches: await caches.keys().catch(() => []) }));
-const urlHits = P.log.requests.flatMap(r => findSecrets(r.url + ' ' + (r.referer ?? ''))).concat(P.log.navigations.flatMap(findSecrets)); const consoleHits = P.log.console.flatMap(findSecrets);
+// The one navigation that carries a link token is the person opening the emailed link itself; after it, the token is in no address.
+const emailedLink = u => u === signUpLink.url;
+const urlHits = P.log.requests.flatMap(r => findSecrets(r.url + ' ' + (r.referer ?? ''))).concat(P.log.navigations.filter(u => !emailedLink(u)).flatMap(findSecrets)); const consoleHits = P.log.console.flatMap(findSecrets);
 fs.writeFileSync(path.join(EVIDENCE, 'a1-presentation.json'), JSON.stringify({ sweeps, keys, fieldChecks, errorChecks, storage, urlHits, consoleHits, console: P.log.console.slice(0, 60), pageErrors: P.log.pageErrors, violations: P.log.violations, external: P.log.external,
   referers: [...new Set(P.log.requests.map(r => r.referer))] }, null, 1));
 await check('10.3', ENV, 'Browser storage after the donor and staff journeys: only the language and theme preferences; no IndexedDB, no cache storage, no script-readable cookie', async () => {
