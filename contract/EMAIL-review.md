@@ -196,6 +196,24 @@ The coordinator's review, fixed:
 | 3 | The outbox key | Its own environment secret, shared with no other use; email on without it refuses to start, in every profile; rotation through a previous-keys setting over 72 hours; rows under a removed key are abandoned | E 2.1, 2.2 |
 | 4 | Sign-up is closed whenever email is off | The `dev` and `test` profiles send to the local mail catcher by default; the acceptance harness reads the mail through the catcher's HTTP API | E 2.1, 2.4 |
 
+## 2B. Version 0.8.1: the owner's sign-up redesign (owner decisions of 2026-11-30)
+
+After 0.8.0 was merged (PR #33), the owner redesigned sign-up and settled the open points of the backend round. All approved on 2026-11-30.
+
+| # | Decision | Where |
+|---|---|---|
+| 1 | `POST /auth/register` takes only `{ email, locale }`: the same 202 for every address, the same work, the same limits. The pending sign-up holds the address, the language and the expiry only; no name, no password. The link still lives 24 hours. | E 4.1 |
+| 2 | New `POST /auth/verify-email/check { token }`: 200 `{ email }`, the address as typed, or 400 `credential_invalid` as for every link. It does not use the link up, changes no session, counts toward the per-client-address link-use limit, and has the session states of verify-email. The finishing page calls it when it opens, to show the address as verified or say the link expired. | E 4.4 |
+| 3 | `POST /auth/verify-email` takes `{ token, displayName, password, staySignedIn? }`, with the existing rules for both (I&S 2, 3, the blocked-password check and field errors). On success the account is created with `emailVerified` true and the person signed in, as before. | E 4.4 |
+| 4 | The rule that the link needed the password chosen at sign-up, and its counter (five wrong passwords per pending sign-up), are dropped: whoever holds the link chooses the password, so an address still cannot be pre-claimed. The residual risk is a forwarded link, as for reset links. | E 4.1, 15 |
+| 5 | An address that already has an account: unchanged (an email to the owner, the same answer). | E 4.2 |
+| 6 | The sign-up email: the owner's English wording, approved ("Complete your APV registration", "Welcome to APV"…), in the same frame, without an opt-out link. The French is written and waits for the owner's review. | E 16.2 |
+| 7 | `DonationDetail` gains `updatesEmail`, optional, present only when set: the review screen may show it, as 6.1 already said, so the reviewer knows a rejection would be emailed. Chosen over removing the sentence. | E 6.1 |
+| — | No health endpoint (no Actuator): the sentence is removed from E 2.3; `email-status` and the state-change log line cover it. | E 2.3 |
+| — | Dates in emails are in `America/Chicago`, the default of `Site.timezone`. | E 2.5 |
+
+What changes in the schemas: `RegisterRequest` loses `password` and `displayName` and requires `locale`; `ConfirmSignUpRequest` gains a required `displayName`, and its `password` follows the new-password rules; one operation and one schema (`SignUpLinkCheck`) are added; `confirmSignUp` no longer answers 401. Breaking for those two requests, which nothing implements yet. `npm run validate`: 9 public and 56 non-public operations, 136 examples, 1122 references, 98 closed object schemas, 163 wrong requests and responses and 77 damaged contracts rejected, three new rules (the sign-up request holds the address and the language only; finishing requires the name; a link check answers the address only).
+
 ## 3. Points to know, and what I am unsure about
 
 Not questions, but choices the owner or the reviewers may want to see, and things to check.

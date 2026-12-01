@@ -424,7 +424,7 @@ Not only sign-in. Each place a password, code or credential is checked draws on 
 | `POST /auth/mfa/confirm` | Authenticator code | The pending sign-in (5 tries); the account's second-factor counter |
 | `POST /auth/set-password` | One-time credential | Client address |
 | `POST /auth/register` | None | Client address; **[0.8.0]** and the per-recipient limit of `email.md` 9, which holds the email back without changing the answer |
-| **[0.8.0]** `POST /auth/verify-email` | Link token, then the password chosen at sign-up | Client address (one-time credential and sign-in); five wrong passwords per pending sign-up |
+| **[0.8.0]** `POST /auth/verify-email`, **[0.8.1]** `POST /auth/verify-email/check` | Link token (0.8.1: the password is chosen here, not checked) | Client address (one-time credential) |
 | **[0.8.0]** `POST /auth/verify-email/resend`, `POST /auth/password-reset` | None | Client address; per recipient (`email.md` 9) |
 | **[0.8.0]** `POST /me/email/change` | Current password | The account's password counter; client address, shared with change-password; changes per account |
 | **[0.8.0]** `POST /auth/email-change/confirm`, `POST /email/opt-out` | Link token | Client address (one-time credential) |

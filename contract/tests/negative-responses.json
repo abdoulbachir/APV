@@ -83,5 +83,7 @@
 {"name": "email preferences holding the address", "operationId": "getEmailPreferences", "patch": [{"op": "add", "path": "/email", "value": "sample.donor@example.org"}]},
 {"name": "a confirmed sign-up returning the link token", "operationId": "confirmSignUp", "patch": [{"op": "add", "path": "/token", "value": "Vb8qT2xK9mR4wZ7nP1cL6yH3sD0fJ5gA8eU2iO7tQ4k"}]},
 {"name": "a confirmed sign-up that is still pending", "operationId": "confirmSignUp", "patch": [{"op": "replace", "path": "/status", "value": "mfa_required"}]},
-{"name": "auth options saying email works as text", "operationId": "getAuthOptions", "patch": [{"op": "add", "path": "/emailAvailable", "value": "yes"}]}
+{"name": "auth options saying email works as text", "operationId": "getAuthOptions", "patch": [{"op": "add", "path": "/emailAvailable", "value": "yes"}]},
+{"name": "a link check naming the account", "operationId": "checkSignUpLink", "patch": [{"op": "add", "path": "/accountId", "value": "acc_7Yk2mQ9xT1bLw4RmN8cYp3"}]},
+{"name": "a link check returning the token", "operationId": "checkSignUpLink", "patch": [{"op": "add", "path": "/token", "value": "Vb8qT2xK9mR4wZ7nP1cL6yH3sD0fJ5gA8eU2iO7tQ4k"}]}
 ]

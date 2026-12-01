@@ -242,9 +242,18 @@ function structuralRules(doc) {
     }
     if (operation.responses['404']) bad(`${operation.operationId}: an operation that may send email never answers 404`);
   }
-  // A sign-up link alone creates nothing: the password chosen at sign-up is required with it.
-  for (const required of ['token', 'password']) {
+  // Version 0.8.1: sign-up takes the address and the language only; the name and the password are
+  // chosen with the link, which only the address receives. A link check answers the address and nothing else.
+  for (const required of ['token', 'displayName', 'password']) {
     if (!schemas.ConfirmSignUpRequest?.required?.includes(required)) bad(`ConfirmSignUpRequest must require ${required}`);
+  }
+  if (JSON.stringify(Object.keys(schemas.RegisterRequest?.properties ?? {}).sort()) !== '["email","locale"]') {
+    bad('RegisterRequest takes the address and the language only');
+  }
+  const check = doc.paths['/auth/verify-email/check']?.post;
+  const checked = deref(check?.responses?.['200']?.content?.['application/json']?.schema);
+  if (!check || JSON.stringify(Object.keys(checked?.properties ?? {})) !== '["email"]' || Object.keys(check.responses).some(status => status.startsWith('2') && status !== '200')) {
+    bad('checkSignUpLink answers only the address');
   }
   // Secrets and addresses never travel in a URL: no path or query parameter is a token, a
   // tracking code, a credential, a password or an email address.

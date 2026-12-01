@@ -1,8 +1,10 @@
 # Email contract
 
-Rules behind the operations of `openapi.yaml` version 0.8.0 tagged Email, the email parts of sign-up, reporting and review, and what the site sends by email: address proof at sign-up, password reset, gift emails and changing the address. The frontend and the backend each implement against this document in the email milestone's B phase. Nothing here is implemented yet.
+Rules behind the operations of `openapi.yaml` version 0.8.1 tagged Email, the email parts of sign-up, reporting and review, and what the site sends by email: address proof at sign-up, password reset, gift emails and changing the address. The frontend and the backend each implement against this document in the email milestone's B phase. Nothing here is implemented yet.
 
 Status: **approved** on 2026-11-30. The scope is the owner's decision of 2026-11-30 (all four parts below). The owner accepted the recommendation of every question of `EMAIL-review.md` except question 2, which the owner answered with designed HTML emails following the owner's design brief (section 2.5, 6.5 and 16), and settled the points where that brief and this contract differed. The rules that answer a question are marked **[Approved, EMAIL question N]**. Nothing is implemented before this contract is merged.
+
+**Version 0.8.1** (owner decisions of 2026-11-30, after the 0.8.0 merge): sign-up asks only for the address and the language; the name and the password are chosen on the page the emailed link opens, which first checks the link (`POST /auth/verify-email/check`). The rule that the link needed the password chosen at sign-up, and its counter, are gone (4). The health-endpoint sentence of 2.3 is removed. `DonationDetail` gains `updatesEmail` (6.1). Marked **[0.8.1]**.
 
 Rule labels:
 
@@ -19,7 +21,7 @@ The site still never processes a payment (DL, introduction). An email never asks
 
 | Part | Operations | Section |
 |---|---|---|
-| Address proof at sign-up | `POST /auth/register` (changed: no account until the address is proved), `POST /auth/verify-email`, `POST /auth/verify-email/resend` | 4 |
+| Address proof at sign-up | `POST /auth/register` (changed: the address and language only, no account until the address is proved), `POST /auth/verify-email/check` **[0.8.1]**, `POST /auth/verify-email` (name and password chosen here), `POST /auth/verify-email/resend` | 4 |
 | Password reset by email | `POST /auth/password-reset`, `POST /auth/set-password` (also takes an emailed reset link) | 5 |
 | Gift emails | `updatesEmail` on `POST /donations`, `GET` and `POST /me/email-preferences`, `POST /email/opt-out`, `notifyDonor` on `POST /admin/donations/{donationId}/reject` | 6 |
 | Changing the address | `POST /me/email/change`, `POST /auth/email-change/confirm`, `POST /me/email/verify` | 7 |
@@ -109,7 +111,7 @@ A worker sends rows whose earliest send instant has passed, taking each with `se
 
 **When the mail server is down,** nothing a person does fails because of it: every request still answers as it would, and the emails wait in the outbox. A reset link that cannot be delivered within its 30 minutes is abandoned; the person asks again when mail works. A gift email is sent when the server comes back, unless 72 hours have passed.
 
-The operator sees it without reading addresses: the health endpoint reports email as degraded when the oldest unsent row is more than 15 minutes old (no other detail), and the operator command `email-status` prints counts by kind and state and the age of the oldest row. Each change between "sending" and "failing" writes one log line, with counts only.
+The operator sees it without reading addresses: the operator command `email-status` prints counts by kind and state and the age of the oldest unsent row, and each change between "sending" and "failing" writes one log line, with counts only. **[0.8.1]** There is no health endpoint (owner decision of 2026-11-30: no Actuator).
 
 **Site-wide pace.** At most `apv.email.max-per-hour` messages are handed to the mail server per hour (configuration, default 200, never below one), so a burst never exceeds the provider's limits. Over it, rows wait; they are not dropped. Bounces that come back to `info@apv.life` later are read by the organisers; the site does not process them in this milestone.
 
@@ -184,7 +186,7 @@ The contact line says "reply" only while the configured `Reply-To` is a mailbox 
 
 **What a message never contains:** a password, a tracking code or any part of its secret, a session identifier, a CSRF token, a payment reference, a payer name, a contact detail, a private note, a staff identity, the reason or provider reference of a correction, or an internal identifier. Each message's content is listed in 6.5 and section 16; nothing else goes in.
 
-**Never text typed by someone who has not proved the address.** A sign-up's display name, a gift's payer name or public name, **and the amount a reporter typed** are not in any message sent to an address that is not proved yet. Otherwise anyone could make the site deliver their words or their figures to a stranger's inbox (section 9). Amounts in gift emails are therefore only amounts the super administrator confirmed or recorded; a rejection email shows the reference and the case, never the reported amount (6.2).
+**Never text typed by someone who has not proved the address.** A display name, a gift's payer name or public name, **and the amount a reporter typed** are not in any message sent to an address that is not proved yet. Otherwise anyone could make the site deliver their words or their figures to a stranger's inbox (section 9). Amounts in gift emails are therefore only amounts the super administrator confirmed or recorded; a rejection email shows the reference and the case, never the reported amount (6.2).
 
 **Wording.** The confirmed-gift email's wording is approved by the owner (6.5). The other emails' wording is written in the same frame and marked **[For review]** until the owner has reviewed it in both languages (section 16).
 
@@ -234,47 +236,44 @@ Every link the site emails carries a token. A token is 256 random bits, written 
 
 ### 4.1 No account until the address is proved
 
-**[Approved, EMAIL question 4]** `POST /auth/register` keeps its request and its answer: 202 `{ "status": "accepted" }`, the same for every address, after the same work. What changes is what it does:
+**[0.8.1, approved 2026-11-30]** Sign-up happens in two steps, and only the second creates anything.
 
-- **It creates no account.** It records a **pending sign-up**: the normalized address, the display name, the locale, the Argon2id hash of the chosen password (the password rules and the blocked-password check of I&S 3 are unchanged and apply here), and its expiry, 24 hours later. It queues a confirmation email to the address.
-- **The account is created when the link is used, with the password.** `POST /auth/verify-email` with `{ "token": "…", "password": "…" }`. The password must be the one chosen at sign-up. Only then does the account exist, with `emailVerified: true`, and the person is signed in (200, the signed-in form of a sign-in, with a new session identifier and a new CSRF token, as I&S 4.5).
+1. **`POST /auth/register` with `{ "email": "…", "locale": "en" }`.** Only the address and the language of the sign-up page. The answer is 202 `{ "status": "accepted" }`, the same for every address, after the same work, under the same limits (section 9). It records a **pending sign-up**: the address as typed and normalized, the locale, and its expiry, 24 hours later. No name, no password, nothing else. It queues the sign-up email (16.2) to the address.
+2. **The link opens the finishing page.** The page first calls `POST /auth/verify-email/check` with `{ "token": "…" }` (4.4): 200 `{ "email": "…" }`, the address as typed, which the page shows with an "Email verified" badge; or 400 `credential_invalid`, and the page says the link expired or was already used and offers a new one (4.3).
+3. **`POST /auth/verify-email` with `{ "token": "…", "displayName": "…", "password": "…", "staySignedIn": false }`.** The name and the password follow the rules of I&S 2.1 and 3, the blocked-password check included, with their field errors. On success the account exists, with `emailVerified: true`, and the person is signed in (200, the signed-in form of a sign-in, with a new session identifier and a new CSRF token, as I&S 4.5).
 
-Why the password at the second step: the link goes to the address, not to the person who typed it. Someone could sign up with another person's address and a password of their own; if the link alone created the account, the real owner, clicking an unexpected "confirm" email, would create an account the other person can sign in to. With the password required, the click does nothing for anyone who did not choose that password, and the one who chose it never receives the link.
-
-So an address can never be pre-claimed (I&S 2.2): a pending sign-up is not an account, grants nothing, holds nothing, and is gone after 24 hours.
+**Why this still prevents pre-claiming** (I&S 2.2). The account is created only by whoever holds the link, and the link goes only to the address. Someone who types another person's address receives nothing and can do nothing with it; the owner of the address, if they follow an unexpected link, creates an account for themselves, with their own password. A pending sign-up is not an account, grants nothing, holds nothing but an address and a language, and is gone after 24 hours.
 
 **What an unproved sign-up can do: nothing.** It cannot sign in: `POST /auth/login` does not look at pending sign-ups, and answers 401 `invalid_credentials` exactly as for an unknown address. The frontend's message after a failed sign-in says: if you just signed up, use the link we sent you first.
 
-**Several pending sign-ups for one address** may exist at once, from different people or from one person trying twice, at most 3; a fourth replaces the oldest. Each has its own password and its own link. The first confirmed wins: the account is created, and every other pending sign-up for that address is deleted with its link. A pending sign-up is never merged into an account.
+**Several pending sign-ups for one address** may exist at once, at most 3; a fourth replaces the oldest. Each has its own link. The first used wins: the account is created, and every other pending sign-up for that address is deleted with its link. A pending sign-up is never merged into an account.
 
 **Cleanup.** A scheduled task deletes pending sign-ups at their expiry. Nothing of a never-confirmed sign-up outlives 24 hours, except the throttle counters' keyed hashes and an audit record without the address (section 10).
 
 ### 4.2 An address that already has an account
 
-**[Approved]** no enumeration: the answer is the same 202, after the same work (the password is hashed in both cases, and in both cases exactly one email is queued, unless a limit of section 9 holds it back). Nothing about the existing account changes; its password is not replaced; no pending sign-up is recorded.
+**[Approved]** no enumeration: the answer is the same 202, after the same work (in both cases exactly one email is queued, unless a limit of section 9 holds it back). Nothing about the existing account changes; no pending sign-up is recorded.
 
 **[Approved, EMAIL question 4]** The real owner is told instead: an email to the address saying someone, perhaps them, tried to sign up with it; that they already have an account; the sign-in link and, for a donor, the "forgot your password" link. It names nothing typed in the attempt. If they did nothing, they ignore it.
 
-The same holds for an address with a pending sign-up from someone else: a second pending sign-up is recorded (4.1), and the address receives a second confirmation email. It is the address owner who decides which, if either, to confirm, and only the one who knows its password can.
+An address with a pending sign-up gets a second pending sign-up and a second email (4.1); either link finishes the sign-up.
 
 ### 4.3 Resending
 
 `POST /auth/verify-email/resend` with `{ "email": "…" }`: 202 `{ "status": "accepted" }`, always. When the address has a pending sign-up, the newest one gets a new link and its 24 hours start again; the earlier link of that sign-up stops working. Otherwise nothing is sent. Limits: section 9.
 
-### 4.4 The confirmation operation in detail
+### 4.4 Checking and using the link
 
-`POST /auth/verify-email`, session states `anonymous`, `mfa_required`, `mfa_enrollment_required` (as sign-in: a pending sign-in is discarded once step 7 has passed; a fully signed-in session gets 409 `already_signed_in`).
+**`POST /auth/verify-email/check`** with `{ "token": "…" }`. **[0.8.1]** Session states as `POST /auth/verify-email`: `anonymous`, `mfa_required`, `mfa_enrollment_required`; a fully signed-in session gets 409 `already_signed_in`. It counts toward the per-client-address limit of link uses (section 9). A sign-up link that is alive answers 200 `{ "email": "…" }`, the pending sign-up's address as typed; anything else (wrong, malformed, expired, used, invalidated, or a link of another purpose) answers 400 `credential_invalid`, after the same work. It **does not use the link up**, changes no session (a pending sign-in is left as it is), records nothing but the counter, and sends nothing. The address it returns is the one the link was sent to: the holder of the link has read it already.
 
-Step 8, in this order:
+**`POST /auth/verify-email`**, the same session states (a pending sign-in is discarded once step 7 has passed). Step 7: the body, `displayName` by the rules of I&S 2.1 and `password` by those of I&S 3 (field errors, the blocked-password check, the context of the address and the name). Step 8, in this order:
 
 1. The token: unknown, malformed, expired, used or invalidated: 400 `credential_invalid`, before any hashing.
-2. The counters: the client address's sign-in counter (I&S 7.2) and the pending sign-up's own: 5 wrong passwords and its link is dead (then `credential_invalid`).
-3. The password: wrong is 401 `invalid_credentials`; the link stays usable until its fifth wrong password.
-4. The account is created, under the unique constraint on the normalized address. If an account for the address was created meanwhile (another sign-up confirmed, or a change of address to it), the answer is 400 `credential_invalid` and nothing is created.
+2. The account is created, under the unique constraint on the normalized address, and the link used, in one transaction. If an account for the address was created meanwhile (another sign-up finished, or a change of address to it), the answer is 400 `credential_invalid` and nothing is created. Of two uses of one link at the same instant exactly one succeeds.
 
 `staySignedIn` may be sent, with the meaning it has on sign-in (DA 4).
 
-**Lost answer.** `GET /me`: 200 means it worked. Otherwise sign in with the address and password; if that fails, the link may still work, or ask for a new one.
+**Lost answer.** `GET /me`: 200 means it worked. Otherwise check the link again: 400 means it was used (sign in with the address and the password just chosen) or expired (ask for a new one).
 
 ### 4.5 Accounts that existed before
 
@@ -326,7 +325,7 @@ The person then signs in normally.
 | A guest gift without `updatesEmail`; a staff entry | Nobody | |
 
 - **`updatesEmail`** is a new optional field of the report, separate from `contact`. Giving it is the opt-in: the form shows it as "Email me when this gift is confirmed or changes", unticked and empty by default. `contact` keeps its rule, "the site sends nothing to it" (DL 3.3), so nothing the donor already agreed to changes meaning. It is an email address with the rules of I&S 2.1. A fully signed-in report may not carry it (400 `invalid_value`): the account's own address and preference apply.
-- It is private like the contact detail: never in a response except to the super administrator's review of that gift, never in a log, erased with the gift's private details (DL 14.1).
+- It is private like the contact detail: never in a response except to the super administrator's review of that gift (**[0.8.1]** `updatesEmail` on `DonationDetail`, present only when set, so the reviewer knows a rejection would be emailed), never in a log, erased with the gift's private details (DL 14.1).
 - When a guest gift is claimed (DA 3), its `updatesEmail` is erased: from then on the account's rules apply. When an account is deleted, its gifts become guest gifts with no address: nothing more is sent about them.
 - A re-entry (DL 8.3) takes over the original's `updatesEmail` with its tracking code and account link.
 
@@ -461,8 +460,7 @@ The site must not become a way to fill someone else's inbox. **[Approved, EMAIL 
 | Address change requests, per account | 3 in 1 hour, 10 in 24 hours | 429 |
 | Current-address proof, per account | 3 in 1 hour | 429 |
 | Gift emails to one guest address, all gifts | 5 in 24 hours | Not sent; later events are sent once the window allows |
-| Link uses (`verify-email`, `email-change/confirm`, `set-password`, `email/opt-out`), per client address | 10 in 1 hour (I&S 7.2, "one-time credential", shared) | 429 for 15 minutes |
-| Wrong passwords on one pending sign-up | 5 | Its link is dead |
+| Link uses (`verify-email`, `verify-email/check` **[0.8.1]**, `email-change/confirm`, `set-password`, `email/opt-out`), per client address | 10 in 1 hour (I&S 7.2, "one-time credential", shared) | 429 for 15 minutes |
 | Messages handed to the mail server, whole site | 200 in 1 hour (2.3) | Queued, not dropped |
 
 The per-recipient limit is the defence against mail bombing: whatever an attacker sends, one address receives at most six unsolicited emails a day from the site, and the answer never shows whether the limit held. The counters keep the keyed hash of the recipient (I&S 7.3), never the address.
@@ -481,7 +479,7 @@ Written to `audit_event` (I&S 10.1) in the transaction of the change. Details fr
 | Event | Recorded |
 |---|---|
 | Sign-up requested | Outcome class (`pending_recorded`, `already_registered`, `pending_replaced`, `not_sent_limit`), keyed hash of the address. Visible only in the audit log. |
-| Sign-up confirmed, refused (wrong password, dead link) | Account when created; client address |
+| Sign-up finished, refused (dead link, address taken) | Account when created; client address. A link check is not recorded; its counter bounds it. |
 | Verification resent, reset requested | Outcome class, keyed hash of the address |
 | Password set with an emailed link | Account, sessions ended (as I&S 10.1 for one-time credentials) |
 | Address change requested, refused (wrong password, same address), confirmed | Account; keyed hashes of the old and new addresses on confirmation |
@@ -496,7 +494,7 @@ Sent emails themselves are not audit events: the outbox row, kept 30 days withou
 
 | Operation | Session states | Permission |
 |---|---|---|
-| `POST /auth/register`, `/auth/verify-email`, `/auth/verify-email/resend`, `/auth/password-reset`, `/auth/set-password` | `anonymous`, `mfa_required`, `mfa_enrollment_required`; 409 when fully signed in | None |
+| `POST /auth/register`, `/auth/verify-email`, `/auth/verify-email/check` **[0.8.1]**, `/auth/verify-email/resend`, `/auth/password-reset`, `/auth/set-password` | `anonymous`, `mfa_required`, `mfa_enrollment_required`; 409 when fully signed in | None |
 | `POST /auth/email-change/confirm`, `POST /email/opt-out` | Every state | None: the token is the proof |
 | `POST /me/email/change`, `POST /me/email/verify` | `authenticated` | `account.change_email` |
 | `GET`, `POST /me/email-preferences` | `authenticated` | `donations.read_own` |
@@ -504,7 +502,7 @@ Sent emails themselves are not audit events: the outbox row, kept 30 days withou
 
 The order of I&S 4.3 applies unchanged. Step 6 also gives 403 `email_unavailable` when the operation exists only to send email and email is off (2.4), as it gives `registration_closed`. Step 8: the counters keyed on an account, a pending sign-up or a recipient (429, or "not sent" for the per-recipient one), then the secret (token, then password), then the rules.
 
-**Same work for every address.** Sign-up, resend and reset do the same work whatever the address is: the same database reads, the same password hashing for sign-up, and an outbox row or none decided inside the same transaction. Sending happens later, in the worker, so the answer's time never depends on the mail server.
+**Same work for every address.** Sign-up, resend and reset do the same work whatever the address is: the same database reads, and an outbox row or none decided inside the same transaction. Sending happens later, in the worker, so the answer's time never depends on the mail server.
 
 **CSRF and origin.** Every `POST` here needs the token of I&S 9.1 and passes the origin check of I&S 9.2, the opt-out included. Same origin, no CORS. `POST /me/email/verify` defines no body.
 
@@ -526,7 +524,7 @@ Proposed for the B phase. The `identity` module owns sign-ups, links, the outbox
 
 | Table | Purpose |
 |---|---|
-| `pending_signup` | Normalized address, address as typed, display name, locale, password hash, created and expiry instants, wrong-password count. At most 3 per address. Deleted at expiry or confirmation. |
+| `pending_signup` | **[0.8.1]** Normalized address, address as typed, locale, created and expiry instants. No name, no password. At most 3 per address. Deleted at expiry or when one of the address's sign-ups is finished. |
 | `email_link` | Keyed hash of the token (unique), key label, purpose, subject (pending sign-up, account or gift), the new address's normalized form for a change, created, expiry and used instants. Rows are deleted 30 days after expiry. |
 | `email_outbox` | Section 2.2. |
 | `email_suppression` | Keyed hash of a guest address that opted out, and when. Never the address. |
@@ -539,9 +537,9 @@ Proposed for the B phase. The `identity` module owns sign-ups, links, the outbox
 For the frontend, which owns their implementation. They extend I&S 11, DL 16 and DA 11, which apply unchanged.
 
 - **Link pages** (`/auth/verify-email`, `/auth/set-password`, `/auth/confirm-email`, `/email/opt-out`) read the token from the fragment, remove it from the address bar and history (`history.replaceState`) before anything else, keep it in memory only, and send it in a `POST` body. Never in storage, a query, a log or an analytics event. The pages load no third-party resource, so nothing can read the address before it is cleaned.
-- **After sign-up**: "Check your email. Open the link we sent and enter your password to finish. The link works for 24 hours." The same for every address. A "send it again" action calls the resend operation.
+- **Sign-up** asks for the address only (and sends the page's language). After 202: "Check your email. Open the link we sent to finish creating your account. The link works for 24 hours." The same for every address. A "send it again" action calls the resend operation.
 - **Sign-in screen**: "Forgot your password?" only when `emailAvailable`; it asks for the address and then always says the same: "If an account exists for this address, we sent a link. It works for 30 minutes."
-- **Confirming a sign-up**: the page asks for the password chosen at sign-up, with `autocomplete="current-password"`, and may offer "stay signed in".
+- **Finishing a sign-up** **[0.8.1]**: the page calls `POST /auth/verify-email/check` when it opens. On 200 it shows the address with an "Email verified" badge and asks for the display name and a new password (`autocomplete="name"` and `"new-password"`), and may offer "stay signed in"; on 400 it says the link expired or was used and offers to send a new one. It keeps the token in memory only, as every link page.
 - **Changing the address**: on the account screen, with the current password; after 202: "Open the link we sent to the new address. Until then, nothing changes." After the confirmation, the person is signed out everywhere and signs in with the new address.
 - **Email settings**: the gift-email switch on the account screen, which every account email's footer links to (`/account`).
 - **The opt-out page** (`/email/opt-out`) says that gift emails to this address will stop, for every gift, and has one button. Loading it changes nothing; only the button sends the request. It never asks to sign in.
@@ -553,8 +551,8 @@ For the frontend, which owns their implementation. They extend I&S 11, DL 16 and
 
 | Threat | Defence | Residual risk |
 |---|---|---|
-| Pre-claiming an address at sign-up | No account until the link is used, and using it needs the password chosen at sign-up (4.1) | None known |
-| An owner tricked into confirming a stranger's sign-up | The link alone does nothing: it needs the stranger's password | None known |
+| Pre-claiming an address at sign-up | No account until the link is used, and only the address receives the link; the name and password are chosen by whoever uses it (4.1) | **[0.8.1]** A forwarded link: whoever the owner forwards it to can finish the sign-up, as with a reset link |
+| A stranger's sign-up finished by the owner of the address | The owner who follows the link creates their own account with their own password; the stranger has nothing | None known |
 | Learning whether an address has an account | Same 202 and same work for sign-up, resend and reset; nothing sent to unknown addresses; change of address sends nothing to an address that has an account | The address owner learns it from their own inbox, which is theirs to know |
 | Mail bombing a stranger | Per-recipient limits that never show in the answer; nothing sent for unknown addresses; guest gift emails only after a staff decision, with opt-out and suppression | Six unsolicited emails a day to one address at most, in the site's own words |
 | Using the site to deliver an attacker's text | Nothing typed by the requester reaches an unproved address (2.5) | None known |
@@ -624,15 +622,18 @@ For the general fund, every "Case" row is "Fund: General fund" and every case li
 
 ### 16.2 Sign-up and password
 
-**Confirm your sign-up** (4.1, 4.3). Success mark. Sent to an unproved address: no name, nothing typed by the requester.
+**Complete your registration** (4.1, 4.3). **[0.8.1]** English approved by the owner on 2026-11-30; French **[For review]**. Success mark, no opt-out link. Sent to an unproved address: no name, nothing typed by the requester.
 
-| Part | English | French |
+| Part | English (approved) | French (for review) |
 |---|---|---|
-| Subject | Confirm your email address | Confirmez votre adresse e-mail |
-| Heading | Confirm your email address | Confirmez votre adresse e-mail |
-| Message | Someone, probably you, used this address to create an account on APV-GAKASINAY. To finish, open the link and enter the password you chose. The link works for 24 hours. | Quelqu'un, sans doute vous, a utilisé cette adresse pour créer un compte sur APV-GAKASINAY. Pour terminer, ouvrez le lien et saisissez le mot de passe que vous avez choisi. Le lien est valable 24 heures. |
-| Primary action | Confirm my address → `{origin}/auth/verify-email#…` | Confirmer mon adresse |
-| Notice | If you did not ask for this, ignore this email: no account is created without your password. | Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : aucun compte n'est créé sans votre mot de passe. |
+| Subject | Complete your APV registration | Finalisez votre inscription à APV |
+| Preview text | Verify your email address and join the APV community. | Vérifiez votre adresse e-mail et rejoignez la communauté APV. |
+| Heading | Welcome to APV | Bienvenue chez APV |
+| Message, first paragraph | Thank you for your interest in joining our community. | Merci de l'intérêt que vous portez à notre communauté. |
+| Message, second paragraph | You're one step away from creating your account and becoming part of a community dedicated to helping vulnerable parents and their families in Niger. | Plus qu'une étape pour créer votre compte et rejoindre une communauté engagée aux côtés des parents vulnérables et de leurs familles au Niger. |
+| Primary action | Complete my registration → `{origin}/auth/verify-email#…` | Finaliser mon inscription |
+| Under the button | For your security, this link expires in 24 hours. | Pour votre sécurité, ce lien expire dans 24 heures. |
+| Notice | If you did not request to create an APV account, you can safely ignore this email. No account will be created. | Si vous n'avez pas demandé la création d'un compte APV, vous pouvez ignorer cet e-mail en toute sécurité. Aucun compte ne sera créé. |
 
 **You already have an account** (4.2). Neutral mark.
 

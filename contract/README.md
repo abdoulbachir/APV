@@ -87,6 +87,8 @@ Every schema declares an `x-audience` (`public`, `shared`, `account`, `request` 
 
 Donation lifecycle endpoints, added in 0.4.0 and not implemented yet: `GET /api/giving/methods`, `POST /api/donations`, `/donations/evidence`, `/donations/status`, and ten operations under `/api/admin/donations` (list, enter, detail, evidence read and delete, confirm, reject, reopen, reversals, refunds, listing). Their rules are in `donation-lifecycle.md`.
 
+Version 0.8.1 (2026-11-30) redesigns sign-up: the address and language first, the name and password with the link, and a link check (`POST /auth/verify-email/check`).
+
 Version 0.8.0, approved on 2026-11-30 and not implemented: email (`email.md`, questions in `EMAIL-review.md`). Nine operations under the tag Email: confirming a sign-up with its link and password, resending it, a password reset by email (completed with `POST /auth/set-password`), confirming and asking for a change of address, proving the current address, gift-email preferences and a guest's opt-out. `POST /auth/register` keeps its request and answer but creates no account until the link is used. Optional additions: `emailAvailable`, `updatesEmail`, `notifyDonor`.
 
 Profiles, category management and the contact form are added by later contract pull requests.
