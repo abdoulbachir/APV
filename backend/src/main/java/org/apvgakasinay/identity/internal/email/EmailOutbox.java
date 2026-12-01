@@ -57,6 +57,9 @@ public class EmailOutbox {
         }
     }
 
+    /** The class of sign-up emails, the lowest, with a share of the hour of its own (0.8.4). */
+    static final int SIGNUP_CLASS = 3;
+
     /**
      * The class of a message for the hourly pace (contract/email.md 2.3, 0.8.2): 1 account
      * security (reset links, address links, security notices), 2 gift emails, 3 sign-up emails
@@ -65,7 +68,7 @@ public class EmailOutbox {
      */
     static int priority(String kind, Category category) {
         if (kind.equals("signup") || kind.equals("already_registered")) {
-            return 3;
+            return SIGNUP_CLASS;
         }
         return category == Category.GIFT ? 2 : 1;
     }

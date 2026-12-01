@@ -39,6 +39,9 @@ class EmailDeliveryIT extends IdentityIntegration {
     @Autowired
     private org.apvgakasinay.audit.AuditService audit;
 
+    @Autowired
+    private GiftNames giftNames;
+
     /** A mail server that answers what the test scripts, then accepts. */
     private static final class Scripted extends SmtpTransport {
         final Deque<Result> answers = new ArrayDeque<>();
@@ -60,7 +63,7 @@ class EmailDeliveryIT extends IdentityIntegration {
     }
 
     private OutboxWorker worker(Scripted transport) {
-        return new OutboxWorker(jdbc, transactions, cipher, transport, settings, clock::now, audit, emailFlows::handleRequests);
+        return new OutboxWorker(jdbc, transactions, cipher, transport, settings, clock::now, audit, giftNames, emailFlows::handleRequests);
     }
 
     private Browser.Answer reset() {
@@ -204,6 +207,71 @@ class EmailDeliveryIT extends IdentityIntegration {
                 .containsExactly(1, 3, 3, 3);
     }
 
+    @Autowired
+    private org.springframework.core.env.ConfigurableEnvironment environment;
+
+    /** The test's email settings, at another hourly pace. */
+    private EmailSettings atPace(int perHour) {
+        org.springframework.core.env.StandardEnvironment copy = new org.springframework.core.env.StandardEnvironment();
+        copy.merge(environment);
+        copy.getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("pace",
+                java.util.Map.of("apv.email.max-per-hour", String.valueOf(perHour))));
+        return new EmailSettings(copy);
+    }
+
+    /**
+     * R1 of the re-check (contract 0.8.4, 2.3), the reviewer's case at 5 an hour: sign-up emails
+     * sent earlier in the hour cannot use up the hour. They have a share of 2; over it they wait
+     * even though the hour has room, and a reset and a gift email requested later both go out.
+     */
+    @Test
+    void e1_10b_signUpEmailsUseAtMostHalfOfTheHour_aResetAndAGiftStillGoOut() {
+        register(browser(), ADDRESS, PASSWORD);
+        jdbc.sql("delete from email_outbox").update();
+        EmailSettings five = atPace(5);
+        assertThat(five.signupShare()).isEqualTo(2);
+        Scripted server = new Scripted(five);
+        OutboxWorker worker = new OutboxWorker(jdbc, transactions, cipher, server, five, clock::now, audit, giftNames,
+                emailFlows::handleRequests);
+
+        // A burst of sign-ups: two are sent, the share; the other three wait, though the hour has room for three more.
+        for (int i = 0; i < 5; i++) {
+            Browser browser = browser();
+            browser.address = "198.51.100." + (60 + i);
+            signUpRequest(browser, "burst" + i + "@example.org");
+        }
+        worker.sendDue();
+        assertThat(server.sent).isEqualTo(2);
+        advance(Duration.ofMinutes(5));
+        worker.sendDue();
+        assertThat(server.sent).as("over their share, sign-up emails wait").isEqualTo(2);
+        assertThat(count("select count(*) from email_outbox where kind = 'signup' and sent_at is null and abandoned_at is null")).isEqualTo(3);
+
+        // A reset and a gift email, requested after the burst, go out at the next run.
+        advance(Duration.ofMinutes(5));
+        assertThat(reset().status()).isEqualTo(202);
+        long account = jdbc.sql("select id from account where email_normalized = :email").param("email", ADDRESS).query(Long.class).single();
+        GiftMail.Gift gift = new GiftMail.Gift(1, GiftMail.Kind.CONFIRMED, "7K4M-2QXD", "FUND", null, null, 5000, null, null, "USD", null,
+                java.time.LocalDate.of(2026, 12, 1));
+        GiftMail.Outcome queued = new org.springframework.transaction.support.TransactionTemplate(transactions)
+                .execute(status -> emailFlows.toAccount(account, gift));
+        assertThat(queued).isEqualTo(GiftMail.Outcome.QUEUED);
+        worker.sendDue();
+        assertThat(server.sent).isEqualTo(4);
+        assertThat(jdbc.sql("select kind from email_outbox where sent_at is not null and kind not like 'signup' order by kind").query(String.class).list())
+                .containsExactly("gift_confirmed", "reset");
+
+        // The hour still has a place, kept for account security and gift emails: the sign-ups go on waiting.
+        worker.sendDue();
+        assertThat(server.sent).isEqualTo(4);
+
+        // Once the first two are an hour old, two more sign-ups go.
+        advance(Duration.ofMinutes(51));
+        worker.sendDue();
+        assertThat(server.sent).isEqualTo(6);
+        assertThat(count("select count(*) from email_outbox where kind = 'signup' and sent_at is null and abandoned_at is null")).isEqualTo(1);
+    }
+
     /** A mail server that accepts the connection and never writes a byte (E3 of the email review). */
     private static final class Silent implements AutoCloseable {
         final java.net.ServerSocket server;
@@ -261,7 +329,7 @@ class EmailDeliveryIT extends IdentityIntegration {
         }
         try (Silent silent = new Silent()) {
             EmailSettings hanging = settingsFor(silent.server.getLocalPort(), "PT2S", 1500);
-            OutboxWorker worker = new OutboxWorker(jdbc, transactions, cipher, new SmtpTransport(hanging), hanging, clock::now, audit, null);
+            OutboxWorker worker = new OutboxWorker(jdbc, transactions, cipher, new SmtpTransport(hanging), hanging, clock::now, audit, giftNames, null);
             long start = System.nanoTime();
             Thread run = new Thread(worker::sendDue, "test-email-run");
             run.start();

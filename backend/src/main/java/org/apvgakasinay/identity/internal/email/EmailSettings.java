@@ -258,6 +258,14 @@ public class EmailSettings {
         return maxPerHour;
     }
 
+    /**
+     * How many sign-up emails (class 3) may be handed over in one hour (contract/email.md 2.3,
+     * 0.8.4): half of {@link #maxPerHour()}, rounded down, never below one.
+     */
+    public int signupShare() {
+        return Math.max(1, maxPerHour / 2);
+    }
+
     private static Duration duration(String value, String name) {
         try {
             return Duration.parse(value);

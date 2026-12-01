@@ -193,6 +193,9 @@ class GiftEmailsIT extends DonationIntegration {
     @Autowired
     private org.apvgakasinay.audit.AuditService audit;
 
+    @Autowired
+    private org.apvgakasinay.identity.GiftNames giftNames;
+
     /**
      * E6 of the email review, contract/email.md 10: a gift email the mail server refuses for good
      * is abandoned and recorded in the audit log with the gift and the kind, never the address.
@@ -210,12 +213,15 @@ class GiftEmailsIT extends DonationIntegration {
                 return Result.PERMANENT;
             }
         };
-        new org.apvgakasinay.identity.internal.email.OutboxWorker(jdbc, transactions, cipher, refusing, emailSettings, clock::now, audit, null)
-                .sendDue();
+        new org.apvgakasinay.identity.internal.email.OutboxWorker(jdbc, transactions, cipher, refusing, emailSettings, clock::now, audit, giftNames,
+                null).sendDue();
         assertThat(count("select count(*) from email_outbox where abandon_reason = 'permanent_failure' and kind = 'gift_confirmed'")).isEqualTo(1);
-        long id = jdbc.sql("select id from donation where reference = :reference").param("reference", gift.reference()).query(Long.class).single();
+        // R3 of the re-check: the gift by its public identifier, as every gift audit record has it.
+        String publicId = jdbc.sql("select public_id from donation where reference = :reference").param("reference", gift.reference())
+                .query(String.class).single();
+        assertThat(publicId).startsWith("don_");
         assertThat(count("select count(*) from audit_event where event_type = 'email.abandoned' and outcome = 'failure'"
-                + " and details ->> 'kind' = 'gift_confirmed' and details ->> 'reason' = 'permanent_failure' and details ->> 'gift' = '" + id + "'"))
+                + " and details ->> 'kind' = 'gift_confirmed' and details ->> 'reason' = 'permanent_failure' and details ->> 'gift' = '" + publicId + "'"))
                 .isEqualTo(1);
         assertThat(jdbc.sql("select details::text from audit_event where event_type = 'email.abandoned'").query(String.class).single())
                 .doesNotContain("@").doesNotContain("quillon");
@@ -288,6 +294,11 @@ class GiftEmailsIT extends DonationIntegration {
         assertThat(visitor.post("/api/email/opt-out", body(map("token", token))).status()).isEqualTo(204);
         assertThat(visitor.post("/api/email/opt-out", body(map("token", token))).status()).isEqualTo(204);
         assertThat(count("select count(*) from email_suppression")).isEqualTo(1);
+        // R3 of the re-check: the audit record names the gift by its public identifier, never its database number.
+        String publicId = jdbc.sql("select public_id from donation where reference = :reference").param("reference", first.reference())
+                .query(String.class).single();
+        assertThat(jdbc.sql("select details ->> 'gift' from audit_event where event_type = 'email.opt_out' and outcome = 'success'")
+                .query(String.class).list()).containsExactly(publicId, publicId);
         MailCatcher.clear();
         Reported second = guestReport("HELP-901", 3000, "fr");
         confirm(owner, second, "HELP-901", 3000);

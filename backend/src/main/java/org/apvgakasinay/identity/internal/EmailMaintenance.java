@@ -28,7 +28,8 @@ import org.springframework.transaction.PlatformTransactionManager;
  * jobs share (session cleanup, retention, the sweeps, the gift hold, the housekeeping below): a
  * mail server that accepts and never answers delays email and nothing else (E3 of the email
  * review). Each run first handles the sign-up, resend and reset requests waiting (E2), then sends
- * what is due, within its time budget.
+ * what is due, within its time budget. At shutdown it stops first, and waits for the request or
+ * row under way, so it never works on after the database connections close.
  *
  * <p>Housekeeping stays on the shared scheduler; it never talks to the mail server: sent and
  * abandoned rows go after 30 days, pending sign-ups at their expiry, links 30 days after theirs,
@@ -40,6 +41,8 @@ public class EmailMaintenance implements SmartLifecycle {
 
     private static final Logger LOG = LoggerFactory.getLogger(EmailMaintenance.class);
     static final int BATCH = 1000;
+    /** How long a stop waits for the run in progress to finish what it is doing. */
+    static final Duration STOP_WAIT = Duration.ofSeconds(5);
 
     private final EmailRows rows;
     private final IdentityClock clock;
@@ -61,8 +64,10 @@ public class EmailMaintenance implements SmartLifecycle {
 
     @Bean
     OutboxWorker outboxWorker(JdbcClient jdbc, PlatformTransactionManager transactions, OutboxCipher cipher, SmtpTransport transport,
-                              EmailSettings settings, AuditService audit) {
-        worker = new OutboxWorker(jdbc, transactions, cipher, transport, settings, clock::now, audit, () -> flows.handleRequests());
+                              EmailSettings settings, AuditService audit,
+                              org.apvgakasinay.identity.GiftNames giftNames) {
+        worker = new OutboxWorker(jdbc, transactions, cipher, transport, settings, clock::now, audit, giftNames,
+                () -> flows.handleRequests(() -> worker.stopping()));
         return worker;
     }
 
@@ -77,6 +82,7 @@ public class EmailMaintenance implements SmartLifecycle {
         if (executor != null) {
             return;
         }
+        worker.resume();
         executor = Executors.newSingleThreadScheduledExecutor(task -> {
             Thread thread = new Thread(task, "apv-email");
             thread.setDaemon(true);
@@ -85,13 +91,29 @@ public class EmailMaintenance implements SmartLifecycle {
         executor.scheduleWithFixedDelay(this::send, initialDelay.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS);
     }
 
-    /** Stops taking work. A run in progress is interrupted and stops before its next row; a send under way ends at its timeout. */
+    /**
+     * Stops taking work, at the start of shutdown, before the database connections close (R2 of
+     * the re-check). A run in progress stops before its next request or row: the one under way is
+     * finished in its own transaction. This waits for that, up to {@link #STOP_WAIT}; only a send
+     * the mail server holds longer is left behind, and its row is tried again once its claim lapses.
+     */
     @Override
     public synchronized void stop() {
-        if (executor != null) {
-            executor.shutdownNow();
-            executor = null;
+        if (executor == null) {
+            return;
         }
+        worker.stop();
+        executor.shutdown();
+        try {
+            if (!executor.awaitTermination(STOP_WAIT.toMillis(), TimeUnit.MILLISECONDS)) {
+                LOG.info("Email: stopping while a send waits on the mail server; its row is tried again once its claim lapses");
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException interrupted) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+        executor = null;
     }
 
     @Override
@@ -104,6 +126,11 @@ public class EmailMaintenance implements SmartLifecycle {
         try {
             worker.sendDue();
         } catch (RuntimeException failure) {
+            if (worker.stopping()) {
+                // A send left behind by the stop, finishing after the database closed: not an error; the row is tried again.
+                LOG.info("Email: the outbox worker stopped ({})", failure.getClass().getSimpleName());
+                return;
+            }
             // Never the exception's text: it may quote an address.
             LOG.error("Email: the outbox worker failed ({})", failure.getClass().getSimpleName());
         }

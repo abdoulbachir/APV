@@ -70,10 +70,11 @@ public class EmailFlows implements GiftMail {
     private final IdentityClock clock;
     private final SiteService site;
     private final TransactionTemplate transaction;
+    private final org.apvgakasinay.identity.GiftNames giftNames;
 
     public EmailFlows(AccountRepository accounts, EmailRows rows, EmailOutbox outbox, EmailSettings settings, PasswordPolicy policy,
                       PasswordHasher hasher, Throttle throttle, Keys keys, Sessions sessions, Audit audit, IdentityClock clock, SiteService site,
-                      PlatformTransactionManager transactions) {
+                      PlatformTransactionManager transactions, org.apvgakasinay.identity.GiftNames giftNames) {
         this.accounts = accounts;
         this.rows = rows;
         this.outbox = outbox;
@@ -87,6 +88,7 @@ public class EmailFlows implements GiftMail {
         this.clock = clock;
         this.site = site;
         this.transaction = new TransactionTemplate(transactions);
+        this.giftNames = giftNames;
     }
 
     private Wording wording() {
@@ -152,8 +154,18 @@ public class EmailFlows implements GiftMail {
      * a few failures it is left alone, so it cannot hold up the others.
      */
     public int handleRequests() {
+        return handleRequests(() -> false);
+    }
+
+    /**
+     * As {@link #handleRequests()}, stopping before the next request once {@code stopping} says so
+     * (the application is shutting down, R2 of the re-check): the request under way is finished in
+     * its transaction, the rest wait for the next start. A failure while stopping is not counted
+     * against the request, and is not an error: the database may already be going away.
+     */
+    public int handleRequests(java.util.function.BooleanSupplier stopping) {
         int handled = 0;
-        for (int i = 0; i < REQUESTS_PER_RUN; i++) {
+        for (int i = 0; i < REQUESTS_PER_RUN && !stopping.getAsBoolean() && !Thread.currentThread().isInterrupted(); i++) {
             long[] current = {-1};
             try {
                 Boolean one = transaction.execute(status -> handleOneRequest(current));
@@ -162,6 +174,10 @@ public class EmailFlows implements GiftMail {
                 }
                 handled++;
             } catch (RuntimeException failure) {
+                if (stopping.getAsBoolean()) {
+                    LOG.info("Email: stopped while handling a request ({}); it is handled after the next start", failure.getClass().getSimpleName());
+                    break;
+                }
                 // Never the exception's text: it may quote an address.
                 LOG.error("Email: a request could not be handled ({})", failure.getClass().getSimpleName());
                 if (current[0] >= 0) {
@@ -538,7 +554,7 @@ public class EmailFlows implements GiftMail {
         }
         transaction.executeWithoutResult(status -> {
             rows.suppress(link.addressHash(), now);
-            audit.eventWithin("email.opt_out", AuditService.Outcome.SUCCESS, null, caller, details("gift", String.valueOf(link.giftId())));
+            audit.eventWithin("email.opt_out", AuditService.Outcome.SUCCESS, null, caller, details("gift", giftNames.publicId(link.giftId())));
         });
     }
 

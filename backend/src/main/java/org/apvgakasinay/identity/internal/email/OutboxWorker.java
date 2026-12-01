@@ -41,7 +41,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>At most {@code apv.email.max-per-hour} messages are handed to the mail server per hour; the
  * rest wait. Each free place goes to the oldest row of the highest class waiting (2.3, 0.8.2):
- * account security, then gift emails, then sign-up emails. One run takes at most {@link #BATCH}
+ * account security, then gift emails, then sign-up emails. Sign-up emails handed over in the last
+ * hour have a share of their own, {@link EmailSettings#signupShare()} (0.8.4): over it, sign-up rows
+ * wait even when the hour has room, which is kept for the other two classes. One run takes at most {@link #BATCH}
  * rows and stops taking more once {@code apv.email.worker-run-budget} has passed, so a mail server
  * that hangs costs one run that much and one attempt's timeouts.
  *
@@ -91,20 +93,24 @@ public class OutboxWorker {
     private final EmailSettings settings;
     private final Supplier<Instant> clock;
     private final AuditService audit;
+    private final org.apvgakasinay.identity.GiftNames giftNames;
     private final Runnable beforeEachRun;
     private final AtomicBoolean failing = new AtomicBoolean(false);
+    private volatile boolean stopping;
 
     public OutboxWorker(JdbcClient jdbc, PlatformTransactionManager transactions, OutboxCipher cipher, SmtpTransport transport,
                         EmailSettings settings, Supplier<Instant> clock) {
-        this(jdbc, transactions, cipher, transport, settings, clock, null, null);
+        this(jdbc, transactions, cipher, transport, settings, clock, null, null, null);
     }
 
     /**
      * @param audit         where an abandoned gift email is recorded; null records nothing (tests of the sending alone)
+     * @param giftNames     the gift's public identifier for that record (R3 of the re-check); needed when audit is given
      * @param beforeEachRun what the email worker does before it sends: handling the requests waiting (E2); may be null
      */
     public OutboxWorker(JdbcClient jdbc, PlatformTransactionManager transactions, OutboxCipher cipher, SmtpTransport transport,
-                        EmailSettings settings, Supplier<Instant> clock, AuditService audit, Runnable beforeEachRun) {
+                        EmailSettings settings, Supplier<Instant> clock, AuditService audit, org.apvgakasinay.identity.GiftNames giftNames,
+                        Runnable beforeEachRun) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactions);
         this.cipher = cipher;
@@ -112,12 +118,32 @@ public class OutboxWorker {
         this.settings = settings;
         this.clock = clock;
         this.audit = audit;
+        this.giftNames = giftNames;
         this.beforeEachRun = beforeEachRun;
+    }
+
+    /**
+     * Asks a run in progress to stop before its next request or row (the application is shutting
+     * down); a row already claimed is sent and recorded, or, if the database is gone first, tried
+     * again once its claim lapses. Until {@link #resume()}, a run does nothing.
+     */
+    public void stop() {
+        stopping = true;
+    }
+
+    /** Lets runs work again after {@link #stop()}. */
+    public void resume() {
+        stopping = false;
+    }
+
+    /** True from {@link #stop()} to {@link #resume()}. */
+    public boolean stopping() {
+        return stopping;
     }
 
     /** Handles the requests waiting, then sends every row that is due, within the hourly pace and the run's budget. Returns how many rows were handled. */
     public int sendDue() {
-        if (!settings.enabled()) {
+        if (!settings.enabled() || stopping) {
             return 0;
         }
         if (beforeEachRun != null) {
@@ -127,17 +153,24 @@ public class OutboxWorker {
         int handled = 0;
         int sent = 0;
         int failed = 0;
-        for (int i = 0; i < BATCH && System.nanoTime() - deadline < 0 && !Thread.currentThread().isInterrupted(); i++) {
+        for (int i = 0; i < BATCH && System.nanoTime() - deadline < 0 && !stopping && !Thread.currentThread().isInterrupted(); i++) {
             Instant now = clock.get();
-            // Sent in the last hour, and claimed by a send in progress (another worker's included): the site-wide pace (2.3).
-            int used = jdbc.sql("select count(*) from email_outbox where sent_at >= :since or sending_until > :now")
-                    .param("since", Timestamp.from(now.minus(Duration.ofHours(1)))).param("now", Timestamp.from(now))
-                    .query(Integer.class).single();
-            if (used >= settings.maxPerHour()) {
+            // Sent in the last hour, and claimed by a send in progress (another worker's included): the site-wide pace (2.3),
+            // and how much of it went to sign-up emails (class 3), which have a share of their own (0.8.4).
+            int[] used = jdbc.sql("""
+                            select count(*), count(*) filter (where priority = :signup) from email_outbox
+                             where sent_at >= :since or sending_until > :now
+                            """)
+                    .param("signup", EmailOutbox.SIGNUP_CLASS).param("since", Timestamp.from(now.minus(Duration.ofHours(1))))
+                    .param("now", Timestamp.from(now))
+                    .query((rs, n) -> new int[] {rs.getInt(1), rs.getInt(2)}).single();
+            if (used[0] >= settings.maxPerHour()) {
                 // The rest wait, they are not dropped.
                 break;
             }
-            Taken taken = transaction.execute(status -> take(now));
+            // Over their share, sign-up rows wait; the rest of the hour is kept for account security and gift emails.
+            int lowest = used[1] >= settings.signupShare() ? EmailOutbox.SIGNUP_CLASS - 1 : EmailOutbox.SIGNUP_CLASS;
+            Taken taken = transaction.execute(status -> take(now, lowest));
             if (taken == null || (taken.claimed() == null && !taken.handled())) {
                 break;
             }
@@ -163,19 +196,19 @@ public class OutboxWorker {
         return handled;
     }
 
-    /** Step 1: takes the next due row under its lock, deals with it if it must not be sent, or claims it. */
-    private Taken take(Instant now) {
+    /** Step 1: takes the next due row of class {@code lowest} or higher under its lock, deals with it if it must not be sent, or claims it. */
+    private Taken take(Instant now, int lowest) {
         Row row = jdbc.sql("""
                         select id, kind, key_id, recipient_sealed, message_sealed, message_id, created_at, attempts, link_id, link_required,
                                account_id, gift_id
                           from email_outbox
                          where sent_at is null and abandoned_at is null and not_before <= :now
-                           and (sending_until is null or sending_until <= :now)
+                           and (sending_until is null or sending_until <= :now) and priority <= :lowest
                          order by priority, created_at, id
                          limit 1
                            for update skip locked
                         """)
-                .param("now", Timestamp.from(now))
+                .param("now", Timestamp.from(now)).param("lowest", lowest)
                 .query((rs, n) -> new Row(rs.getLong("id"), rs.getString("kind"), rs.getString("key_id"), rs.getBytes("recipient_sealed"),
                         rs.getBytes("message_sealed"), rs.getString("message_id"), rs.getTimestamp("created_at").toInstant(), rs.getInt("attempts"),
                         (Long) rs.getObject("link_id"), rs.getBoolean("link_required"), (Long) rs.getObject("account_id"),
@@ -269,7 +302,11 @@ public class OutboxWorker {
         details.put("kind", row.kind());
         details.put("reason", "permanent_failure");
         if (row.giftId() != null) {
-            details.put("gift", String.valueOf(row.giftId()));
+            // The public identifier, as every gift audit record has it (R3); never the database number.
+            String name = giftNames.publicId(row.giftId());
+            if (name != null) {
+                details.put("gift", name);
+            }
         }
         AuditService.AuditEvent event = AuditService.AuditEvent.of("email.abandoned", AuditService.Outcome.FAILURE).details(details);
         if (row.accountId() != null) {

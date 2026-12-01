@@ -64,4 +64,14 @@ class EmailReviewFixesTest {
         assertThatThrownBy(() -> new EmailSettings(EmailSettingsTest.production().withProperty("apv.email.worker-run-budget", "PT0S")))
                 .hasMessageContaining("apv.email.worker-run-budget");
     }
+
+    /** R1 (contract 0.8.4): sign-up emails may use half of the hour, rounded down, never less than one. */
+    @Test
+    void theSignUpShareOfTheHour() {
+        assertThat(new EmailSettings(EmailSettingsTest.production()).signupShare()).isEqualTo(100);
+        for (int[] pace : new int[][] {{1, 1}, {2, 1}, {3, 1}, {5, 2}, {201, 100}}) {
+            assertThat(new EmailSettings(EmailSettingsTest.production().withProperty("apv.email.max-per-hour", String.valueOf(pace[0])))
+                    .signupShare()).as("at %d an hour", pace[0]).isEqualTo(pace[1]);
+        }
+    }
 }
