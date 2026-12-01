@@ -37,7 +37,7 @@ class GivingController {
 
     private static final Pattern EVIDENCE_TOKEN = Pattern.compile("^[A-Za-z0-9_-]{43}$");
     private static final Set<String> REPORT = Set.of("caseCode", "amount", "paymentDetailsId", "paidOn", "payerName", "paymentReference",
-            "contact", "display");
+            "contact", "display", "updatesEmail");
     static final Set<String> DISPLAY = Set.of("mode", "publicName");
     static final Set<String> DISPLAY_MODES = Set.of("named", "anonymous", "hidden");
 
@@ -72,9 +72,17 @@ class GivingController {
         String paymentReference = body.text("paymentReference", 1, 64, false);
         String contact = body.text("contact", 3, 120, false);
         Display display = display(body);
-        GivingService.Report report = new GivingService.Report(caseCode, amount, detailsId, paidOn, payerName, paymentReference, contact,
-                display.mode(), display.publicName());
+        // The opt-in to gift emails, for guests only (contract/email.md 6.1).
+        String updatesEmail = body.email("updatesEmail");
         ApiCaller caller = ApiCaller.of(request);
+        if (updatesEmail != null && caller.signedIn()) {
+            throw org.apvgakasinay.shared.ApiException.invalid("updatesEmail", "invalid_value",
+                    "updatesEmail is for guests: the account's own address and preference apply");
+        }
+        // The language of the report page: the language of the gift's emails (contract/email.md 2.5).
+        String language = org.apvgakasinay.shared.Language.negotiate(request.getHeader("Accept-Language")).tag();
+        GivingService.Report report = new GivingService.Report(caseCode, amount, detailsId, paidOn, payerName, paymentReference, contact,
+                display.mode(), display.publicName(), updatesEmail, language);
         return ResponseEntity.status(201).body(boundary.run(() -> giving.report(report, key, body.bytes(), caller)));
     }
 

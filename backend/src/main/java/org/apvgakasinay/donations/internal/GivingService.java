@@ -39,7 +39,7 @@ public class GivingService {
 
     /** A report as the controller validated it: every value is well formed; whether it names real things is decided here. */
     public record Report(String caseCode, long amount, String detailsId, LocalDate paidOn, String payerName, String paymentReference,
-                         String contact, String displayMode, String publicName) {
+                         String contact, String displayMode, String publicName, String updatesEmail, String language) {
     }
 
     private final DonationRepository gifts;
@@ -134,7 +134,7 @@ public class GivingService {
             reference = Codes.newReference();
             id = gifts.insertReported(publicId, reference, secret, caller.accountId(), aidCase.code(), report.amount(), report.paidOn(), now,
                     report.payerName(), report.paymentReference(), report.contact(), method.id(), details.id(),
-                    report.displayMode(), report.publicName()).orElse(null);
+                    report.displayMode(), report.publicName(), report.updatesEmail(), report.language()).orElse(null);
         }
         if (id == null) {
             throw new IllegalStateException("no free reference after eight draws");
@@ -142,7 +142,7 @@ public class GivingService {
         gifts.history(id, "reported", null, now);
         audit.changed("donation.reported", caller, caller.accountId(), DonationAudit.details().gift(publicId)
                 .put("case", aidCase.code()).put("method", method.id()).put("details", details.publicId())
-                .put("amount", report.amount()).put("account_linked", caller.signedIn()));
+                .put("amount", report.amount()).put("account_linked", caller.signedIn()).put("updates_requested", report.updatesEmail() != null));
         idempotency.complete(Idempotency.REPORT_SCOPE, Idempotency.REPORT_OPERATION, idempotencyKey, 201, id);
         return receipt(gifts.trackedById(id).orElseThrow());
     }

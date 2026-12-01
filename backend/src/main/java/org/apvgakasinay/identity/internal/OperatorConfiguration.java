@@ -18,7 +18,10 @@ import org.springframework.context.annotation.Import;
 @Import({IdentityProperties.class, OperatorConfiguration.RequiredConfiguration.class, IdentityClock.class, AccountRepository.class, SessionStore.class, Audit.class, StaffAdministration.class,
         OperatorCommands.class, DatabasePurpose.class,
         // The sweep of the profile picture directory, and the operator's way to let one refused run pass.
-        PictureSettings.class, PictureStore.class, PictureRows.class, PictureSweep.class, PictureCommands.class})
+        PictureSettings.class, PictureStore.class, PictureRows.class, PictureSweep.class, PictureCommands.class,
+        // The email commands (contract/email.md 2.3, 2.4): a test message, and the outbox's state.
+        org.apvgakasinay.identity.internal.email.EmailSettings.class, org.apvgakasinay.identity.internal.email.SmtpTransport.class,
+        EmailCommands.class})
 @ComponentScan(basePackageClasses = AuditService.class)
 public class OperatorConfiguration {
 

@@ -9,3 +9,19 @@ apv:
     trusted-proxies: 127.0.0.1
     # Housekeeping is exercised directly by its test, never by a timer in the middle of another one.
     cleanup-interval: PT24H
+  # Email goes to a local mail catcher in a disposable container (support/SharedMailpit), which
+  # requires STARTTLS with its own certificate: the code path of production. No real provider,
+  # no real token. The worker and the gift-email hold never run by themselves: tests drive them.
+  email:
+    enabled: true
+    smtp:
+      username: test
+      token: test-catcher-accepts-anything
+      trusted-certificate: dev/mailpit/local-catcher-cert.pem
+    from-address: info@apv.life
+    reply-to: info@apv.life
+    public-origin: https://www.apv.life
+    worker-initial-delay: PT24H
+    worker-interval: PT24H
+    gift-initial-delay: PT24H
+    gift-interval: PT24H

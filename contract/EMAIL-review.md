@@ -212,6 +212,12 @@ After 0.8.0 was merged (PR #33), the owner redesigned sign-up and settled the op
 | — | No health endpoint (no Actuator): the sentence is removed from E 2.3; `email-status` and the state-change log line cover it. | E 2.3 |
 | — | Dates in emails are in `America/Chicago`, the default of `Site.timezone`. | E 2.5 |
 
+Owner decision of 2026-12-01:
+
+| # | Decision | Where |
+|---|---|---|
+| 8 | The sign-up email ("Complete your APV registration") shows an envelope instead of the check mark, to match the owner's design: ✉ (U+2709) with U+FE0E, text presentation, in the site's green inside the same pale-green circle. Checked in the previews at desktop width and 375 px, where it draws as a green glyph, not an emoji, so the fallback (an inline envelope PNG by Content-ID, `alt=""`) is not used. Other emails keep their marks. Not yet seen in real mail clients: some draw this character as a coloured emoji whatever the selector; the PNG remains the agreed fallback. | E 16.2 |
+
 What changes in the schemas: `RegisterRequest` loses `password` and `displayName` and requires `locale`; `ConfirmSignUpRequest` gains a required `displayName`, and its `password` follows the new-password rules; one operation and one schema (`SignUpLinkCheck`) are added; `confirmSignUp` no longer answers 401. Breaking for those two requests, which nothing implements yet. `npm run validate`: 9 public and 56 non-public operations, 136 examples, 1122 references, 98 closed object schemas, 163 wrong requests and responses and 77 damaged contracts rejected, three new rules (the sign-up request holds the address and the language only; finishing requires the name; a link check answers the address only).
 
 ## 3. Points to know, and what I am unsure about

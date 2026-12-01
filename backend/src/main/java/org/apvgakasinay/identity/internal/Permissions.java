@@ -21,10 +21,12 @@ public final class Permissions {
      * operations of contract/donor-accounts.md: {@code account.delete_own}, {@code account.picture}
      * and {@code donations.read_own}. The order is the contract's {@code Permission} list.
      */
-    public static final List<String> OPERATIONAL = List.of("account.read_own", "account.change_password", "account.delete_own",
-            "account.picture", "donations.read_own", "donations.confirm", "team.manage");
+    public static final List<String> OPERATIONAL = List.of("account.read_own", "account.change_password", "account.change_email",
+            "account.delete_own", "account.picture", "donations.read_own", "donations.confirm", "team.manage");
 
-    private static final List<String> EVERY_ACCOUNT = List.of("account.read_own", "account.change_password", "account.picture", "donations.read_own");
+    /** Contract 0.8.0 adds {@code account.change_email} for every role (contract/email.md 7). */
+    private static final List<String> EVERY_ACCOUNT = List.of("account.read_own", "account.change_password", "account.change_email",
+            "account.picture", "donations.read_own");
     /** Staff cannot delete themselves: their accounts are the operator's (donor-accounts.md 5). */
     private static final List<String> DONOR = List.of("account.delete_own");
     private static final List<String> STAFF = List.of("cases.manage", "case_updates.post", "donation_reports.read");

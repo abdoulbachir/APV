@@ -62,7 +62,9 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
             for (String pattern : entry.getKey().getPatternValues()) {
                 if (declaredIdentity) {
                     identity++;
-                    assertThat(pattern.equals("/api/me") || pattern.equals("/api/me/delete") || pattern.startsWith("/api/auth/")).as(pattern).isTrue();
+                    assertThat(pattern.equals("/api/me") || pattern.equals("/api/me/delete") || pattern.startsWith("/api/auth/")
+                            // Contract 0.8.0, email: the address and gift-email settings, and a guest's opt-out.
+                            || pattern.startsWith("/api/me/email") || pattern.equals("/api/email/opt-out")).as(pattern).isTrue();
                 } else if (declared != null && pattern.startsWith("/api/me/")) {
                     // The signed-in person's own gifts and picture (contract/donor-accounts.md 2, 3, 6).
                     own++;
@@ -90,7 +92,8 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
                 }
             }
         }
-        assertThat(identity).as("the twelve identity operations, and deleting an account").isEqualTo(13);
+        // Contract 0.8.0 adds nine email operations, the preferences' read and change on one path; 0.8.1 the link check.
+        assertThat(identity).as("the twelve identity operations, deleting an account, and the ten email operations").isEqualTo(23);
         assertThat(donations).as("the fifteen giving and donation review operations, and removing a donor's picture").isEqualTo(16);
         // Seven: the picture's read and upload share one path, with two methods.
         assertThat(own).as("the signed-in person's gifts, claim and picture").isEqualTo(7);
@@ -101,8 +104,9 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
     @Test
     void a5_3_everyRoleGetsExactlyTheOperationalPermissions() {
         // Contract 0.7.0 (donor-accounts.md 1): a donor alone may delete their account.
-        String donorExpected = "[\"account.read_own\",\"account.change_password\",\"account.delete_own\",\"account.picture\",\"donations.read_own\"]";
-        String adminExpected = "[\"account.read_own\",\"account.change_password\",\"account.picture\",\"donations.read_own\"]";
+        // Contract 0.8.0 adds account.change_email for every role (email.md 7).
+        String donorExpected = "[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.delete_own\",\"account.picture\",\"donations.read_own\"]";
+        String adminExpected = "[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\"]";
         Browser donor = donor("sample.donor@example.org");
         Staff admin = staff("sample.admin@example.org", "admin");
         Staff owner = staff("sample.owner@example.org", "super_admin");
@@ -115,7 +119,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         Browser.Answer ownerAccount = owner.browser().get("/api/me");
         assertValid("Account", ownerAccount);
         assertThat(ownerAccount.json().get("permissions").toString())
-                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\"]");
+                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\"]");
         assertThat(admin.browser().get("/api/me").json().at("/mfa/required").asBoolean()).isTrue();
         assertThat(admin.browser().get("/api/me").json().at("/mfa/recoveryCodesRemaining").asInt()).isEqualTo(10);
         assertThat(owner.browser().get("/api/me").json().get("role").asText()).isEqualTo("super_admin");

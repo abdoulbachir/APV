@@ -23,6 +23,7 @@ public class IdentityProperties {
 
     private final boolean development;
     private final boolean registrationOpen;
+    private final boolean registrationConfigured;
     private final String cookieName;
     private final boolean cookieSecure;
     private final byte[] encryptionKey;
@@ -39,7 +40,11 @@ public class IdentityProperties {
     public IdentityProperties(Environment environment) {
         Set<String> profiles = Set.of(environment.getActiveProfiles());
         this.development = profiles.contains("dev") || profiles.contains("test");
-        this.registrationOpen = environment.getProperty("apv.identity.registration-open", Boolean.class, false);
+        // Sign-up is closed whenever email is off, in every profile (contract/email.md 2.4).
+        boolean emailOn = environment.getProperty("apv.email.enabled", Boolean.class,
+                profiles.contains("dev") || profiles.contains("test"));
+        this.registrationOpen = environment.getProperty("apv.identity.registration-open", Boolean.class, false) && emailOn;
+        this.registrationConfigured = environment.getProperty("apv.identity.registration-open", Boolean.class, false);
         this.cookieName = environment.getProperty("apv.identity.session-cookie.name", "__Host-apv_session");
         this.cookieSecure = environment.getProperty("apv.identity.session-cookie.secure", Boolean.class, true);
         this.trustedProxies = list(environment.getProperty("apv.identity.trusted-proxies", ""));
@@ -82,9 +87,10 @@ public class IdentityProperties {
                 throw new IllegalStateException(
                         "Outside the dev and test profiles the session cookie must be Secure and use the __Host- prefix.");
             }
-            if (registrationOpen) {
+            if (registrationConfigured && !org.apvgakasinay.identity.internal.email.EmailSettings.completeForProduction(environment)) {
+                // Sign-up creates nothing until the address is proved by email (contract/email.md 2.4).
                 throw new IllegalStateException(
-                        "Public sign-up cannot be opened outside the dev and test profiles: the site cannot yet verify an email address.");
+                        "Public sign-up cannot be opened unless email is fully configured: every email setting, an HTTPS public origin and the outbox key.");
             }
         }
     }

@@ -63,6 +63,10 @@ public abstract class IdentityIntegration {
     @Autowired
     protected StaffAdministration staffAdministration;
 
+    /** Sends what the outbox holds; the tests drive it, it never runs by itself in the test profile. */
+    @Autowired
+    protected org.apvgakasinay.identity.internal.email.OutboxWorker outboxWorker;
+
     @Autowired
     protected org.springframework.transaction.PlatformTransactionManager transactions;
 
@@ -78,6 +82,7 @@ public abstract class IdentityIntegration {
         clock.pin(START);
         publicClock.pin(START);
         Browser.RECORDED.clear();
+        org.apvgakasinay.support.MailCatcher.clear();
     }
 
     /**
@@ -98,7 +103,8 @@ public abstract class IdentityIntegration {
                 truncate table spring_session_retired, spring_session_attributes, spring_session, pending_sign_in, auth_throttle, audit_event, one_time_credential,
                                account_recovery_code, account_totp, account_password, account, identity_guard,
                                team_member_photo, team_member, team_photo_token, team_photo_discarded,
-                               account_picture, account_picture_token, account_picture_discarded
+                               account_picture, account_picture_token, account_picture_discarded,
+                               email_outbox, email_link, pending_signup, email_suppression
                 restart identity cascade
                 """).update();
         jdbc.sql("insert into identity_guard default values").update();
@@ -171,7 +177,16 @@ public abstract class IdentityIntegration {
             java.util.Map.entry("POST /api/me/donations/claim", "MyDonation"),
             java.util.Map.entry("GET /api/me/picture", "ProfilePicture"),
             java.util.Map.entry("POST /api/me/picture", "ProfilePicture"),
-            java.util.Map.entry("POST /api/me/picture/settings", "ProfilePicture"));
+            java.util.Map.entry("POST /api/me/picture/settings", "ProfilePicture"),
+            // Contract 0.8.0, email.
+            java.util.Map.entry("POST /api/auth/verify-email", "SignedIn"),
+            java.util.Map.entry("POST /api/auth/verify-email/check", "SignUpLinkCheck"),
+            java.util.Map.entry("POST /api/auth/verify-email/resend", "EmailRequestAccepted"),
+            java.util.Map.entry("POST /api/auth/password-reset", "EmailRequestAccepted"),
+            java.util.Map.entry("POST /api/me/email/change", "EmailRequestAccepted"),
+            java.util.Map.entry("POST /api/me/email/verify", "EmailRequestAccepted"),
+            java.util.Map.entry("GET /api/me/email-preferences", "EmailPreferences"),
+            java.util.Map.entry("POST /api/me/email-preferences", "EmailPreferences"));
 
     /**
      * Scenarios 9.1 and 9.9, applied to everything every test did: each identity answer is
@@ -181,7 +196,7 @@ public abstract class IdentityIntegration {
     void everyIdentityAnswerMatchesTheContract() {
         for (Browser.Answer answer : List.copyOf(Browser.RECORDED)) {
             String path = answer.path().replaceAll("\\?.*", "");
-            if (!path.equals("/api/me") && !path.startsWith("/api/me/") && !path.startsWith("/api/auth/")) {
+            if (!path.equals("/api/me") && !path.startsWith("/api/me/") && !path.startsWith("/api/auth/") && !path.startsWith("/api/email/")) {
                 continue;
             }
             String what = answer.method() + " " + path + " -> " + answer.status() + " " + answer.body();
@@ -220,9 +235,58 @@ public abstract class IdentityIntegration {
         return out.append('}').toString();
     }
 
+    /**
+     * Signs up as a person would, to the end: the sign-up request, then, when it recorded a pending
+     * sign-up (a new address), the emailed link used with the same password (contract/email.md 4),
+     * in a browser of its own that signs out afterwards, so the browser given here is left as the
+     * sign-up request left it. Returns the answer to the sign-up request.
+     */
     protected Browser.Answer register(Browser browser, String email, String password) {
+        boolean known = jdbc.sql("select count(*) from account where email_normalized = lower(:email)").param("email", email)
+                .query(Integer.class).single() > 0;
+        Browser.Answer answer = signUpRequest(browser, email);
+        if (answer.status() == 202 && !known) {
+            confirmSignUp(email, password);
+        }
+        return answer;
+    }
+
+    /** Only the sign-up request, the address and the language (contract 0.8.1): no account exists until its link is used (email.md 4.1). */
+    protected Browser.Answer signUpRequest(Browser browser, String email) {
         browser.csrf();
-        return browser.post("/api/auth/register", json("email", email, "password", password, "displayName", "Sample Person"));
+        return browser.post("/api/auth/register", json("email", email, "locale", "en"));
+    }
+
+    /** Sends what is due, and returns the newest message to an address. */
+    protected org.apvgakasinay.support.MailCatcher.Mail mailTo(String email) {
+        outboxWorker.sendDue();
+        for (int attempt = 0; attempt < 50; attempt++) {
+            org.apvgakasinay.support.MailCatcher.Mail mail = org.apvgakasinay.support.MailCatcher.newest(email);
+            if (mail != null) {
+                return mail;
+            }
+            try {
+                Thread.sleep(100);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(interrupted);
+            }
+        }
+        return null;
+    }
+
+    /** Finishes with the newest sign-up link sent to an address, the name "Sample Person" and the password, in a browser of its own. */
+    protected void confirmSignUp(String email, String password) {
+        org.apvgakasinay.support.MailCatcher.Mail mail = mailTo(email);
+        assertThat(mail).as("a sign-up email to " + email).isNotNull();
+        String token = mail.token("/auth/verify-email");
+        assertThat(token).as("a sign-up link").isNotNull();
+        Browser confirming = browser();
+        confirming.csrf();
+        Browser.Answer confirmed = confirming.post("/api/auth/verify-email", json("token", token, "displayName", "Sample Person", "password", password));
+        assertThat(confirmed.status()).as(confirmed.body()).isEqualTo(200);
+        // The helper's own session is removed as if it had expired: no sign-out record, no session left for a test to count.
+        jdbc.sql("delete from spring_session where session_id = :id").param("id", confirming.storedSessionId()).update();
     }
 
     /** A donor who signed up and is signed in. */

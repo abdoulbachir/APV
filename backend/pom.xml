@@ -27,6 +27,8 @@
     <bouncycastle.version>1.85</bouncycastle.version>
     <!-- The PostgreSQL image used by integration tests. Keep equal to compose.yaml. -->
     <apv.postgres.image>postgres:18.7</apv.postgres.image>
+    <!-- The mail catcher used by integration tests and the dev profile (contract/email.md 2.1). Keep equal to compose.yaml. -->
+    <apv.mailpit.image>axllent/mailpit:v1.20.0</apv.mailpit.image>
   </properties>
 
   <dependencies>
@@ -63,6 +65,12 @@
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
       <scope>runtime</scope>
+    </dependency>
+    <!-- SMTP submission (contract/email.md 2.1): Jakarta Mail, the implementation and version Spring Boot manages.
+         Used directly; Spring's mail starter and its auto-configuration are not needed. -->
+    <dependency>
+      <groupId>org.eclipse.angus</groupId>
+      <artifactId>jakarta.mail</artifactId>
     </dependency>
 
     <dependency>
@@ -136,6 +144,7 @@
           <classesDirectory>${project.build.outputDirectory}</classesDirectory>
           <systemPropertyVariables>
             <apv.postgres.image>${apv.postgres.image}</apv.postgres.image>
+            <apv.mailpit.image>${apv.mailpit.image}</apv.mailpit.image>
             <apv.repository.root>${project.basedir}/..</apv.repository.root>
           </systemPropertyVariables>
         </configuration>

@@ -35,6 +35,8 @@ public final class SharedPostgres {
         // And for the profile pictures (contract/donor-accounts.md 6).
         registry.add("apv.identity.picture-root", () -> PROFILE_PICTURES.toString());
         registry.add("apv.identity.picture-sweep-initial-delay", () -> "PT24H");
+        // Every integration test sends email to the one local mail catcher (contract/email.md 2.1).
+        SharedMailpit.register(registry);
     }
 
     private static final java.nio.file.Path PROFILE_PICTURES = directory("apv-test-profile-pictures");

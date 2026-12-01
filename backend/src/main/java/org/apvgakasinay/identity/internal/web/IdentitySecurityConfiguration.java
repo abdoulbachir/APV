@@ -155,7 +155,9 @@ class IdentitySecurityConfiguration {
     SecurityFilterChain apiFilterChain(HttpSecurity http, CsrfTokenRepository csrfTokens, SecurityContextRepository contexts,
                                        ObjectProvider<RequestMappingHandlerMapping> mappings, IdentityProperties properties,
                                        IdentityClock clock, Throttle throttle, AccountRepository accounts, AuditService audit,
-                                       ObjectProvider<AddressLimiter> limiters) throws Exception {
+                                       ObjectProvider<AddressLimiter> limiters,
+                                       org.apvgakasinay.identity.internal.email.EmailSettings email,
+                                       org.apvgakasinay.identity.internal.EmailFlows flows) throws Exception {
         AuthorizationManagerFactory<RequestAuthorizationContext> factors = AuthorizationManagerFactories
                 .<RequestAuthorizationContext>multiFactor()
                 .when(IdentitySecurityConfiguration::isStaff)
@@ -171,7 +173,7 @@ class IdentitySecurityConfiguration {
                 .csrf(csrf -> csrf.csrfTokenRepository(csrfTokens).csrfTokenRequestHandler(new CsrfTokenHandler()))
                 .securityContext(context -> context.securityContextRepository(contexts))
                 .addFilterBefore(new BeforeCsrfFilter(new Routes(mappings), properties, clock, csrfTokens), CsrfFilter.class)
-                .addFilterAfter(new AfterCsrfFilter(throttle, accounts, properties, audit, clock, limiters), CsrfFilter.class)
+                .addFilterAfter(new AfterCsrfFilter(throttle, accounts, properties, audit, clock, limiters, email, flows), CsrfFilter.class)
                 .headers(headers -> headers
                         // Caching is set per path by RequestIdFilter: no-cache for public reads, no-store for identity.
                         .cacheControl(cache -> cache.disable())
@@ -184,6 +186,9 @@ class IdentitySecurityConfiguration {
                         .requestMatchers(HttpMethod.HEAD, "/api/site", "/api/stats", "/api/cases", "/api/cases/**", "/api/donors/recent", "/api/team", "/media/public/**").permitAll()
                         .requestMatchers("/api/auth/csrf", "/api/auth/options", "/api/auth/register", "/api/auth/login",
                                 "/api/auth/logout", "/api/auth/set-password").permitAll()
+                        // Email (contract/email.md): the emailed links work in any session state; the token is the proof.
+                        .requestMatchers("/api/auth/verify-email", "/api/auth/verify-email/check", "/api/auth/verify-email/resend", "/api/auth/password-reset",
+                                "/api/auth/email-change/confirm", "/api/email/opt-out").permitAll()
                         .requestMatchers("/api/auth/mfa/verify", "/api/auth/mfa/enroll", "/api/auth/mfa/confirm").access(awaitingSecondFactor)
                         .requestMatchers("/api/me", "/api/auth/change-password", "/api/auth/mfa/recovery-codes").access(fullySignedIn)
                         // The signed-in person's own data (contract/donor-accounts.md): gifts, claims, deletion, picture.

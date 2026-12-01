@@ -1,7 +1,7 @@
 # Local development infrastructure for APV-GAKASINAY. Not a production deployment.
 #
 #   cp .env.example .env      (once)
-#   docker compose up -d      start PostgreSQL
+#   docker compose up -d      start PostgreSQL and the local mail catcher
 #   docker compose down       stop it, keep the data
 #   docker compose down -v    stop it and delete the development data
 name: apv-dev
@@ -28,6 +28,25 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+
+  # The local mail catcher (contract/email.md 2.1): the dev profile sends every email here, and
+  # http://localhost:8025 shows what was sent. It requires STARTTLS with the certificate of
+  # backend/dev/mailpit (not a secret), as production requires it of the real provider, and
+  # accepts any credentials. No real provider, no real token.
+  mailpit:
+    # Keep equal to apv.mailpit.image in backend/pom.xml.
+    image: axllent/mailpit:v1.20.0
+    environment:
+      MP_SMTP_TLS_CERT: /certs/local-catcher-cert.pem
+      MP_SMTP_TLS_KEY: /certs/local-catcher-key.pem
+      MP_SMTP_REQUIRE_STARTTLS: "true"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+    ports:
+      # Reachable from this machine only, never from the network.
+      - "127.0.0.1:${APV_MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${APV_MAILPIT_WEB_PORT:-8025}:8025"
+    volumes:
+      - ./backend/dev/mailpit:/certs:ro
 
 volumes:
   apv-dev-postgres:

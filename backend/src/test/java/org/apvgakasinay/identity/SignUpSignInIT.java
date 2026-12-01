@@ -39,12 +39,13 @@ class SignUpSignInIT extends IdentityIntegration {
         assertValid("Account", me);
         JsonNode account = me.json();
         assertThat(account.get("role").asText()).isEqualTo("donor");
-        assertThat(account.get("emailVerified").asBoolean()).isFalse();
+        // Since contract 0.8.0 the account exists only once the emailed link was used: its address is proved (email.md 4.1).
+        assertThat(account.get("emailVerified").asBoolean()).isTrue();
         assertThat(account.get("email").asText()).isEqualTo("sample.donor@example.org");
         assertThat(account.get("id").asText()).matches("acc_[A-Za-z0-9]{22}");
         assertThat(account.at("/mfa/required").asBoolean()).isFalse();
         assertThat(account.at("/mfa/recoveryCodesRemaining").isNull()).isTrue();
-        assertThat(account.get("permissions").toString()).isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.delete_own\",\"account.picture\",\"donations.read_own\"]");
+        assertThat(account.get("permissions").toString()).isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.delete_own\",\"account.picture\",\"donations.read_own\"]");
     }
 
     /** Owner decision of 2026-11-29: a key named twice is refused, naming it, before any password is looked at. */
@@ -52,8 +53,7 @@ class SignUpSignInIT extends IdentityIntegration {
     void aSignUpOrSignInNamingAKeyTwiceIsRefused() {
         Browser browser = browser();
         browser.csrf();
-        Browser.Answer signUp = browser.post("/api/auth/register", "{\"email\":\"one@example.org\",\"email\":\"two@example.org\",\"password\":\""
-                + PASSWORD + "\",\"displayName\":\"Sample Person\"}");
+        Browser.Answer signUp = browser.post("/api/auth/register", "{\"email\":\"one@example.org\",\"email\":\"two@example.org\",\"locale\":\"en\"}");
         assertError(signUp, 400, "validation_error");
         assertThat(signUp.json().at("/error/fields/0/name").asText()).isEqualTo("email");
         assertThat(signUp.fieldCode()).isEqualTo("invalid_value");
@@ -113,7 +113,7 @@ class SignUpSignInIT extends IdentityIntegration {
             for (int i = 0; i < 20; i++) {
                 // Each from its own client address, so the per-address sign-up limit is not what is measured.
                 Browser browser = browser();
-                calls.add(() -> register(browser, "sample.donor@example.org", PASSWORD).status());
+                calls.add(() -> signUpRequest(browser, "sample.donor@example.org").status());
             }
             for (Future<Integer> result : pool.invokeAll(calls)) {
                 assertThat(result.get()).isEqualTo(202);
@@ -121,6 +121,9 @@ class SignUpSignInIT extends IdentityIntegration {
         } finally {
             pool.shutdownNow();
         }
+        // Since contract 0.8.0 the account is created when an emailed link is used (email.md 4.1): one, whichever.
+        assertThat(count("select count(*) from account")).isZero();
+        confirmSignUp("sample.donor@example.org", PASSWORD);
         assertThat(count("select count(*) from account")).isEqualTo(1);
         assertThat(count("select count(*) from account_password")).isEqualTo(1);
         assertThat(browser().login("sample.donor@example.org", PASSWORD).status()).isEqualTo(200);
@@ -146,6 +149,8 @@ class SignUpSignInIT extends IdentityIntegration {
     @Test
     void a1_12_anUnverifiedAddressGrantsNothing() {
         Browser donor = donor("someone.else@example.org");
+        // An account made before contract 0.8.0 has an unproved address (email.md 4.5); such an address grants nothing.
+        jdbc.sql("update account set email_verified = false").update();
         assertThat(donor.get("/api/me").json().get("emailVerified").asBoolean()).isFalse();
         assertThat(count("select count(*) from account where email_verified")).isZero();
         assertThat(count("select count(*) from account where role <> 'donor'")).isZero();
@@ -153,19 +158,26 @@ class SignUpSignInIT extends IdentityIntegration {
 
     @Test
     void a2_1_passwordLengthBoundsOverTheApi() {
+        // Since contract 0.8.1 the password is chosen when the sign-up is finished with its link (email.md 4.4): the same rules, there.
+        assertThat(signUpRequest(browser(), "sample.donor@example.org").status()).isEqualTo(202);
+        String token = mailTo("sample.donor@example.org").token("/auth/verify-email");
         Browser browser = browser();
-        Browser.Answer tooShort = register(browser, "sample.donor@example.org", "fourteen chars");
+        browser.csrf();
+        java.util.function.Function<String, Browser.Answer> finish = password ->
+                browser.post("/api/auth/verify-email", json("token", token, "displayName", "Sample Person", "password", password));
+        Browser.Answer tooShort = finish.apply("fourteen chars");
         assertError(tooShort, 400, "validation_error");
         assertThat(tooShort.fieldCode()).isEqualTo("too_short");
-        Browser.Answer tooLong = register(browser, "sample.donor@example.org", "kj".repeat(64) + "k");
+        Browser.Answer tooLong = finish.apply("kj".repeat(64) + "k");
         assertError(tooLong, 400, "validation_error");
         assertThat(tooLong.fieldCode()).isEqualTo("too_long");
-        Browser.Answer blocked = register(browser, "sample.donor@example.org", "passwordpassword");
+        Browser.Answer blocked = finish.apply("passwordpassword");
         assertThat(blocked.fieldCode()).isEqualTo("compromised");
-        Browser.Answer contextual = register(browser, "sample.donor@example.org", "sample.donor-12345");
+        Browser.Answer contextual = finish.apply("sample.donor-12345");
         assertThat(contextual.fieldCode()).isEqualTo("compromised");
         assertThat(count("select count(*) from account")).isZero();
-        assertThat(register(browser, "sample.donor@example.org", "kj".repeat(64)).status()).isEqualTo(202);
+        // A refused password leaves the link usable: the longest allowed one finishes the sign-up.
+        assertThat(finish.apply("kj".repeat(64)).status()).isEqualTo(200);
     }
 
     @Test
@@ -224,7 +236,7 @@ class SignUpSignInIT extends IdentityIntegration {
         for (String extra : List.of("\"role\":\"super_admin\"", "\"permissions\":[\"staff.manage\"]", "\"canDisburse\":true",
                 "\"emailVerified\":true", "\"id\":\"acc_7Yk2mQ9xT1bLw4RmN8cYp3\"")) {
             Browser.Answer answer = browser.post("/api/auth/register",
-                    "{\"email\":\"sample.donor@example.org\",\"password\":\"" + PASSWORD + "\",\"displayName\":\"Sample\"," + extra + "}");
+                    "{\"email\":\"sample.donor@example.org\",\"locale\":\"en\"," + extra + "}");
             assertError(answer, 400, "validation_error");
             assertThat(answer.fieldCode()).as(extra).isEqualTo("unknown_field");
         }

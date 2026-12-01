@@ -100,7 +100,10 @@ public final class Views {
     }
 
     public record Detail(String id, String reference, String origin, String state, Reported reported, MethodRef method,
-                         ShownDetails shownDetails, String payerName, String paymentReference, String contact, DisplayState display,
+                         ShownDetails shownDetails, String payerName, String paymentReference, String contact,
+                         // Contract 0.8.1 (email.md 6.1): the guest's opt-in address for gift emails, present only when set.
+                         @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String updatesEmail,
+                         DisplayState display,
                          boolean linkedAccount, String evidence, List<String> flags, Decision decision, String ledgerEntryId,
                          Long netAmount, List<Correction> corrections, String reentryOf, String reenteredAs,
                          List<DuplicateHint> possibleDuplicates, List<HistoryEntry> history, String privateDetailsErasedAt) {

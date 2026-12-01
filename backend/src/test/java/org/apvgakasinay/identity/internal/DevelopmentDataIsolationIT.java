@@ -41,6 +41,8 @@ class DevelopmentDataIsolationIT {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("apv.fixtures.allowed-hosts", () -> "localhost,127.0.0.1,[::1]," + POSTGRES.getHost());
         registry.add("apv.media.dev-root", () -> TestMedia.root().toString());
+        // The test profile sends email to the local mail catcher (contract/email.md 2.1).
+        org.apvgakasinay.support.SharedMailpit.register(registry);
     }
 
     @Autowired

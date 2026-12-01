@@ -56,7 +56,8 @@ server:
 # Identity. Secrets come from the environment only; there are no defaults for them.
 apv:
   identity:
-    # Closed until the site can verify an email address (approved owner decision 1).
+    # Closed unless opened. It can be opened in production only once email is fully configured
+    # (contract/email.md 2.4): sign-up creates no account until the emailed link is used.
     registration-open: ${APV_REGISTRATION_OPEN:false}
     session-cookie:
       name: ${APV_SESSION_COOKIE_NAME:__Host-apv_session}
@@ -90,6 +91,29 @@ apv:
       share-percent: ${APV_PROFILE_PICTURE_SWEEP_SHARE_PERCENT:10}
       floor: ${APV_PROFILE_PICTURE_SWEEP_FLOOR:2}
       hold-days: ${APV_PROFILE_PICTURE_HOLD_DAYS:7}
+
+  # Email (contract/email.md 2.1). Off unless turned on; every value comes from the environment.
+  # With email on, every setting below must be present, the origin HTTPS, and the outbox key set,
+  # or the application does not start. The SMTP token and the outbox key are production secrets:
+  # never in Git, a log or test output.
+  email:
+    enabled: ${APV_EMAIL_ENABLED:false}
+    smtp:
+      host: ${APV_SMTP_HOST:}
+      port: ${APV_SMTP_PORT:587}
+      username: ${APV_SMTP_USERNAME:}
+      token: ${APV_SMTP_TOKEN:}
+    from-address: ${APV_EMAIL_FROM:}
+    from-name: ${APV_EMAIL_FROM_NAME:APV-GAKASINAY}
+    reply-to: ${APV_EMAIL_REPLY_TO:}
+    # Every link in every email starts with it; never a host taken from a request.
+    public-origin: ${APV_PUBLIC_ORIGIN:}
+    # 32 random bytes, Base64: encrypts the outbox until a message is sent. Its own secret.
+    outbox-key: ${APV_EMAIL_OUTBOX_KEY:}
+    # Only while the outbox key is being replaced (contract/email.md 2.2): the old key(s), comma-separated.
+    outbox-previous-keys: ${APV_EMAIL_OUTBOX_PREVIOUS_KEYS:}
+    # Messages handed to the mail server per hour, whole site (2.3). Never below one.
+    max-per-hour: ${APV_EMAIL_MAX_PER_HOUR:200}
 
   donations:
     # The private directory screenshots are stored in: on the persistent files volume, outside

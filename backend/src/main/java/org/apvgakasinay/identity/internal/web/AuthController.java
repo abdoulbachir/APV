@@ -41,8 +41,11 @@ class AuthController {
     private final IdentityProperties properties;
     private final IdentityClock clock;
     private final JsonMapper json;
+    private final boolean emailAvailable;
 
-    AuthController(IdentityService identity, MfaService mfa, AccountViews views, IdentityProperties properties, IdentityClock clock, JsonMapper json) {
+    AuthController(IdentityService identity, MfaService mfa, AccountViews views, IdentityProperties properties, IdentityClock clock, JsonMapper json,
+                   org.apvgakasinay.identity.internal.email.EmailSettings email) {
+        this.emailAvailable = email.enabled();
         this.identity = identity;
         this.mfa = mfa;
         this.views = views;
@@ -64,20 +67,19 @@ class AuthController {
     @GetMapping("/options")
     @IdentityOperation(states = {ANONYMOUS, MFA_REQUIRED, MFA_ENROLLMENT_REQUIRED, AUTHENTICATED}, limit = "token")
     Responses.AuthOptions options() {
-        return new Responses.AuthOptions(properties.registrationOpen());
+        return new Responses.AuthOptions(properties.registrationOpen(), emailAvailable);
     }
 
     @PostMapping("/register")
     @IdentityOperation(states = {ANONYMOUS, MFA_REQUIRED, MFA_ENROLLMENT_REQUIRED}, limit = "signup", body = true)
     ResponseEntity<Responses.RegistrationAccepted> register(HttpServletRequest request) {
         Current current = Current.of(request);
-        JsonBody body = JsonBody.read(request, json, Set.of("email", "password", "displayName", "locale"));
+        // Contract 0.8.1 (email.md 4.1): the address and the language of the sign-up page, nothing else.
+        JsonBody body = JsonBody.read(request, json, Set.of("email", "locale"));
         String email = body.email("email");
-        String password = body.text("password", 1, 128);
-        String displayName = body.text("displayName", 1, 80);
-        String locale = body.has("locale") ? body.oneOf("locale", Set.of("en", "fr")) : "en";
+        String locale = body.oneOf("locale", Set.of("en", "fr"));
         endPendingSession(request, current);
-        identity.register(email, password, displayName, locale, current.caller());
+        identity.register(email, locale, current.caller());
         return ResponseEntity.accepted().body(new Responses.RegistrationAccepted("accepted"));
     }
 

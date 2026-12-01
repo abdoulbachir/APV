@@ -28,4 +28,10 @@ import org.apvgakasinay.identity.internal.SessionState;
 
     /** The permission a signed-in account must hold, checked at step 6 before the body is read. Empty: none. */
     String permission() default "";
+
+    /**
+     * True when the operation exists only to send email: with email off it answers 403
+     * email_unavailable at step 6, before the body is read (contract/email.md 2.4).
+     */
+    boolean needsEmail() default false;
 }
