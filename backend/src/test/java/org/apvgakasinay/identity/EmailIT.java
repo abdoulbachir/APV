@@ -88,7 +88,9 @@ class EmailIT extends IdentityIntegration {
         assertThat(token).hasSize(43).matches("[A-Za-z0-9_-]+");
         assertThat(count("select count(*) from email_link where key_label = 'apv/email-link/v1' and length(token_hash) = 32")).isEqualTo(1);
         assertThat(count("select count(*) from email_link where encode(token_hash, 'escape') like '%" + token + "%'")).isZero();
-        assertThat(count("select count(*) from pending_signup where password_hash not like '%" + PASSWORD + "%'")).isEqualTo(1);
+        // Contract 0.8.1: a pending sign-up holds an address, a language and an expiry, and no name or password at all.
+        assertThat(jdbc.sql("select string_agg(column_name, ',' order by column_name) from information_schema.columns where table_name = 'pending_signup'")
+                .query(String.class).single()).isEqualTo("created_at,email,email_normalized,expires_at,id,locale");
     }
 
     @Test
@@ -328,6 +330,8 @@ class EmailIT extends IdentityIntegration {
             Browser browser = browser();
             browser.address = "198.51.100." + (10 + i);
             signUpRequest(browser, ADDRESS);
+            // Sent at once, as the worker would: a link replaced later is dead and never sent afterwards.
+            outboxWorker.sendDue();
             if (i == 2) {
                 // The per-recipient limit allows three an hour; the fourth comes the next hour.
                 advance(Duration.ofHours(1).plusSeconds(1));

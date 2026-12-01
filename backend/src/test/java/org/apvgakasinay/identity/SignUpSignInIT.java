@@ -158,19 +158,26 @@ class SignUpSignInIT extends IdentityIntegration {
 
     @Test
     void a2_1_passwordLengthBoundsOverTheApi() {
+        // Since contract 0.8.1 the password is chosen when the sign-up is finished with its link (email.md 4.4): the same rules, there.
+        assertThat(signUpRequest(browser(), "sample.donor@example.org").status()).isEqualTo(202);
+        String token = mailTo("sample.donor@example.org").token("/auth/verify-email");
         Browser browser = browser();
-        Browser.Answer tooShort = register(browser, "sample.donor@example.org", "fourteen chars");
+        browser.csrf();
+        java.util.function.Function<String, Browser.Answer> finish = password ->
+                browser.post("/api/auth/verify-email", json("token", token, "displayName", "Sample Person", "password", password));
+        Browser.Answer tooShort = finish.apply("fourteen chars");
         assertError(tooShort, 400, "validation_error");
         assertThat(tooShort.fieldCode()).isEqualTo("too_short");
-        Browser.Answer tooLong = register(browser, "sample.donor@example.org", "kj".repeat(64) + "k");
+        Browser.Answer tooLong = finish.apply("kj".repeat(64) + "k");
         assertError(tooLong, 400, "validation_error");
         assertThat(tooLong.fieldCode()).isEqualTo("too_long");
-        Browser.Answer blocked = register(browser, "sample.donor@example.org", "passwordpassword");
+        Browser.Answer blocked = finish.apply("passwordpassword");
         assertThat(blocked.fieldCode()).isEqualTo("compromised");
-        Browser.Answer contextual = register(browser, "sample.donor@example.org", "sample.donor-12345");
+        Browser.Answer contextual = finish.apply("sample.donor-12345");
         assertThat(contextual.fieldCode()).isEqualTo("compromised");
         assertThat(count("select count(*) from account")).isZero();
-        assertThat(register(browser, "sample.donor@example.org", "kj".repeat(64)).status()).isEqualTo(202);
+        // A refused password leaves the link usable: the longest allowed one finishes the sign-up.
+        assertThat(finish.apply("kj".repeat(64)).status()).isEqualTo(200);
     }
 
     @Test
