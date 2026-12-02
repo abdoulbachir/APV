@@ -17,6 +17,8 @@ const owner = { email: o[1], password: secret('password', o[2]), secret: secret(
 const a = devLog.match(/\badmin\s+(\S+)\s+password:\s+(\S+)\s+authenticator secret:\s+(\S+)/);
 const author = { email: a[1], password: secret('password', a[2]), secret: secret('authenticator secret', a[3]) };
 const tag = crypto.randomBytes(3).toString('hex');
+// Today in the organisation's zone (America/Chicago): a consent day after it is refused as in the future.
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
 const clear = () => { psql(DB, 'delete from auth_throttle'); psql(DB, 'delete from donation_throttle'); };
 const hurry = () => { psql(DB, "update case_email_job set due_at = date_trunc('second', now()) where handled_at is null and abandoned_at is null"); psql(DB, "update gift_email_event set due_at = created_at - interval '1 second' where handled_at is null"); };
 const posts = (P, t) => P.posts(t).map(r => `${r.path.replace('/api', '')} ${r.status}`);
@@ -98,7 +100,7 @@ await check('m4-review-approve', ENV, 'Submitted again, the reviewer adds French
   const consent = reviewer.locator('form').filter({ has: reviewer.locator('[name=consentGivenOn]') });
   for (const box of await consent.locator('input[type=checkbox]').all()) assert.equal(await box.isChecked(), false, 'a consent box was ticked for the person');
   await consent.locator('input[type=checkbox]').nth(0).check(); await consent.locator('input[type=checkbox]').nth(2).check();
-  await reviewer.locator('[name=consentGivenOn]').fill(new Date().toISOString().slice(0, 10)); await button(reviewer, 'Record this consent').click(); await ok(reviewer, 'Consent recorded.');
+  await reviewer.locator('[name=consentGivenOn]').fill(today); await button(reviewer, 'Record this consent').click(); await ok(reviewer, 'Consent recorded.');
   const since = Date.now(); await button(reviewer, 'Approve and publish').click(); await button(reviewer, 'Yes, publish this case').click();
   await reviewer.locator('.case-state', { hasText: 'Collecting' }).waitFor({ timeout: 15000 });
   const pub = await publicCase(code); assert.equal(pub.status, 200); assert.equal(pub.body.case.summary, 'A mother of three needs help with school fees this term.');
@@ -128,7 +130,7 @@ await check('m4-update', ENV, 'An administrator posts an update in French only; 
 await check('m4-narrow', ENV, 'An administrator narrows consent (pictures taken away): the cover address answers 404 from the next request', async () => {
   const before = (await publicCase(code)).body.case.photoUrl;
   const consent = admin.locator('form').filter({ has: admin.locator('[name=consentGivenOn]') });
-  await consent.locator('input[type=checkbox]').nth(0).check(); await admin.locator('[name=consentGivenOn]').fill(new Date().toISOString().slice(0, 10));
+  await consent.locator('input[type=checkbox]').nth(0).check(); await admin.locator('[name=consentGivenOn]').fill(today);
   await admin.locator('.donation-note[role=status]').first().waitFor({ timeout: 15000 });
   await button(admin, 'Record this consent').click(); await ok(admin, 'Consent recorded.');
   assert.equal(await status(before), 404); assert.equal((await publicCase(code)).body.case.photoUrl, null);
@@ -136,7 +138,7 @@ await check('m4-narrow', ENV, 'An administrator narrows consent (pictures taken 
 
 const G = `guest.${tag}@example.test`;
 await check('m4-collection-ended', ENV, 'A guest gives to the case with an address for updates; the gift is confirmed; staff end the collection; after the hold the guest gets "collection ended" with their own amount; gifts are no longer accepted', async () => {
-  clear(); const PG = await open(); const g = await PG.open('/give');
+  clear(); const PG = await open(); const g = await PG.open('/give?case=' + code);   // given to this case from its own page
   await g.locator('.donation-recipient').waitFor({ timeout: 15000 }); await g.locator('#amount').fill('40'); await g.locator('#payerName').fill('Payer ' + tag);
   await g.getByLabel('Email me when this gift is confirmed or changes').check(); await g.locator('#updatesEmail').fill(G);
   await g.locator('.identity-panel form button[type=submit]').click(); await g.locator('.donation-tracking').waitFor({ timeout: 15000 });
@@ -144,7 +146,7 @@ await check('m4-collection-ended', ENV, 'A guest gives to the case with an addre
   const id = psql(DB, `select public_id from donation where payer_name = 'Payer ${tag}' order by id desc limit 1`);
   await reviewer.goto(origin + '/admin/donations/' + id); await reviewer.locator('#caseCode').waitFor({ timeout: 15000 });
   await reviewer.locator('#caseCode').fill(code); await reviewer.locator('#confirmedAmount').fill('40');
-  await reviewer.locator('#receivedOn').fill(new Date().toISOString().slice(0, 10)); await reviewer.locator('#listing').selectOption('as_requested');
+  await reviewer.locator('#receivedOn').fill(today); await reviewer.locator('#listing').selectOption('as_requested');
   await reviewer.locator('.donation-action button.identity-primary').first().click(); await reviewer.locator('.donation-ok').waitFor({ timeout: 15000 });
   await admin.reload(); await button(admin, 'End the collection').click(); const since = Date.now(); await button(admin, 'Yes, end the collection').click(); await ok(admin, 'Collection ended.');
   assert.equal((await publicCase(code)).body.case.acceptingDonations, false);
@@ -169,7 +171,8 @@ await check('m4-withdraw', ENV, 'Withdrawing the case replaces its texts with th
 await check('m4-featured', ENV, 'The featured list takes a published case that accepts gifts and refuses one that does not', async () => {
   const live = (await (await fetch(api + '/cases?status=active&pageSize=48')).json()).items.find(c => c.acceptingDonations);
   await admin.goto(origin + '/admin/featured'); await admin.locator('[name=code0]').waitFor({ timeout: 15000 });
-  await admin.locator('[name=code0]').fill(code); await admin.locator('[name=code1]').fill(''); let t = Date.now(); await button(admin, 'Save the featured cases').click();
+  for (const i of [1, 2, 3]) await admin.locator(`[name=code${i}]`).fill('');
+  await admin.locator('[name=code0]').fill(code); let t = Date.now(); await button(admin, 'Save the featured cases').click();
   await admin.locator('[role=alert]').first().waitFor({ timeout: 15000 }); assert.deepEqual(posts(PA, t), ['/admin/featured 409']);
   await admin.locator('[name=code0]').fill(live.code); t = Date.now(); await button(admin, 'Save the featured cases').click(); await ok(admin, 'Saved.');
   assert.deepEqual(posts(PA, t), ['/admin/featured 200']);
@@ -191,5 +194,7 @@ await check('m4-clean', ENV, 'Across every browser of the run: no content-policy
   return `${every.length} browsers`;
 });
 
+// Every refused API answer of the run, for the evidence folder (bodies are error envelopes, no secret).
+fs.writeFileSync(path.join(EVIDENCE, 'm4-refusals.json'), JSON.stringify(every.flatMap(p => p.log.responses.filter(r => r.status >= 400).map(r => ({ method: r.method, path: r.path, status: r.status, error: r.body?.error ?? null }))), null, 1));
 await signOut(ps).catch(() => undefined);
 await closeBrowser();
