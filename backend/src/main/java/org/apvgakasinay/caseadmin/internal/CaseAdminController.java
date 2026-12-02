@@ -247,7 +247,7 @@ class CaseAdminController {
     @ApiOperation(access = Access.SIGNED_IN, permission = MANAGE, body = Body.JSON)
     CaseViews.Detail attest(@PathVariable String code, HttpServletRequest request) {
         String c = CaseAdminRequest.code(code);
-        var attestation = CaseAdminRequest.consent(request, json);
+        var attestation = CaseAdminRequest.consent(request, json, cases::today);
         return cases.attest(c, attestation, write(request));
     }
 

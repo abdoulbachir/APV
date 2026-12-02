@@ -213,7 +213,9 @@ public class CaseAdminService {
             }
             if (c.published()) {
                 // A published case stays complete (CA 2.1) and shows a name only with its consent (7.3).
-                List<String> missing = missingTexts(texts, c.authorAccountId() != null || c.summaryEn() != null);
+                // A summary in one language is never stored on a published case: one from before 0.9.0 has both or none (F6).
+                boolean summaries = c.authorAccountId() != null || c.summaryEn() != null || texts.summaryEn() != null || texts.summaryFr() != null;
+                List<String> missing = missingTexts(texts, summaries);
                 if (!missing.isEmpty()) {
                     throw incomplete(missing);
                 }
@@ -317,10 +319,11 @@ public class CaseAdminService {
             Instant now = clock.now();
             // 1. Complete, and covered by the consent in force (CA 5.5, 2.1, 7.3).
             Consent consent = cases.consent(c.id()).orElse(null);
-            boolean picturesShown = consent != null && consent.pictures();
             List<String> missing = missingTexts(new Texts(c.categoryId(), c.titleEn(), c.titleFr(), c.summaryEn(), c.summaryFr(), c.storyEn(),
                     c.storyFr(), c.publicName(), c.goalCents(), c.deadlineDate()), true);
-            if (picturesShown) {
+            // Every picture of the case is described or removed before approval, even one the consent would keep
+            // private (owner, 2026-12-02): nothing undescribed sits on a published case.
+            {
                 for (Picture picture : pictures.ofCase(c.id())) {
                     boolean shown = picture.kind().equals("cover") ? Objects.equals(c.coverMediaId(), picture.mediaId())
                             : picture.kind().equals("gallery") && picture.position() != null;
@@ -385,9 +388,6 @@ public class CaseAdminService {
                 throw CaseRules.forbidden();
             }
             Instant now = clock.now();
-            if (next.givenOn().isAfter(LocalDate.ofInstant(now, organizationZone()))) {
-                throw ApiException.invalid("consentGivenOn", "invalid_value", "consentGivenOn is in the future");
-            }
             // Narrowing: the name consent taken away while a public name is set (a first attestation without it narrows nothing).
             if (current != null && current.name() && !next.name() && !c.publicName().isEmpty()) {
                 if (c.published()) {
@@ -406,7 +406,7 @@ public class CaseAdminService {
                 Set<Long> media = new HashSet<>();
                 pictures.ofCase(c.id()).forEach(picture -> media.add(picture.mediaId()));
                 if (!media.isEmpty()) {
-                    caseMail.abandonEmailsWithPictures(c.id(), media);
+                    auditAbandoned(code, caseMail.abandonEmailsWithPictures(c.id(), media), "picture_not_covered", caller, account.actor().id());
                 }
             }
             audit.changed("case.consent_attested", caller, account.actor().id(), CaseAdminAudit.details().code(code)
@@ -470,20 +470,49 @@ public class CaseAdminService {
             if (!open(c) || c.collectionEndedAt() != null) {
                 throw CaseRules.stateConflict();
             }
-            endCollectionNow(c, now, now, locked.actor(), true);
+            endCollectionNow(c, now, now, locked.actor(), true, caller);
             return "case.collection_ended";
         });
     }
 
-    /** Records the end of a collection at {@code at}, and queues its email unless told not to (CA 6.3, 12.3). */
-    void endCollectionNow(StaffCase c, Instant at, Instant now, Long actor, boolean email) {
+    /**
+     * Records the end of a collection at {@code at}, and queues its email unless told not to (CA 6.3,
+     * 12.3). A newer ending replaces a waiting one (12.9, 3): every "collection ended" job and outbox
+     * row of an earlier ending still waiting is abandoned here, in the transaction of this ending, so
+     * no donor is sent an earlier ending's version or amounts (F1 of the review).
+     */
+    void endCollectionNow(StaffCase c, Instant at, Instant now, Long actor, boolean email, ApiCaller caller) {
         boolean goalReached = c.goalCents() != null && c.received() >= c.goalCents();
         cases.endCollection(c.id(), at, goalReached, now);
+        abandonCollectionEmails(c, "superseded", now, caller, actor);
         if (email) {
-            // A newer ending replaces a waiting one (12.9, 3).
-            emails.abandonWaiting(c.id(), "case_collection_ended", "superseded", now);
             emails.queue(c.id(), "case_collection_ended", actor, null, now, now.plus(HOLD));
         }
+    }
+
+    /** Gives up the waiting "collection ended" jobs and outbox rows of the case, audited by kind (CA 15). */
+    private void abandonCollectionEmails(StaffCase c, String reason, Instant now, ApiCaller caller, Long actor) {
+        auditAbandoned(c.code(), emails.abandonWaiting(c.id(), "case_collection_ended", reason, now), reason, caller, actor);
+        auditAbandoned(c.code(), caseMail.abandonCaseEmails(c.id(), "case_collection_ended", reason.equals("superseded") ? "superseded"
+                : "collection_reopened"), reason, caller, actor);
+    }
+
+    /**
+     * One {@code case.email_abandoned} record per kind (CA 15: code, kind, number), never an address;
+     * by the account that acted, or by the site when a task did it.
+     */
+    void auditAbandoned(String code, java.util.Map<String, Integer> byKind, String reason, ApiCaller caller, Long actor) {
+        byKind.forEach((kind, count) -> {
+            if (count == 0) {
+                return;
+            }
+            CaseAdminAudit.Details details = CaseAdminAudit.details().code(code).put("kind", kind).put("recipients", count).put("reason", reason);
+            if (caller != null && actor != null) {
+                audit.changed("case.email_abandoned", caller, actor, details);
+            } else {
+                audit.byTheSite("case.email_abandoned", CaseSweep.TASK, details);
+            }
+        });
     }
 
     record Delivery(String textEn, String textFr, boolean useHandoverPhoto, String altEn, String altFr) {
@@ -508,9 +537,10 @@ public class CaseAdminService {
             cases.setStatus(c.id(), "delivered", now);
             if (c.collectionEndedAt() == null) {
                 // Marking delivered ends the collection, without a "collection ended" email (CA 6.3).
-                endCollectionNow(c, now, now, locked.actor(), false);
+                endCollectionNow(c, now, now, locked.actor(), false, caller);
             }
             cases.clearFeatured(c.id());
+            Long handoverUpdate = null;
             if (delivery.textEn() != null || delivery.textFr() != null) {
                 String writtenIn = delivery.textEn() != null ? "en" : "fr";
                 StaffAccess.Actor actor = locked.account().actor();
@@ -520,9 +550,11 @@ public class CaseAdminService {
                     pictures.setKind(handover.mediaId(), "update");
                     pictures.setUpdatePhoto(updateId, handover.mediaId(), delivery.altEn(), delivery.altFr());
                 }
+                handoverUpdate = updateId;
             }
             publicity.refresh(c.id(), now);
-            emails.queue(c.id(), "case_help_delivered", locked.actor(), null, now, now.plus(HOLD));
+            // The job names its handover update (note 9 of the review).
+            emails.queue(c.id(), "case_help_delivered", locked.actor(), null, handoverUpdate, now, now.plus(HOLD));
             return "case.delivered";
         });
     }
@@ -556,6 +588,8 @@ public class CaseAdminService {
             cases.setStatus(c.id(), reached ? "funded" : "active", now);
             if (reopenCollection) {
                 cases.reopenCollection(c.id(), now);
+                // An earlier ending's email still waiting would tell donors gifts are no longer accepted (F1 of the review).
+                abandonCollectionEmails(c, "collection_reopened", now, caller, locked.actor());
             }
             return "case.reopened";
         });
@@ -608,7 +642,7 @@ public class CaseAdminService {
                 if (c == null || c.collectionEndedAt() != null || c.withdrawn() || c.deadlineEndsAt() == null || now.isBefore(c.deadlineEndsAt())) {
                     return false;
                 }
-                endCollectionNow(c, c.deadlineEndsAt(), now, null, true);
+                endCollectionNow(c, c.deadlineEndsAt(), now, null, true, null);
                 StaffCase after = cases.byId(id).orElseThrow();
                 audit.byTheSite("case.collection_ended", CaseSweep.TASK, CaseAdminAudit.details().code(c.code()).put("from", c.status())
                         .put("to", after.status()).put("how", "deadline").put("goal_reached", after.collectionGoalReached()));
@@ -635,9 +669,10 @@ public class CaseAdminService {
                     pictures.retire(picture.mediaId(), picture.token(), now);
                 }
             }
+            // Imported pictures (before 0.9.0) stop being served too, found while the case still points at them (F6).
+            pictures.setImportedPicturesPublished(c.id(), false);
             pictures.setCover(c.id(), null, null, null);
-            jdbc.sql("delete from case_photo g where g.case_id = :id and exists (select 1 from case_picture p where p.media_id = g.media_id)")
-                    .param("id", c.id()).update();
+            jdbc.sql("delete from case_photo where case_id = :id").param("id", c.id()).update();
             jdbc.sql("""
                     update case_update u set photo_media_id = null, photo_alt_en = null, photo_alt_fr = null
                      where u.case_id = :id and exists (select 1 from case_picture p where p.media_id = u.photo_media_id)
@@ -645,10 +680,9 @@ public class CaseAdminService {
             for (Picture picture : stored) {
                 pictures.remove(picture, now);
             }
-            pictures.setImportedPicturesPublished(c.id(), false);
             // 5. The collection ends without email.
             if (c.collectionEndedAt() == null) {
-                endCollectionNow(c, now, now, locked.actor(), false);
+                endCollectionNow(c, now, now, locked.actor(), false, caller);
             }
             // 1, 2, 7. Texts overwritten with the notice, search cleared, out of the featured list.
             cases.withdraw(c.id(), CaseNotice.TITLE_EN, CaseNotice.TITLE_FR, CaseNotice.TEXT_EN, CaseNotice.TEXT_FR, now);
@@ -656,14 +690,19 @@ public class CaseAdminService {
             // 4. The private record erased; the consent history stays.
             cases.setPrivateRecord(c.id(), new PrivateRecord("", "", ""));
             // 5. Every case email job and outbox row of the case still waiting is abandoned.
-            int jobs = emails.abandonWaiting(c.id(), null, "withdrawn", now);
+            java.util.Map<String, Integer> jobs = emails.abandonWaiting(c.id(), null, "withdrawn", now);
+            auditAbandoned(code, jobs, "case_withdrawn", caller, locked.actor());
             // 6. Gift emails about the case still waiting: given up, and queued again with the notice as the title.
             List<Long> gifts = caseMail.abandonGiftEmails(c.id());
-            int rows = caseMail.abandonCaseEmails(c.id(), "case_withdrawn");
+            if (!gifts.isEmpty()) {
+                auditAbandoned(code, java.util.Map.of("gift", gifts.size()), "case_withdrawn_queued_again", caller, locked.actor());
+            }
+            java.util.Map<String, Integer> rows = caseMail.abandonCaseEmails(c.id(), null, "case_withdrawn");
+            auditAbandoned(code, rows, "case_withdrawn", caller, locked.actor());
             giftEmails.again(gifts, now);
             audit.changed("case.withdrawn", caller, locked.actor(), CaseAdminAudit.details().code(code).put("status", c.status())
-                    .put("pictures_retired", stored.size()).put("jobs_abandoned", jobs).put("emails_abandoned", rows)
-                    .put("gift_emails_requeued", gifts.size()));
+                    .put("pictures_retired", stored.size()).put("jobs_abandoned", jobs.values().stream().mapToInt(Integer::intValue).sum())
+                    .put("emails_abandoned", rows.values().stream().mapToInt(Integer::intValue).sum()).put("gift_emails_requeued", gifts.size()));
             return views.detail(c.id(), now);
         });
     }
@@ -728,6 +767,11 @@ public class CaseAdminService {
         if (deadline != null && deadline.isBefore(LocalDate.ofInstant(now, organizationZone()))) {
             throw ApiException.invalid("deadline", "out_of_range", "deadline is in the past");
         }
+    }
+
+    /** Today in the organisation's zone: step 7 of a consent refuses a day after it (CA 7.2, 13). */
+    public LocalDate today() {
+        return transaction.execute(status -> LocalDate.ofInstant(clock.now(), organizationZone()));
     }
 
     ZoneId organizationZone() {

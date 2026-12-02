@@ -63,8 +63,11 @@ public interface CaseMail {
     /** "Your case is approved and published" or "Your case was sent back" to the author (12.8). */
     int queueToAuthor(String kind, CaseCard card, long authorAccountId, String comment);
 
-    /** Gives up every waiting outbox row of the case: case emails, staff review emails and gift emails (CA 6.6, 12.9). Returns how many. */
-    int abandonCaseEmails(long caseId, String reason);
+    /**
+     * Gives up the waiting outbox rows of the case of one kind, or of every kind when {@code kind}
+     * is null: case emails, staff review emails and gift emails (CA 6.6, 12.9). Returns how many, by kind.
+     */
+    java.util.Map<String, Integer> abandonCaseEmails(long caseId, String kind, String reason);
 
     /**
      * Gives up the waiting gift emails about the case (CA 6.6, 6) and returns the gifts they were
@@ -72,6 +75,6 @@ public interface CaseMail {
      */
     List<Long> abandonGiftEmails(long caseId);
 
-    /** Gives up the waiting case emails that carry one of these pictures (CA 7.3). Returns how many. */
-    int abandonEmailsWithPictures(long caseId, Collection<Long> pictureMediaIds);
+    /** Gives up the waiting case emails that carry one of these pictures (CA 7.3). Returns how many, by kind. */
+    java.util.Map<String, Integer> abandonEmailsWithPictures(long caseId, Collection<Long> pictureMediaIds);
 }

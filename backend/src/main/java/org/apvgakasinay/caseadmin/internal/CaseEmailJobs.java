@@ -124,15 +124,19 @@ class CaseEmailJobs implements EmailJobs, CaseMailChecks {
     }
 
     private int helpDelivered(Job job, StaffCase c, CaseMail.CaseCard card) {
-        // The handover update is the one posted with the delivery, in the same instant as the job (CA 6.4).
-        var update = jdbc.sql("""
+        // The handover update is the one the delivery posted, named by the job (CA 6.4; note 9 of the review).
+        var update = job.updateId() == null ? java.util.Optional.<String[]>empty() : jdbc.sql("""
                         select text_en, text_fr, photo_media_id from case_update
-                         where case_id = :caseId and posted_at = :at and removed_at is null order by id desc limit 1
+                         where id = :update and case_id = :caseId and removed_at is null
                         """)
-                .param("caseId", c.id()).param("at", CaseAdminRepository.ts(job.createdAt()))
+                .param("caseId", c.id()).param("update", job.updateId())
                 .query((rs, n) -> new String[] {rs.getString("text_en"), rs.getString("text_fr"),
                         rs.getObject("photo_media_id") == null ? null : String.valueOf(rs.getLong("photo_media_id"))})
-                .optional().orElse(new String[] {null, null, null});
+                .optional();
+        return helpDelivered(c, card, update.orElse(new String[] {null, null, null}));
+    }
+
+    private int helpDelivered(StaffCase c, CaseMail.CaseCard card, String[] update) {
         CaseMail.Picture picture = update[2] == null ? null : emailPicture(c, Long.valueOf(update[2]));
         return mail.queueHelpDelivered(card, update[0], update[1], picture, donors.of(c.id()));
     }
@@ -144,10 +148,7 @@ class CaseEmailJobs implements EmailJobs, CaseMailChecks {
         } else {
             jobs.abandoned(job.id(), outcome, now);
         }
-        if (job.kind().startsWith("case_review")) {
-            return;
-        }
-        // CA 15: code, kind, number of recipients; never an address.
+        // CA 15: code, kind, number of recipients; never an address. Staff review emails too (F2 of the review).
         audit.byTheSite(sent ? "case.email_queued" : "case.email_abandoned", TASK, CaseAdminAudit.details().code(c.code())
                 .put("kind", job.kind()).put("recipients", recipients).put("reason", sent ? null : outcome));
     }
@@ -199,26 +200,37 @@ class CaseEmailJobs implements EmailJobs, CaseMailChecks {
     public String refusal(long caseId, String kind, Long pictureMediaId, Long accountId, byte[] recipientHash) {
         return transaction.execute(status -> {
             StaffCase c = cases.byId(caseId).orElse(null);
-            if (c == null || c.withdrawn()) {
-                return "case_withdrawn";
+            String reason = refusalReason(c, kind, pictureMediaId, accountId, recipientHash);
+            if (reason != null && c != null) {
+                // Each row refused at hand-over is an abandoned case email (CA 15; F2 of the review).
+                audit.byTheSite("case.email_abandoned", TASK, CaseAdminAudit.details().code(c.code()).put("kind", kind)
+                        .put("recipients", 1).put("reason", reason));
             }
-            if (pictureMediaId != null) {
-                Consent consent = cases.consent(caseId).orElse(null);
-                Picture picture = pictures.byMediaId(pictureMediaId).orElse(null);
-                if (consent == null || !consent.pictures() || !consent.picturesInEmails() || picture == null || picture.token() == null) {
-                    return "picture_not_covered";
-                }
-            }
-            if (kind.equals("case_collection_ended") && c.collectionEndedAt() == null) {
-                return "collection_reopened";
-            }
-            boolean recorded = accountId != null
-                    ? jdbc.sql("select exists (select 1 from case_email_sent where case_id = :caseId and kind = :kind and account_id = :account)")
-                    .param("caseId", caseId).param("kind", kind).param("account", accountId).query(Boolean.class).single()
-                    : jdbc.sql("select exists (select 1 from case_email_sent where case_id = :caseId and kind = :kind and address_hash = :hash)")
-                    .param("caseId", caseId).param("kind", kind).param("hash", recipientHash).query(Boolean.class).single();
-            return recorded ? "already_sent" : null;
+            return reason;
         });
+    }
+
+    /** Why a waiting row may no longer be handed over (CA 12.9, 3), or null. */
+    private String refusalReason(StaffCase c, String kind, Long pictureMediaId, Long accountId, byte[] recipientHash) {
+        if (c == null || c.withdrawn()) {
+            return "case_withdrawn";
+        }
+        if (pictureMediaId != null) {
+            Consent consent = cases.consent(c.id()).orElse(null);
+            Picture picture = pictures.byMediaId(pictureMediaId).orElse(null);
+            if (consent == null || !consent.pictures() || !consent.picturesInEmails() || picture == null || picture.token() == null) {
+                return "picture_not_covered";
+            }
+        }
+        if (kind.equals("case_collection_ended") && c.collectionEndedAt() == null) {
+            return "collection_reopened";
+        }
+        boolean recorded = accountId != null
+                ? jdbc.sql("select exists (select 1 from case_email_sent where case_id = :caseId and kind = :kind and account_id = :account)")
+                .param("caseId", c.id()).param("kind", kind).param("account", accountId).query(Boolean.class).single()
+                : jdbc.sql("select exists (select 1 from case_email_sent where case_id = :caseId and kind = :kind and address_hash = :hash)")
+                .param("caseId", c.id()).param("kind", kind).param("hash", recipientHash).query(Boolean.class).single();
+        return recorded ? "already_sent" : null;
     }
 
     @Override

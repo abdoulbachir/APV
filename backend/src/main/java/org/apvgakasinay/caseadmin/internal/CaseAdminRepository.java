@@ -207,10 +207,11 @@ class CaseAdminRepository {
 
     void endCollection(long id, Instant at, boolean goalReached, Instant now) {
         jdbc.sql("""
-                        update aid_case set collection_ended_at = :at, collection_goal_reached = :reached, featured_rank = null, updated_at = :now
+                        update aid_case set collection_ended_at = :at, collection_goal_reached = :reached, updated_at = :now
                          where id = :id
                         """)
                 .param("at", ts(at)).param("reached", goalReached).param("now", ts(now)).param("id", id).update();
+        clearFeatured(id);
     }
 
     void reopenCollection(long id, Instant now) {
@@ -225,18 +226,27 @@ class CaseAdminRepository {
         jdbc.sql("update aid_case set review_flag = false, updated_at = :now where id = :id").param("now", ts(now)).param("id", id).update();
     }
 
+    /** A case leaves the featured list; the cases after it move up, so the ranks stay 1, 2, 3… without a gap (note 8). */
     void clearFeatured(long id) {
-        jdbc.sql("update aid_case set featured_rank = null where id = :id").param("id", id).update();
+        if (jdbc.sql("update aid_case set featured_rank = null where id = :id and featured_rank is not null").param("id", id).update() == 0) {
+            return;
+        }
+        List<Long> rest = jdbc.sql("select id from aid_case where featured_rank is not null order by featured_rank").query(Long.class).list();
+        for (int i = 0; i < rest.size(); i++) {
+            // In order, each into a place already freed: the uniqueness of ranks holds at every statement.
+            jdbc.sql("update aid_case set featured_rank = :rank where id = :id").param("rank", i + 1).param("id", rest.get(i)).update();
+        }
     }
 
     /** Withdrawal (CA 6.6, 1): the texts overwritten with the notice, the public name and the search text cleared but the code's. */
     void withdraw(long id, String noticeTitleEn, String noticeTitleFr, String noticeStoryEn, String noticeStoryFr, Instant now) {
+        clearFeatured(id);
         jdbc.sql("""
                         update aid_case
                            set title_en = :titleEn, title_fr = :titleFr, summary_en = case when summary_en is null then null else :storyEn end,
                                summary_fr = case when summary_fr is null then null else :storyFr end,
                                story_en = :storyEn, story_fr = :storyFr, public_name = '', cover_alt_en = null, cover_alt_fr = null,
-                               search_title_en = '', search_title_fr = '', search_public_name = '', featured_rank = null,
+                               search_title_en = '', search_title_fr = '', search_public_name = '',
                                withdrawn_at = :now, updated_at = :now
                          where id = :id
                         """)

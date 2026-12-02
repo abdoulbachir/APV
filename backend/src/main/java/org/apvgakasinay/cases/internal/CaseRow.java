@@ -32,6 +32,13 @@ public record CaseRow(
         long allocated,
         long delivered) {
 
+    /** Never its texts: Spring writes answers to the log at TRACE, and a withdrawn case's texts must disappear (F3 of the M4 review). */
+    @Override
+    public String toString() {
+        return "CaseRow[not shown]";
+    }
+
+
     /**
      * Whether the case accepts gifts now (CA 6.2): not paused, {@code active} or {@code funded},
      * before the deadline's cutoff, and its collection not ended (6.3). A withdrawn case's

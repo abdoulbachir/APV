@@ -284,13 +284,21 @@ class CaseMailService implements CaseMail {
     // ------------------------------------------------------------------ giving up
 
     @Override
-    public int abandonCaseEmails(long caseId, String reason) {
-        return jdbc.sql("""
+    public Map<String, Integer> abandonCaseEmails(long caseId, String kind, String reason) {
+        return byKind(jdbc.sql("""
                         update email_outbox set abandoned_at = :now, abandon_reason = :reason, recipient_sealed = null, message_sealed = null,
                                                 sending_until = null
-                         where case_id = :caseId and sent_at is null and abandoned_at is null
+                         where case_id = :caseId and (cast(:kind as text) is null or kind = :kind) and sent_at is null and abandoned_at is null
+                        returning kind
                         """)
-                .param("now", Timestamp.from(clock.now())).param("reason", reason).param("caseId", caseId).update();
+                .param("now", Timestamp.from(clock.now())).param("reason", reason).param("caseId", caseId).param("kind", kind)
+                .query(String.class).list());
+    }
+
+    private static Map<String, Integer> byKind(List<String> kinds) {
+        Map<String, Integer> counts = new java.util.TreeMap<>();
+        kinds.forEach(k -> counts.merge(k, 1, Integer::sum));
+        return counts;
     }
 
     @Override
@@ -305,12 +313,13 @@ class CaseMailService implements CaseMail {
     }
 
     @Override
-    public int abandonEmailsWithPictures(long caseId, Collection<Long> pictureMediaIds) {
-        return jdbc.sql("""
+    public Map<String, Integer> abandonEmailsWithPictures(long caseId, Collection<Long> pictureMediaIds) {
+        return byKind(jdbc.sql("""
                         update email_outbox set abandoned_at = :now, abandon_reason = 'picture_not_covered', recipient_sealed = null,
                                                 message_sealed = null, sending_until = null
                          where case_id = :caseId and picture_media_id in (:media) and sent_at is null and abandoned_at is null
+                        returning kind
                         """)
-                .param("now", Timestamp.from(clock.now())).param("caseId", caseId).param("media", pictureMediaIds).update();
+                .param("now", Timestamp.from(clock.now())).param("caseId", caseId).param("media", pictureMediaIds).query(String.class).list());
     }
 }

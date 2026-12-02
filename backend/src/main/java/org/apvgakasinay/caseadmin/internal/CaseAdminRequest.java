@@ -175,7 +175,7 @@ final class CaseAdminRequest {
     }
 
     /** CaseConsentRequest. {@code picturesInEmails} only with {@code pictures} (CA 7.2). */
-    static CaseAdminService.Attestation consent(HttpServletRequest request, JsonMapper json) {
+    static CaseAdminService.Attestation consent(HttpServletRequest request, JsonMapper json, java.util.function.Supplier<LocalDate> today) {
         CaseAdminRequest body = read(request, json, Set.of("story", "name", "pictures", "picturesInEmails", "guardian", "consentGivenOn"));
         boolean story = body.bool("story");
         boolean name = body.bool("name");
@@ -188,6 +188,10 @@ final class CaseAdminRequest {
         }
         if (emails && !pictures) {
             throw ApiException.invalid("picturesInEmails", "invalid_value", "picturesInEmails needs pictures");
+        }
+        // A day in the future is a malformed body: refused here, before the case or the account is looked at (CA 7.2, 13).
+        if (givenOn.isAfter(today.get())) {
+            throw ApiException.invalid("consentGivenOn", "invalid_value", "consentGivenOn is in the future");
         }
         return new CaseAdminService.Attestation(story, name, pictures, emails, guardian, givenOn);
     }

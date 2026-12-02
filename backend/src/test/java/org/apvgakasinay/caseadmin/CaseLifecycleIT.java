@@ -172,9 +172,9 @@ class CaseLifecycleIT extends CaseAdminIntegration {
         assertThat(reopened.json().get("acceptingDonations").asBoolean()).isTrue();
         long jobs = count("select count(*) from case_email_job");
         assertThat(postEmpty(admin(), path(code, "/end-collection")).status()).isEqualTo(200);
-        // The new ending replaces the first one's waiting job; "once per case and person" is decided when sent (section 7).
+        // The reopening gave up the first ending's waiting job (F1 of the review); the new ending queues its own.
         assertThat(count("select count(*) from case_email_job")).isEqualTo(jobs + 1);
-        assertThat(count("select count(*) from case_email_job where kind = 'case_collection_ended' and outcome = 'superseded'")).isEqualTo(1);
+        assertThat(count("select count(*) from case_email_job where kind = 'case_collection_ended' and outcome = 'collection_reopened'")).isEqualTo(1);
     }
 
     @Test

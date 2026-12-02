@@ -58,9 +58,12 @@ public final class CaseWording {
         return name == null || name.isBlank() ? pick(language, "Thank you.", "Merci.") : pick(language, "Thank you, " + name + ".", "Merci, " + name + ".");
     }
 
-    private static String safety(Language language) {
-        return pick(language, "This email never asks for a payment and contains no payment details. To give, open the case on apv.life.",
-                "Ce message ne demande jamais de paiement et ne contient aucune coordonnée de paiement. Pour donner, ouvrez le cas sur apv.life.");
+    /** The safety line (CA 12.6), naming the site by the configured public origin's host, as every link does (note 7). */
+    private String safety(Language language) {
+        String host = java.net.URI.create(origin).getHost();
+        String site = host != null && host.startsWith("www.") ? host.substring(4) : (host == null ? origin : host);
+        return pick(language, "This email never asks for a payment and contains no payment details. To give, open the case on " + site + ".",
+                "Ce message ne demande jamais de paiement et ne contient aucune coordonnée de paiement. Pour donner, ouvrez le cas sur " + site + ".");
     }
 
     private static Row caseRow(Language language, CaseMail.CaseCard card) {

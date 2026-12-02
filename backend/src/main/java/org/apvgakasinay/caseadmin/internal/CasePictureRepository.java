@@ -219,9 +219,16 @@ class CasePictureRepository {
                          where not exists (select 1 from case_picture p where p.media_id = m.id)
                            and (m.id in (select cover_media_id from aid_case where id = :caseId)
                                 or m.id in (select media_id from case_photo where case_id = :caseId)
-                                or m.id in (select photo_media_id from case_update where case_id = :caseId))
+                                or m.id in (select photo_media_id from case_update where case_id = :caseId and removed_at is null))
                         """)
                 .param("published", published).param("caseId", caseId).update();
+        // The picture of a removed update stays unpublished, whatever the consent (F6 of the review).
+        jdbc.sql("""
+                        update media_asset m set published = false
+                         where not exists (select 1 from case_picture p where p.media_id = m.id)
+                           and m.id in (select photo_media_id from case_update where case_id = :caseId and removed_at is not null)
+                        """)
+                .param("caseId", caseId).update();
     }
 
     // ------------------------------------------------------------------ housekeeping

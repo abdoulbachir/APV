@@ -390,7 +390,8 @@ public class CasePictureService {
             Instant now = clock.now();
             pictures.orderGallery(c.id(), pictureIds.stream().map(media::get).toList());
             cases.touch(c.id(), now);
-            audit.changed("case.gallery_order_set", caller, locked.actor(), CaseAdminAudit.details().code(code).put("order", String.join(",", pictureIds)));
+            audit.changed("case.gallery_order_set", caller, locked.actor(), CaseAdminAudit.details().code(code).put("kind", "gallery")
+                    .put("order", String.join(",", pictureIds)));
             return views.detail(c.id(), now);
         });
     }
@@ -413,6 +414,15 @@ public class CasePictureService {
             StaffAccess.Staff account = staff.requireStaff(caller, CaseRules.MANAGE);
             StaffCase c = cases.lock(code).orElseThrow(CaseAdminService::notFound);
             boolean author = c.authoredBy(account.actor().id());
+            // The case's state and the account's authority come before any picture is looked up (CA 13; F5 of the review):
+            // a withdrawn case answers 409, and on a draft or a case in review, where every picture is the case's own,
+            // an account that may not edit it answers 403, whatever pictures are named.
+            if (c.state() == CaseRules.State.WITHDRAWN) {
+                throw CaseRules.stateConflict();
+            }
+            if (c.state() != CaseRules.State.PUBLISHED && !CaseRules.allowed(Operation.EDIT, c.state(), account, author)) {
+                throw CaseRules.forbidden();
+            }
             List<Picture> found = new ArrayList<>();
             for (Description item : items) {
                 Picture picture = pictures.byPublicId(c.id(), item.pictureId()).orElseThrow(CasePictureService::pictureNotFound);
@@ -449,7 +459,8 @@ public class CasePictureService {
             publicity.refresh(c.id(), now);
             cases.touch(c.id(), now);
             audit.changed("case.picture_descriptions_set", caller, account.actor().id(), CaseAdminAudit.details().code(code)
-                    .put("pictures", String.join(",", items.stream().map(Description::pictureId).toList())));
+                    .put("pictures", String.join(",", items.stream().map(Description::pictureId).toList()))
+                    .put("kinds", String.join(",", found.stream().map(Picture::kind).toList())));
             return views.detail(c.id(), now);
         });
     }

@@ -16,4 +16,11 @@ public record LedgerEntryResponse(
         long correctedAmount,
         long netAmount,
         String counterpartCaseCode) {
+
+    /** Never its texts: Spring writes answers to the log at TRACE, and a withdrawn case's texts must disappear (F3 of the M4 review). */
+    @Override
+    public String toString() {
+        return "LedgerEntryResponse[not shown]";
+    }
+
 }
