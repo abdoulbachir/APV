@@ -15,6 +15,8 @@ public record CaseRow(
         String publicName,
         String titleEn,
         String titleFr,
+        String summaryEn,
+        String summaryFr,
         String storyEn,
         String storyFr,
         Long goalCents,
@@ -22,10 +24,22 @@ public record CaseRow(
         String deadlineTimezone,
         Instant deadlineEndsAt,
         Instant publishedAt,
+        Instant collectionEndedAt,
         String coverToken,
         String coverFormat,
         String coverAltEn,
         String coverAltFr,
         long allocated,
         long delivered) {
+
+    /**
+     * Whether the case accepts gifts now (CA 6.2): not paused, {@code active} or {@code funded},
+     * before the deadline's cutoff, and its collection not ended (6.3). A withdrawn case's
+     * collection has ended.
+     */
+    public boolean accepting(Instant now) {
+        boolean open = status.equals("active") || status.equals("funded");
+        boolean beforeCutoff = deadlineEndsAt == null || now.isBefore(deadlineEndsAt);
+        return acceptsDonations && open && beforeCutoff && collectionEndedAt == null;
+    }
 }

@@ -121,6 +121,7 @@ public class FixtureImporter {
         loader.cases(list(fixture, "cases"));
         loader.updates(list(fixture, "updates"));
         loader.ledger(list(fixture, "ledger"));
+        loader.codeCounter();
         clock.pin(Instant.parse(text(fixture, "clock")));
     }
 
@@ -135,7 +136,16 @@ public class FixtureImporter {
         void clear() {
             jdbc.sql("""
                     truncate table donation_listing, ledger_entry, case_update, case_photo, case_private,
-                                   aid_case, media_asset, category restart identity cascade
+                                   aid_case, media_asset, category, case_picture_token, case_picture_discarded restart identity cascade
+                    """).update();
+        }
+
+        /** Codes are never reused (contract/case-administration.md 3): the counter only goes up. */
+        void codeCounter() {
+            jdbc.sql("""
+                    update case_code_counter
+                       set last_number = greatest(last_number,
+                           coalesce((select max(substring(code from '^HELP-([0-9]{1,6})$')::integer) from aid_case), 0))
                     """).update();
         }
 
@@ -190,12 +200,12 @@ public class FixtureImporter {
                                                       title_en, title_fr, story_en, story_fr, goal_cents,
                                                       deadline_date, deadline_timezone, deadline_ends_at, published_at,
                                                       cover_media_id, cover_alt_en, cover_alt_fr,
-                                                      search_title_en, search_title_fr, search_public_name, search_code)
+                                                      search_title_en, search_title_fr, search_public_name, search_code, created_at, updated_at)
                                 values (:code, :kind, :status, :accepts, :category, :rank, :publicName,
                                         :titleEn, :titleFr, :storyEn, :storyFr, :goal,
                                         :deadlineDate, :deadlineZone, :cutoff, :publishedAt,
                                         :cover, :coverAltEn, :coverAltFr,
-                                        :searchTitleEn, :searchTitleFr, :searchName, :searchCode)
+                                        :searchTitleEn, :searchTitleFr, :searchName, :searchCode, :createdAt, :createdAt)
                                 returning id
                                 """)
                         .param("code", code)
@@ -221,9 +231,20 @@ public class FixtureImporter {
                         .param("searchTitleFr", SearchText.normalize((String) title.get("fr")))
                         .param("searchName", SearchText.normalize(text(c, "publicName")))
                         .param("searchCode", SearchText.normalize(code))
+                        .param("createdAt", utc(createdAt))
                         .query(Long.class)
                         .single();
                 caseIds.put(code, id);
+                if (isPublic && "case".equals(text(c, "kind"))) {
+                    // The imported attestation of a case from before 0.9.0 (contract/case-administration.md 16):
+                    // its pictures stay public; it is recorded by no account, on the day it is written.
+                    jdbc.sql("""
+                                    insert into case_consent (case_id, story, name, pictures, pictures_in_emails, guardian, given_on,
+                                                              attested_by_account_id, attested_at)
+                                    values (:id, true, true, true, false, false, current_date, null, date_trunc('second', now()))
+                                    """)
+                            .param("id", id).update();
+                }
                 casePublic.put(code, isPublic);
 
                 Map<String, Object> secret = map(c, "private");

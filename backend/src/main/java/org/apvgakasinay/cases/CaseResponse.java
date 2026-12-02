@@ -10,6 +10,8 @@ public record CaseResponse(
         Integer featuredRank,
         String title,
         String titleLanguage,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String summary,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String summaryLanguage,
         String publicName,
         String story,
         String storyLanguage,

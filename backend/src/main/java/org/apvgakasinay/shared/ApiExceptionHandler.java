@@ -26,8 +26,8 @@ public class ApiExceptionHandler {
     ResponseEntity<Map<String, Object>> clientError(ApiException error, HttpServletRequest request, HttpServletResponse sent) {
         notOnceTheAnswerHasStarted(error, sent);
         Map<String, Object> body = body(error.code(), error.getMessage(), request);
-        if (error.fieldName() != null) {
-            body.put("fields", List.of(Map.of("name", error.fieldName(), "code", error.fieldCode())));
+        if (!error.fields().isEmpty()) {
+            body.put("fields", error.fields());
             // "fields" is listed before "requestId" in the contract examples.
             body.put("requestId", body.remove("requestId"));
         }

@@ -126,7 +126,16 @@ class ProductionProfileIT {
                 .containsExactly("FUND/fund/active");
         assertThat(jdbc.sql("select count(*) from ledger_entry").query(Long.class).single()).isZero();
         assertThat(jdbc.sql("select version from flyway_schema_history order by installed_rank desc limit 1").query(String.class).single())
-                .isEqualTo("11");
+                .isEqualTo("12");
+        // Case administration (migration V12): no case work, consent, picture, token or case email on a fresh database;
+        // the code counter starts at zero and the fund has its summary.
+        assertThat(jdbc.sql("""
+                select (select count(*) from case_consent) + (select count(*) from case_review_comment) + (select count(*) from case_picture)
+                     + (select count(*) from case_picture_token) + (select count(*) from case_picture_discarded)
+                     + (select count(*) from case_email_job) + (select count(*) from case_email_sent)
+                """).query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("select last_number from case_code_counter").query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("select summary_en from aid_case where kind = 'fund'").query(String.class).single()).isNotBlank();
         // Email (migrations V10, V11): no pending sign-up, link, outbox row, suppression, gift event or request on a fresh database.
         assertThat(jdbc.sql("""
                 select (select count(*) from pending_signup) + (select count(*) from email_link) + (select count(*) from email_outbox)

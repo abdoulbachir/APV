@@ -46,6 +46,15 @@ class ArchitectureTest {
     static final ArchRule teamInternalsArePrivate = internalsOf("team");
 
     @ArchTest
+    static final ArchRule caseAdministrationInternalsArePrivate = internalsOf("caseadmin");
+
+    @ArchTest
+    static final ArchRule noOtherModuleKnowsCaseAdministration = noClasses()
+            .that().resideOutsideOfPackage("org.apvgakasinay.caseadmin..")
+            .should().dependOnClassesThat().resideInAPackage("org.apvgakasinay.caseadmin..")
+            .because("case administration builds on the others; they publish what it needs (CaseMail, GiftEmailsAgain, StaffAccess) and never call it");
+
+    @ArchTest
     static final ArchRule noOtherModuleKnowsTheTeam = noClasses()
             .that().resideInAnyPackage("org.apvgakasinay.site..", "org.apvgakasinay.cases..", "org.apvgakasinay.ledger..",
                     "org.apvgakasinay.media..", "org.apvgakasinay.identity..", "org.apvgakasinay.audit..", "org.apvgakasinay.donations..",
@@ -103,12 +112,22 @@ class ArchitectureTest {
     static final ArchRule noMutationEndpoints = noMethods()
             .that().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
             .and().areDeclaredInClassesThat().resideOutsideOfPackages("org.apvgakasinay.identity..", "org.apvgakasinay.donations..",
-                    "org.apvgakasinay.team..")
+                    "org.apvgakasinay.team..", "org.apvgakasinay.caseadmin..")
             .should().beAnnotatedWith(PostMapping.class)
             .orShould().beAnnotatedWith(PutMapping.class)
             .orShould().beAnnotatedWith(PatchMapping.class)
             .orShould().beAnnotatedWith(DeleteMapping.class)
-            .because("only the identity, donations and team modules have operations that change something; every other module is read-only");
+            .because("only the identity, donations, team and case administration modules have operations that change something; every other module is read-only");
+
+    @ArchTest
+    static final ArchRule everyCaseAdministrationOperationRunsThroughTheOrderOfChecks = com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods()
+            .that().areDeclaredInClassesThat().resideInAPackage("org.apvgakasinay.caseadmin..")
+            .and().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
+            .and().areAnnotatedWith(org.springframework.web.bind.annotation.GetMapping.class)
+            .or().areAnnotatedWith(PostMapping.class)
+            .and().areDeclaredInClassesThat().resideInAPackage("org.apvgakasinay.caseadmin..")
+            .should().beAnnotatedWith(org.apvgakasinay.shared.ApiOperation.class)
+            .because("a case administration operation outside the pipeline of identity-and-security.md 4.3 would skip its checks");
 
     @ArchTest
     static final ArchRule everyTeamAdministrationOperationRunsThroughTheOrderOfChecks = com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods()

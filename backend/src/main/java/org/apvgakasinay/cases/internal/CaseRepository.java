@@ -29,14 +29,14 @@ public class CaseRepository {
 
     private static final String PUBLIC_CASES = """
             select c.id, c.code, c.kind, c.status, c.accepts_donations, c.category_id, c.featured_rank, c.public_name,
-                   c.title_en, c.title_fr, c.story_en, c.story_fr, c.goal_cents,
-                   c.deadline_date, c.deadline_timezone, c.deadline_ends_at, c.published_at,
+                   c.title_en, c.title_fr, c.summary_en, c.summary_fr, c.story_en, c.story_fr, c.goal_cents,
+                   c.deadline_date, c.deadline_timezone, c.deadline_ends_at, c.published_at, c.collection_ended_at,
                    cover.token as cover_token, cover.format as cover_format, c.cover_alt_en, c.cover_alt_fr,
                    b.allocated, b.delivered
               from aid_case c
               join case_balance b on b.case_id = c.id
               left join public_media cover on cover.id = c.cover_media_id
-             where c.status <> 'draft'
+             where c.status in ('active', 'funded', 'delivered', 'closed')
             """;
 
     /** The directory lists cases only, never the fund. Each searched field is tested on its own. */
@@ -58,6 +58,13 @@ public class CaseRepository {
     private static final String RATIO = "div(greatest(b.allocated, 0) * 10000000000000000000000000::numeric, c.goal_cents::numeric)";
 
     private static final String TIE_BREAK = "c.published_at desc, c.code asc";
+
+    /**
+     * Whether the case accepts gifts at {@code :now} (CA 6.2): not paused, current, before the
+     * deadline's cutoff, and its collection not ended. The same rule as {@link CaseRow#accepting}.
+     */
+    static final String ACCEPTING = "(c.accepts_donations and c.status in ('active', 'funded') and c.collection_ended_at is null"
+            + " and (c.deadline_ends_at is null or c.deadline_ends_at > :now))";
 
     private final JdbcClient jdbc;
 
@@ -107,8 +114,14 @@ public class CaseRepository {
         jdbc.sql("update aid_case set status = :status where id = :id").param("status", status).param("id", caseId).update();
     }
 
-    public List<CaseRow> directory(CaseQuery query) {
+    /** A correction on a delivered or closed case: shown in the staff list until cleared (CA 6.5). */
+    public void flagForReview(long caseId) {
+        jdbc.sql("update aid_case set review_flag = true where id = :id").param("id", caseId).update();
+    }
+
+    public List<CaseRow> directory(CaseQuery query, Instant now) {
         return jdbc.sql(PUBLIC_CASES + DIRECTORY_FILTER + " order by " + orderBy(query.sort()) + " limit :limit offset :offset")
+                .param("now", java.sql.Timestamp.from(now))
                 .param("statuses", query.statuses())
                 .param("category", query.category())
                 .param("q", query.normalizedSearch())
@@ -119,7 +132,7 @@ public class CaseRepository {
     }
 
     public long countDirectory(CaseQuery query) {
-        return jdbc.sql("select count(*) from aid_case c where c.status <> 'draft'" + DIRECTORY_FILTER)
+        return jdbc.sql("select count(*) from aid_case c where c.status in ('active', 'funded', 'delivered', 'closed')" + DIRECTORY_FILTER)
                 .param("statuses", query.statuses())
                 .param("category", query.category())
                 .param("q", query.normalizedSearch())
@@ -137,7 +150,8 @@ public class CaseRepository {
                     case when c.goal_cents is null then 0 when b.allocated < c.goal_cents then -%s else %s end,
                     """.formatted(RATIO, RATIO);
             case LEAST -> "(c.goal_cents is null), " + RATIO + " asc nulls last, ";
-            case FEATURED -> "c.featured_rank asc nulls last, ";
+            // A featured case that is not accepting gifts is left out of the order, even before its rank is cleared (CA 10).
+            case FEATURED -> "(case when " + ACCEPTING + " then c.featured_rank end) asc nulls last, ";
         };
         return primary + TIE_BREAK;
     }
@@ -152,7 +166,7 @@ public class CaseRepository {
                         select g.id, g.label_en, g.label_fr, g.position, g.active
                           from category g
                          where g.active
-                            or exists (select 1 from aid_case c where c.category_id = g.id and c.status <> 'draft')
+                            or exists (select 1 from aid_case c where c.category_id = g.id and c.status in ('active', 'funded', 'delivered', 'closed'))
                          order by g.position, g.id
                         """)
                 .query((rs, row) -> new CategoryResponse(
@@ -187,17 +201,25 @@ public class CaseRepository {
                 .list();
     }
 
-    /** The author's picture is selected only when the author agreed to show it. */
+    /**
+     * The updates of a case, removed ones left out (CA 9.3). The author is followed live (9.1): the
+     * account's current name, and its picture only while the account shows it; an update whose
+     * account is gone, or from before 0.9.0, shows the name stored with it.
+     */
     public List<CaseUpdateResponse> updates(long caseId, String caseCode, Language language, PageRequest page) {
         return jdbc.sql("""
-                        select u.public_id, u.text_en, u.text_fr, u.posted_at, u.author_name,
+                        select u.public_id, u.text_en, u.text_fr, u.posted_at,
+                               coalesce(live.display_name, u.author_name) as author_name,
                                photo.token as photo_token, photo.format as photo_format, u.photo_alt_en, u.photo_alt_fr,
-                               case when u.author_avatar_consent then avatar.token end as avatar_token,
-                               avatar.format as avatar_format
+                               case when u.author_account_id is not null then live.token
+                                    when u.author_avatar_consent then avatar.token end as avatar_token,
+                               case when u.author_account_id is not null then (case live.format when 'jpeg' then 'jpg' else live.format end)
+                                    else avatar.format end as avatar_format
                           from case_update u
                           left join public_media photo on photo.id = u.photo_media_id
                           left join public_media avatar on avatar.id = u.author_avatar_media_id
-                         where u.case_id = :caseId
+                          left join public_case_update_author live on live.case_update_id = u.id
+                         where u.case_id = :caseId and u.removed_at is null
                          order by u.posted_at desc, u.public_id desc
                          limit :limit offset :offset
                         """)
@@ -226,7 +248,8 @@ public class CaseRepository {
     }
 
     public long countUpdates(long caseId) {
-        return jdbc.sql("select count(*) from case_update where case_id = :caseId").param("caseId", caseId).query(Long.class).single();
+        return jdbc.sql("select count(*) from case_update where case_id = :caseId and removed_at is null").param("caseId", caseId)
+                .query(Long.class).single();
     }
 
     private static CaseRow caseRow(ResultSet rs, int row) throws SQLException {
@@ -241,6 +264,8 @@ public class CaseRepository {
                 rs.getString("public_name"),
                 rs.getString("title_en"),
                 rs.getString("title_fr"),
+                rs.getString("summary_en"),
+                rs.getString("summary_fr"),
                 rs.getString("story_en"),
                 rs.getString("story_fr"),
                 rs.getObject("goal_cents", Long.class),
@@ -248,6 +273,7 @@ public class CaseRepository {
                 rs.getString("deadline_timezone"),
                 instant(rs, "deadline_ends_at"),
                 instant(rs, "published_at"),
+                instant(rs, "collection_ended_at"),
                 rs.getString("cover_token"),
                 rs.getString("cover_format"),
                 rs.getString("cover_alt_en"),

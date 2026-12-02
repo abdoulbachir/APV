@@ -580,7 +580,7 @@ public class EmailFlows implements GiftMail {
         Instant now = clock.now();
         outbox.queue(new EmailOutbox.Queued("gift_" + gift.kind().name().toLowerCase(Locale.ROOT), Category.GIFT, account.email(), account.id(),
                 gift.giftId(), null, wording().gift(gift, language(account.locale()), Wording.Recipient.ofAccount()),
-                settings.publicOrigin() + "/account", now), now);
+                settings.publicOrigin() + "/account", now, gift.caseId(), null), now);
         return Outcome.QUEUED;
     }
 
@@ -600,7 +600,7 @@ public class EmailFlows implements GiftMail {
         EmailRows.Issued optOut = rows.issue("opt_out", null, null, gift.giftId(), hash, null, now, null);
         String optOutUrl = link("/email/opt-out", optOut.token());
         outbox.queue(new EmailOutbox.Queued("gift_" + gift.kind().name().toLowerCase(Locale.ROOT), Category.GIFT, address, null, gift.giftId(),
-                null, wording().gift(gift, language(language), Wording.Recipient.ofGuest(optOutUrl)), optOutUrl, now), now);
+                null, wording().gift(gift, language(language), Wording.Recipient.ofGuest(optOutUrl)), optOutUrl, now, gift.caseId(), null), now);
         return Outcome.QUEUED;
     }
 

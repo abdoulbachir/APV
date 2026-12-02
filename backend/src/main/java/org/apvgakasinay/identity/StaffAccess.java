@@ -53,6 +53,25 @@ public class StaffAccess {
         return new Actor(account.id(), account.publicId(), account.displayName());
     }
 
+    /** A staff account that passed {@link #requireStaff}: who it is, and every permission it holds now. */
+    public record Staff(Actor actor, java.util.List<String> permissions) {
+
+        public boolean holds(String permission) {
+            return permissions.contains(permission);
+        }
+    }
+
+    /**
+     * As {@link #require}, and also returns every operational permission of the account as read
+     * under the lock: for the rules that depend on the case's state and are decided at step 8
+     * (contract/case-administration.md 13).
+     */
+    public Staff requireStaff(ApiCaller caller, String permission) {
+        Actor actor = require(caller, permission);
+        Account account = accounts.findById(actor.id()).orElseThrow();
+        return new Staff(actor, Permissions.operational(account.role(), account.canDisburse()));
+    }
+
     /** The accounts with these identifiers, for naming who acted in a review history. */
     @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     public Map<Long, Actor> actors(Collection<Long> accountIds) {
