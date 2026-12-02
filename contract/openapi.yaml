@@ -414,7 +414,7 @@ paths:
                   title: School supplies for a new term
                   titleLanguage: en
                   publicName: Sample household A
-                  story: Fictional sample story.
+                  story: Fictional sample story. This text is fictional and is used only for tests.
                   storyLanguage: en
                   photoUrl: /media/public/Zk3vQ9xT1bLw7RmN2cYp4A/display.webp
                   photoThumbnailUrl: /media/public/Zk3vQ9xT1bLw7RmN2cYp4A/thumb.webp

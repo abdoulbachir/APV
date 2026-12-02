@@ -239,10 +239,10 @@
     ]
   },
   "mustNeverAppearInAnyPublicResponse": [
-    "BROUILLON-HISTOIRE-902",
+    "BROUILLON-HISTOIRE-902 Ce texte est fictif et sert uniquement aux tests.",
     "BROUILLON-TITRE-902",
     "DRAFT-NAME-902",
-    "DRAFT-STORY-902",
+    "DRAFT-STORY-902 This text is fictional and is used only for tests.",
     "DRAFT-TITLE-902",
     "PRIVATE-ANONYMOUS-DONOR",
     "PRIVATE-CONTACT-901",
