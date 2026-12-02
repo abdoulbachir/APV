@@ -43,14 +43,16 @@ An account is never required to give or to report a gift. **[Approved]**
 | `donations.read_own` (own gifts, and claiming a guest gift) | No | Yes | Yes | Yes | Yes | **[0.7.0]** Contract 0.7.0 (`donor-accounts.md`) |
 | `account.picture` (own profile picture) | No | Yes | Yes | Yes | Yes | **[0.7.0]** Contract 0.7.0 |
 | `account.delete_own` | No | Yes | No | No | No | **[0.7.0]** Contract 0.7.0. Staff accounts are removed by the operator. |
-| `cases.manage` (create and edit cases) | No | No | Yes | Yes | Yes | Administration |
-| `case_updates.post` | No | No | Yes | Yes | Yes | Administration |
+| `cases.manage` (create and edit cases) | No | No | Yes | Yes | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md`) |
+| `case_updates.post` | No | No | Yes | Yes | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 9) |
 | `donation_reports.read` | No | No | Yes | Yes | Yes | Administration |
 | `disbursements.record` | No | No | No | Yes | Yes | Financial administration |
 | `donations.confirm` (confirm and reject) | No | No | No | No | Yes | Financial administration |
 | `funds.transfer` | No | No | No | No | Yes | Financial administration |
 | `payment_methods.manage` | No | No | No | No | Yes | Financial administration |
 | `team.manage` (the members shown on the About page) | No | No | No | No | Yes | Contract 0.5.0 (`team-members.md`) |
+| `cases.review` (approve and publish, send back, change what the public sees of a published case) | No | No | No | No | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 5) |
+| `fund.manage` (the general fund's title, summary and story) | No | No | No | No | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 11) |
 | `staff.manage` | No | No | No | No | Yes | Super administration (M5) |
 | `contact_messages.read` | No | No | No | No | Yes | Super administration |
 | `audit.read` | No | No | No | No | Yes | Super administration |

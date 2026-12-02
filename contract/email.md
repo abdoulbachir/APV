@@ -126,6 +126,7 @@ The operator sees it without reading addresses: the operator command `email-stat
 1. **Account security:** password reset links (5), address-change and address-proof links (7.1, 7.3) and security notices (8).
 2. **Gift emails** (6).
 3. **Sign-up emails:** the sign-up link, its resend and the "already has an account" email (4.1 to 4.3).
+4. **[0.9.0] Announcements:** the new-case, collection-ended and help-delivered emails (`case-administration.md` 12). Classes 3 and 4 together use at most half of each hour, sign-ups first within it. A daily limit, `apv.email.max-per-day` (default 1,000), applies beside the hourly one with the same classes and share (`case-administration.md` 12.7).
 
 A row waits for every row of a higher class and for the rows of its own class queued before it: each free place in the hour goes to the oldest row of the highest class waiting. **[0.8.4]** Sign-up emails (class 3) handed over in the last hour count toward a share of their own: at most half of `apv.email.max-per-hour`, rounded down and never below one. Over that share, sign-up rows wait even when the hour still has room, which is kept for classes 1 and 2. Anyone can trigger sign-up emails, so they can delay other sign-up emails but cannot use up the hour for a reset link, a security notice or a gift email. A row of the lowest class can wait until its link expires or 72 hours pass, and is then abandoned as above. (With an allowance of one an hour, the share and the hour are the same; the configuration should not go that low in production.)
 
@@ -345,7 +346,7 @@ The person then signs in normally.
 - When a guest gift is claimed (DA 3), its `updatesEmail` is erased: from then on the account's rules apply. When an account is deleted, its gifts become guest gifts with no address: nothing more is sent about them.
 - A re-entry (DL 8.3) takes over the original's `updatesEmail` with its tracking code and account link.
 
-**Per-account preference.** `GET /me/email-preferences` answers `{ "giftEmails": true }`; `POST /me/email-preferences` with the same body changes it. On by default: the account holder proved the address and gave while signed in. Permission `donations.read_own`, the own-data counters of DA 6.4.
+**Per-account preference.** **[0.9.0]** `GET /me/email-preferences` answers `{ "giftEmails": true, "newCaseEmails": false }` (`newCaseEmails`: `case-administration.md` 12.1, an opt-in, off by default, also offered as an unticked box when finishing sign-up); before 0.9.0 it answered `{ "giftEmails": true }`; `POST /me/email-preferences` with the same body changes it. On by default: the account holder proved the address and gave while signed in. Permission `donations.read_own`, the own-data counters of DA 6.4.
 
 ### 6.2 Which events
 

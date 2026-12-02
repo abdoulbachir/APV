@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.8.1
-  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3) and email.
+  version: 0.9.0
+  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3), email, and case administration (milestone 4).
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
 
@@ -170,6 +170,8 @@ tags:
     description: A super administrator confirms, rejects, enters and corrects gifts. The rules are in contract/donation-lifecycle.md.
   - name: Team administration
     description: A super administrator manages the members shown on the About page. The rules are in contract/team-members.md.
+  - name: Case administration
+    description: Version 0.9.0. Administrators write and submit cases; the super administrator reviews and publishes them. Pictures, consent, private details, updates, featured cases and the fund text. The rules are in contract/case-administration.md.
   - name: Site
     description: Settings and platform-wide totals.
   - name: Cases
@@ -3375,6 +3377,3946 @@ paths:
         '429': { $ref: '#/components/responses/GivingRateLimited' }
         '500': { $ref: '#/components/responses/IdentityInternalError' }
         '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/cases:
+    get:
+      tags:
+      - Case administration
+      operationId: listStaffCases
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Cases for staff, drafts and cases in review included.
+      description: |
+        Newest change first. `state` filters; the super administrator's screen asks for `in_review` first. Withdrawn cases are listed with `withdrawn: true`.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseStateFilter'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: One page of cases. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseList'
+              example:
+                items:
+                - code: HELP-015
+                  state: in_review
+                  author:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                  title:
+                    en: Helping a mother keep her children in school
+                    fr: null
+                  category: education
+                  acceptingDonations: false
+                  paused: false
+                  received: 0
+                  goal: 120000
+                  reviewFlag: false
+                  featuredRank: null
+                  withdrawn: false
+                  updatedAt: '2026-12-02T09:30:00Z'
+                page: 1
+                pageSize: 20
+                totalItems: 1
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+    post:
+      tags:
+      - Case administration
+      operationId: createCase
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Create a draft. The server assigns its code; the session is its author.
+      description: |
+        A title and a story in at least one language (case-administration.md 2.1, 4.1). Nothing is public.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseWriteRequest'
+            example:
+              category: education
+              title:
+                en: Helping a mother keep her children in school
+                fr: null
+              summary:
+                en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                fr: null
+              story:
+                en: Fictional sample. A mother of three raises her children alone. The income from the market no longer
+                  covers the school fees for the new term.
+                fr: null
+              publicName: Amina
+              goal: 120000
+              deadline: '2027-01-31'
+      responses:
+        '201':
+          description: The new draft. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: draft
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: null
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: null
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: null
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: null
+                cover: null
+                gallery: []
+                consent: null
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}:
+    get:
+      tags:
+      - Case administration
+      operationId: getStaffCase
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: One case as staff see it.
+      description: |
+        Drafts, cases in review and withdrawn cases included.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      responses:
+        '200':
+          description: The case. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: in_review
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: null
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: null
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: null
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: null
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: false
+                  url: null
+                  thumbnailUrl: null
+                gallery: []
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+    post:
+      tags:
+      - Case administration
+      operationId: updateCase
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Replace the text, category, public name, goal and deadline.
+      description: |
+        A draft: its author or the super administrator. In review or published: the super administrator only (`cases.review` is checked at step 8). A published case must stay complete (409 `case_incomplete`). Goal and deadline changes follow financial-terms.md 9 and 10.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseWriteRequest'
+            example:
+              category: education
+              title:
+                en: Helping a mother keep her children in school
+                fr: null
+              summary:
+                en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                fr: null
+              story:
+                en: Fictional sample. A mother of three raises her children alone. The income from the market no longer
+                  covers the school fees for the new term.
+                fr: null
+              publicName: Amina
+              goal: 120000
+              deadline: '2027-01-31'
+      responses:
+        '200':
+          description: The case as it is now. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: draft
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: null
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: null
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: null
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: null
+                cover: null
+                gallery: []
+                consent: null
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/delete:
+    post:
+      tags:
+      - Case administration
+      operationId: deleteCaseDraft
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Delete a draft for good.
+      description: |
+        Its author or the super administrator. 409 when the case is in review or was ever published.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204':
+          description: Deleted. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/submit:
+    post:
+      tags:
+      - Case administration
+      operationId: submitCase
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Submit a draft for review.
+      description: |
+        By its author. Queues the "waiting for review" email to the super administrators (case-administration.md 5.3).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The case, in review. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: in_review
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: null
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: null
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: null
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: null
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: false
+                  url: null
+                  thumbnailUrl: null
+                gallery: []
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T09:30:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/withdraw-submission:
+    post:
+      tags:
+      - Case administration
+      operationId: withdrawCaseSubmission
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Take a case back from review to draft.
+      description: |
+        By its author, while it is in review.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The case, a draft again. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: draft
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: null
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: null
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: null
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: null
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: false
+                  url: null
+                  thumbnailUrl: null
+                gallery: []
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T09:20:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/send-back:
+    post:
+      tags:
+      - Case administration
+      operationId: sendCaseBack
+      x-session-state:
+      - authenticated
+      x-permission: cases.review
+      summary: Send a case in review back to its author with a comment.
+      description: |
+        The comment is staff-only and is in the "sent back" email to the author (case-administration.md 5.4).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseSendBackRequest'
+            example:
+              comment: Please add the deadline the school gave and a clearer cover picture.
+      responses:
+        '200':
+          description: The case, a draft again. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: draft
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: null
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: null
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: null
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: null
+                cover: null
+                gallery: []
+                consent: null
+                reviewComments:
+                - comment: Please add the deadline the school gave and a clearer cover picture.
+                  by:
+                    id: acc_7Yk2mQ9xT1bLw4RmN8cYp3
+                    displayName: Sample Owner
+                  at: '2026-12-02T10:00:00Z'
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/approve:
+    post:
+      tags:
+      - Case administration
+      operationId: approveCase
+      x-session-state:
+      - authenticated
+      x-permission: cases.review
+      summary: 'Approve a case in review: publish it.'
+      description: |
+        Checks completeness and consent, publishes, gives covered pictures public addresses, queues the new-case email and the author's email (case-administration.md 5.5).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The published case. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: true
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/pause:
+    post:
+      tags:
+      - Case administration
+      operationId: pauseCaseGifts
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Stop new gifts for now.
+      description: |
+        Temporary; no email (case-administration.md 6.2).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The case as it is now. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: true
+                acceptingDonations: false
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/resume:
+    post:
+      tags:
+      - Case administration
+      operationId: resumeCaseGifts
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Accept gifts again after a pause.
+      description: |
+        Only while the collection has not ended.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The case as it is now. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: true
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/end-collection:
+    post:
+      tags:
+      - Case administration
+      operationId: endCaseCollection
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: End the collection for good.
+      description: |
+        Queues the "collection ended" email (case-administration.md 6.3, 12.3).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The case as it is now. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: funded
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: '2027-01-10T18:00:00Z'
+                collectionGoalReached: true
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 125000
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/close:
+    post:
+      tags:
+      - Case administration
+      operationId: closeCase
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Close a delivered case.
+      description: |
+        Or an active case whose collection ended with nothing received. No email (case-administration.md 6.5).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The case as it is now. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: closed
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: '2027-01-10T18:00:00Z'
+                collectionGoalReached: true
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 125000
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/review-flag/clear:
+    post:
+      tags:
+      - Case administration
+      operationId: clearCaseReviewFlag
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Clear the review flag a correction raised.
+      description: |
+        Audited (case-administration.md 6.5).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The case as it is now. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: true
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/deliver:
+    post:
+      tags:
+      - Case administration
+      operationId: markCaseDelivered
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Mark the case delivered, with the handover update if any.
+      description: |
+        Ends the collection if needed, posts the handover update, queues the "help delivered" email (case-administration.md 6.4, 9.4, 12.4). `delivered` cents do not change.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseDeliverRequest'
+            example:
+              handoverText:
+                en: null
+                fr: L’aide a été remise à la famille aujourd’hui.
+              useHandoverPhoto: true
+              handoverPhotoAlt:
+                en: School supplies handed over to the family
+                fr: Des fournitures scolaires remises à la famille
+      responses:
+        '200':
+          description: The case, delivered. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: delivered
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: '2027-01-12T15:00:00Z'
+                collectionGoalReached: true
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 125000
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/reopen:
+    post:
+      tags:
+      - Case administration
+      operationId: reopenCase
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Reopen a delivered or closed case.
+      description: |
+        Returns to active or funded; gifts open again only with `reopenCollection` (case-administration.md 6.5). No email.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseReopenRequest'
+            example:
+              reopenCollection: false
+      responses:
+        '200':
+          description: The case as it is now. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: funded
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: '2027-01-10T18:00:00Z'
+                collectionGoalReached: true
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 125000
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/withdraw:
+    post:
+      tags:
+      - Case administration
+      operationId: withdrawCase
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Withdraw a case from view for good, when consent is withdrawn.
+      description: |
+        Any holder of `cases.manage`. Texts replaced by the neutral notice, every picture retired, private record erased except the consent history (case-administration.md 6.6).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseWithdrawRequest'
+            example:
+              confirm: true
+      responses:
+        '200':
+          description: The case, withdrawn. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Withdrawn
+                  fr: Retiré
+                summary:
+                  en: This case was withdrawn at the request of the person concerned.
+                  fr: Ce cas a été retiré à la demande de la personne concernée.
+                story:
+                  en: This case was withdrawn at the request of the person concerned. Its numbers stay public.
+                  fr: Ce cas a été retiré à la demande de la personne concernée. Ses chiffres restent publics.
+                publicName: ''
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: '2026-12-20T10:00:00Z'
+                collectionGoalReached: false
+                withdrawnAt: '2026-12-20T10:00:00Z'
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover: null
+                gallery: []
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/private:
+    get:
+      tags:
+      - Case administration
+      operationId: getCasePrivateRecord
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: The private record of a case.
+      description: |
+        Never public (case-administration.md 7.1).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      responses:
+        '200':
+          description: The record. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasePrivateRecord'
+              example:
+                fullName: Amina Example
+                contact: Through the school director, fictional sample
+                notes: Fictional sample. Visited on 1 December.
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+    post:
+      tags:
+      - Case administration
+      operationId: setCasePrivateRecord
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Replace the private record.
+      description: |
+        A draft: its author or the super administrator; otherwise the super administrator.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CasePrivateRecord'
+            example:
+              fullName: Amina Example
+              contact: Through the school director, fictional sample
+              notes: Fictional sample. Visited on 1 December.
+      responses:
+        '200':
+          description: The record as it is now. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasePrivateRecord'
+              example:
+                fullName: Amina Example
+                contact: Through the school director, fictional sample
+                notes: Fictional sample. Visited on 1 December.
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/consent:
+    get:
+      tags:
+      - Case administration
+      operationId: getCaseConsentHistory
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Every consent attestation of the case.
+      description: |
+        Newest first; kept after withdrawal (case-administration.md 7.4).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      responses:
+        '200':
+          description: The history. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseConsentHistory'
+              example:
+                attestations:
+                - story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+    post:
+      tags:
+      - Case administration
+      operationId: attestCaseConsent
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Record a new consent attestation.
+      description: |
+        Narrowing takes effect at once; on a published case only the super administrator may widen (case-administration.md 7.2, 7.3).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseConsentRequest'
+            example:
+              story: true
+              name: true
+              pictures: true
+              picturesInEmails: false
+              guardian: false
+              consentGivenOn: '2026-12-01'
+      responses:
+        '200':
+          description: The case with the attestation in force. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: draft
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: null
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: null
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: null
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: null
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: false
+                  url: null
+                  thumbnailUrl: null
+                gallery: []
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T09:20:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/cover:
+    post:
+      tags:
+      - Case administration
+      operationId: uploadCaseCover
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Upload or replace the cover picture.
+      description: |
+        The body is the picture itself, JPEG or PNG, at most 5 MiB and 40 million pixels, at least 400 pixels on its shorter side. Decoded and written again by the server at two sizes; nothing the file carried is kept (case-administration.md 8.2).
+      security:
+      - sessionCookie: []
+      x-binary-upload: true
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: The case with its cover. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: draft
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: null
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: null
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: null
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: null
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: false
+                  url: null
+                  thumbnailUrl: null
+                gallery: []
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T09:20:00Z'
+        '400':
+          $ref: '#/components/responses/CasePhotoRejected'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/EvidenceTooLarge'
+        '415':
+          $ref: '#/components/responses/EvidenceUnsupportedType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/CaseAdminUnavailable'
+  /admin/cases/{code}/cover/delete:
+    post:
+      tags:
+      - Case administration
+      operationId: deleteCaseCover
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Remove the cover picture.
+      description: |
+        Its address answers 404 from the next request.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The case without a cover. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: draft
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: null
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: null
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: null
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: false
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: null
+                cover: null
+                gallery: []
+                consent: null
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T09:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/photos:
+    post:
+      tags:
+      - Case administration
+      operationId: addCaseGalleryPicture
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Add a gallery picture, last.
+      description: |
+        The body is the picture itself, JPEG or PNG, at most 5 MiB and 40 million pixels, at least 400 pixels on its shorter side. Decoded and written again by the server at two sizes; nothing the file carried is kept (case-administration.md 8.2).
+
+        409 `case_photo_limit` at 8.
+      security:
+      - sessionCookie: []
+      x-binary-upload: true
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: The case with the new picture. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: true
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/CasePhotoRejected'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/EvidenceTooLarge'
+        '415':
+          $ref: '#/components/responses/EvidenceUnsupportedType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/CaseAdminUnavailable'
+  /admin/cases/{code}/photos/order:
+    post:
+      tags:
+      - Case administration
+      operationId: setCaseGalleryOrder
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Set the order of the gallery.
+      description: |
+        Every gallery picture once (case-administration.md 8.3).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CasePhotoOrderRequest'
+            example:
+              pictureIds:
+              - cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+      responses:
+        '200':
+          description: The case. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: true
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/photos/{pictureId}/replace:
+    post:
+      tags:
+      - Case administration
+      operationId: replaceCaseGalleryPicture
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Replace a gallery picture, keeping its place and description.
+      description: |
+        The body is the picture itself, JPEG or PNG, at most 5 MiB and 40 million pixels, at least 400 pixels on its shorter side. Decoded and written again by the server at two sizes; nothing the file carried is kept (case-administration.md 8.2).
+      security:
+      - sessionCookie: []
+      x-binary-upload: true
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CasePictureIdPath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: The case. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: true
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/CasePhotoRejected'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/EvidenceTooLarge'
+        '415':
+          $ref: '#/components/responses/EvidenceUnsupportedType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/CaseAdminUnavailable'
+  /admin/cases/{code}/photos/{pictureId}/delete:
+    post:
+      tags:
+      - Case administration
+      operationId: deleteCaseGalleryPicture
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Remove a gallery picture.
+      description: |
+        The others move up; its address answers 404 from the next request.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CasePictureIdPath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The case. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: true
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery: []
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/pictures/alt:
+    post:
+      tags:
+      - Case administration
+      operationId: setCasePictureDescriptions
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Set the descriptions of the cover and gallery pictures.
+      description: |
+        Both languages are needed before a picture is public.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CasePictureAltRequest'
+            example:
+              pictures:
+              - id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                alt:
+                  en: A mother and her three children outside their home
+                  fr: Une mère et ses trois enfants devant leur maison
+      responses:
+        '200':
+          description: The case. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: true
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/pictures/{pictureId}:
+    get:
+      tags:
+      - Case administration
+      operationId: getCasePicture
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: A stored picture of the case, for the staff screens.
+      description: |
+        Display size. Served `no-store`, `nosniff`, `Content-Disposition: inline`, `Content-Security-Policy: default-src 'none'; sandbox`.
+      security:
+      - sessionCookie: []
+      x-binary-download: true
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CasePictureIdPath'
+      responses:
+        '200':
+          description: The picture. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/handover-photo:
+    post:
+      tags:
+      - Case administration
+      operationId: uploadCaseHandoverPicture
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Upload the handover picture, kept private until the delivery is recorded.
+      description: |
+        The body is the picture itself, JPEG or PNG, at most 5 MiB and 40 million pixels, at least 400 pixels on its shorter side. Decoded and written again by the server at two sizes; nothing the file carried is kept (case-administration.md 8.2).
+
+        Taken only with the person's consent; discarded after 24 hours if unused (case-administration.md 9.4).
+      security:
+      - sessionCookie: []
+      x-binary-upload: true
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: The case. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: true
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/CasePhotoRejected'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/EvidenceTooLarge'
+        '415':
+          $ref: '#/components/responses/EvidenceUnsupportedType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/CaseAdminUnavailable'
+  /admin/cases/{code}/handover-photo/delete:
+    post:
+      tags:
+      - Case administration
+      operationId: deleteCaseHandoverPicture
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Remove the pending handover picture.
+      description: |
+        Before the delivery is recorded (case-administration.md 9.4).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The case. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: true
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/updates:
+    get:
+      tags:
+      - Case administration
+      operationId: listStaffCaseUpdates
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Every update of a case, removed ones included.
+      description: |
+        Newest first.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      responses:
+        '200':
+          description: The updates. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseUpdateList'
+              example:
+                updates:
+                - id: upd_4Hj6Kl8Zx0Cv2Bn4Mq6We8
+                  caseCode: HELP-015
+                  text:
+                    en: null
+                    fr: Les fournitures ont été achetées aujourd’hui.
+                  writtenIn: fr
+                  postedAt: '2026-12-05T15:00:00Z'
+                  editedAt: null
+                  removedAt: null
+                  author:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                  photo: null
+                  photoAlt: null
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+    post:
+      tags:
+      - Case administration
+      operationId: postCaseUpdate
+      x-session-state:
+      - authenticated
+      x-permission: case_updates.post
+      summary: Post an update on a published case.
+      description: |
+        In one language or both; public at once (case-administration.md 9.1).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseUpdateWriteRequest'
+            example:
+              text:
+                en: null
+                fr: Les fournitures ont été achetées aujourd’hui.
+              photoAlt: null
+      responses:
+        '201':
+          description: The update. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseUpdate'
+              example:
+                id: upd_4Hj6Kl8Zx0Cv2Bn4Mq6We8
+                caseCode: HELP-015
+                text:
+                  en: null
+                  fr: Les fournitures ont été achetées aujourd’hui.
+                writtenIn: fr
+                postedAt: '2026-12-05T15:00:00Z'
+                editedAt: null
+                removedAt: null
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                photo: null
+                photoAlt: null
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/updates/{updateId}:
+    post:
+      tags:
+      - Case administration
+      operationId: editCaseUpdate
+      x-session-state:
+      - authenticated
+      x-permission: case_updates.post
+      summary: The author edits their update, within 24 hours.
+      description: |
+        409 `case_update_locked` after that (case-administration.md 9.3).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CaseUpdateIdPath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseUpdateWriteRequest'
+            example:
+              text:
+                en: null
+                fr: Les fournitures ont été achetées aujourd’hui.
+              photoAlt: null
+      responses:
+        '200':
+          description: The update. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseUpdate'
+              example:
+                id: upd_4Hj6Kl8Zx0Cv2Bn4Mq6We8
+                caseCode: HELP-015
+                text:
+                  en: null
+                  fr: Les fournitures ont été achetées aujourd’hui.
+                writtenIn: fr
+                postedAt: '2026-12-05T15:00:00Z'
+                editedAt: '2026-12-05T16:00:00Z'
+                removedAt: null
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                photo: null
+                photoAlt: null
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/updates/{updateId}/translation:
+    post:
+      tags:
+      - Case administration
+      operationId: translateCaseUpdate
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Add or correct the other language of an update.
+      description: |
+        Any time, any holder of `cases.manage`.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CaseUpdateIdPath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseTranslationRequest'
+            example:
+              locale: en
+              text: The supplies were bought today.
+      responses:
+        '200':
+          description: The update. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseUpdate'
+              example:
+                id: upd_4Hj6Kl8Zx0Cv2Bn4Mq6We8
+                caseCode: HELP-015
+                text:
+                  en: The supplies were bought today.
+                  fr: Les fournitures ont été achetées aujourd’hui.
+                writtenIn: fr
+                postedAt: '2026-12-05T15:00:00Z'
+                editedAt: null
+                removedAt: null
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                photo: null
+                photoAlt: null
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/updates/{updateId}/remove:
+    post:
+      tags:
+      - Case administration
+      operationId: removeCaseUpdate
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Remove an update from public view.
+      description: |
+        Its picture's address answers 404 from the next request.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CaseUpdateIdPath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The update, removed. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseUpdate'
+              example:
+                id: upd_4Hj6Kl8Zx0Cv2Bn4Mq6We8
+                caseCode: HELP-015
+                text:
+                  en: null
+                  fr: Les fournitures ont été achetées aujourd’hui.
+                writtenIn: fr
+                postedAt: '2026-12-05T15:00:00Z'
+                editedAt: null
+                removedAt: '2026-12-06T09:00:00Z'
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                photo: null
+                photoAlt: null
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/updates/{updateId}/photo:
+    post:
+      tags:
+      - Case administration
+      operationId: uploadCaseUpdatePicture
+      x-session-state:
+      - authenticated
+      x-permission: case_updates.post
+      summary: Upload or replace the picture of an update.
+      description: |
+        The body is the picture itself, JPEG or PNG, at most 5 MiB and 40 million pixels, at least 400 pixels on its shorter side. Decoded and written again by the server at two sizes; nothing the file carried is kept (case-administration.md 8.2).
+      security:
+      - sessionCookie: []
+      x-binary-upload: true
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CaseUpdateIdPath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: The update. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseUpdate'
+              example:
+                id: upd_4Hj6Kl8Zx0Cv2Bn4Mq6We8
+                caseCode: HELP-015
+                text:
+                  en: null
+                  fr: Les fournitures ont été achetées aujourd’hui.
+                writtenIn: fr
+                postedAt: '2026-12-05T15:00:00Z'
+                editedAt: null
+                removedAt: null
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                photo: null
+                photoAlt: null
+        '400':
+          $ref: '#/components/responses/CasePhotoRejected'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/EvidenceTooLarge'
+        '415':
+          $ref: '#/components/responses/EvidenceUnsupportedType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/CaseAdminUnavailable'
+  /admin/cases/{code}/updates/{updateId}/photo/delete:
+    post:
+      tags:
+      - Case administration
+      operationId: deleteCaseUpdatePicture
+      x-session-state:
+      - authenticated
+      x-permission: case_updates.post
+      summary: Remove the picture of an update.
+      description: |
+        Its address answers 404 from the next request.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CaseUpdateIdPath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The update. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseUpdate'
+              example:
+                id: upd_4Hj6Kl8Zx0Cv2Bn4Mq6We8
+                caseCode: HELP-015
+                text:
+                  en: null
+                  fr: Les fournitures ont été achetées aujourd’hui.
+                writtenIn: fr
+                postedAt: '2026-12-05T15:00:00Z'
+                editedAt: null
+                removedAt: null
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                photo: null
+                photoAlt: null
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/featured:
+    get:
+      tags:
+      - Case administration
+      operationId: getFeaturedCases
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: The featured cases, in order.
+      description: |
+        Up to four (case-administration.md 10).
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: The list. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeaturedCases'
+              example:
+                codes:
+                - HELP-015
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+    post:
+      tags:
+      - Case administration
+      operationId: setFeaturedCases
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Set the featured cases, in order.
+      description: |
+        Each published, not withdrawn and accepting gifts; every other case loses its rank.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeaturedCasesRequest'
+            example:
+              codes:
+              - HELP-015
+      responses:
+        '200':
+          description: The list. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeaturedCases'
+              example:
+                codes:
+                - HELP-015
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/fund:
+    get:
+      tags:
+      - Case administration
+      operationId: getFundText
+      x-session-state:
+      - authenticated
+      x-permission: fund.manage
+      summary: The general fund text.
+      description: |
+        Super administrator only (case-administration.md 11).
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: The text. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FundText'
+              example:
+                title:
+                  en: General fund
+                  fr: Fonds général
+                summary:
+                  en: Gifts that are not for one case, allocated to cases as they need it.
+                  fr: Des dons qui ne sont pas pour un cas, attribués aux cas selon leurs besoins.
+                story:
+                  en: The general fund receives gifts that are not for one case. The team allocates them to cases
+                    that need it.
+                  fr: Le fonds général reçoit les dons qui ne sont pas destinés à un cas. L’équipe les attribue aux
+                    cas qui en ont besoin.
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+    post:
+      tags:
+      - Case administration
+      operationId: setFundText
+      x-session-state:
+      - authenticated
+      x-permission: fund.manage
+      summary: Replace the general fund text.
+      description: |
+        Both languages, the limits of case-administration.md 2.1.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FundTextRequest'
+            example:
+              title:
+                en: General fund
+                fr: Fonds général
+              summary:
+                en: Gifts that are not for one case, allocated to cases as they need it.
+                fr: Des dons qui ne sont pas pour un cas, attribués aux cas selon leurs besoins.
+              story:
+                en: The general fund receives gifts that are not for one case. The team allocates them to cases that
+                  need it.
+                fr: Le fonds général reçoit les dons qui ne sont pas destinés à un cas. L’équipe les attribue aux
+                  cas qui en ont besoin.
+      responses:
+        '200':
+          description: The text. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FundText'
+              example:
+                title:
+                  en: General fund
+                  fr: Fonds général
+                summary:
+                  en: Gifts that are not for one case, allocated to cases as they need it.
+                  fr: Des dons qui ne sont pas pour un cas, attribués aux cas selon leurs besoins.
+                story:
+                  en: The general fund receives gifts that are not for one case. The team allocates them to cases
+                    that need it.
+                  fr: Le fonds général reçoit les dons qui ne sont pas destinés à un cas. L’équipe les attribue aux
+                    cas qui en ont besoin.
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
 components:
   securitySchemes:
     sessionCookie:
@@ -3504,6 +7446,48 @@ components:
       in: query
       description: How many donors to return. An integer from 1 to 20; anything else is refused with 400 like `pageSize`.
       schema: { type: integer, minimum: 1, maximum: 20, default: 12 }
+    StaffCaseCodePath:
+      name: code
+      in: path
+      required: true
+      description: A case code, drafts included. Staff only.
+      schema:
+        type: string
+        pattern: ^HELP-[0-9]{3,6}$
+      example: HELP-015
+    CasePictureIdPath:
+      name: pictureId
+      in: path
+      required: true
+      description: A stored case picture.
+      schema:
+        type: string
+        pattern: ^cpic_[A-Za-z0-9]{22}$
+      example: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+    CaseUpdateIdPath:
+      name: updateId
+      in: path
+      required: true
+      description: An update of the case.
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9_-]{1,64}$
+      example: upd_4Hj6Kl8Zx0Cv2Bn4Mq6We8
+    StaffCaseStateFilter:
+      name: state
+      in: query
+      required: false
+      description: Only cases in this state.
+      schema:
+        type: string
+        enum:
+        - draft
+        - in_review
+        - active
+        - funded
+        - delivered
+        - closed
+      example: in_review
   headers:
     NoStore:
       description: Always `no-store`. The response must not be kept by any cache, and has no `ETag`.
@@ -4050,6 +8034,98 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example:
             error: { code: unavailable, message: Service unavailable, requestId: 5f0c1c9e2b7a4d1f }
+    CaseAdminUnauthenticated:
+      description: |
+        About the session, never about the request: `unauthenticated`, `mfa_required` or `mfa_enrollment_required`. Nothing was changed and the case code was not looked at.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: unauthenticated
+              message: Sign-in required
+              requestId: 5f0c1c9e2b7a4d1f
+    CaseAdminForbidden:
+      description: |
+        `forbidden` when the request did not come from the site's own page, when the account lacks the operation's permission (checked before the case code is looked at), or when an authorship rule refuses it (an administrator acting on another's draft). `csrf_invalid` when the CSRF header of a `POST` is missing or not live. Nothing was changed.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: forbidden
+              message: Not allowed
+              requestId: 5f0c1c9e2b7a4d1f
+    CaseAdminNotFound:
+      description: |
+        `case_not_found`, `case_photo_not_found` or `case_update_not_found`.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: case_not_found
+              message: Case not found
+              requestId: 5f0c1c9e2b7a4d1f
+    CaseAdminConflict:
+      description: |
+        Nothing was changed. `case_state_conflict`: the case is not in the state the operation needs (case-administration.md 4 to 6, 10), or an order list is stale. `case_incomplete`: a field needed to publish, or a picture description, is missing; `fields` names each. `case_consent_missing`: the consent in force does not cover what would be shown. `case_photo_limit`: 8 gallery pictures already. `case_update_locked`: the author edits after 24 hours.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: case_state_conflict
+              message: The case is not in a state that allows this
+              requestId: 5f0c1c9e2b7a4d1f
+    CasePhotoRejected:
+      description: |
+        `case_photo_invalid` when the content is not a JPEG or PNG that decodes within the limits, or is under 400 pixels on its shorter side; `validation_error` for a bad path parameter.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: case_photo_invalid
+              message: The picture cannot be used
+              requestId: 5f0c1c9e2b7a4d1f
+    CaseAdminUnavailable:
+      description: |
+        Temporarily unavailable, including when too many pictures are being decoded at once.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: unavailable
+              message: Service unavailable
+              requestId: 5f0c1c9e2b7a4d1f
   schemas:
     DonationId:
       x-audience: account
@@ -5210,6 +9286,14 @@ components:
         - picture_not_found
         - picture_invalid
         - email_unavailable
+        - case_state_conflict
+        - case_incomplete
+        - case_consent_missing
+        - case_photo_not_found
+        - case_photo_invalid
+        - case_photo_limit
+        - case_update_not_found
+        - case_update_locked
     Error:
       x-audience: shared
       type: object
@@ -5358,6 +9442,16 @@ components:
         publicName:
           description: The name the person agreed to show. Never translated. Empty for the fund.
           type: string
+        summary:
+          description: |
+            Version 0.9.0. Localized, one paragraph of at most 200 characters, for cards and
+            emails (`case-administration.md` 2.1). Present on every case published from 0.9.0
+            and on the fund; absent on data that predates it, so clients fall back to the
+            title alone.
+          type: string
+        summaryLanguage:
+          description: Language of `summary` as returned. Present exactly when `summary` is.
+          $ref: '#/components/schemas/Locale'
         story:
           description: Localized plain text. Paragraphs are separated by a blank line.
           type: string
@@ -5827,7 +9921,10 @@ components:
         adds their endpoints; their planned names are in `contract/identity-and-security.md`
         and are never returned before then. Version 0.7.0: `donations.read_own` and
         `account.picture` for every role, `account.delete_own` for donors only. Version 0.8.0:
-        `account.change_email` for every role (approved, EMAIL question 8).
+        `account.change_email` for every role (approved, EMAIL question 8). Version 0.9.0:
+        `cases.manage` and `case_updates.post` for administrators and the super administrator,
+        `cases.review` and `fund.manage` for the super administrator only
+        (`case-administration.md` 13).
       type: string
       enum:
         - account.read_own
@@ -5838,6 +9935,10 @@ components:
         - donations.read_own
         - donations.confirm
         - team.manage
+        - cases.manage
+        - case_updates.post
+        - cases.review
+        - fund.manage
     NewPassword:
       x-audience: request
       description: |
@@ -5940,6 +10041,9 @@ components:
         staySignedIn:
           description: As on `POST /auth/login`. Absent means false.
           type: boolean
+        newCaseEmails:
+          description: Version 0.9.0. The unticked box "Email me when a new case is published". Absent means false.
+          type: boolean
     EmailLinkRequest:
       x-audience: request
       type: object
@@ -5988,6 +10092,11 @@ components:
       properties:
         giftEmails:
           description: True (the default) sends gift emails to the account's address once it is proved.
+          type: boolean
+        newCaseEmails:
+          description: |
+            Version 0.9.0, opt-in: true sends the new-case email (`case-administration.md` 12.1).
+            False by default. Always returned from 0.9.0; in a request, absent leaves it unchanged.
           type: boolean
     MfaVerifyRequest:
       x-audience: request
@@ -6176,3 +10285,865 @@ components:
             type: string
             pattern: '^[A-Z2-7]{4}(-[A-Z2-7]{4}){3}$'
         generatedAt: { $ref: '#/components/schemas/Timestamp' }
+    StaffCaseState:
+      x-audience: account
+      description: The state of a case as staff see it. `draft` and `in_review` are never public (case-administration.md
+        5.2).
+      type: string
+      enum:
+      - draft
+      - in_review
+      - active
+      - funded
+      - delivered
+      - closed
+    StaffCaseCode:
+      x-audience: account
+      description: 'A case code assigned by the server: `HELP-` and at least three digits (case-administration.md 3).'
+      type: string
+      pattern: ^HELP-[0-9]{3,6}$
+    StaffCategoryId:
+      x-audience: account
+      description: A category identifier of `GET /site`.
+      type: string
+      pattern: ^[a-z][a-z0-9-]{1,31}$
+    CaseTitleText:
+      x-audience: shared
+      description: A case title in one language. One line.
+      type: string
+      minLength: 4
+      maxLength: 90
+    CaseSummaryText:
+      x-audience: shared
+      description: A case summary in one language. One line.
+      type: string
+      minLength: 20
+      maxLength: 200
+    CaseStoryText:
+      x-audience: shared
+      description: A case story in one language. Paragraphs are separated by one blank line. Line breaks are `\n` only.
+      type: string
+      minLength: 50
+      maxLength: 6000
+    CasePictureAltText:
+      x-audience: shared
+      description: The description of a picture for screen readers, in one language. One line.
+      type: string
+      minLength: 2
+      maxLength: 160
+    CaseUpdateText:
+      x-audience: shared
+      description: The text of an update in one language. Line breaks are `\n` only.
+      type: string
+      minLength: 10
+      maxLength: 2000
+    CaseReviewComment:
+      x-audience: account
+      description: What the reviewer asks the author to change. Staff only, never public. Line breaks are `\n` only.
+      type: string
+      minLength: 10
+      maxLength: 2000
+    CasePublicName:
+      x-audience: account
+      description: The name shown publicly, never translated; empty when the name consent is not given.
+      type: string
+      maxLength: 60
+    CaseTitles:
+      x-audience: shared
+      description: The title in both languages. Each language may be null on a draft; both are needed to publish.
+      type: object
+      additionalProperties: false
+      required:
+      - en
+      - fr
+      properties:
+        en:
+          oneOf:
+          - $ref: '#/components/schemas/CaseTitleText'
+          - type: 'null'
+        fr:
+          oneOf:
+          - $ref: '#/components/schemas/CaseTitleText'
+          - type: 'null'
+    CaseSummaries:
+      x-audience: shared
+      description: The summary in both languages. Each language may be null on a draft; both are needed to publish.
+      type: object
+      additionalProperties: false
+      required:
+      - en
+      - fr
+      properties:
+        en:
+          oneOf:
+          - $ref: '#/components/schemas/CaseSummaryText'
+          - type: 'null'
+        fr:
+          oneOf:
+          - $ref: '#/components/schemas/CaseSummaryText'
+          - type: 'null'
+    CaseStories:
+      x-audience: shared
+      description: The story in both languages. Each language may be null on a draft; both are needed to publish.
+      type: object
+      additionalProperties: false
+      required:
+      - en
+      - fr
+      properties:
+        en:
+          oneOf:
+          - $ref: '#/components/schemas/CaseStoryText'
+          - type: 'null'
+        fr:
+          oneOf:
+          - $ref: '#/components/schemas/CaseStoryText'
+          - type: 'null'
+    CasePictureAlt:
+      x-audience: shared
+      description: The description of a picture in both languages. Each language may be null on a draft; both are needed
+        to publish.
+      type: object
+      additionalProperties: false
+      required:
+      - en
+      - fr
+      properties:
+        en:
+          oneOf:
+          - $ref: '#/components/schemas/CasePictureAltText'
+          - type: 'null'
+        fr:
+          oneOf:
+          - $ref: '#/components/schemas/CasePictureAltText'
+          - type: 'null'
+    CasePictureAltBoth:
+      x-audience: shared
+      description: The description of a picture, both languages given.
+      type: object
+      additionalProperties: false
+      required:
+      - en
+      - fr
+      properties:
+        en:
+          $ref: '#/components/schemas/CasePictureAltText'
+        fr:
+          $ref: '#/components/schemas/CasePictureAltText'
+    CaseUpdateTexts:
+      x-audience: shared
+      description: An update in one language or both; at least one is not null.
+      type: object
+      additionalProperties: false
+      required:
+      - en
+      - fr
+      properties:
+        en:
+          oneOf:
+          - $ref: '#/components/schemas/CaseUpdateText'
+          - type: 'null'
+        fr:
+          oneOf:
+          - $ref: '#/components/schemas/CaseUpdateText'
+          - type: 'null'
+    CasePictureId:
+      x-audience: account
+      description: Opaque identifier of a stored case picture. Staff only.
+      type: string
+      pattern: ^cpic_[A-Za-z0-9]{22}$
+    CaseUpdateId:
+      x-audience: account
+      description: Identifier of an update, as the public reads return it.
+      type: string
+      pattern: ^[A-Za-z0-9_-]{1,64}$
+    StaffCasePicture:
+      x-audience: account
+      description: A stored case picture, as the server wrote it.
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - position
+      - alt
+      - format
+      - width
+      - height
+      - bytes
+      - uploadedAt
+      - public
+      - url
+      - thumbnailUrl
+      properties:
+        id:
+          $ref: '#/components/schemas/CasePictureId'
+        kind:
+          type: string
+          enum:
+          - cover
+          - gallery
+          - update
+          - handover
+        position:
+          description: 1 to 8 for a gallery picture, else null.
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 8
+        alt:
+          $ref: '#/components/schemas/CasePictureAlt'
+        format:
+          type: string
+          enum:
+          - jpeg
+          - png
+        width:
+          type: integer
+          minimum: 1
+          maximum: 1600
+        height:
+          type: integer
+          minimum: 1
+          maximum: 1600
+        bytes:
+          type: integer
+          minimum: 1
+        uploadedAt:
+          $ref: '#/components/schemas/Timestamp'
+        public:
+          description: True while the case is published, not withdrawn, its consent covers pictures, and both descriptions
+            are set (case-administration.md 8.3).
+          type: boolean
+        url:
+          description: Display size, while public; else null.
+          oneOf:
+          - $ref: '#/components/schemas/MediaPath'
+          - type: 'null'
+        thumbnailUrl:
+          description: Thumbnail, while public; else null.
+          oneOf:
+          - $ref: '#/components/schemas/MediaPath'
+          - type: 'null'
+    StaffCaseConsent:
+      x-audience: account
+      description: An attestation of consent, as recorded.
+      type: object
+      additionalProperties: false
+      required:
+      - story
+      - name
+      - pictures
+      - picturesInEmails
+      - guardian
+      - consentGivenOn
+      - attestedAt
+      - attestedBy
+      properties:
+        story:
+          type: boolean
+        name:
+          type: boolean
+        pictures:
+          type: boolean
+        picturesInEmails:
+          type: boolean
+        guardian:
+          type: boolean
+        consentGivenOn:
+          type: string
+          format: date
+        attestedAt:
+          $ref: '#/components/schemas/Timestamp'
+        attestedBy:
+          description: Null for the attestation the 0.9.0 migration gave to cases published before it (case-administration.md
+            16).
+          oneOf:
+          - $ref: '#/components/schemas/StaffActor'
+          - type: 'null'
+    StaffCaseConsentHistory:
+      x-audience: account
+      description: Every attestation of a case, newest first. The first is in force.
+      type: object
+      additionalProperties: false
+      required:
+      - attestations
+      properties:
+        attestations:
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffCaseConsent'
+    StaffReviewComment:
+      x-audience: account
+      description: A send-back by the reviewer.
+      type: object
+      additionalProperties: false
+      required:
+      - comment
+      - by
+      - at
+      properties:
+        comment:
+          $ref: '#/components/schemas/CaseReviewComment'
+        by:
+          $ref: '#/components/schemas/StaffActor'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+    StaffCaseDetail:
+      x-audience: account
+      description: Everything staff see about one case (case-administration.md). Never public.
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - state
+      - author
+      - category
+      - title
+      - summary
+      - story
+      - publicName
+      - goal
+      - deadline
+      - deadlineTimezone
+      - paused
+      - acceptingDonations
+      - collectionEndedAt
+      - collectionGoalReached
+      - withdrawnAt
+      - reviewFlag
+      - featuredRank
+      - publishedAt
+      - cover
+      - gallery
+      - consent
+      - reviewComments
+      - received
+      - delivered
+      - createdAt
+      - updatedAt
+      properties:
+        code:
+          $ref: '#/components/schemas/StaffCaseCode'
+        state:
+          $ref: '#/components/schemas/StaffCaseState'
+        author:
+          description: Null for a case from before 0.9.0.
+          oneOf:
+          - $ref: '#/components/schemas/StaffActor'
+          - type: 'null'
+        category:
+          $ref: '#/components/schemas/StaffCategoryId'
+        title:
+          $ref: '#/components/schemas/CaseTitles'
+        summary:
+          $ref: '#/components/schemas/CaseSummaries'
+        story:
+          $ref: '#/components/schemas/CaseStories'
+        publicName:
+          $ref: '#/components/schemas/CasePublicName'
+        goal:
+          oneOf:
+          - $ref: '#/components/schemas/MovementCents'
+          - type: 'null'
+        deadline:
+          type:
+          - string
+          - 'null'
+          format: date
+        deadlineTimezone:
+          type:
+          - string
+          - 'null'
+        paused:
+          type: boolean
+        acceptingDonations:
+          type: boolean
+        collectionEndedAt:
+          oneOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        collectionGoalReached:
+          type:
+          - boolean
+          - 'null'
+        withdrawnAt:
+          oneOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        reviewFlag:
+          description: A correction on a delivered or closed case is waiting to be looked at.
+          type: boolean
+        featuredRank:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 4
+        publishedAt:
+          oneOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        cover:
+          oneOf:
+          - $ref: '#/components/schemas/StaffCasePicture'
+          - type: 'null'
+        gallery:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/StaffCasePicture'
+        consent:
+          description: The attestation in force, or null.
+          oneOf:
+          - $ref: '#/components/schemas/StaffCaseConsent'
+          - type: 'null'
+        reviewComments:
+          description: Every send-back, newest first.
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffReviewComment'
+        received:
+          $ref: '#/components/schemas/SignedCents'
+        delivered:
+          $ref: '#/components/schemas/Cents'
+        createdAt:
+          $ref: '#/components/schemas/Timestamp'
+        updatedAt:
+          $ref: '#/components/schemas/Timestamp'
+    StaffCaseSummary:
+      x-audience: account
+      description: One case in the staff list.
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - state
+      - author
+      - title
+      - category
+      - acceptingDonations
+      - paused
+      - received
+      - goal
+      - reviewFlag
+      - featuredRank
+      - withdrawn
+      - updatedAt
+      properties:
+        code:
+          $ref: '#/components/schemas/StaffCaseCode'
+        state:
+          $ref: '#/components/schemas/StaffCaseState'
+        author:
+          description: Null for a case from before 0.9.0.
+          oneOf:
+          - $ref: '#/components/schemas/StaffActor'
+          - type: 'null'
+        title:
+          $ref: '#/components/schemas/CaseTitles'
+        category:
+          $ref: '#/components/schemas/StaffCategoryId'
+        acceptingDonations:
+          type: boolean
+        paused:
+          type: boolean
+        received:
+          $ref: '#/components/schemas/SignedCents'
+        goal:
+          oneOf:
+          - $ref: '#/components/schemas/MovementCents'
+          - type: 'null'
+        reviewFlag:
+          type: boolean
+        featuredRank:
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 4
+        withdrawn:
+          type: boolean
+        updatedAt:
+          $ref: '#/components/schemas/Timestamp'
+    StaffCaseList:
+      x-audience: account
+      description: Cases for staff, drafts and cases in review included, newest change first. At most 100 per page.
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - page
+      - pageSize
+      - totalItems
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/StaffCaseSummary'
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalItems:
+          type: integer
+          minimum: 0
+    CaseWriteRequest:
+      x-audience: request
+      description: The whole text of a case (case-administration.md 2, 4). A title and a story in at least one language.
+      type: object
+      additionalProperties: false
+      required:
+      - category
+      - title
+      - summary
+      - story
+      - publicName
+      - goal
+      - deadline
+      properties:
+        category:
+          $ref: '#/components/schemas/StaffCategoryId'
+        title:
+          $ref: '#/components/schemas/CaseTitles'
+        summary:
+          $ref: '#/components/schemas/CaseSummaries'
+        story:
+          $ref: '#/components/schemas/CaseStories'
+        publicName:
+          $ref: '#/components/schemas/CasePublicName'
+        goal:
+          description: 1 to 100,000,000 cents, or null.
+          type:
+          - integer
+          - 'null'
+          minimum: 1
+          maximum: 100000000
+        deadline:
+          description: A calendar day, today or later in the organisation zone, or null.
+          type:
+          - string
+          - 'null'
+          format: date
+    CaseConsentRequest:
+      x-audience: request
+      description: A new attestation; the server adds who and when (case-administration.md 7.2).
+      type: object
+      additionalProperties: false
+      required:
+      - story
+      - name
+      - pictures
+      - picturesInEmails
+      - guardian
+      - consentGivenOn
+      properties:
+        story:
+          type: boolean
+        name:
+          type: boolean
+        pictures:
+          type: boolean
+        picturesInEmails:
+          type: boolean
+        guardian:
+          type: boolean
+        consentGivenOn:
+          type: string
+          format: date
+    CasePrivateRecord:
+      x-audience: account
+      description: The private record of a case (case-administration.md 7.1). Never public, never in an email or a log.
+      type: object
+      additionalProperties: false
+      required:
+      - fullName
+      - contact
+      - notes
+      properties:
+        fullName:
+          type: string
+          maxLength: 120
+        contact:
+          type: string
+          maxLength: 200
+        notes:
+          type: string
+          maxLength: 2000
+    CaseSendBackRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required:
+      - comment
+      properties:
+        comment:
+          $ref: '#/components/schemas/CaseReviewComment'
+    CaseReopenRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required:
+      - reopenCollection
+      properties:
+        reopenCollection:
+          description: Open gifts again; needs a deadline in the future if there is one.
+          type: boolean
+    CaseWithdrawRequest:
+      x-audience: request
+      description: Withdrawal is final (case-administration.md 6.6).
+      type: object
+      additionalProperties: false
+      required:
+      - confirm
+      properties:
+        confirm:
+          const: true
+    CaseDeliverRequest:
+      x-audience: request
+      description: Marks the case delivered; may post the handover update with it (case-administration.md 6.4, 9.4).
+      type: object
+      additionalProperties: false
+      required:
+      - handoverText
+      - useHandoverPhoto
+      - handoverPhotoAlt
+      properties:
+        handoverText:
+          description: The handover update, or null for none.
+          oneOf:
+          - $ref: '#/components/schemas/CaseUpdateTexts'
+          - type: 'null'
+        useHandoverPhoto:
+          description: Attach the picture uploaded to `/handover-photo`; 409 when there is none.
+          type: boolean
+        handoverPhotoAlt:
+          description: 'The picture''s descriptions in both languages: required (not null) when `useHandoverPhoto` is
+            true, else null (case-administration.md 6.4).'
+          oneOf:
+          - $ref: '#/components/schemas/CasePictureAltBoth'
+          - type: 'null'
+    CasePhotoOrderRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required:
+      - pictureIds
+      properties:
+        pictureIds:
+          description: Every gallery picture once, in the order wanted.
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/CasePictureId'
+    CasePictureAltRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required:
+      - pictures
+      properties:
+        pictures:
+          description: 'Any pictures of the case: cover, gallery, update pictures (case-administration.md 8.3).'
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - id
+            - alt
+            properties:
+              id:
+                $ref: '#/components/schemas/CasePictureId'
+              alt:
+                $ref: '#/components/schemas/CasePictureAlt'
+    CaseUpdateWriteRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required:
+      - text
+      - photoAlt
+      properties:
+        text:
+          $ref: '#/components/schemas/CaseUpdateTexts'
+        photoAlt:
+          oneOf:
+          - $ref: '#/components/schemas/CasePictureAlt'
+          - type: 'null'
+    CaseTranslationRequest:
+      x-audience: request
+      description: Adds or corrects the language the author did not write in (case-administration.md 9.3).
+      type: object
+      additionalProperties: false
+      required:
+      - locale
+      - text
+      properties:
+        locale:
+          $ref: '#/components/schemas/Locale'
+        text:
+          $ref: '#/components/schemas/CaseUpdateText'
+    StaffCaseUpdate:
+      x-audience: account
+      description: An update as staff see it, removed ones included.
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - caseCode
+      - text
+      - writtenIn
+      - postedAt
+      - editedAt
+      - removedAt
+      - author
+      - photo
+      - photoAlt
+      properties:
+        id:
+          $ref: '#/components/schemas/CaseUpdateId'
+        caseCode:
+          $ref: '#/components/schemas/StaffCaseCode'
+        text:
+          $ref: '#/components/schemas/CaseUpdateTexts'
+        writtenIn:
+          $ref: '#/components/schemas/Locale'
+        postedAt:
+          $ref: '#/components/schemas/Timestamp'
+        editedAt:
+          oneOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        removedAt:
+          oneOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        author:
+          description: The account that posted it, followed live; null for an update from before 0.9.0 or whose account
+            no longer exists.
+          oneOf:
+          - $ref: '#/components/schemas/StaffActor'
+          - type: 'null'
+        photo:
+          oneOf:
+          - $ref: '#/components/schemas/StaffCasePicture'
+          - type: 'null'
+        photoAlt:
+          oneOf:
+          - $ref: '#/components/schemas/CasePictureAlt'
+          - type: 'null'
+    StaffCaseUpdateList:
+      x-audience: account
+      type: object
+      additionalProperties: false
+      required:
+      - updates
+      properties:
+        updates:
+          description: Newest first.
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffCaseUpdate'
+    FeaturedCasesRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required:
+      - codes
+      properties:
+        codes:
+          description: Up to four codes, in order.
+          type: array
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/StaffCaseCode'
+    FeaturedCases:
+      x-audience: account
+      type: object
+      additionalProperties: false
+      required:
+      - codes
+      properties:
+        codes:
+          type: array
+          maxItems: 4
+          items:
+            $ref: '#/components/schemas/StaffCaseCode'
+    FundTextTitle:
+      x-audience: shared
+      description: The fund title in both languages.
+      type: object
+      additionalProperties: false
+      required:
+      - en
+      - fr
+      properties:
+        en:
+          $ref: '#/components/schemas/CaseTitleText'
+        fr:
+          $ref: '#/components/schemas/CaseTitleText'
+    FundTextSummary:
+      x-audience: shared
+      description: The fund summary in both languages.
+      type: object
+      additionalProperties: false
+      required:
+      - en
+      - fr
+      properties:
+        en:
+          $ref: '#/components/schemas/CaseSummaryText'
+        fr:
+          $ref: '#/components/schemas/CaseSummaryText'
+    FundTextStory:
+      x-audience: shared
+      description: The fund story in both languages.
+      type: object
+      additionalProperties: false
+      required:
+      - en
+      - fr
+      properties:
+        en:
+          $ref: '#/components/schemas/CaseStoryText'
+        fr:
+          $ref: '#/components/schemas/CaseStoryText'
+    FundText:
+      x-audience: account
+      description: The general fund text (case-administration.md 11).
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      - summary
+      - story
+      properties:
+        title:
+          $ref: '#/components/schemas/FundTextTitle'
+        summary:
+          $ref: '#/components/schemas/FundTextSummary'
+        story:
+          $ref: '#/components/schemas/FundTextStory'
+    FundTextRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      - summary
+      - story
+      properties:
+        title:
+          $ref: '#/components/schemas/FundTextTitle'
+        summary:
+          $ref: '#/components/schemas/FundTextSummary'
+        story:
+          $ref: '#/components/schemas/FundTextStory'

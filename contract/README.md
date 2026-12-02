@@ -12,6 +12,7 @@
 | `team-members.md` | The team of the About page: the public list of members, managing it, consent, photos. |
 | `donor-accounts.md` | A donor's own gifts, claiming a guest gift, staying signed in, deleting a donor account, profile pictures (version 0.7.0). |
 | `email.md` | Email (version 0.8.0, approved on 2026-11-30): address proof at sign-up, password reset, gift emails, changing the address, the outbox and its limits. |
+| `case-administration.md` | Case administration (version 0.9.0, approved on 2026-12-01): drafts, publication, consent and private details, pictures, updates, featured cases, the fund's text, the three case emails. |
 | `fixtures/` | The shared bilingual test dataset: format, example, expected values, public projection. |
 | `tools/`, `tests/` | The validation scripts and the deliberately wrong inputs they must reject. |
 | `tests/security-acceptance.md` | The security tests milestone 1B must pass. |
@@ -19,6 +20,8 @@
 | `tests/team-acceptance.md` | The tests the team implementation must pass. |
 | `tests/account-acceptance.md` | The tests the donor accounts implementation must pass. |
 | `tests/email-acceptance.md` | The tests the email implementation must pass. |
+| `tests/case-acceptance.md` | The tests the case administration implementation must pass. |
+| `M4A-review.md` | Review status and the owner decisions for case administration (version 0.9.0). |
 | `EMAIL-review.md` | Review status and the owner decisions for email (version 0.8.0). |
 | `M3A-review.md` | Review status and the owner decisions for donor accounts (version 0.7.0). |
 | `TEAM-review.md` | Review status and the owner decisions for the team of the About page (version 0.5.0). |
@@ -90,6 +93,8 @@ Donation lifecycle endpoints, added in 0.4.0 and not implemented yet: `GET /api/
 Version 0.8.1 (2026-11-30) redesigns sign-up: the address and language first, the name and password with the link, and a link check (`POST /auth/verify-email/check`).
 
 Version 0.8.0, approved on 2026-11-30 and not implemented: email (`email.md`, questions in `EMAIL-review.md`). Nine operations under the tag Email: confirming a sign-up with its link and password, resending it, a password reset by email (completed with `POST /auth/set-password`), confirming and asking for a change of address, proving the current address, gift-email preferences and a guest's opt-out. `POST /auth/register` keeps its request and answer but creates no account until the link is used. Optional additions: `emailAvailable`, `updatesEmail`, `notifyDonor`.
+
+Version 0.9.0, approved on 2026-12-01 and not implemented: case administration (`case-administration.md`, decisions in `M4A-review.md`). 42 operations under the tag Case administration: drafts with server-assigned codes, submission for review, approval (publication) or sending back by the super administrator, pausing, ending the collection, marking delivered, closing, reopening, withdrawing, consent and the private record, pictures, updates, featured cases and the fund text. Four permissions become operational: `cases.manage`, `case_updates.post`, `cases.review`, `fund.manage`. Optional additions: `Case.summary` and `summaryLanguage`, `EmailPreferences.newCaseEmails`, `ConfirmSignUpRequest.newCaseEmails`.
 
 Profiles, category management and the contact form are added by later contract pull requests.
 
