@@ -86,7 +86,8 @@ function ConsentSection({ item, onChanged }: Props) {
   const [ticks, setTicks] = useState<Record<string, boolean>>({}); const [local, setLocal] = useState(''); const [note, setNote] = useState('');
   const [history, setHistory] = useState<ConsentHistory | null>(null);
   useEffect(() => { caseAdmin.consentHistory(item.code, locale).then(setHistory, () => undefined); }, [item.code, item.consent?.attestedAt, locale]);
-  const removed = item.consent ? SCOPES.filter(s => item.consent![s] && !ticks[s]) : [];
+  // The guardian statement says who consented; changing it takes nothing down, so it is not narrowing (owner, 2026-12-02).
+  const removed = item.consent ? SCOPES.filter(s => s !== 'guardian' && item.consent![s] && !ticks[s]) : [];
   const narrowing = removed.length > 0;
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setNote('');
