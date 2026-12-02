@@ -281,6 +281,10 @@ The third re-check, of `c5464b4` (vault, "Contract 0.9.0 Backend Re-check (c5464
 
 `format` stays `jpeg` in the staff schemas, as in the team photo schemas; the stored files keep their `jpg` names.
 
+## Independent review of 4b8df99, contract wording
+
+The independent review (vault, "M4 Independent Acceptance Report (4b8df99)") found no contract defect; four wording points follow from it (case-administration.md): submit and approve take no body (note 1); approval needs every picture described or removed, kept strict by the owner (note 2); re-filing consent with the same scopes is open to any administrator, only widening needs the super administrator, as decided by the owner (note 3); a consent day in the future is a body error at step 7 (F5).
+
 ## Advice: the handover picture
 
 The owner plans a picture of the money in the person's hand, taken with their consent. Pictures of cash in the hands of a named, vulnerable person, on a public page and in emails, can tell others that this household has just received money. The contract allows it (consent decides), and the recommendation is to prefer pictures that show the help rather than the cash (school supplies, a paid receipt, the person with what was bought), or to keep the face out when cash is shown. It is the owner's call; nothing in the contract depends on it. The owner's answer (2026-12-01): the face will be kept out.
