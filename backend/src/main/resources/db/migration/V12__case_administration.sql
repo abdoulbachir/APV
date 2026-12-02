@@ -88,16 +88,16 @@ begin
     return new;
 end $$;
 
--- No money moves on a case that was never published (in review included). The ledger's own
--- trigger refuses drafts; this one, run first, refuses both with one message.
+-- No money moves on a case that was never published: the ledger's own trigger refuses drafts,
+-- and this one a case in review.
 create function ledger_entry_published_only() returns trigger language plpgsql as $$
 declare
     owner_status text;
     owner_code   text;
 begin
     select status, code into owner_status, owner_code from aid_case where id = new.case_id;
-    if owner_status in ('draft', 'in_review') then
-        raise exception 'no money can move on case %, which is not published', owner_code using errcode = 'check_violation';
+    if owner_status = 'in_review' then
+        raise exception 'no money can move on case %, which is in review', owner_code using errcode = 'check_violation';
     end if;
     return new;
 end $$;

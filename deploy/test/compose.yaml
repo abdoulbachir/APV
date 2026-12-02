@@ -48,6 +48,7 @@ services:
       # Gift screenshots and team photos: two separate private folders, as the backend requires.
       APV_EVIDENCE_ROOT: /var/lib/apv/evidence
       APV_TEAM_PHOTO_ROOT: /var/lib/apv/team-photos
+      APV_CASE_PICTURE_ROOT: /var/lib/apv/case-pictures
       # Email (contract/email.md 2.1, 2.4). Off unless .env says APV_EMAIL_ENABLED=true; then every line
       # below must be set, or the backend refuses to start and names the missing setting.
       APV_EMAIL_ENABLED: ${APV_EMAIL_ENABLED:-false}
@@ -59,6 +60,7 @@ services:
       APV_EMAIL_REPLY_TO: ${APV_EMAIL_REPLY_TO:-}
       APV_EMAIL_OUTBOX_KEY: ${APV_EMAIL_OUTBOX_KEY:-}
       APV_EMAIL_MAX_PER_HOUR: ${APV_EMAIL_MAX_PER_HOUR:-200}
+      APV_EMAIL_MAX_PER_DAY: ${APV_EMAIL_MAX_PER_DAY:-1000}
       # Every link in an email starts with the site's own origin.
       APV_PUBLIC_ORIGIN: ${APV_PUBLIC_ORIGIN:?Set it in deploy/test/.env}
       # Public sign-up: allowed only when email is fully set up (the backend refuses to start otherwise).
@@ -67,6 +69,7 @@ services:
       - ${APV_BLOCKLIST_DIR:?Set it in deploy/test/.env}:/var/lib/apv/blocklist:ro
       - apv-test-evidence:/var/lib/apv/evidence
       - apv-test-team-photos:/var/lib/apv/team-photos
+      - apv-test-case-pictures:/var/lib/apv/case-pictures
     depends_on:
       postgres:
         condition: service_healthy
@@ -78,14 +81,15 @@ services:
 
   storage:
     # Runs once before the backend: a new volume belongs to root, and the backend runs as 10001.
-    # It gives both folders to that user, readable by nobody else, and exits.
+    # It gives the folders to that user, readable by nobody else, and exits.
     build:
       context: ../../backend
     user: "0:0"
-    entrypoint: ["sh", "-c", "chown 10001:10001 /var/lib/apv/evidence /var/lib/apv/team-photos && chmod 700 /var/lib/apv/evidence /var/lib/apv/team-photos"]
+    entrypoint: ["sh", "-c", "chown 10001:10001 /var/lib/apv/evidence /var/lib/apv/team-photos /var/lib/apv/case-pictures && chmod 700 /var/lib/apv/evidence /var/lib/apv/team-photos /var/lib/apv/case-pictures"]
     volumes:
       - apv-test-evidence:/var/lib/apv/evidence
       - apv-test-team-photos:/var/lib/apv/team-photos
+      - apv-test-case-pictures:/var/lib/apv/case-pictures
     network_mode: none
     restart: "no"
 
@@ -121,3 +125,4 @@ volumes:
   apv-test-web:
   apv-test-evidence:
   apv-test-team-photos:
+  apv-test-case-pictures:

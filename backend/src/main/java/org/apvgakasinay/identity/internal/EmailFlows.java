@@ -266,6 +266,12 @@ public class EmailFlows implements GiftMail {
      */
     public IdentityService.SignIn confirmSignUp(String token, String displayName, String password, boolean staySignedIn,
                                                 HttpServletRequest request, HttpServletResponse response, Caller caller) {
+        return confirmSignUp(token, displayName, password, staySignedIn, false, request, response, caller);
+    }
+
+    /** As above, with the unticked box "Email me when a new case is published" (contract/case-administration.md 12.1). */
+    public IdentityService.SignIn confirmSignUp(String token, String displayName, String password, boolean staySignedIn, boolean newCaseEmails,
+                                                HttpServletRequest request, HttpServletResponse response, Caller caller) {
         policy.accept("password", password, List.of(displayName));
         Instant now = clock.now();
         EmailRows.Link link = rows.find(token).filter(found -> found.purpose().equals("signup") && found.alive(now)).orElse(null);
@@ -289,6 +295,9 @@ public class EmailFlows implements GiftMail {
                 return null;
             }
             accounts.setPassword(id.get(), hash, now);
+            if (newCaseEmails) {
+                rows.setNewCaseEmails(id.get(), true);
+            }
             // Every other pending sign-up of the address, and its links, end with this one.
             rows.deletePendingFor(locked.normalized());
             audit.eventWithin("account.sign_up_confirmed", AuditService.Outcome.SUCCESS, id.get(), caller);
@@ -540,6 +549,21 @@ public class EmailFlows implements GiftMail {
             boolean before = rows.giftEmails(accountId);
             rows.setGiftEmails(accountId, on);
             audit.eventWithin("account.gift_emails", AuditService.Outcome.SUCCESS, accountId, caller, details("from", String.valueOf(before), "to", String.valueOf(on)));
+        });
+        return on;
+    }
+
+    public boolean newCaseEmails(long accountId) {
+        return rows.newCaseEmails(accountId);
+    }
+
+    /** The new-case switch (contract/case-administration.md 12.1): audited with its old and new value, like the gift switch. */
+    public boolean setNewCaseEmails(long accountId, boolean on, Caller caller) {
+        transaction.executeWithoutResult(status -> {
+            boolean before = rows.newCaseEmails(accountId);
+            rows.setNewCaseEmails(accountId, on);
+            audit.eventWithin("account.new_case_emails", AuditService.Outcome.SUCCESS, accountId, caller,
+                    details("from", String.valueOf(before), "to", String.valueOf(on)));
         });
         return on;
     }

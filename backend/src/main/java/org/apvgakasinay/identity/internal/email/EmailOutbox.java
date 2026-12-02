@@ -119,9 +119,11 @@ public class EmailOutbox {
     @Transactional(propagation = Propagation.MANDATORY)
     public long queue(Queued queued, Instant now) {
         String origin = settings.publicOrigin();
+        EmailMessage.Picture picture = queued.message().picture();
         OutboxCipher.Rendered rendered = new OutboxCipher.Rendered(queued.message().language().tag(), queued.message().subject(),
                 EmailLayout.text(queued.message(), origin, settings.replyTo()), EmailLayout.html(queued.message(), origin, settings.replyTo()),
-                queued.listUnsubscribe() == null ? "" : queued.listUnsubscribe());
+                queued.listUnsubscribe() == null ? "" : queued.listUnsubscribe(), picture == null ? null : picture.bytes(),
+                picture == null ? null : picture.contentType());
         if (!rendered.listUnsubscribe().isEmpty() && !rendered.listUnsubscribe().startsWith(origin + "/")) {
             throw new IllegalStateException("a List-Unsubscribe address does not start with the configured public origin");
         }

@@ -85,6 +85,29 @@ public abstract class CaseAdminIntegration extends DonationIntegration {
         return secondAdmin;
     }
 
+    /** After the clock moved past a staff session's idle time: every cached staff member signs in again. */
+    protected void signInAgain() {
+        if (admin != null) {
+            admin = new Staff(admin.email(), signedInAgain(admin), admin.secret(), admin.recoveryCodes());
+        }
+        if (secondAdmin != null) {
+            secondAdmin = new Staff(secondAdmin.email(), signedInAgain(secondAdmin), secondAdmin.secret(), secondAdmin.recoveryCodes());
+        }
+        if (owner != null) {
+            owner = new Staff(owner.email(), signedInAgain(owner), owner.secret(), owner.recoveryCodes());
+        }
+    }
+
+    private String paymentDetails;
+
+    /** The one payment method of the test, created on first use. */
+    protected String details() {
+        if (paymentDetails == null) {
+            paymentDetails = zelle();
+        }
+        return paymentDetails;
+    }
+
     protected Staff theOwner() {
         if (owner == null) {
             owner = owner();
