@@ -1,0 +1,253 @@
+# Case administration contract review (milestone 4A)
+
+The contract for case administration: creating, publishing and looking after cases, their pictures, private details and consent, updates, featured cases, the general fund's text, and three emails about cases. Contract and decisions only; no runtime code.
+
+- Baseline: `main` at `079b6ab` (email milestone merged).
+- Branch: `contract/m4-cases`.
+- Contract version: 0.9.0 (minor bump; additive except the new required `Case.summary`, see `case-administration.md` 19).
+- Status: **accepted.** On 2026-12-01 the owner approved every recommendation below, answered decisions 3, 7, 13 and 15 in their own words, and added a separate consent for pictures in emails. The rules are in `case-administration.md`.
+
+Deliverables in this pull request:
+
+| File | What |
+|---|---|
+| `case-administration.md` | The rules |
+| `tests/case-acceptance.md` | The acceptance scenarios |
+| `M4A-review.md` | This file |
+| `openapi.yaml`, `tests/negative-*.json`, `tools/`, generated types, fixtures | 0.9.0, in the following commits of this pull request |
+| `identity-and-security.md`, `media-and-privacy.md`, `email.md`, `financial-terms.md`, `README.md` | The additions listed in `case-administration.md` 19 |
+
+## What is already decided, and is not asked again
+
+- **Permissions** (I&S 1.2): `cases.manage` (create and edit cases) and `case_updates.post` belong to administrators and the super administrator.
+- **Lifecycle** (financial-terms 9, owner decision 11 of M2A): `active` ⇄ `funded` follows the money and the goal automatically; an administrator marks a case `delivered`, closes it, or reopens it; a correction on a delivered or closed case flags it for review.
+- **Drafts** (financial-terms 7): no money moves on a draft; a published case never becomes a draft again and, once it has a ledger entry, is never deleted; withdrawing consent replaces the texts and pictures with a neutral notice and keeps the numbers.
+- **Languages** (2026-11-24): English and French title and story are both required to publish.
+- **Pictures** (M&P 7): one cover and up to eight gallery pictures, each with a description; a beneficiary's picture is published only with a recorded attestation of consent (date, scope, who attests, whether a guardian consented).
+- **Categories are data** managed by the super administrator.
+
+## Scope of M4
+
+In:
+
+1. Cases: list (drafts included), create a draft, edit, publish, pause and resume gifts, mark delivered, close, reopen, withdraw from view (consent withdrawn), delete a draft.
+2. Pictures: cover and gallery (upload, replace, describe, reorder, remove), each tied to a consent attestation.
+3. Private case details, visible to staff only: the beneficiary's real name, contact, notes, and the consent record.
+4. Case updates: post, edit, remove; optional photo; the author's picture beside it when the author allows it (donor-accounts 6).
+5. Featured cases on the home page.
+6. The general fund's text.
+7. The admin screens for all of this.
+
+Out (milestone 5, financial and super administration): disbursements and transfers, payment-method screens, staff invitations and permissions, the contact form, reading the audit log. See decision 2 for disbursements.
+
+## Decisions
+
+**Accepted 2026-12-01.** Each heading is marked; the question, options and recommendation are kept for the record.
+
+### 1. Who publishes a case
+
+*Accepted 2026-12-01: option A.*
+
+- **A (recommended). Administrators and the super administrator, as the matrix says, with every action audited.** The matrix is already approved; the owner knows every administrator personally (design doc).
+- B. Administrators prepare drafts; only the super administrator publishes, withdraws and deletes. One accountable person puts a beneficiary on the public site, as for team members.
+
+### 2. Disbursements: M4 or M5
+
+*Accepted 2026-12-01: option A.*
+
+The design checkpoint of the administration milestone was "receive a gift, record a disbursement, see `delivered` rise". The matrix puts `disbursements.record` (admin with `can_disburse`, super admin) under financial administration.
+
+- **A (recommended). M5, with transfers.** M4 stays about content and consent; all money movements other than gifts come together in one milestone with its own review. Until then, `delivered` cents stay at zero and "mark delivered" is a status only.
+- B. M4. Recording a disbursement (amount, date, optional private proof) and its reversal come now, with `can_disburse` granted by the operator command until M5 has screens.
+
+### 3. The case code
+
+*Accepted 2026-12-01: option A, after the owner asked whether codes run out after 999 (they do not).*
+
+Codes look like `HELP-014` (`^[A-Z]{2,8}(-[0-9]{1,6})?$`), never change, and are public.
+
+- **A (recommended). The server assigns the next `HELP-NNN` when the draft is created.** No typing mistakes, no clash, no meaning leaked by a chosen code. The number is written with at least three digits and grows as needed: `HELP-999` is followed by `HELP-1000`, up to `HELP-999999` (the approved format allows six digits), so the codes do not run out. *(Owner question of 2026-12-01: "Aren't we going to run out after 999 cases?" — no.)* A deleted draft's number is never reused.
+- B. The administrator types the code when publishing; the server checks the format and that it is free.
+
+### 4. What can change after publication
+
+*Accepted 2026-12-01: option A.*
+
+- **A (recommended).** Title, story, public name, category, pictures and their descriptions, goal, deadline and featured rank can change, each change audited with the old and new value (text changes recorded as "changed", not copied). The code and the kind never change. Lowering the goal to or below `received` makes the case `funded`, as the lifecycle says. A deadline can be moved, removed or set; its zone is the organisation's at the moment it is set.
+- B. As A, but the goal and the deadline are fixed once a gift has been confirmed, so donors are never shown a different target than the one they gave to.
+
+### 5. Private case details and consent
+
+*Accepted 2026-12-01: option A.*
+
+- **A (recommended).** Each case has a private record, readable only with `cases.manage`: the beneficiary's full name, a contact (free text, at most 200 characters), private notes (at most 2,000), and the consent attestation: date, what it covers (story, name, pictures, each yes or no), whether a guardian consented, and the administrator who attested. Publishing requires an attestation that covers what is shown: no picture is shown without "pictures: yes", no public name without "name: yes". Never in a public response, never in a log, never in email. Kept while the case exists; erased by "withdraw from view".
+- B. As A without contact and notes: the site keeps only the consent record, and everything else about the beneficiary stays off the site.
+
+### 6. Limits
+
+*Accepted 2026-12-01: option A.*
+
+- **A (recommended).**
+
+  | What | Limit |
+  |---|---|
+  | Title, each language | 4 to 90 characters |
+  | Story, each language | 50 to 6,000 characters, paragraphs separated by a blank line |
+  | Public name | 2 to 60 characters |
+  | Picture description, each language | 2 to 160 characters |
+  | Pictures | One cover and at most 8 gallery pictures (approved) |
+  | Picture as sent | JPEG or PNG, at most 5 MiB and 40 million pixels (as payment evidence and team photos), at least 400 pixels on the shorter side |
+  | Picture as stored | Display size fitting 1600 × 1600 and a thumbnail fitting 480 × 480, proportions kept, never enlarged or cropped |
+  | Goal | 1 to 100,000,000 cents (database already allows up to 10 billion) |
+  | Update text, each language | 10 to 2,000 characters |
+  | Cases, drafts included | No limit |
+
+- B. Other numbers: none of them changes the design.
+
+### 7. Languages of a draft and of an update
+
+*Accepted 2026-12-01: option A as revised to the owner's answer.*
+
+*Owner answer of 2026-12-01: at least one language is required; the owner fills in the other during review.*
+
+- **A (revised to the answer).** A draft needs at least one language for its title and story; publishing is refused until both languages are there (already approved), so the owner adds the second when reviewing the draft. The same for picture descriptions. An update is posted with at least one language and is public at once, the other language falling back as `CaseUpdate.textLanguage` already allows; any holder of `cases.manage` can add or correct the second language of any update at any time (audited), so translating is never blocked by the 24-hour edit window of decision 8.
+
+### 8. Editing and removing updates
+
+*Accepted 2026-12-01: option A.*
+
+- **A (recommended).** The author can edit their own update for 24 hours; any holder of `cases.manage` can remove an update at any time (it disappears from the public page; the audit keeps who and when). An update's date never changes.
+- B. Updates are never edited, only removed and posted again.
+
+### 9. Featured cases
+
+*Accepted 2026-12-01: option A.*
+
+The home page shows one featured case and up to three more (approved design).
+
+- **A (recommended).** Any holder of `cases.manage` sets the order of up to four featured cases among the public ones that accept gifts, in one request; a case that stops accepting gifts leaves the featured list automatically.
+- B. Only the super administrator chooses featured cases.
+
+### 10. The general fund's text
+
+*Accepted 2026-12-01: option A.*
+
+Its title and story are today the text of a migration.
+
+- **A (recommended). Only the super administrator edits it**, with the same limits and both languages. The fund has no pictures, goal, deadline or status changes.
+- B. Any holder of `cases.manage`.
+
+### 11. Deleting
+
+*Accepted 2026-12-01: option A.*
+
+- **A (recommended).** A draft can be deleted (with its pictures and private record) by any holder of `cases.manage`. A published case is never deleted (approved); "withdraw from view" is the only way to take its content down, and it is final.
+- B. As A, but deleting a draft needs the super administrator.
+
+### 12. Categories
+
+*Accepted 2026-12-01: option A.*
+
+- **A (recommended). Not in M4.** Administrators pick from the existing categories; managing them (add, relabel, reorder, deactivate) moves to M5 with the other super-administration screens.
+- B. In M4: the super administrator manages categories here, since the case form uses them.
+
+## Email notifications (asked by the owner on 2026-12-01)
+
+The owner asked for two emails: one when a new case is added, one to donors when a case they gave to is closed. They reuse the email milestone's frame (email.md 2.5: logo, footer, plain-text part, no remote images, List-Unsubscribe), its outbox and its hourly pace.
+
+### 13. Who receives the "new case" email
+
+*Accepted 2026-12-01: option B, on by default (owner's answer).*
+
+*Owner answer of 2026-12-01: the switch is **on by default** (option B). Every email carries a one-click "Stop new-case emails" link and List-Unsubscribe. Guests stay out (their address was given for one gift).*
+
+
+- **A (recommended). Accounts that turned it on.** A new switch on the account's email settings, "Email me when a new case is published", **off by default**: it is an announcement, not a reply to something the person did, so it needs their choice. Guests are not included: the address a guest gives with a gift was given for that gift only (email.md 6.1).
+- B. Every account with a proved address, on by default, with the switch to turn it off.
+- C. As A, plus a public "Get new cases by email" form for people without an account (address proof by link, then the same switch). More reach; a third kind of subscriber to manage.
+
+### 14. When the "new case" email is sent
+
+*Accepted 2026-12-01: option A.*
+
+- **A (recommended).** When a case is published for the first time, after a hold of 30 minutes, so a case published by mistake and withdrawn or edited at once is not announced, and the email shows the text as it is when sent. Never again for the same case (reopening is not publishing). No picture of the beneficiary in the email: a picture sent by email cannot be taken back if consent is withdrawn; the case page shows it.
+- B. As A, but one daily summary of the cases published that day instead of one email per case.
+
+### 15. Who receives the "case closed" email, and when
+
+*Accepted 2026-12-01: revised option A, two emails, with the handover picture in "help delivered" (owner's answer).*
+
+*Update after the owner's samples of 2026-12-01: the sample says "has reached its fundraising goal … the collection is now closed. Our team will coordinate the distribution". In the approved lifecycle that moment is when the case **stops accepting gifts** (goal reached and gifts paused, or deadline passed), not `closed`, which comes after the help is handed over. Revised proposal:*
+
+- **A (revised, recommended). Two emails to the same people.** (1) "Collection ended" when the case stops accepting gifts, in two versions: goal reached, or deadline passed short of the goal. (2) "Help delivered" when the case is marked delivered, with the case's latest update. Each sent once per case and per person.
+- B. Only the "collection ended" email, as in the owner's sample.
+- C. Only an email at `closed`, as first proposed below.
+
+Original proposal, kept for the record:
+
+A case with gifts is always `delivered` before it is `closed` (financial-terms 9), so the email can say the help was handed over.
+
+- **A (recommended).** Sent when the case is closed, once per case and per person, even if it is reopened and closed again. To every account with a confirmed gift to that case (not entirely reversed or refunded) and gift emails on, and to every guest address given for a gift to that case (`updatesEmail`) that has not opted out. One email per person, whatever the number of their gifts. A case withdrawn from view sends nothing.
+- B. Sent when the case is marked **delivered** instead, the moment the help reaches the family, which donors may care about most; closing then sends nothing.
+
+### 16. The pace for these emails
+
+*Accepted 2026-12-01: option A.*
+
+They can be many at once (every subscriber, every donor of a case).
+
+- **A (recommended).** A fourth, lowest priority class, "announcements", after sign-up emails, with the same rule as sign-ups: at most half of the hour. A reset link, a security notice or a gift email is never delayed by them. At the default of 200 an hour, 500 subscribers receive a new-case email within about five hours.
+- B. Same class as gift emails.
+
+### Revised visual samples
+
+Canvas: https://claude.ai/artifact/B3mzWyzhjhuBgmNUwuTX8X (new case and collection ended, English and French). Changes from the owner's samples: no beneficiary photo (see 14; an optional "pictures in emails" consent can bring it back), a short summary field instead of a cut story, goal and deadline instead of "0 raised, 0%", a line that the email never asks for a payment, one currency throughout, "gifts received" (not contributors, which cannot be counted for guests), "What happens next" matching the lifecycle, and footers that say exactly why the email came with a one-click stop link.
+
+### Sample wording: new case published
+
+Revised to the owner's sample and answers (on by default, the owner's heading, a summary instead of a cut story).
+
+| Part | English | French |
+|---|---|---|
+| Subject | A new family needs our support · {case title} | Une nouvelle famille a besoin de notre soutien · {case title} |
+| Preview text | {summary} | {summary} |
+| Status mark | Heart (pale yellow circle) | |
+| Heading | A new family needs our support | Une nouvelle famille a besoin de notre soutien |
+| Message | Hello {name}, a new case has just been published on APV-GAKASINAY. Together, we can help another family move forward. | Bonjour {name}, un nouveau cas vient d'être publié sur APV-GAKASINAY. Ensemble, nous pouvons aider une autre famille à aller de l'avant. |
+| Card | Category, code, title, summary; Goal (if any); Open until (if a deadline); the cover only with `picturesInEmails` | Catégorie, code, titre, résumé ; Objectif ; Ouvert jusqu'au |
+| Primary action | Read the story → `{origin}/cases/{code}` | Lire son histoire |
+| Secondary action | See all current cases → `{origin}/cases` | Voir tous les cas en cours |
+| Closing line | Every act of solidarity matters. Whether you give or share this case with someone, you make a difference. | Chaque geste de solidarité compte. Que vous donniez ou que vous partagiez ce cas, vous faites la différence. |
+| Safety line | This email never asks for a payment and contains no payment details. To give, open the case on apv.life. | Ce message ne demande jamais de paiement et ne contient aucune coordonnée de paiement. Pour donner, ouvrez le cas sur apv.life. |
+| Footer | You receive this email because new-case emails are on for your account. Stop new-case emails · Manage email preferences (both `{origin}/account`; `List-Unsubscribe` the same) | Vous recevez ce message car les e-mails sur les nouveaux cas sont activés sur votre compte. Ne plus recevoir les nouveaux cas · Gérer mes préférences de notification |
+
+### Sample wording: collection ended and help delivered
+
+Visual samples (English and French): https://claude.ai/artifact/B3mzWyzhjhuBgmNUwuTX8X. Final wording goes through the translation review (E 16).
+
+| Part | Collection ended, goal reached | Collection ended, short of the goal | Help delivered |
+|---|---|---|---|
+| Subject | Thank you: {case title} reached its goal | Thank you: the collection for {case title} has ended | The help has reached the family · {case title} |
+| Heading | Together, we made it happen | The collection has ended | The help has been delivered |
+| Message | Thank you, {name}. Thanks to your generosity and to our community, a case you supported has reached its goal and no longer needs gifts. | Thank you, {name}. The collection for a case you supported has ended. Together, donors raised {received}{ of the {goal} goal}. | Thank you, {name}. The help for a case you supported has been handed over to the family. |
+| Panel | Code, title, {received} raised of a {goal} goal, progress, {n} gifts received, your gifts {own} | Code, title, {received} raised, progress if a goal, {n} gifts received, your gifts {own} | Code, title, {received} raised, your gifts {own}; the handover update's text; its picture only with `picturesInEmails` |
+| What happens next | Gifts are no longer accepted for this case. Our team now hands the help over to the family and will post updates on the case page. We will write to you once more when the help has been delivered. | Same | — |
+| Actions | Follow the case; Track your donations (account) or Track this donation (guest) | Same | See the case and its updates; the same tracking link |
+| Footer | Why the email came; Manage email preferences (account) or Stop gift emails to this address (guest) | Same | Same |
+
+French: "Ensemble, nous avons réussi", "La collecte est terminée", "L'aide a été remise", "dons reçus", "vos dons", "Et maintenant ?", "Suivre le cas", "Suivre mes dons".
+
+## Points the coordinator added, for the owner to confirm in review
+
+None changes a decision; each fills a gap the decisions left. Say so in review if one is wrong.
+
+1. **A short summary on every case** (20 to 200 characters, both languages to publish): the owner's sample shows one line under the title, and cases had none. It becomes a required property of the public `Case`, so every client and the fixtures change with it.
+2. **"End the collection"** as a staff action (6.3): a funded case keeps accepting gifts by an earlier decision, so the "goal reached" email needs a moment the staff choose. A pause stays temporary and sends nothing.
+3. **Existing accounts get `newCaseEmails` on** as well as new ones (decision 13 says "on by default").
+4. **The two donor emails follow `giftEmails`**, the switch donors already have for emails about their gifts; there is no third switch.
+5. **Sign-up and announcement emails share one half of the hour** (12.7). Decision 16 said "the same rule as sign-ups"; two separate halves would again let low-priority emails fill the whole hour and delay a reset link, which is finding R1 of the email review.
+6. **A handover picture is uploaded before the delivery is recorded** and kept private until then (9.4), so marking delivered stays one request.
+
+## Advice: the handover picture
+
+The owner plans a picture of the money in the person's hand, taken with their consent. Pictures of cash in the hands of a named, vulnerable person, on a public page and in emails, can tell others that this household has just received money. The contract allows it (consent decides), and the recommendation is to prefer pictures that show the help rather than the cash (school supplies, a paid receipt, the person with what was bought), or to keep the face out when cash is shown. It is the owner's call; nothing in the contract depends on it.

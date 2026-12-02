@@ -170,7 +170,7 @@ Statuses: `draft`, `active`, `funded`, `delivered`, `closed`. Public grouping: c
 | An administrator reopens the case | `delivered` or `closed` returns to `active` or `funded`, depending on the goal. History is kept. |
 | Any correction on a `delivered` or `closed` case | Status does not change automatically. The case is flagged for review. |
 
-The deadline passing does not change the status. It ends new gifts, as described next.
+The deadline passing does not change the status. It ends new gifts, as described next. **[0.9.0]** An administrator can also end the collection for good, which is the usual end when the goal is reached; marking a case delivered ends it too (`case-administration.md` 6.3).
 
 **Accepting gifts is separate from status.** `Case.acceptingDonations` is true when the status is `active` or `funded`, the administrator has not paused gifts for the case, and the deadline's cutoff has not passed. Whether a `funded` case keeps accepting gifts by default is an open owner decision; the field carries the answer either way, so the frontend never works it out itself.
 

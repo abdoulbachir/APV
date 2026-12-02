@@ -1,0 +1,131 @@
+# Case administration acceptance tests
+
+The tests the milestone 4B implementation must pass before it is accepted. Each is an observable behaviour, so the backend implements it against real PostgreSQL and the browser suite repeats the marked ones end to end. It mirrors `team-acceptance.md`; the rules are in `../case-administration.md` ("CA"). Nothing here is implemented yet.
+
+Where they run:
+
+- **API**: the whole application over HTTP against real PostgreSQL (Testcontainers), with a cookie jar per simulated browser.
+- **Browser**: a real browser driving the real frontend against the real backend. Marked **B**.
+- **Mail**: a local mail catcher with STARTTLS, as in `email-acceptance.md`. Marked **M**.
+
+"An administrator" is a fully signed-in account with the role `admin`; "the owner" a fully signed-in super administrator; "a donor" a fully signed-in donor. "Same answer" means the same status and body apart from `requestId`. Every name, picture and text is fictional and generated. These tests rest on the decisions of `../M4A-review.md`, approved on 2026-12-01.
+
+## 1. Drafts and codes
+
+| # | Test | Expected | B |
+|---|---|---|---|
+| 1.1 | An administrator creates a draft with an English title and story only | 201, code `HELP-NNN`, status `draft`; not in `GET /cases`; `GET /cases/{code}` 404 | B |
+| 1.2 | Create with a property `code`, `status`, `publishedAt`, `featuredRank` or `consent` | 400 `unknown_field`; nothing created | |
+| 1.3 | Two creates sent at the same moment | Two drafts with two different codes | |
+| 1.4 | The highest code is `HELP-999`; create | `HELP-1000` (decision 3) | |
+| 1.5 | Delete a draft, create another | The deleted number is not reused | |
+| 1.6 | Create a draft with neither language's title | 400, `title` `required` (decision 7) | |
+| 1.7 | Title of 3 and 91, summary of 19 and 201, story of 49 and 6,001 characters | 400 `too_short` / `too_long` on the field (decision 6) | |
+| 1.8 | A story with `\r`, with two blank lines in a row, with U+202E; a title with a line break | 400 `invalid_format` on the field | |
+| 1.9 | Delete a draft | 200; it, its pictures and private record are gone; the audit has the code, no text | B |
+| 1.10 | Delete a published case | 409 `case_state_conflict` | |
+| 1.11 | A donor and a signed-out visitor call `POST /admin/cases` | 403 `forbidden`; 401 | |
+
+## 2. Publishing and consent
+
+| # | Test | Expected | B |
+|---|---|---|---|
+| 2.1 | Publish a draft missing the French summary and a picture description | 409 `case_incomplete`, both fields named; still a draft | B |
+| 2.2 | Publish a complete draft with no consent recorded | 409 `case_consent_missing` | |
+| 2.3 | Record consent with `story` only, publish with a non-empty public name | 409 `case_consent_missing`, field `publicName` | |
+| 2.4 | Record consent `story`, `name`, `pictures`; publish | 200, `active`; in `GET /cases`; cover and gallery served; `createdAt` set | B |
+| 2.5 | The same with consent without `pictures` | Published; no picture has a public address; `photoUrl` null | |
+| 2.6 | Consent with `picturesInEmails` but not `pictures` | 400, field `picturesInEmails` | |
+| 2.7 | `consentGivenOn` tomorrow; a body naming the attesting account | 400; 400 `unknown_field` | |
+| 2.8 | Publish twice at the same moment | One 200, one 409; one new-case email queued | |
+| 2.9 | Narrow consent on a published case: remove `pictures` | Every picture of the case and its updates 404 from the next request; tokens retired | B |
+| 2.10 | Widen it again | Pictures public again at new addresses | |
+| 2.11 | Remove `name` while the public name is shown | 409 until the public name is cleared | |
+| 2.12 | Every attestation is kept | The history lists each with its scopes, day, actor, instant | |
+| 2.13 | The consent form | Five statements in full, each with its own unticked box, every time it opens | B |
+| 2.14 | Public answers of a published case | No real name, contact, note or consent field anywhere; valid against the closed public schemas | |
+
+## 3. After publication
+
+| # | Test | Expected | B |
+|---|---|---|---|
+| 3.1 | Edit the story of a published case | Public from the next request; audit has the field name, not the text | |
+| 3.2 | Edit removing the French title of a published case | 409 `case_incomplete` | |
+| 3.3 | Lower the goal to `received` | `funded`; raise it above, `active` (FT 9) | |
+| 3.4 | Set a deadline in the past | 400 | |
+| 3.5 | Pause, then a report for the case; resume | 409 on the report (DL); after resume, accepted; no email either way | |
+| 3.6 | End the collection on a funded case | `acceptingDonations` false for good; `collectionEndedAt` set; goal-reached email queued | B |
+| 3.7 | The deadline cutoff passes on an active case | Collection ended; "ended" email queued | M |
+| 3.8 | Mark delivered without ending first | `delivered`; collection ended; no "collection ended" email; "help delivered" queued | |
+| 3.9 | Mark delivered with a handover text and picture | One update posted with both; email queued | B |
+| 3.10 | `delivered` cents after marking delivered | Unchanged (decision 2) | |
+| 3.11 | Close a delivered case; close an active case that received nothing and whose collection ended | Both `closed`; no email | |
+| 3.12 | Reopen a closed case with `reopenCollection: true` and a future deadline | `active` or `funded`; accepting gifts; no email | |
+| 3.13 | End the collection again after reopening | No second "collection ended" email to anyone who had one | M |
+| 3.14 | Withdraw a published case with updates and pictures | Neutral notice in both languages; totals and ledger unchanged; every picture 404; update texts replaced; private record erased, consent history kept; queued emails abandoned; leaves the featured list | B |
+| 3.15 | Edit, publish or delete a withdrawn case | 409 `case_state_conflict` | |
+
+## 4. Pictures
+
+| # | Test | Expected | B |
+|---|---|---|---|
+| 4.1 | Upload a cover 399 pixels on the short side; 6 MiB; a GIF; a PDF named `.jpg` | 400 `case_photo_invalid`; 413; 415; 400 | |
+| 4.2 | Upload a JPEG with GPS metadata and an orientation | Stored re-encoded, oriented, no metadata; display fits 1600, thumbnail 480 | |
+| 4.3 | A ninth gallery picture | 409 `case_photo_limit` | |
+| 4.4 | Replace a public gallery picture | Old address 404, new one served; order and description kept | |
+| 4.5 | Upload a picture to a published case without its descriptions in both languages | 409 `case_incomplete` | |
+| 4.6 | Set the gallery order with a duplicate; with a stale list | 400; 409 `case_state_conflict` | |
+| 4.7 | The staff route for a draft's picture | Served with the headers of TM 6.5 to `cases.manage`; 403 to a donor | |
+| 4.8 | Three uploads at the same moment with the decoder busy | 503 with `Retry-After` for those over the brake | |
+
+## 5. Updates
+
+| # | Test | Expected | B |
+|---|---|---|---|
+| 5.1 | An administrator posts an update in French only | Public at once; `textLanguage: fr` for an English reader | B |
+| 5.2 | The author edits it after 23 hours, then after 25 | 200; 409 `case_update_locked` | |
+| 5.3 | Another administrator adds the English text after 3 days | 200; both languages public; the author's language unchanged | B |
+| 5.4 | Another administrator edits the author's text (not a translation) | 403 | |
+| 5.5 | Remove an update with a picture | Gone from public reads; picture 404; audit without the text | |
+| 5.6 | The author's picture | Shown only when their account allows it (DA 6) | |
+| 5.7 | Post on a draft; on a withdrawn case | 409 `case_state_conflict` | |
+
+## 6. Featured and the fund
+
+| # | Test | Expected | B |
+|---|---|---|---|
+| 6.1 | Set four featured cases | Ranks 1 to 4; every other case's rank null; the home page shows them in order | B |
+| 6.2 | Five codes; a draft; a paused case | 400; 409; 409 | |
+| 6.3 | Pause the second featured case | It leaves the list; the others move up | |
+| 6.4 | An administrator calls `/admin/fund` | 403 (decision 10) | |
+| 6.5 | The owner edits the fund's French story | Public at once; no picture, goal or status field accepted | B |
+
+## 7. Emails
+
+| # | Test | Expected | M |
+|---|---|---|---|
+| 7.1 | A new account | `newCaseEmails: true`; an account that existed before the migration too | |
+| 7.2 | Publish a case; 30 minutes later | One new-case email to each proved, enabled account with the switch on; none to a guest address; none to an account with it off | M |
+| 7.3 | Withdraw within the 30 minutes | Nothing sent | M |
+| 7.4 | The new-case email | Sender, `Reply-To`, inline logo, no remote image, `List-Unsubscribe` `{origin}/account`; category, code, title, summary, goal, deadline; no amount received, no story, no payment detail; the safety line | M |
+| 7.5 | Consent with `picturesInEmails` | The cover attached inline with its description; without the scope, no picture | M |
+| 7.6 | Narrow the consent after the email is queued | The queued email with a picture is abandoned | M |
+| 7.7 | End a collection with the goal reached; donors: two accounts (one with gift emails off), a guest with `updatesEmail`, a suppressed guest, a guest without address, a wholly refunded gift | Email to the account with gift emails on and to the first guest only; "goal reached" version; own amounts right | M |
+| 7.8 | A person who gave three times, once as a guest with the same address | One email, the account's, with the sum of the standing gifts | M |
+| 7.9 | Mark delivered with a handover picture and `picturesInEmails` | Help-delivered email with the update's text and the picture inline; without the scope, no picture | M |
+| 7.10 | A burst of 500 new-case emails with sign-ups and a reset waiting | The reset goes first; classes 3 and 4 together never take more than half of the hour | |
+| 7.11 | Logs and audit while sending case emails | No address, no story, no private detail; audit has kind and recipient count | |
+| 7.12 | The account page | The switch "Email me when a new case is published", on; turning it off stops the next new-case email | B |
+
+## 8. Permissions, order of checks and privacy
+
+| # | Test | Expected | B |
+|---|---|---|---|
+| 8.1 | Every `/admin/cases` operation without a session; as a donor; in a pending staff state | 401; 403; 401 with the state's code, before the code is looked at | |
+| 8.2 | An unknown code as an administrator | 404 `case_not_found` | |
+| 8.3 | Every `POST` without the CSRF token | 403 `csrf_invalid` | |
+| 8.4 | Every answer | `Cache-Control: no-store`, no `ETag` | |
+| 8.5 | An administrator demoted while publishing | The publish committed before, or refused | |
+| 8.6 | `GET /me` of an administrator, of the owner | Includes `cases.manage` and `case_updates.post`; `fund.manage` for the owner only | |
+| 8.7 | Logs at TRACE during the whole journey | No private record field, no consent detail beyond the audit, no story text | |
+| 8.8 | Screens in English and French, both themes, phone width, keyboard only | No overflow, contrast at least 4.5:1, focus visible, errors tied to their fields | B |
