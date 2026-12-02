@@ -165,7 +165,7 @@ From then `acceptingDonations` is false and stays false. The case records `colle
 
 **[Approved]** (FT 7, M&P 4) When a beneficiary withdraws consent, `POST /admin/cases/{code}/withdraw` with `{ "confirm": true }`, in one transaction:
 
-1. the stored title, summary and story are **overwritten** with the neutral notice in both languages (FT 7) and the public name is cleared; the search columns are cleared except the code's (a search for the old title or name no longer finds the case); the category stays;
+1. the stored title, summary and story are **overwritten** with the neutral notice in both languages (FT 7): **[Approved, owner, 2026-12-01]** title "Case withdrawn" / "Cas retiré"; summary and story "This case was withdrawn at the request of the person concerned. Its totals and its record of gifts stay public." / "Ce cas a été retiré à la demande de la personne concernée. Ses montants et l'historique de ses dons restent publics." and the public name is cleared; the search columns are cleared except the code's (a search for the old title or name no longer finds the case); the category stays;
 2. every update's text is overwritten with the same notice;
 3. every picture of the case, its updates included, stops being served: its token is retired (16), its `case_photo` row and picture references are removed, and the stored files are deleted after the commit;
 4. the private record is erased except the consent history (7.4);
@@ -430,7 +430,7 @@ Written in the transaction of the change (I&S 10.1). No text of a case, update o
 
 Proposed; no migration is written yet. The tables of milestone 0 stay and gain columns.
 
-**Published, not "not a draft".** **[M4 design]** Every rule that today means "public" by "the status is not `draft`" becomes "the status is one of `active`, `funded`, `delivered`, `closed`", because `in_review` is not public either: the public case queries and their counts, `GET /cases/{code}`, the category list's "has cases" check, the recent donors, the resolution of a case named in a gift report (a case in review answers 404 `case_not_found`, never 409), the public picture route, and the ledger trigger that refuses money on a case that was never published.
+**Published, not "not a draft".** **[M4 design]** Every rule that today means "public" by "the status is not `draft`" becomes "the status is one of `active`, `funded`, `delivered`, `closed`", because `in_review` is not public either: the public case queries and their counts, `GET /cases/{code}`, the category list's "has cases" check, the recent donors, the resolution of a case named in a gift report (a case in review is answered as a draft or an unknown code are, 400 on `caseCode` as DL 3.3 says, never 409), the public picture route, and the ledger trigger that refuses money on a case that was never published.
 
 | Table | Change |
 |---|---|
