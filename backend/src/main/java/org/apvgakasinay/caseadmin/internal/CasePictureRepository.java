@@ -170,8 +170,7 @@ class CasePictureRepository {
 
     /** Sets the order of the whole gallery: the media identifiers in the order wanted. */
     void orderGallery(long caseId, List<Long> mediaIds) {
-        // Out of the way first (positions 1 to 8 are unique), then in order.
-        jdbc.sql("update case_photo set position = position + 100 where case_id = :caseId").param("caseId", caseId).update();
+        // Places are unique when the transaction commits (V12), so each is set in turn.
         for (int i = 0; i < mediaIds.size(); i++) {
             jdbc.sql("update case_photo set position = :position where media_id = :mediaId")
                     .param("position", i + 1).param("mediaId", mediaIds.get(i)).update();

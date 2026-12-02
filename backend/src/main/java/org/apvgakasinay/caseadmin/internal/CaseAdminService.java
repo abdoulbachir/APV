@@ -115,7 +115,8 @@ public class CaseAdminService {
         }
     }
 
-    /** The case under its lock, and the account checked against the table of CA 13. */
+    /** The case under its lock, and the account checked against the table of CA 13. Runs in the caller's transaction. */
+    @Transactional(propagation = Propagation.SUPPORTS)
     Locked locked(ApiCaller caller, String code, Operation operation, String permission) {
         StaffAccess.Staff account = staff.requireStaff(caller, permission);
         StaffCase aidCase = cases.lock(code).orElseThrow(CaseAdminService::notFound);
@@ -387,7 +388,8 @@ public class CaseAdminService {
             if (next.givenOn().isAfter(LocalDate.ofInstant(now, organizationZone()))) {
                 throw ApiException.invalid("consentGivenOn", "invalid_value", "consentGivenOn is in the future");
             }
-            if (!next.name() && !c.publicName().isEmpty()) {
+            // Narrowing: the name consent taken away while a public name is set (a first attestation without it narrows nothing).
+            if (current != null && current.name() && !next.name() && !c.publicName().isEmpty()) {
                 if (c.published()) {
                     // The screen clears the public name first (CA 7.3).
                     throw ApiException.of(HttpStatus.CONFLICT, "case_consent_missing", "Clear the public name before taking away the name consent")
@@ -590,6 +592,33 @@ public class CaseAdminService {
 
     private static boolean open(StaffCase c) {
         return c.status().equals("active") || c.status().equals("funded");
+    }
+
+    /**
+     * The deadline sweep (CA 6.3): a published case whose deadline's cutoff has passed gets its
+     * collection recorded as ended at the cutoff, leaves the featured list, and its "collection
+     * ended" email is queued. One case per transaction. Returns how many.
+     */
+    int sweepCollections(int limit) {
+        Instant now = clock.now();
+        int ended = 0;
+        for (Long id : transaction.execute(status -> cases.collectionsPastCutoff(now, limit))) {
+            Boolean done = transaction.execute(status -> {
+                StaffCase c = cases.lockById(id).orElse(null);
+                if (c == null || c.collectionEndedAt() != null || c.withdrawn() || c.deadlineEndsAt() == null || now.isBefore(c.deadlineEndsAt())) {
+                    return false;
+                }
+                endCollectionNow(c, c.deadlineEndsAt(), now, null, true);
+                StaffCase after = cases.byId(id).orElseThrow();
+                audit.byTheSite("case.collection_ended", CaseSweep.TASK, CaseAdminAudit.details().code(c.code()).put("from", c.status())
+                        .put("to", after.status()).put("how", "deadline").put("goal_reached", after.collectionGoalReached()));
+                return true;
+            });
+            if (Boolean.TRUE.equals(done)) {
+                ended++;
+            }
+        }
+        return ended;
     }
 
     // ------------------------------------------------------------------ withdrawal (CA 6.6)

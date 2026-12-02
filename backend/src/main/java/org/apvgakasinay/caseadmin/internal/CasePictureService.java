@@ -148,9 +148,10 @@ public class CasePictureService {
 
     private Long uploadInto(String code, Target target, String pictureId, String updateId, InputStream body, ApiCaller caller) throws IOException {
         String operation = "upload_" + target.name().toLowerCase();
-        // Step 8, in the contract's order, in a snapshot that holds no lock: nothing is read or decoded for a refused upload.
+        // Step 8, in the contract's order, before anything is read or decoded: a refused upload costs no decoding.
+        // (Not read-only: the account is read again under its shared lock, I&S 6.3.)
         try {
-            reading.execute(status -> {
+            transaction.execute(status -> {
                 StaffAccess.Staff account = staff.requireStaff(caller, target == Target.UPDATE ? CaseRules.POST_UPDATES : CaseRules.MANAGE);
                 StaffCase c = cases.byCode(code).orElseThrow(CaseAdminService::notFound);
                 decide(target, c, account, pictureId, updateId);

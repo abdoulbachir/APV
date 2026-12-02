@@ -233,8 +233,8 @@ class CaseAdminRepository {
     void withdraw(long id, String noticeTitleEn, String noticeTitleFr, String noticeStoryEn, String noticeStoryFr, Instant now) {
         jdbc.sql("""
                         update aid_case
-                           set title_en = :titleEn, title_fr = :titleFr, summary_en = case when summary_en is null then null else :titleEn end,
-                               summary_fr = case when summary_fr is null then null else :titleFr end,
+                           set title_en = :titleEn, title_fr = :titleFr, summary_en = case when summary_en is null then null else :storyEn end,
+                               summary_fr = case when summary_fr is null then null else :storyFr end,
                                story_en = :storyEn, story_fr = :storyFr, public_name = '', cover_alt_en = null, cover_alt_fr = null,
                                search_title_en = '', search_title_fr = '', search_public_name = '', featured_rank = null,
                                withdrawn_at = :now, updated_at = :now

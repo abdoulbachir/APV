@@ -47,7 +47,7 @@ class CaseViewBuilder {
             }
         });
         comments.forEach(comment -> ids.add(comment.reviewer()));
-        Map<Long, StaffAccess.Actor> actors = ids.isEmpty() ? Map.of() : staff.actors(ids);
+        Map<Long, StaffAccess.Actor> actors = staff.actors(ids);
 
         CaseViews.Picture cover = stored.stream().filter(p -> p.kind().equals("cover") && c.coverMediaId() != null && c.coverMediaId() == p.mediaId())
                 .findFirst().map(CaseViewBuilder::picture).orElse(null);
@@ -78,7 +78,7 @@ class CaseViewBuilder {
                 ids.add(c.authorAccountId());
             }
         });
-        return ids.isEmpty() ? Map.of() : staff.actors(ids);
+        return staff.actors(ids);
     }
 
     CaseViews.ConsentHistory consentHistory(long caseId) {
@@ -89,7 +89,7 @@ class CaseViewBuilder {
                 ids.add(consent.attestedBy());
             }
         });
-        Map<Long, StaffAccess.Actor> actors = ids.isEmpty() ? Map.of() : staff.actors(ids);
+        Map<Long, StaffAccess.Actor> actors = staff.actors(ids);
         return new CaseViews.ConsentHistory(consents.stream().map(consent -> consent(consent, actors)).toList());
     }
 
@@ -132,7 +132,7 @@ class CaseViewBuilder {
                 ids.add(update.authorAccountId());
             }
         });
-        return ids.isEmpty() ? Map.of() : staff.actors(ids);
+        return staff.actors(ids);
     }
 
     static CaseViews.Picture picture(Picture p) {

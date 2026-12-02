@@ -227,6 +227,9 @@ comment on table case_picture_discarded is 'Files of case pictures that were rep
 
 -- The gallery and update descriptions follow the same rule as the cover (below).
 alter table case_photo drop constraint case_photo_has_alt;
+-- The gallery's places are unique when the transaction commits, so an order is set in one (CA 8.3, as TM 3.3).
+alter table case_photo drop constraint case_photo_position_unique;
+alter table case_photo add constraint case_photo_position_unique unique (case_id, position) deferrable initially deferred;
 alter table case_update drop constraint case_update_photo_has_alt;
 
 -- The rules of a stored case picture, checked when the transaction commits (CA 8.3, 16):
