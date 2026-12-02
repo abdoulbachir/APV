@@ -409,7 +409,7 @@ function VerifyForm({lease,token}:{lease:FormLease;token:string}){
   // The second copy is only compared here; it is never sent.
   if(password!==textValue(data,'passwordConfirm')){setMismatch(true);clearSecret(form,'passwordConfirm');form.querySelector<HTMLInputElement>('#passwordConfirm')?.focus();return;}
   setMismatch(false);
-  const body={token,displayName:textValue(data,'displayName').trim(),password,...(data.get('staySignedIn')==='on'?{staySignedIn:true}:{})};
+  const body={token,displayName:textValue(data,'displayName').trim(),password,...(data.get('staySignedIn')==='on'?{staySignedIn:true}:{}),...(data.get('newCaseEmails')==='on'?{newCaseEmails:true}:{})};
   clearSecret(form,'password');clearSecret(form,'passwordConfirm');
   void submit('confirmSignUp',body,async()=>{forgetLinkToken();setNotice('welcome');await refresh(true);});
  }
@@ -425,6 +425,7 @@ function VerifyForm({lease,token}:{lease:FormLease;token:string}){
    <Field name="password" label={t.password} type="password" autoComplete="new-password" hint={t.passwordHint} minLength={MIN_PASSWORD_LENGTH} reveal={{show:e.showPassword,hide:e.hidePassword}} error={error}/>
    <Field name="passwordConfirm" label={e.passwordConfirm} type="password" autoComplete="new-password" reveal={{show:e.showPassword,hide:e.hidePassword}} problem={mismatch?e.passwordMismatch:null} error={null}/>
    <label className="identity-check"><input type="checkbox" name="staySignedIn" aria-describedby="staySignedIn-hint"/><span>{a.stay.label}</span></label><small className="identity-check-hint" id="staySignedIn-hint">{a.stay.hint}</small>
+   <label className="identity-check"><input type="checkbox" name="newCaseEmails" aria-describedby="newCaseEmails-hint"/><span>{e.newCasesLabel}</span></label><small className="identity-check-hint" id="newCaseEmails-hint">{e.newCasesHint}</small>
    <FormError error={error}/><button className="identity-primary identity-wide" type="submit">{busy?t.busy:e.verifySubmit}</button></fieldset></form></>;
 }
 function Welcome(){
