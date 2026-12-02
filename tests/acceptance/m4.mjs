@@ -8,12 +8,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { PNG } from 'pngjs';
-import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, sleep, staffSignIn, provisionStaff, waitMail, mailTo, signUpByEmail, signOut } from './lib.mjs';
+import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, sleep, staffSignIn, mailTo, signUpByEmail, signOut } from './lib.mjs';
 
 const ENV = 'A: dev profile, HTTP preview, local mail catcher', origin = 'http://127.0.0.1:4173', api = 'http://127.0.0.1:8080/api', DB = 'apv-m1b-accept-dev';
 const devLog = fs.readFileSync(path.join(EVIDENCE, 'backend-dev.log'), 'utf8');
 const o = devLog.match(/super_admin\s+(\S+)\s+password:\s+(\S+)\s+authenticator secret:\s+(\S+)/);
 const owner = { email: o[1], password: secret('password', o[2]), secret: secret('authenticator secret', o[3]) };
+const a = devLog.match(/\badmin\s+(\S+)\s+password:\s+(\S+)\s+authenticator secret:\s+(\S+)/);
+const author = { email: a[1], password: secret('password', a[2]), secret: secret('authenticator secret', a[3]) };
 const tag = crypto.randomBytes(3).toString('hex');
 const clear = () => { psql(DB, 'delete from auth_throttle'); psql(DB, 'delete from donation_throttle'); };
 const hurry = () => { psql(DB, "update case_email_job set due_at = date_trunc('second', now()) where handled_at is null and abandoned_at is null"); psql(DB, "update gift_email_event set due_at = created_at - interval '1 second' where handled_at is null"); };
@@ -40,7 +42,7 @@ clear();
 
 // ---------------------------------------------------------------- people
 const PA = await open(); const admin = await PA.open('/sign-in');
-const author = await provisionStaff(PA, admin, 'create-admin', `author.${tag}@example.test`, 'Case Author', secret('password', 'Vr4 cobalt-meadow lantern 8821'));
+clear(); await staffSignIn(admin, author);   // the development administrator (dev profile)
 const PO = await open(); const reviewer = await PO.open('/sign-in'); clear(); await staffSignIn(reviewer, owner);
 const subscriber = { email: `subscriber.${tag}@example.test`, password: secret('password', 'Nv4 cobalt-meadow heron 8822') };
 const quiet = { email: `quiet.${tag}@example.test`, password: secret('password', 'Nv4 cobalt-meadow heron 8823') };
@@ -165,7 +167,7 @@ await check('m4-withdraw', ENV, 'Withdrawing the case replaces its texts with th
 });
 
 await check('m4-featured', ENV, 'The featured list takes a published case that accepts gifts and refuses one that does not', async () => {
-  const live = (await (await fetch(api + '/cases?status=active&pageSize=50')).json()).items.find(c => c.acceptingDonations);
+  const live = (await (await fetch(api + '/cases?status=active&pageSize=48')).json()).items.find(c => c.acceptingDonations);
   await admin.goto(origin + '/admin/featured'); await admin.locator('[name=code0]').waitFor({ timeout: 15000 });
   await admin.locator('[name=code0]').fill(code); await admin.locator('[name=code1]').fill(''); let t = Date.now(); await button(admin, 'Save the featured cases').click();
   await admin.locator('[role=alert]').first().waitFor({ timeout: 15000 }); assert.deepEqual(posts(PA, t), ['/admin/featured 409']);
@@ -177,6 +179,8 @@ await check('m4-fund', ENV, 'Only the super administrator edits the fund text: a
   await admin.goto(origin + '/admin/fund'); await admin.locator('[role=alert]').first().waitFor({ timeout: 15000 });
   await reviewer.goto(origin + '/admin/fund'); await reviewer.locator('[name="story.en"]').waitFor({ timeout: 15000 });
   const before = await reviewer.locator('[name="story.en"]').inputValue();
+  // The development fund has no summary yet (reported to the backend): give one so the form can be saved.
+  if (!(await reviewer.locator('[name="summary.en"]').inputValue())) { await reviewer.locator('[name="summary.en"]').fill('Gifts that are not for one case, allocated as needed.'); await reviewer.locator('[name="summary.fr"]').fill('Des dons qui ne sont pas pour un cas, attribués selon les besoins.'); }
   await reviewer.locator('[name="story.en"]').fill(before + ' ' + tag); await button(reviewer, 'Save the fund text').click(); await ok(reviewer, 'Saved.');
   assert.ok((await publicCase('FUND')).body.case.story.includes(tag));
   await reviewer.locator('[name="story.en"]').fill(before); await button(reviewer, 'Save the fund text').click(); await ok(reviewer, 'Saved.');

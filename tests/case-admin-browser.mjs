@@ -38,7 +38,8 @@ function backend() {
     if (path === '/api/me/email-preferences') { if (method === 'POST') prefs = { ...prefs, ...body }; return [200, prefs]; }
     if (path.startsWith('/api/admin/cases') && !m) {
       if (method === 'POST') { const item = { ...blank('HELP-' + String(next++).padStart(3, '0')), ...body }; cases.set(item.code, item); return [201, item]; }
-      const state = new URL('http://x' + path).searchParams.get('state');
+      const query = new URL('http://x' + path).searchParams; const state = query.get('state');
+      if (Number(query.get('pageSize') ?? 20) > 48) return [400, { error: { code: 'validation_error', message: 'pageSize', fields: [{ name: 'pageSize', code: 'out_of_range' }] } }];
       const items = [...cases.values()].filter(x => !state || x.state === state).map(x => ({ code: x.code, state: x.state, author: x.author, title: x.title, category: x.category,
         acceptingDonations: x.acceptingDonations, paused: x.paused, received: x.received, goal: x.goal, reviewFlag: x.reviewFlag, featuredRank: x.featuredRank, withdrawn: !!x.withdrawnAt, updatedAt: x.updatedAt }));
       return [200, { items, page: 1, pageSize: 50, totalItems: items.length }];

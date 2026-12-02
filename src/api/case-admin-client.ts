@@ -116,7 +116,7 @@ const actionPaths: Record<Action, string> = {
 };
 
 const realAdmin: CaseAdmin = {
-  list: (state, page, locale) => get(P.listStaffCases + '?' + new URLSearchParams({ ...(state ? { state } : {}), page: String(page), pageSize: '50' }), locale),
+  list: (state, page, locale) => get(P.listStaffCases + '?' + new URLSearchParams({ ...(state ? { state } : {}), page: String(page), pageSize: '48' }), locale),
   get: (code, locale) => get(path(P.getStaffCase, { code }), locale),
   create: (body, token, locale) => post(P.createCase, body, token, locale),
   update: (code, body, token, locale) => post(path(P.updateCase, { code }), body, token, locale),
