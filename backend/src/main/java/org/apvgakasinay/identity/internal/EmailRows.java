@@ -324,6 +324,15 @@ public class EmailRows {
         jdbc.sql("update account set gift_emails = :on where id = :id").param("on", on).param("id", accountId).update();
     }
 
+    /** New-case emails, an opt-in (contract/case-administration.md 12.1). */
+    boolean newCaseEmails(long accountId) {
+        return jdbc.sql("select new_case_emails from account where id = :id").param("id", accountId).query(Boolean.class).optional().orElse(false);
+    }
+
+    void setNewCaseEmails(long accountId, boolean on) {
+        jdbc.sql("update account set new_case_emails = :on where id = :id").param("on", on).param("id", accountId).update();
+    }
+
     /** The account's locale follows the language of its last signed-in use (2.5). Only a change is written. */
     boolean setLocale(long accountId, String locale) {
         return jdbc.sql("update account set locale = :locale where id = :id and deleted_at is null and locale is distinct from :locale")

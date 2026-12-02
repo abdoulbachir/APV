@@ -52,6 +52,12 @@ class EmailShutdownIT extends IdentityIntegration {
     @Autowired
     private GiftNames giftNames;
 
+    /** Case email jobs and checks have no part in these tests. */
+    private final org.springframework.beans.factory.ObjectProvider<org.apvgakasinay.identity.EmailJobs> noJobs =
+            new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(org.apvgakasinay.identity.EmailJobs.class);
+    private final org.springframework.beans.factory.ObjectProvider<org.apvgakasinay.identity.CaseMailChecks> noChecks =
+            new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(org.apvgakasinay.identity.CaseMailChecks.class);
+
     private int requestsLeft() {
         return jdbc.sql("select count(*) from email_request").query(Integer.class).single();
     }
@@ -69,7 +75,7 @@ class EmailShutdownIT extends IdentityIntegration {
             }
         };
         EmailMaintenance maintenance = new EmailMaintenance(rows, identityClock, emailFlows, Duration.ZERO, Duration.ofHours(1));
-        maintenance.outboxWorker(jdbc, transactions, cipher, accepting, settings, audit, giftNames);
+        maintenance.outboxWorker(jdbc, transactions, cipher, accepting, settings, audit, giftNames, noJobs, noChecks);
         int errorsBefore = errorLines(output);
 
         // A transaction of the test's holds the table every sign-up writes to: the worker's first request waits on it.
@@ -120,7 +126,7 @@ class EmailShutdownIT extends IdentityIntegration {
     @Test
     void r2_anIdleWorkerStopsAtOnce_andStartsAgain() throws Exception {
         EmailMaintenance maintenance = new EmailMaintenance(rows, identityClock, emailFlows, Duration.ofHours(1), Duration.ofHours(1));
-        maintenance.outboxWorker(jdbc, transactions, cipher, new SmtpTransport(settings), settings, audit, giftNames);
+        maintenance.outboxWorker(jdbc, transactions, cipher, new SmtpTransport(settings), settings, audit, giftNames, noJobs, noChecks);
         maintenance.start();
         assertThat(maintenance.isRunning()).isTrue();
         long start = System.nanoTime();

@@ -60,6 +60,8 @@ public final class SensitiveLogFilter extends TurboFilter {
             "com.zaxxer.hikari.pool.ProxyConnection",
             "org.springframework.jdbc.core.StatementCreatorUtils",
             "org.springframework.security.web.authentication.session",
+            // Prints the raw arguments of every handler at TRACE, a visitor's search term included (F3 of the M4 review).
+            "org.springframework.web.method.HandlerMethod",
             // The SMTP library: below INFO it can print recipients and the conversation (contract/email.md 2.6).
             "org.eclipse.angus",
             "jakarta.mail",
@@ -68,6 +70,9 @@ public final class SensitiveLogFilter extends TurboFilter {
     static final String ID = "[redacted-id]";
     static final String HASH = "[redacted-hash]";
     static final String BYTES = "[redacted-bytes]";
+    static final String TERM = "[redacted-term]";
+    /** The value of a {@code q} query parameter: a search term, up to the next parameter, quote, space or end. */
+    private static final Pattern SEARCH_TERM = Pattern.compile("([?&]q=)[^&\\s\"'\\]]*");
 
     private static final Pattern UUID = Pattern.compile(
             "(?<![0-9A-Za-z])[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?![0-9A-Za-z])");
@@ -211,6 +216,10 @@ public final class SensitiveLogFilter extends TurboFilter {
         }
         if (result.indexOf("$argon2") >= 0) {
             result = ARGON2.matcher(result).replaceAll(Matcher.quoteReplacement(HASH));
+        }
+        if (result.indexOf("q=") >= 0) {
+            // A search term in a request line is what a visitor typed: it can name a person (F3 of the M4 review).
+            result = SEARCH_TERM.matcher(result).replaceAll("$1" + Matcher.quoteReplacement(TERM));
         }
         if (result.length() >= 48) {
             Matcher candidate = BASE64_OF_36.matcher(result);

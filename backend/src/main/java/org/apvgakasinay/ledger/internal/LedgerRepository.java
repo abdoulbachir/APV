@@ -155,7 +155,7 @@ public class LedgerRepository {
                           from donation_listing l
                           join ledger_entry_detail d on d.id = l.ledger_entry_id
                           join aid_case c on c.id = d.case_id
-                         where c.status <> 'draft'
+                         where c.status in ('active', 'funded', 'delivered', 'closed')
                         """ + LISTED + """
                          order by d.effective_at desc, l.public_id desc
                          limit :limit

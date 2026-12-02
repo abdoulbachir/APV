@@ -65,9 +65,15 @@ public class EmailMaintenance implements SmartLifecycle {
     @Bean
     OutboxWorker outboxWorker(JdbcClient jdbc, PlatformTransactionManager transactions, OutboxCipher cipher, SmtpTransport transport,
                               EmailSettings settings, AuditService audit,
-                              org.apvgakasinay.identity.GiftNames giftNames) {
-        worker = new OutboxWorker(jdbc, transactions, cipher, transport, settings, clock::now, audit, giftNames,
-                () -> flows.handleRequests(() -> worker.stopping()));
+                              org.apvgakasinay.identity.GiftNames giftNames,
+                              org.springframework.beans.factory.ObjectProvider<org.apvgakasinay.identity.EmailJobs> jobs,
+                              org.springframework.beans.factory.ObjectProvider<org.apvgakasinay.identity.CaseMailChecks> checks) {
+        worker = new OutboxWorker(jdbc, transactions, cipher, transport, settings, clock::now, audit, giftNames, () -> {
+            flows.handleRequests(() -> worker.stopping());
+            // Case email jobs that are due become outbox rows (contract/case-administration.md 12.9).
+            jobs.forEach(work -> work.handleDue(() -> worker.stopping()));
+        });
+        worker.useCaseChecks(checks.getIfAvailable());
         return worker;
     }
 

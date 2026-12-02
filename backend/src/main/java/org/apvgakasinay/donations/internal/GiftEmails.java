@@ -229,7 +229,11 @@ public class GiftEmails {
             titleEn = cases.titles(List.of(caseCode), org.apvgakasinay.shared.Language.EN).getOrDefault(caseCode, caseCode);
             titleFr = cases.titles(List.of(caseCode), org.apvgakasinay.shared.Language.FR).getOrDefault(caseCode, caseCode);
         }
-        return new GiftMail.Gift(event.donationId(), kind, reference, caseCode, titleEn, titleFr, amount, refunded, net, CURRENCY, reason, day);
+        // The case's identifier goes on the outbox row, so a withdrawal of the case finds a waiting gift email (CA 12.9, 3b).
+        Long caseId = "FUND".equals(caseCode) ? null : jdbc.sql("select id from aid_case where code = :code and kind = 'case'")
+                .param("code", caseCode).query(Long.class).optional().orElse(null);
+        return new GiftMail.Gift(event.donationId(), kind, reference, caseCode, titleEn, titleFr, amount, refunded, net, CURRENCY, reason, day,
+                caseId);
     }
 
     private void finish(Event event, String outcome, Instant now) {

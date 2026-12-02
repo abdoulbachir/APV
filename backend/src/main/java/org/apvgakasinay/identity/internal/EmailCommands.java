@@ -111,6 +111,17 @@ public class EmailCommands implements OperatorCommandSet {
         if (unreadable > 0) {
             out.println("Waiting messages under a key no longer configured (they will be abandoned): " + unreadable);
         }
+        // Class 4 (contract/case-administration.md 12.9, 4): what 14 days can deliver at the configured limits.
+        int waitingAnnouncements = jdbc.sql("select count(*) from email_outbox where sent_at is null and abandoned_at is null and priority >= 4")
+                .query(Integer.class).single();
+        long capacity = 14L * Math.min(EmailSettings.announcementQuarter(settings.maxPerDay()),
+                24L * EmailSettings.announcementQuarter(settings.maxPerHour()));
+        out.println("Announcements waiting (new cases and donor emails): " + waitingAnnouncements + "; 14 days at the configured limits deliver "
+                + capacity + ".");
+        if (waitingAnnouncements > capacity) {
+            out.println("WARNING: the announcement backlog is more than 14 days can deliver; the oldest will be abandoned unsent. "
+                    + "Raise apv.email.max-per-day or apv.email.max-per-hour if the provider allows it.");
+        }
         audit.operator("email.status", Outcome.SUCCESS, null, operator, Map.of());
         return 0;
     }

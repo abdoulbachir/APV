@@ -37,6 +37,9 @@ apv:
   donations:
     # Development only: screenshots of fictional gifts, in the temporary directory.
     evidence-root: ${APV_EVIDENCE_ROOT:${java.io.tmpdir}/apv-dev-evidence}
+  cases:
+    # Development only: the pictures of fictional cases, in the temporary directory.
+    picture-root: ${APV_CASE_PICTURE_ROOT:${java.io.tmpdir}/apv-dev-case-pictures}
   team:
     # Development only: the photos of the fictional team, in the temporary directory.
     photo-root: ${APV_TEAM_PHOTO_ROOT:${java.io.tmpdir}/apv-dev-team-photos}

@@ -46,6 +46,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         int identity = 0;
         int donations = 0;
         int team = 0;
+        int cases = 0;
         int own = 0;
         for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : mappings.getHandlerMethods().entrySet()) {
             boolean declaredIdentity = Arrays.stream(entry.getValue().getMethod().getAnnotations())
@@ -71,6 +72,12 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
                     assertThat(declared.access()).as(pattern).isEqualTo(org.apvgakasinay.shared.ApiOperation.Access.SIGNED_IN);
                     assertThat(declared.permission()).as(pattern)
                             .isEqualTo(pattern.startsWith("/api/me/donations") ? "donations.read_own" : "account.picture");
+                } else if (declared != null && (pattern.startsWith("/api/admin/cases") || pattern.equals("/api/admin/featured")
+                        || pattern.equals("/api/admin/fund"))) {
+                    // Case administration (contract/case-administration.md 13): staff only, one of its four permissions.
+                    cases++;
+                    assertThat(declared.access()).as(pattern).isEqualTo(org.apvgakasinay.shared.ApiOperation.Access.SIGNED_IN);
+                    assertThat(declared.permission()).as(pattern).isIn("cases.manage", "case_updates.post", "cases.review", "fund.manage");
                 } else if (declared != null && pattern.startsWith("/api/admin/team/")) {
                     // The team of the About page (contract/team-members.md, 7.1): staff only, team.manage.
                     team++;
@@ -99,6 +106,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         assertThat(own).as("the signed-in person's gifts, claim and picture").isEqualTo(7);
         // Ten: the photo's read and upload share one path, with two methods.
         assertThat(team).as("the ten operations that manage the team").isEqualTo(10);
+        assertThat(cases).as("the 42 operations of case administration").isEqualTo(42);
     }
 
     @Test
@@ -106,7 +114,9 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         // Contract 0.7.0 (donor-accounts.md 1): a donor alone may delete their account.
         // Contract 0.8.0 adds account.change_email for every role (email.md 7).
         String donorExpected = "[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.delete_own\",\"account.picture\",\"donations.read_own\"]";
-        String adminExpected = "[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\"]";
+        // Contract 0.9.0 (case-administration.md 13): cases.manage and case_updates.post for staff; cases.review and fund.manage for the owner.
+        String adminExpected = "[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\","
+                + "\"cases.manage\",\"case_updates.post\"]";
         Browser donor = donor("sample.donor@example.org");
         Staff admin = staff("sample.admin@example.org", "admin");
         Staff owner = staff("sample.owner@example.org", "super_admin");
@@ -119,7 +129,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         Browser.Answer ownerAccount = owner.browser().get("/api/me");
         assertValid("Account", ownerAccount);
         assertThat(ownerAccount.json().get("permissions").toString())
-                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\"]");
+                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\",\"cases.manage\",\"case_updates.post\",\"cases.review\",\"fund.manage\"]");
         assertThat(admin.browser().get("/api/me").json().at("/mfa/required").asBoolean()).isTrue();
         assertThat(admin.browser().get("/api/me").json().at("/mfa/recoveryCodesRemaining").asInt()).isEqualTo(10);
         assertThat(owner.browser().get("/api/me").json().get("role").asText()).isEqualTo("super_admin");

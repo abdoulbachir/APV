@@ -41,9 +41,36 @@ public class CaseStatusService {
         StatusRow row = repository.lockForStatus(caseId).orElseThrow(() -> new IllegalStateException("no case " + caseId));
         String status = row.status();
         if (status.equals("delivered") || status.equals("closed")) {
+            // Flagged for review in the staff list until cleared (CA 6.5).
+            repository.flagForReview(caseId);
             return new StatusOutcome(row.code(), status, status, true);
         }
-        if (!row.kind().equals("case") || row.goalCents() == null) {
+        return recompute(caseId, row);
+    }
+
+    /**
+     * After a goal was changed by staff (CA 6.1): {@code active} and {@code funded} follow the goal
+     * and {@code received} (FT 9). A delivered or closed case does not change.
+     */
+    public StatusOutcome afterGoalChanged(long caseId) {
+        StatusRow row = repository.lockForStatus(caseId).orElseThrow(() -> new IllegalStateException("no case " + caseId));
+        return recompute(caseId, row);
+    }
+
+    private StatusOutcome recompute(long caseId, StatusRow row) {
+        String status = row.status();
+        if (!status.equals("active") && !status.equals("funded")) {
+            return new StatusOutcome(row.code(), status, status, false);
+        }
+        if (!row.kind().equals("case")) {
+            return new StatusOutcome(row.code(), status, status, false);
+        }
+        if (row.goalCents() == null) {
+            // Removing the goal makes a funded case active (CA 6.1).
+            if (status.equals("funded")) {
+                repository.setStatus(caseId, "active");
+                return new StatusOutcome(row.code(), status, "active", false);
+            }
             return new StatusOutcome(row.code(), status, status, false);
         }
         String next = status;

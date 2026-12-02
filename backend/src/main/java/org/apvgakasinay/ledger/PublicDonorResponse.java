@@ -12,4 +12,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 public record PublicDonorResponse(String id, String name, long amount, String date, String avatarUrl,
                                   @JsonInclude(JsonInclude.Include.NON_NULL) String avatarAlt,
                                   @JsonInclude(JsonInclude.Include.NON_NULL) String avatarAltLanguage) {
+
+    /** Never its texts: Spring writes answers to the log at TRACE, and a withdrawn case's texts must disappear (F3 of the M4 review). */
+    @Override
+    public String toString() {
+        return "PublicDonorResponse[not shown]";
+    }
+
 }

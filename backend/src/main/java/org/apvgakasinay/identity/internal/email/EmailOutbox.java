@@ -39,7 +39,11 @@ public class EmailOutbox {
         NOTICE,
         /** Asked for by the signed-in account itself: a change of address, a proof of the current one. */
         ACCOUNT,
-        OPERATOR;
+        OPERATOR,
+        /** The three emails about cases to subscribers and donors (contract/case-administration.md 12): class 4. */
+        ANNOUNCEMENT,
+        /** The three emails to staff about review (CA 12.8): class 2, with gift emails. */
+        STAFF;
 
         String stored() {
             return name().toLowerCase(Locale.ROOT);
@@ -48,7 +52,13 @@ public class EmailOutbox {
 
     /** What to queue. {@code linkId} is the link the message carries; such a message is never sent once its link is dead. */
     public record Queued(String kind, Category category, String recipient, Long accountId, Long giftId, Long linkId,
-                         EmailMessage message, String listUnsubscribe, Instant notBefore) {
+                         EmailMessage message, String listUnsubscribe, Instant notBefore, Long caseId, Long pictureMediaId) {
+
+        /** A message that is not about a case. */
+        public Queued(String kind, Category category, String recipient, Long accountId, Long giftId, Long linkId,
+                      EmailMessage message, String listUnsubscribe, Instant notBefore) {
+            this(kind, category, recipient, accountId, giftId, linkId, message, listUnsubscribe, notBefore, null, null);
+        }
 
         /** Never the recipient or the message. */
         @Override
@@ -60,6 +70,10 @@ public class EmailOutbox {
     /** The class of sign-up emails, the lowest, with a share of the hour of its own (0.8.4). */
     static final int SIGNUP_CLASS = 3;
 
+    /** Class 4, announcements (CA 12.7): its two priorities, counted together. */
+    static final int DONOR_PRIORITY = 4;
+    static final int NEW_CASE_PRIORITY = 5;
+
     /**
      * The class of a message for the hourly pace (contract/email.md 2.3, 0.8.2): 1 account
      * security (reset links, address links, security notices), 2 gift emails, 3 sign-up emails
@@ -70,7 +84,11 @@ public class EmailOutbox {
         if (kind.equals("signup") || kind.equals("already_registered")) {
             return SIGNUP_CLASS;
         }
-        return category == Category.GIFT ? 2 : 1;
+        if (category == Category.ANNOUNCEMENT) {
+            // Class 4 (CA 12.7, 12.9): the two donor emails before new-case emails.
+            return kind.equals("case_new") ? NEW_CASE_PRIORITY : DONOR_PRIORITY;
+        }
+        return category == Category.GIFT || category == Category.STAFF ? 2 : 1;
     }
 
     private final JdbcClient jdbc;
@@ -101,17 +119,20 @@ public class EmailOutbox {
     @Transactional(propagation = Propagation.MANDATORY)
     public long queue(Queued queued, Instant now) {
         String origin = settings.publicOrigin();
+        EmailMessage.Picture picture = queued.message().picture();
         OutboxCipher.Rendered rendered = new OutboxCipher.Rendered(queued.message().language().tag(), queued.message().subject(),
                 EmailLayout.text(queued.message(), origin, settings.replyTo()), EmailLayout.html(queued.message(), origin, settings.replyTo()),
-                queued.listUnsubscribe() == null ? "" : queued.listUnsubscribe());
+                queued.listUnsubscribe() == null ? "" : queued.listUnsubscribe(), picture == null ? null : picture.bytes(),
+                picture == null ? null : picture.contentType());
         if (!rendered.listUnsubscribe().isEmpty() && !rendered.listUnsubscribe().startsWith(origin + "/")) {
             throw new IllegalStateException("a List-Unsubscribe address does not start with the configured public origin");
         }
         return jdbc.sql("""
                         insert into email_outbox (kind, category, priority, locale, recipient_hash, account_id, gift_id, link_id, link_required,
-                                                  message_id, key_id, recipient_sealed, message_sealed, created_at, not_before)
+                                                  message_id, key_id, recipient_sealed, message_sealed, created_at, not_before, case_id,
+                                                  picture_media_id)
                         values (:kind, :category, :priority, :locale, :recipientHash, :accountId, :giftId, :linkId, :linkRequired,
-                                :messageId, :keyId, :recipient, :message, :now, :notBefore)
+                                :messageId, :keyId, :recipient, :message, :now, :notBefore, :caseId, :pictureMediaId)
                         returning id
                         """)
                 .param("kind", queued.kind()).param("category", queued.category().stored())
@@ -121,6 +142,7 @@ public class EmailOutbox {
                 .param("messageId", messageId()).param("keyId", cipher.currentKeyId())
                 .param("recipient", cipher.sealText(queued.recipient())).param("message", cipher.sealMessage(rendered))
                 .param("now", Timestamp.from(now)).param("notBefore", Timestamp.from(queued.notBefore() == null ? now : queued.notBefore()))
+                .param("caseId", queued.caseId()).param("pictureMediaId", queued.pictureMediaId())
                 .query(Long.class).single();
     }
 

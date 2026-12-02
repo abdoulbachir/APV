@@ -16,6 +16,9 @@ public final class EmailLayout {
 
     /** The Content-ID of the logo attached to every message. */
     public static final String LOGO_CONTENT_ID = "apv-logo@apv-gakasinay";
+
+    /** The Content-ID of a case picture attached to a case email (contract/case-administration.md 12.5). */
+    public static final String PICTURE_CONTENT_ID = "case-picture@apv-gakasinay";
     public static final String SLOGAN = "SOLIDARITÉ · ENTRAIDE · IMPACT";
     public static final String NAME = "APV-GAKASINAY";
 
@@ -32,6 +35,8 @@ public final class EmailLayout {
     static final String SECONDARY = "#4b5b69";
     static final String SUCCESS_BACKGROUND = "#e4f2e9";
     static final String NEUTRAL_BACKGROUND = "#e9edf1";
+    static final String HEART_BACKGROUND = "#fdf3d8";
+    static final String HEART = "#8a5a00";
     static final String FONT = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
     private EmailLayout() {
@@ -86,8 +91,14 @@ public final class EmailLayout {
         out.append(NAME).append('\n');
         out.append(mission(message.language())).append('\n');
         out.append(contact(message.language(), replyTo)).append('\n');
+        if (message.footerNote() != null) {
+            out.append(message.footerNote()).append('\n');
+        }
         if (message.footerLink() != null) {
             out.append(message.footerLink().label()).append(separator(message.language())).append(message.footerLink().url()).append('\n');
+        }
+        if (message.footerExtra() != null) {
+            out.append(message.footerExtra().label()).append(separator(message.language())).append(message.footerExtra().url()).append('\n');
         }
         return out.toString();
     }
@@ -135,15 +146,19 @@ public final class EmailLayout {
         if (message.mark() != EmailMessage.Mark.NONE) {
             // The sign-up email's envelope (owner decision of 2026-12-01) shares the success mark's pale green circle.
             boolean success = message.mark() == EmailMessage.Mark.SUCCESS || message.mark() == EmailMessage.Mark.ENVELOPE;
+            boolean heart = message.mark() == EmailMessage.Mark.HEART;
             String symbol = switch (message.mark()) {
                 case SUCCESS -> "&#10003;";
+                // U+2665 with U+FE0E: the text presentation, in a warm brown on pale yellow (contrast above 4.5 to 1).
+                case HEART -> "&#9829;&#65038;";
                 // U+2709 with U+FE0E: the text presentation, drawn in the circle's green rather than as a coloured emoji.
                 case ENVELOPE -> "&#9993;&#65038;";
                 default -> "i";
             };
             out.append("<table role=\"presentation\" align=\"center\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:0 auto 18px auto;\"><tr>")
                     .append("<td width=\"56\" height=\"56\" align=\"center\" valign=\"middle\" style=\"width:56px;height:56px;border-radius:28px;background-color:")
-                    .append(success ? SUCCESS_BACKGROUND : NEUTRAL_BACKGROUND).append(";color:").append(success ? GREEN : NAVY)
+                    .append(heart ? HEART_BACKGROUND : success ? SUCCESS_BACKGROUND : NEUTRAL_BACKGROUND).append(";color:")
+                    .append(heart ? HEART : success ? GREEN : NAVY)
                     .append(";font-size:28px;line-height:56px;font-weight:bold;font-family:").append(FONT).append(";\" aria-hidden=\"true\">")
                     .append(symbol).append("</td></tr></table>\n");
         }
@@ -156,6 +171,13 @@ public final class EmailLayout {
                     .append(escape(paragraph)).append("</p>\n");
         }
 
+        if (message.picture() != null) {
+            // The case picture, attached and named by cid:, with its description; it narrows with the screen as the logo does.
+            out.append("<p style=\"margin:4px 0 16px 0;text-align:center;\"><img src=\"cid:").append(PICTURE_CONTENT_ID).append("\" width=\"")
+                    .append(message.picture().width()).append("\" alt=\"").append(escape(message.picture().alt()))
+                    .append("\" style=\"display:block;width:100%;max-width:").append(message.picture().width())
+                    .append("px;height:auto;margin:0 auto;border:0;border-radius:8px;outline:none;text-decoration:none;\"></p>\n");
+        }
         if (!message.panel().isEmpty()) {
             out.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"margin:12px 0 20px 0;background-color:")
                     .append(PANEL).append(";border-radius:8px;\">\n");
@@ -210,10 +232,19 @@ public final class EmailLayout {
                 .append(escape(mission(language))).append("</p>\n")
                 .append("<p style=\"margin:0 0 10px 0;color:").append(SECONDARY).append(";font-size:13px;line-height:1.5;\">")
                 .append(escape(contact(language, replyTo))).append("</p>\n");
+        if (message.footerNote() != null) {
+            out.append("<p style=\"margin:0 0 6px 0;color:").append(SECONDARY).append(";font-size:13px;line-height:1.5;\">")
+                    .append(escape(message.footerNote())).append("</p>\n");
+        }
         if (message.footerLink() != null) {
             out.append("<p style=\"margin:0;font-size:13px;line-height:1.5;\"><a href=\"").append(escape(message.footerLink().url()))
                     .append("\" style=\"color:").append(SECONDARY).append(";text-decoration:underline;\">")
-                    .append(escape(message.footerLink().label())).append("</a></p>\n");
+                    .append(escape(message.footerLink().label())).append("</a>");
+            if (message.footerExtra() != null) {
+                out.append(" &middot; <a href=\"").append(escape(message.footerExtra().url())).append("\" style=\"color:").append(SECONDARY)
+                        .append(";text-decoration:underline;\">").append(escape(message.footerExtra().label())).append("</a>");
+            }
+            out.append("</p>\n");
         }
         out.append("</td></tr>\n</table>\n</td></tr></table>\n</body>\n</html>\n");
         return out.toString();
@@ -225,7 +256,7 @@ public final class EmailLayout {
 
     /** Every link of a message starts with the configured public origin followed by a path (2.5). */
     static void checkLinks(EmailMessage message, String origin) {
-        for (EmailMessage.Action action : new EmailMessage.Action[] {message.primary(), message.secondary(), message.footerLink()}) {
+        for (EmailMessage.Action action : new EmailMessage.Action[] {message.primary(), message.secondary(), message.footerLink(), message.footerExtra()}) {
             if (action != null && !action.url().startsWith(origin + "/")) {
                 throw new IllegalStateException("a link of an email does not start with the configured public origin");
             }

@@ -2,7 +2,7 @@ import type { Case, CaseDetail, CaseFinancials, CasePhoto, CaseQuery, CaseUpdate
 
 type Text = Partial<Record<Locale,string>>;
 type Picture = {file:string; alt:Text};
-type InputCase = {code:string; kind:Case['kind']; status:Case['status']; acceptsDonations:boolean; category:string|null; featuredRank:number|null; publicName:string; title:Text; story:Text; goal:number|null; deadline:string|null; deadlineTimezone:string|null; createdAt:string; cover:Picture|null; photos:(Picture & {id:string;position:number})[]};
+type InputCase = {code:string; kind:Case['kind']; status:Case['status']; acceptsDonations:boolean; category:string|null; featuredRank:number|null; publicName:string; title:Text; summary?:Text; story:Text; goal:number|null; deadline:string|null; deadlineTimezone:string|null; createdAt:string; cover:Picture|null; photos:(Picture & {id:string;position:number})[]};
 type InputEntry = {id:string;caseCode:string;kind:LedgerKind;amount:number;date:string;corrects:string|null;pairId:string|null;donor?:{listingId:string;name:string|null;avatarFile:string|null}};
 type InputUpdate = {id:string;caseCode:string;text:Text;date:string;author:string;authorAvatarFile:string|null;photo:Picture|null};
 export interface PublicFixture {clock:string;timezone:string;categories:Category[];ledgerLabels:Record<LedgerKind,Record<Locale,string>>;cases:InputCase[];ledger:InputEntry[];updates:InputUpdate[]}
@@ -56,10 +56,10 @@ export function createMockModel(fixture:PublicFixture){
  for(const f of totals.values()){f.available=f.allocated-f.delivered;f.hasShortfall=f.available<0;}
  function find(code:string){const c=fixture.cases.find(c=>c.code===code.toUpperCase());if(!c)throw new ModelError('case_not_found',404,'Case not found');return c;}
  function toCase(c:InputCase,locale:Locale):Case{
-  const [title,titleLanguage]=local(c.title,locale),[story,storyLanguage]=local(c.story,locale),[photoAlt,photoAltLanguage]=optional(c.cover?.alt,locale);
+  const [title,titleLanguage]=local(c.title,locale),[summary,summaryLanguage]=c.summary?local(c.summary,locale):[null,null],[story,storyLanguage]=local(c.story,locale),[photoAlt,photoAltLanguage]=optional(c.cover?.alt,locale);
   const deadlineEndsAt=cutoff(c.deadline,c.deadlineTimezone);
   const f=totals.get(c.code)!;
-  return {code:c.code,kind:c.kind,status:c.status,acceptingDonations:c.acceptsDonations&&['active','funded'].includes(c.status)&&(!deadlineEndsAt||fixture.clock<deadlineEndsAt),category:c.category,featuredRank:c.featuredRank,title,titleLanguage,publicName:c.publicName,story,storyLanguage,photoUrl:media(c.cover?.file,'display'),photoThumbnailUrl:media(c.cover?.file,'thumb'),photoAlt,photoAltLanguage,goal:c.goal,received:f.allocated,delivered:f.delivered,deadline:c.deadline,deadlineTimezone:c.deadlineTimezone,deadlineEndsAt,createdAt:c.createdAt};
+  return {code:c.code,kind:c.kind,status:c.status,acceptingDonations:c.acceptsDonations&&['active','funded'].includes(c.status)&&(!deadlineEndsAt||fixture.clock<deadlineEndsAt),category:c.category,featuredRank:c.featuredRank,title,titleLanguage,...(summary===null?{}:{summary,summaryLanguage}),publicName:c.publicName,story,storyLanguage,photoUrl:media(c.cover?.file,'display'),photoThumbnailUrl:media(c.cover?.file,'thumb'),photoAlt,photoAltLanguage,goal:c.goal,received:f.allocated,delivered:f.delivered,deadline:c.deadline,deadlineTimezone:c.deadlineTimezone,deadlineEndsAt,createdAt:c.createdAt};
  }
  const corrected=(id:string)=>(corrections.get(id)??[]).slice().sort((a,b)=>cmp(a.date,b.date)||cmp(a.id,b.id));
  const net=(e:InputEntry)=>e.amount-corrected(e.id).reduce((s,x)=>s+x.amount,0);

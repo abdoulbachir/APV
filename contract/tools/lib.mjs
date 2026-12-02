@@ -324,6 +324,8 @@ export function site(fixture) {
 function publicCase(fixture, c, locale, f) {
   const [title, titleLanguage] = localized(c.title, locale);
   const [story, storyLanguage] = localized(c.story, locale);
+  // Contract 0.9.0: the summary is optional; when the case has one, both properties are present.
+  const [summary, summaryLanguage] = c.summary ? localized(c.summary, locale) : [null, null];
   const [photoAlt, photoAltLanguage] = localized(c.cover?.alt, locale);
   const endsAt = deadlineEndsAt(c.deadline, c.deadlineTimezone);
   return {
@@ -335,6 +337,7 @@ function publicCase(fixture, c, locale, f) {
     featuredRank: c.featuredRank,
     title,
     titleLanguage,
+    ...(summary === null ? {} : { summary, summaryLanguage }),
     publicName: c.publicName,
     story,
     storyLanguage,

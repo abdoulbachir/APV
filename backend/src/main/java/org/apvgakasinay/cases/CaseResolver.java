@@ -52,9 +52,6 @@ public class CaseResolver {
     }
 
     private static ResolvedCase toResolved(CaseRow row, Instant now) {
-        boolean open = row.status().equals("active") || row.status().equals("funded");
-        boolean beforeCutoff = row.deadlineEndsAt() == null || now.isBefore(row.deadlineEndsAt());
-        boolean accepting = row.acceptsDonations() && open && beforeCutoff;
-        return new ResolvedCase(row.id(), row.code(), row.kind(), row.status(), accepting);
+        return new ResolvedCase(row.id(), row.code(), row.kind(), row.status(), row.accepting(now));
     }
 }
