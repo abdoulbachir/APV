@@ -4,7 +4,7 @@ The contract for case administration: creating, publishing and looking after cas
 
 - Baseline: `main` at `079b6ab` (email milestone merged).
 - Branch: `contract/m4-cases`.
-- Contract version: 0.9.0 (minor bump; additive: 41 new operations, optional properties on `Case`, `EmailPreferences` and `ConfirmSignUpRequest`).
+- Contract version: 0.9.0 (minor bump; additive: 42 new operations, optional properties on `Case`, `EmailPreferences` and `ConfirmSignUpRequest`).
 - Status: **accepted.** On 2026-12-01 the owner approved every recommendation below except decisions 1 and 13, which they answered differently, answered decisions 3, 7 and 15 in their own words, and added a separate consent for pictures in emails and emails to staff about review. The rules are in `case-administration.md`.
 
 Deliverables in this pull request:
@@ -14,7 +14,7 @@ Deliverables in this pull request:
 | `case-administration.md` | The rules |
 | `tests/case-acceptance.md` | The acceptance scenarios |
 | `M4A-review.md` | This file |
-| `openapi.yaml`, `tests/negative-*.json`, `tools/`, generated types | 0.9.0: 41 operations, their schemas and responses, 8 error codes, 4 permissions; 25 wrong requests and responses and 2 damaged contracts the checks reject; the tag Case administration and a `CaseAdminOperations` interface |
+| `openapi.yaml`, `tests/negative-*.json`, `tools/`, generated types | 0.9.0: 42 operations, their schemas and responses, 8 error codes, 4 permissions; 25 wrong requests and responses and 2 damaged contracts the checks reject; the tag Case administration and a `CaseAdminOperations` interface |
 | `identity-and-security.md`, `media-and-privacy.md`, `email.md`, `financial-terms.md`, `README.md` | The additions listed in `case-administration.md` 19 |
 
 ## What is already decided, and is not asked again
@@ -251,6 +251,31 @@ None changes a decision; each fills a gap the decisions left. Say so in review i
 The site sends through Proton (owner's Family plan). Proton publishes limits for its free plan only (50 messages an hour, 150 a day); a paid plan's limits depend on the sending address's reputation and are not published, and a new address can start lower. Old published figures for a paid plan were 300 an hour and 1,000 a day; a message to several recipients counts once per recipient (the site sends one recipient per message). Beyond the limits, a spam detection can stop all sending for up to 48 hours.
 
 Therefore (owner decisions of 2026-12-01): new-case emails are opt-in (decision 13); a daily limit is added beside the hourly one (`apv.email.max-per-day`, default 1,000); and **before launch the owner asks Proton support for the hourly and daily limits of the exact sending address**, and both settings are set below them.
+
+## Backend review of `f7176a1`, and what changed
+
+The backend agent reviewed the first complete version (vault, "Contract 0.9.0 Backend Review (f7176a1)"): five high, five medium and six low findings, none changing an owner decision. All are taken, in `case-administration.md`:
+
+| Finding | Change |
+|---|---|
+| H1 `in_review` public under "not a draft" filters | 16: every public rule and the ledger trigger mean "published"; test 2.2b |
+| H2 send-back and one-language submission refused by the schema | 16: the guard and completeness rules apply to published statuses only; test 2.2c |
+| H3 pictures could not be added to a published case | 8.3: a new picture is private until described; constraints relaxed (16); test 4.5 |
+| H4 case emails did not fit the outbox | 12.9: a case email job, rows written when the hold ends, `case_id` and picture on outbox rows, 14 days for class 4 |
+| H5 announcements could close sign-up for a day | 12.7: class 4 at most a quarter of the hour and of the day; test 7.18 |
+| M1 order of checks within step 8 | 13: the order and a table of operation × state × who |
+| M2 withdrawal left the text elsewhere | 6.6: texts overwritten, search cleared; waiting gift emails abandoned and queued again with the notice as the title (the donor is still told about their gift) |
+| M3 no retired-token registry | 16: `case_picture_token`; test 4.9 |
+| M4 "once per case and person" | 12.9: recorded when the mail server accepts; account by identifier, guest by address hash; an account's choice covers its own address (12.4.1); tests 7.15 to 7.17 |
+| M5 `story: false` on a published case | 7.3: 409, the screen points to withdrawal; test 2.16b |
+| L1 pause flag and the deadline sweep | 6.2, 6.3, 10 |
+| L2 imported cases without author or consent | 16: an imported attestation and a null author; `author` and `attestedBy` nullable |
+| L3 update author | 9.1: followed live; stored name when the account is gone |
+| L4 closing from active | 6.5 and FT 9 aligned |
+| L5 class 2 and resets in the daily limit | 12.7 note; the launch figures below |
+| L6 nits | `{pictureId}`, `publishedAt`, test numbering, a delete route for the handover picture, ranks cleared first |
+
+`format` stays `jpeg` in the staff schemas, as in the team photo schemas; the stored files keep their `jpg` names.
 
 ## Advice: the handover picture
 

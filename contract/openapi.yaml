@@ -6503,6 +6503,126 @@ paths:
           $ref: '#/components/responses/IdentityInternalError'
         '503':
           $ref: '#/components/responses/CaseAdminUnavailable'
+  /admin/cases/{code}/handover-photo/delete:
+    post:
+      tags:
+      - Case administration
+      operationId: deleteCaseHandoverPicture
+      x-session-state:
+      - authenticated
+      x-permission: cases.manage
+      summary: Remove the pending handover picture.
+      description: |
+        Before the delivery is recorded (case-administration.md 9.4).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/StaffCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The case. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffCaseDetail'
+              example:
+                code: HELP-015
+                state: active
+                author:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                category: education
+                title:
+                  en: Helping a mother keep her children in school
+                  fr: Aider une mère à garder ses enfants à l’école
+                summary:
+                  en: A mother of three needs help with school fees and supplies so her children can stay in school.
+                  fr: Une mère de trois enfants a besoin d’aide pour les frais et fournitures scolaires de ses enfants.
+                story:
+                  en: Fictional sample. A mother of three raises her children alone. The income from the market no
+                    longer covers the school fees for the new term.
+                  fr: Exemple fictif. Une mère de trois enfants les élève seule. Le revenu du marché ne couvre plus
+                    les frais de scolarité du nouveau trimestre.
+                publicName: Amina
+                goal: 120000
+                deadline: '2027-01-31'
+                deadlineTimezone: America/Chicago
+                paused: false
+                acceptingDonations: true
+                collectionEndedAt: null
+                collectionGoalReached: null
+                withdrawnAt: null
+                reviewFlag: false
+                featuredRank: null
+                publishedAt: '2026-12-02T11:00:00Z'
+                cover:
+                  id: cpic_5Rt7Yu9Io1Pa3Sd5Fg7Hj9
+                  kind: cover
+                  position: null
+                  alt:
+                    en: A mother and her three children outside their home
+                    fr: Une mère et ses trois enfants devant leur maison
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/display.jpg
+                  thumbnailUrl: /media/public/Wx3Yz5Ab7Cd9Ef1Gh3Ij5K/thumb.jpg
+                gallery:
+                - id: cpic_8Lk6Jh4Gf2Ds0Aq8Wz6Xc4
+                  kind: gallery
+                  position: 1
+                  alt:
+                    en: School supplies on a table
+                    fr: Des fournitures scolaires sur une table
+                  format: jpeg
+                  width: 1600
+                  height: 1067
+                  bytes: 284113
+                  uploadedAt: '2026-12-02T09:10:00Z'
+                  public: true
+                  url: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/display.jpg
+                  thumbnailUrl: /media/public/Mn2Bv4Cx6Zl8Kj0Hg2Fd4S/thumb.jpg
+                consent:
+                  story: true
+                  name: true
+                  pictures: true
+                  picturesInEmails: false
+                  guardian: false
+                  consentGivenOn: '2026-12-01'
+                  attestedAt: '2026-12-02T09:00:00Z'
+                  attestedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                reviewComments: []
+                received: 0
+                delivered: 0
+                createdAt: '2026-12-02T09:00:00Z'
+                updatedAt: '2026-12-02T11:00:00Z'
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/CaseAdminNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/CaseAdminConflict'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
   /admin/cases/{code}/updates:
     get:
       tags:
@@ -10377,7 +10497,8 @@ components:
         uploadedAt:
           $ref: '#/components/schemas/Timestamp'
         public:
-          description: True while the case is published, not withdrawn, and its consent covers pictures.
+          description: True while the case is published, not withdrawn, its consent covers pictures, and both descriptions
+            are set (case-administration.md 8.3).
           type: boolean
         url:
           description: Display size, while public; else null.
@@ -10420,7 +10541,11 @@ components:
         attestedAt:
           $ref: '#/components/schemas/Timestamp'
         attestedBy:
-          $ref: '#/components/schemas/StaffActor'
+          description: Null for the attestation the 0.9.0 migration gave to cases published before it (case-administration.md
+            16).
+          oneOf:
+          - $ref: '#/components/schemas/StaffActor'
+          - type: 'null'
     StaffCaseConsentHistory:
       x-audience: account
       description: Every attestation of a case, newest first. The first is in force.
@@ -10488,7 +10613,10 @@ components:
         state:
           $ref: '#/components/schemas/StaffCaseState'
         author:
-          $ref: '#/components/schemas/StaffActor'
+          description: Null for a case from before 0.9.0.
+          oneOf:
+          - $ref: '#/components/schemas/StaffActor'
+          - type: 'null'
         category:
           $ref: '#/components/schemas/StaffCategoryId'
         title:
@@ -10593,7 +10721,10 @@ components:
         state:
           $ref: '#/components/schemas/StaffCaseState'
         author:
-          $ref: '#/components/schemas/StaffActor'
+          description: Null for a case from before 0.9.0.
+          oneOf:
+          - $ref: '#/components/schemas/StaffActor'
+          - type: 'null'
         title:
           $ref: '#/components/schemas/CaseTitles'
         category:
@@ -10872,7 +11003,11 @@ components:
           - $ref: '#/components/schemas/Timestamp'
           - type: 'null'
         author:
-          $ref: '#/components/schemas/StaffActor'
+          description: The account that posted it, followed live; null for an update from before 0.9.0 or whose account
+            no longer exists.
+          oneOf:
+          - $ref: '#/components/schemas/StaffActor'
+          - type: 'null'
         photo:
           oneOf:
           - $ref: '#/components/schemas/StaffCasePicture'

@@ -166,7 +166,7 @@ Statuses: `draft`, `active`, `funded`, `delivered`, `closed`. Public grouping: c
 | Reversal, refund or transfer out brings `received` below the goal | `funded` returns to `active`. |
 | Goal is raised above `received`, or lowered to `received` or below | `funded` returns to `active`, or `active` becomes `funded`. |
 | An administrator records that the help was handed over | `active` or `funded` becomes `delivered`. Reaching the goal is not required. |
-| An administrator finalizes the case | `delivered` becomes `closed`. An expired case that received nothing can be closed directly. |
+| An administrator finalizes the case | `delivered` becomes `closed`. An expired case that received nothing can be closed directly. **[0.9.0]** "Expired" includes a case whose collection staff ended (`case-administration.md` 6.3, 6.5). |
 | An administrator reopens the case | `delivered` or `closed` returns to `active` or `funded`, depending on the goal. History is kept. |
 | Any correction on a `delivered` or `closed` case | Status does not change automatically. The case is flagged for review. |
 

@@ -31,13 +31,15 @@ Where they run:
 | # | Test | Expected | B |
 |---|---|---|---|
 | 2.1 | The author submits a draft with English only | `in_review`; not public; one "waiting for review" email to each super administrator | B |
-| 2.2 | The author edits a case in review; another administrator edits the author's draft | 409 `case_state_conflict`; 403 `forbidden` | |
+| 2.2 | The author edits a case in review; another administrator edits the author's draft; another administrator edits a case in review; another administrator sends a malformed body for the author's draft | 403 `forbidden`; 403; 403; 400 (step 7 before step 8) | |
+| 2.2b | A case in review: `GET /cases/{code}`, a gift report naming it, its pictures' addresses, the directory and its count, the category list, recent donors | 404 `case_not_found`; 404 `case_not_found`; 404; absent; not counted; not counted; absent | |
+| 2.2c | The author withdraws the submission; the owner sends back a case | Both `draft` again (the schema allows `in_review` → `draft`); a published case can never return to `draft` or `in_review` | |
 | 2.3 | An administrator calls `/approve` or `/send-back` | 403 `forbidden` (decision 1) | |
 | 2.4 | The owner sends it back with a comment | `draft`; the comment shown to the author; "sent back" email with the comment; the comment in no public answer and no audit detail | B |
 | 2.5 | The owner adds the French texts to a case in review and approves without a consent record | 409 `case_consent_missing` | |
 | 2.6 | Approve a case missing the French summary and a picture description | 409 `case_incomplete`, both fields named; still in review | |
 | 2.7 | Consent with `story` only; approve with a non-empty public name | 409 `case_consent_missing`, field `publicName` | |
-| 2.8 | Consent `story`, `name`, `pictures`; approve | 200, `active`; in `GET /cases`; pictures served; `createdAt` set; "approved and published" email to the author; new-case email queued | B |
+| 2.8 | Consent `story`, `name`, `pictures`; approve | 200, `active`; in `GET /cases`; pictures served; `publishedAt` set; "approved and published" email to the author; new-case email queued | B |
 | 2.9 | The same with consent without `pictures` | Published; no picture has a public address; `photoUrl` null | |
 | 2.10 | Consent with `picturesInEmails` but not `pictures`; `consentGivenOn` tomorrow; a body naming the attesting account | 400; 400; 400 `unknown_field` | |
 | 2.11 | Two approvals at the same moment | One 200, one 409; one new-case email, one author email | |
@@ -46,6 +48,7 @@ Where they run:
 | 2.14 | Narrow consent on a published case: remove `pictures` | Every picture of the case and its updates 404 from the next request; tokens retired | B |
 | 2.15 | The owner widens it again | Pictures public again at new addresses | |
 | 2.16 | Remove `name` while the public name is shown | 409 until the public name is cleared | |
+| 2.16b | An attestation with `story: false` on a published case; on a draft | 409 `case_state_conflict`; 200, and approval is refused until it changes | |
 | 2.17 | Every attestation is kept | The history lists each with its scopes, day, actor, instant | |
 | 2.18 | The consent form | Five statements in full, each with its own unticked box, every time it opens | B |
 | 2.19 | Public answers of a published case | No real name, contact, note, consent field or review comment anywhere; valid against the closed public schemas | |
@@ -60,14 +63,15 @@ Where they run:
 | 3.4 | Set a deadline in the past | 400 | |
 | 3.5 | Pause, then a report for the case; resume | 409 on the report (DL); after resume, accepted; no email either way | |
 | 3.6 | End the collection on a funded case | `acceptingDonations` false for good; `collectionEndedAt` set; goal-reached email queued | B |
-| 3.7 | The deadline cutoff passes on an active case | Collection ended; "ended" email queued | M |
+| 3.7 | The deadline cutoff passes on an active case | `acceptingDonations` false from the cutoff; within 5 minutes the sweep records `collectionEndedAt`, clears the featured rank and queues the "ended" email | M |
 | 3.8 | Mark delivered without ending first | `delivered`; collection ended; no "collection ended" email; "help delivered" queued | |
 | 3.9 | Mark delivered with a handover text and picture | One update posted with both; email queued | B |
 | 3.10 | `delivered` cents after marking delivered | Unchanged (decision 2) | |
 | 3.11 | Close a delivered case; close an active case that received nothing and whose collection ended | Both `closed`; no email | |
 | 3.12 | Reopen a closed case with `reopenCollection: true` and a future deadline | `active` or `funded`; accepting gifts; no email | |
 | 3.13 | End the collection again after reopening | No second "collection ended" email to anyone who had one | M |
-| 3.14 | Withdraw a published case with updates and pictures | Neutral notice in both languages; totals and ledger unchanged; every picture 404; update texts replaced; private record erased, consent history kept; queued emails abandoned; leaves the featured list | B |
+| 3.14 | Withdraw a published case with updates and pictures | Neutral notice in both languages; totals and ledger unchanged; every picture 404; update texts replaced; private record erased, consent history kept; queued case emails abandoned; leaves the featured list | B |
+| 3.14b | After withdrawal: search the directory for the old title and the old public name; a donor's gift list; recent donors; a gift email that was waiting | No result; the notice as the title; the notice; abandoned and queued again with the notice as the case title | |
 | 3.15 | Edit, submit, approve or delete a withdrawn case | 409 `case_state_conflict` | |
 | 3.16 | An administrator withdraws a published case | 200: taking content down does not wait for review | |
 
@@ -79,10 +83,13 @@ Where they run:
 | 4.2 | Upload a JPEG with GPS metadata and an orientation | Stored re-encoded, oriented, no metadata; display fits 1600, thumbnail 480 | |
 | 4.3 | A ninth gallery picture | 409 `case_photo_limit` | |
 | 4.4 | Replace a public gallery picture | Old address 404, new one served; order and description kept | |
-| 4.5 | Upload a picture to a published case without its descriptions in both languages | 409 `case_incomplete` | |
+| 4.5 | Upload a new gallery picture to a published case whose consent has `pictures` | 200; stored, not public (`public: false`); public from the next request after both descriptions are set; a replacement of a described picture is public at once | |
 | 4.6 | Set the gallery order with a duplicate; with a stale list | 400; 409 `case_state_conflict` | |
 | 4.7 | The staff route for a draft's picture | Served with the headers of TM 6.5 to `cases.manage`; 403 to a donor | |
 | 4.8 | Three uploads at the same moment with the decoder busy | 503 with `Retry-After` for those over the brake | |
+| 4.9 | Narrow `pictures` away, then widen it again | Every token retired and recorded; new tokens issued, never an old one again | |
+| 4.10 | Upload a handover picture, delete it; upload one and leave it 25 hours | Removed; discarded by the housekeeping, never public | |
+| 4.11 | An imported case from before 0.9.0 | Imported attestation (`attestedBy: null`), null author; its pictures still public | |
 
 ## 5. Updates
 
@@ -120,10 +127,16 @@ Where they run:
 | 7.8 | A person who gave three times, once as a guest with the same address | One email, the account's, with the sum of the standing gifts | M |
 | 7.9 | Mark delivered with a handover picture and `picturesInEmails` | Help-delivered email with the update's text and the picture inline; without the scope, no picture | M |
 | 7.10 | A burst of 500 new-case emails with sign-ups and a reset waiting | The reset goes first; classes 3 and 4 together never take more than half of the hour | |
-| 7.13 | `apv.email.max-per-day` 20 with 30 emails of every class due | At most 20 handed over in 24 hours; at most 10 of classes 3 and 4; security and gift first | |
-| 7.14 | Staff review emails | Sent whatever the staff member's switches; no story, private record or consent detail; class 2 | M |
-| 7.11 | Logs and audit while sending case emails | No address, no story, no private detail; audit has kind and recipient count | |
-| 7.12 | The account page | The switch "Email me when a new case is published", off unless turned on; a change applies to the next new-case email | B |
+| 7.11 | `apv.email.max-per-day` 20 with 30 emails of every class due | At most 20 handed over in 24 hours; at most 10 of classes 3 and 4; security and gift first | |
+| 7.12 | Staff review emails | Sent whatever the staff member's switches; no story, private record or consent detail; class 2 | M |
+| 7.13 | Logs and audit while sending case emails | No address, no story, no private detail; audit has kind and recipient count | |
+| 7.14 | The account page | The switch "Email me when a new case is published", off unless turned on; a change applies to the next new-case email | B |
+| 7.15 | An account with gift emails off, and a guest gift given with the same address | Nothing to that address | M |
+| 7.16 | A collection-ended email abandoned because the collection reopened within the hold; then the collection ends again | The person gets one "collection ended" email: only an accepted send counts | M |
+| 7.17 | A donor changes their account address between the two donor emails | Still "once per case and person": one of each kind | M |
+| 7.18 | `apv.email.max-per-hour` 8: an announcement to 50 subscribers, then a sign-up | The sign-up email goes out within the hour; class 4 never takes more than 2 in an hour (H5) | |
+| 7.19 | A new-case email waiting 4 days because of the pace | Still sent; only after 14 days is a class 4 row abandoned | |
+| 7.20 | Approve a case, then withdraw it after the hold ended but before every row was sent | Rows not yet handed over are abandoned | M |
 
 ## 8. Permissions, order of checks and privacy
 
