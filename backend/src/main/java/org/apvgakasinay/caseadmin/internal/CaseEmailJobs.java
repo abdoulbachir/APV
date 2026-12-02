@@ -150,7 +150,7 @@ class CaseEmailJobs implements EmailJobs, CaseMailChecks {
         }
         // CA 15: code, kind, number of recipients; never an address. Staff review emails too (F2 of the review).
         audit.byTheSite(sent ? "case.email_queued" : "case.email_abandoned", TASK, CaseAdminAudit.details().code(c.code())
-                .put("kind", job.kind()).put("recipients", recipients).put("reason", sent ? null : outcome));
+                .put("kind", job.kind()).put(sent ? "recipients" : "jobs", sent ? recipients : 1).put("reason", sent ? null : outcome));
     }
 
     private CaseMail.CaseCard card(StaffCase c) {

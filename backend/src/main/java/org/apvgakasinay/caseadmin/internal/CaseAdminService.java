@@ -492,7 +492,7 @@ public class CaseAdminService {
 
     /** Gives up the waiting "collection ended" jobs and outbox rows of the case, audited by kind (CA 15). */
     private void abandonCollectionEmails(StaffCase c, String reason, Instant now, ApiCaller caller, Long actor) {
-        auditAbandoned(c.code(), emails.abandonWaiting(c.id(), "case_collection_ended", reason, now), reason, caller, actor);
+        auditAbandonedJobs(c.code(), emails.abandonWaiting(c.id(), "case_collection_ended", reason, now), reason, caller, actor);
         auditAbandoned(c.code(), caseMail.abandonCaseEmails(c.id(), "case_collection_ended", reason.equals("superseded") ? "superseded"
                 : "collection_reopened"), reason, caller, actor);
     }
@@ -502,11 +502,20 @@ public class CaseAdminService {
      * by the account that acted, or by the site when a task did it.
      */
     void auditAbandoned(String code, java.util.Map<String, Integer> byKind, String reason, ApiCaller caller, Long actor) {
+        auditAbandoned(code, byKind, "recipients", reason, caller, actor);
+    }
+
+    /** Jobs are counted as jobs, never as recipients: a job given up during its hold had none yet (nit of the re-check). */
+    void auditAbandonedJobs(String code, java.util.Map<String, Integer> byKind, String reason, ApiCaller caller, Long actor) {
+        auditAbandoned(code, byKind, "jobs", reason, caller, actor);
+    }
+
+    private void auditAbandoned(String code, java.util.Map<String, Integer> byKind, String counted, String reason, ApiCaller caller, Long actor) {
         byKind.forEach((kind, count) -> {
             if (count == 0) {
                 return;
             }
-            CaseAdminAudit.Details details = CaseAdminAudit.details().code(code).put("kind", kind).put("recipients", count).put("reason", reason);
+            CaseAdminAudit.Details details = CaseAdminAudit.details().code(code).put("kind", kind).put(counted, count).put("reason", reason);
             if (caller != null && actor != null) {
                 audit.changed("case.email_abandoned", caller, actor, details);
             } else {
@@ -611,6 +620,8 @@ public class CaseAdminService {
 
     private CaseViews.Detail lifecycle(ApiCaller caller, String operation, String code, Step step) {
         return change(caller, operation, code, status -> {
+            // Before any case row is locked: an operation here may move the other featured cases' ranks (N1 of the re-check).
+            cases.lockFeaturedChanges();
             Locked locked = locked(caller, code, Operation.LIFECYCLE, CaseRules.MANAGE);
             Instant now = clock.now();
             String event = step.apply(locked, now);
@@ -638,6 +649,7 @@ public class CaseAdminService {
         int ended = 0;
         for (Long id : transaction.execute(status -> cases.collectionsPastCutoff(now, limit))) {
             Boolean done = transaction.execute(status -> {
+                cases.lockFeaturedChanges();
                 StaffCase c = cases.lockById(id).orElse(null);
                 if (c == null || c.collectionEndedAt() != null || c.withdrawn() || c.deadlineEndsAt() == null || now.isBefore(c.deadlineEndsAt())) {
                     return false;
@@ -659,6 +671,7 @@ public class CaseAdminService {
 
     public CaseViews.Detail withdraw(String code, ApiCaller caller) {
         return change(caller, "withdraw", code, status -> {
+            cases.lockFeaturedChanges();
             Locked locked = locked(caller, code, Operation.WITHDRAW, CaseRules.MANAGE);
             StaffCase c = locked.aidCase();
             Instant now = clock.now();
@@ -691,7 +704,7 @@ public class CaseAdminService {
             cases.setPrivateRecord(c.id(), new PrivateRecord("", "", ""));
             // 5. Every case email job and outbox row of the case still waiting is abandoned.
             java.util.Map<String, Integer> jobs = emails.abandonWaiting(c.id(), null, "withdrawn", now);
-            auditAbandoned(code, jobs, "case_withdrawn", caller, locked.actor());
+            auditAbandonedJobs(code, jobs, "case_withdrawn", caller, locked.actor());
             // 6. Gift emails about the case still waiting: given up, and queued again with the notice as the title.
             List<Long> gifts = caseMail.abandonGiftEmails(c.id());
             if (!gifts.isEmpty()) {
@@ -711,6 +724,7 @@ public class CaseAdminService {
 
     public CaseViews.Featured setFeatured(List<String> codes, ApiCaller caller) {
         return change(caller, "featured", null, status -> {
+            cases.lockFeaturedChanges();
             StaffAccess.Actor actor = staff.require(caller, CaseRules.MANAGE);
             Instant now = clock.now();
             List<Long> ids = new ArrayList<>();

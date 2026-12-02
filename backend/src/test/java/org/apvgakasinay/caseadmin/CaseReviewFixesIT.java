@@ -81,7 +81,7 @@ class CaseReviewFixesIT extends CaseAdminIntegration {
     }
 
     private String audits(String type) {
-        String all = jdbc.sql("select string_agg(details::text, ' ') from audit_event where event_type = :type").param("type", type)
+        String all = jdbc.sql("select coalesce(string_agg(details::text, ' '), '') from audit_event where event_type = :type").param("type", type)
                 .query(String.class).single();
         return all == null ? "" : all;
     }
@@ -335,5 +335,36 @@ class CaseReviewFixesIT extends CaseAdminIntegration {
                 .findFirst().orElseThrow();
         assertThat(mail.text()).contains("The fees were paid today, with the family.")
                 .contains("open the case on " + java.net.URI.create(MailCatcher.ORIGIN).getHost().replaceFirst("^www\\.", "") + ".");
+    }
+
+    @Test
+    void n1_twoFeaturedCasesPausedAtOnce_neverDeadlock_andTheRanksStayWithoutAGap() {
+        List<String> codes = new java.util.ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            codes.add(published(false));
+        }
+        Browser first = admin().browser();
+        Browser second = secondAdmin().browser();
+        for (int round = 0; round < 12; round++) {
+            assertThat(admin().browser().post("/api/admin/featured", body(map("codes", codes))).status()).isEqualTo(200);
+            String a = codes.get(round % 2);
+            String b = codes.get(2 + round % 2);
+            List<Browser.Answer> answers = together(List.<java.util.concurrent.Callable<Browser.Answer>>of(
+                    () -> first.postEmpty(path(a, "/pause")), () -> second.postEmpty(path(b, "/pause"))));
+            assertThat(answers).as("round " + round).allMatch(answer -> answer.status() == 200);
+            assertThat(jdbc.sql("select featured_rank from aid_case where featured_rank is not null order by featured_rank").query(Integer.class).list())
+                    .as("round " + round).containsExactly(1, 2);
+            postEmpty(admin(), path(a, "/resume"));
+            postEmpty(admin(), path(b, "/resume"));
+        }
+        assertThat(audits("case.change_refused")).doesNotContain("pause");
+    }
+
+    @Test
+    void nit_aJobDroppedDuringItsHold_isCountedAsAJob() {
+        String code = published(false);
+        admin().browser().post(path(code, "/withdraw"), body(map("confirm", true)));
+        assertThat(audits("case.email_abandoned")).contains("\"kind\": \"case_new\"").contains("\"jobs\": \"1\"")
+                .doesNotContain("\"kind\": \"case_new\", \"recipients\"");
     }
 }

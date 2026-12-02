@@ -226,6 +226,18 @@ class CaseAdminRepository {
         jdbc.sql("update aid_case set review_flag = false, updated_at = :now where id = :id").param("now", ts(now)).param("id", id).update();
     }
 
+    /**
+     * Every change that can move featured ranks takes this lock first, before any case row: the
+     * changes then run one after the other, and two of them can never wait on each other's case
+     * rows (N1 of the re-check: two featured cases paused at once). Held until the transaction ends.
+     */
+    void lockFeaturedChanges() {
+        jdbc.sql("select pg_advisory_xact_lock(:key)").param("key", FEATURED_LOCK).query().singleRow();
+    }
+
+    /** The advisory lock of featured changes: a fixed number of this application's own. */
+    static final long FEATURED_LOCK = 0x4150_5646_4541_5455L;
+
     /** A case leaves the featured list; the cases after it move up, so the ranks stay 1, 2, 3… without a gap (note 8). */
     void clearFeatured(long id) {
         if (jdbc.sql("update aid_case set featured_rank = null where id = :id and featured_rank is not null").param("id", id).update() == 0) {
