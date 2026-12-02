@@ -277,6 +277,8 @@ The backend agent reviewed the first complete version (vault, "Contract 0.9.0 Ba
 
 The backend's re-check of `7a1c73b` confirmed all sixteen and found nine more (vault, "Contract 0.9.0 Backend Re-check (7a1c73b)"), also taken: the delivery request carries the handover picture's descriptions (N1, 6.4); a waiting "collection ended" email is dropped if the collection reopened, and a person already recorded or already waiting is skipped (N2, 12.9); description rules as constraint triggers (N3); gift-email rows carry their case (N4); donor emails before new-case emails within class 4, a backlog warning, the small-pace note (N5); picture removal in review is the super administrator's (N6); `/pictures/alt` covers update pictures, any holder, at most 20 (N7); a durable discard list for files (N8); both the migration and the importer write the imported attestation (N9).
 
+The third re-check, of `c5464b4` (vault, "Contract 0.9.0 Backend Re-check (c5464b4)"), confirmed N1 to N9 and found one low problem and four wording points, all taken: the "once per case and person" rules apply to the three case emails only, never to staff review emails; a newer collection ending replaces a waiting email; a handover picture needs handover text (400); a mixed `/pictures/alt` request is refused whole (403) if any item is not the account's to change; an imported attestation is dated the day it is written.
+
 `format` stays `jpeg` in the staff schemas, as in the team photo schemas; the stored files keep their `jpg` names.
 
 ## Advice: the handover picture

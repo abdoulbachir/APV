@@ -65,7 +65,7 @@ Where they run:
 | 3.6 | End the collection on a funded case | `acceptingDonations` false for good; `collectionEndedAt` set; goal-reached email queued | B |
 | 3.7 | The deadline cutoff passes on an active case | `acceptingDonations` false from the cutoff; within 5 minutes the sweep records `collectionEndedAt`, clears the featured rank and queues the "ended" email | M |
 | 3.8 | Mark delivered without ending first | `delivered`; collection ended; no "collection ended" email; "help delivered" queued | |
-| 3.9 | Mark delivered with a handover text, picture and its descriptions | One update posted with both; the picture public (consent with `pictures`); email queued. `useHandoverPhoto: true` without `handoverPhotoAlt`: 400 | B |
+| 3.9 | Mark delivered with a handover text, picture and its descriptions | One update posted with both; the picture public (consent with `pictures`); email queued. `useHandoverPhoto: true` without `handoverPhotoAlt`, or with `handoverText: null`: 400 | B |
 | 3.10 | `delivered` cents after marking delivered | Unchanged (decision 2) | |
 | 3.11 | Close a delivered case; close an active case that received nothing and whose collection ended | Both `closed`; no email | |
 | 3.12 | Reopen a closed case with `reopenCollection: true` and a future deadline | `active` or `funded`; accepting gifts; no email | |
@@ -141,6 +141,9 @@ Where they run:
 | 7.20 | Approve a case, then withdraw it after the hold ended but before every row was sent | Rows not yet handed over are abandoned | M |
 | 7.21 | End a collection; after the hold, while its rows wait in the pace, reopen it, then end it again | No "collection ended" email goes out while the collection is open; each donor gets exactly one | M |
 | 7.22 | A new-case backlog and a "help delivered" email waiting | The donor email goes first within class 4; `email-status` warns when the backlog exceeds 14 days at the limits | |
+| 7.24 | Submit, send back, submit again | Two "waiting for review" emails and one "sent back"; a second send-back sends a second "sent back" | M |
+| 7.25 | A collection ends, reopens and ends again with a different outcome while the first email waits | The first row is abandoned; donors get one email, the latest ending's version and amounts | M |
+| 7.26 | An administrator sets in one `/pictures/alt` request an update picture's description and a published case's cover description | 403; nothing changes | |
 | 7.23 | Withdraw a case with a gift email waiting | Found by its case; queued again with the notice title, subject to the per-address gift limit | M |
 
 ## 8. Permissions, order of checks and privacy
