@@ -250,3 +250,17 @@ After contract 0.8.0 was merged (PR #33), the owner redesigned sign-up. Contract
 | Topic | Approved decision |
 |---|---|
 | Sign-up email mark | An envelope instead of the check mark, to match the owner's design: ✉ (U+2709) with U+FE0E (text presentation), in the site's green inside the same pale-green circle (`contract/email.md` 16.2). If a mail client draws it as a coloured emoji, the accepted fallback is a small inline envelope PNG by Content-ID with `alt=""`. Other emails keep their marks. |
+
+## Approved on 2026-12-01: milestone 4, case administration (contract 0.9.0)
+
+The owner's decisions on `contract/M4A-review.md`; the rules in `contract/case-administration.md`.
+
+| Topic | Approved decision |
+|---|---|
+| Review | Administrators write and submit cases; only the super administrator approves (publishes) or sends back with a comment (`cases.review`). After publication, administrators post updates, pause, end the collection and mark delivered; only the super administrator changes what the public sees about the beneficiary. |
+| Codes | Assigned by the server: `HELP-001` onward, growing past 999 to `HELP-999999`, never reused. |
+| Languages | A draft needs one language; publishing needs both. Updates are public in one language; any administrator adds the other at any time. |
+| Consent | Five scopes recorded with each attestation: story, name, pictures, pictures in emails, guardian. Narrowing takes effect at once; withdrawal is final. |
+| Emails | New case (opt-in, off by default, offered when finishing sign-up); collection ended and help delivered to the case's donors; three staff review emails. Announcements at most a quarter of each hour and day; a daily limit beside the hourly one. |
+| Handover picture | Taken only with the person's consent; in the "help delivered" email only with the pictures-in-emails consent. The owner keeps faces out when cash is shown. |
+| Later | Disbursements, transfers and category management in milestone 5. Before launch, the owner asks Proton for the sending address's hourly and daily limits. |
