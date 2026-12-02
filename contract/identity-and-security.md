@@ -51,6 +51,7 @@ An account is never required to give or to report a gift. **[Approved]**
 | `funds.transfer` | No | No | No | No | Yes | Financial administration |
 | `payment_methods.manage` | No | No | No | No | Yes | Financial administration |
 | `team.manage` (the members shown on the About page) | No | No | No | No | Yes | Contract 0.5.0 (`team-members.md`) |
+| `cases.review` (approve and publish, send back, change what the public sees of a published case) | No | No | No | No | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 5) |
 | `fund.manage` (the general fund's title, summary and story) | No | No | No | No | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 11) |
 | `staff.manage` | No | No | No | No | Yes | Super administration (M5) |
 | `contact_messages.read` | No | No | No | No | Yes | Super administration |

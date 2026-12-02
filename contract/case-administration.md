@@ -2,7 +2,7 @@
 
 Rules behind the case administration endpoints of `openapi.yaml` (version 0.9.0): how staff create, publish and look after cases, their pictures, their private details and consent, their updates, the featured cases and the general fund's text, and the three emails about cases. The frontend and the backend each implement against this document in milestone 4B. Nothing here is implemented yet.
 
-Status: **accepted.** The owner approved the scope and the sixteen decisions of `M4A-review.md` on 2026-12-01: every recommendation, with three answers of their own (decision 7: a draft needs at least one language and the owner adds the other when reviewing it; decision 13: the new-case email is on by default; decision 15: two emails, "collection ended" and "help delivered", the second carrying the handover picture) and one addition (a separate consent for pictures in emails).
+Status: **accepted.** The owner approved the scope and the sixteen decisions of `M4A-review.md` on 2026-12-01: every recommendation, with answers of their own on four (decision 1: administrators submit cases and the super administrator reviews them, the premise of the site; decision 7: a draft needs at least one language and the owner adds the other when reviewing it; decision 13: new-case emails are opt-in, because the mail provider allows bulk email only to people who agreed; decision 15: two emails, "collection ended" and "help delivered", the second carrying the handover picture) and two additions (a separate consent for pictures in emails; emails to staff about their submitted cases).
 
 Rule labels:
 
@@ -18,13 +18,13 @@ Additive except where section 19 says otherwise: the public `Case` gains a short
 
 | Area | What | Section |
 |---|---|---|
-| Cases | List (drafts included), create a draft, edit, publish, pause and resume gifts, end the collection, mark delivered, close, reopen, withdraw from view, delete a draft | 3 to 6 |
+| Cases | List (drafts included), create a draft, edit, submit for review, approve (publish) or send back, pause and resume gifts, end the collection, mark delivered, close, reopen, withdraw from view, delete a draft | 3 to 6 |
 | Consent and private details | The beneficiary's private record and the consent attestation, with its five scopes | 7 |
 | Pictures | Cover, gallery and update pictures: upload, replace, describe, order, remove | 8 |
 | Updates | Post, edit, add the other language, remove; the handover picture | 9 |
 | Featured cases | The ordered list on the home page | 10 |
 | General fund | Its title, summary and story | 11 |
-| Emails | New case, collection ended, help delivered; one new preference | 12 |
+| Emails | New case (opt-in), collection ended, help delivered; three emails to staff about review; a daily sending limit | 12 |
 
 **Not in this version** (milestone 5): disbursements and transfers and their reversals, so `delivered` cents stay what the ledger already says **[Approved, decision 2]**; category management **[Approved, decision 12]**; staff invitations and permissions; the contact form; reading the audit log; other currencies.
 
@@ -68,42 +68,62 @@ Additive except where section 19 says otherwise: the public `Case` gains a short
 
 ### 4.1 Create, edit
 
-- `POST /admin/cases` with the case's texts, category, public name, goal and deadline. 201 with the draft and its code. **[M4 design]**
+- `POST /admin/cases` with the case's texts, category, public name, goal and deadline. 201 with the draft and its code; the session's account is its **author**. **[M4 design]**
+- A draft is edited by its author, or by the super administrator. Another administrator reads it but does not change it (403).
 - `POST /admin/cases/{code}` replaces the same fields. It changes no picture, no consent, no state.
 - No `Idempotency-Key`: a create sent twice makes two drafts, visible to staff only; one is deleted.
 - Nothing about a draft is public: no route, no picture address, no total, no email.
 
 ### 4.2 Delete
 
-**[Approved, decision 11]** `POST /admin/cases/{code}/delete` removes a draft with its pictures, private record and consent. Any holder of `cases.manage`. A case that was ever published cannot be deleted: 409 `case_state_conflict` (FT 7). The audit keeps that the draft existed, its code, who deleted it and when; no text of it.
+**[Approved, decision 11]** `POST /admin/cases/{code}/delete` removes a draft with its pictures, private record and consent: its author, or the super administrator. Not while it is in review (409). A case that was ever published cannot be deleted: 409 `case_state_conflict` (FT 7). The audit keeps that the draft existed, its code, who deleted it and when; no text of it.
 
-## 5. Publication
+## 5. Review and publication
 
 ### 5.1 Who
 
-**[Approved, decision 1]** Any holder of `cases.manage`: administrators and the super administrator. Every step is audited (section 15).
+**[Approved, decision 1 as answered by the owner]** Administrators write and submit cases; **only the super administrator publishes**, after reviewing. This is the premise of the site. A new permission, `cases.review`, is held by the super administrator only. Every step is audited (section 15).
 
-### 5.2 Publishing
+### 5.2 The review states
 
-`POST /admin/cases/{code}/publish`, body `{}`. In one transaction:
+| State | Who changes it | To |
+|---|---|---|
+| `draft` | The author: `POST /admin/cases/{code}/submit` | `in_review` |
+| `in_review` | The super administrator: `/approve` | `active` (published) |
+| `in_review` | The super administrator: `/send-back` with a comment | `draft`, with the comment shown to the author |
+| `in_review` | The author: `/withdraw-submission` | `draft` |
 
-1. checks the draft is complete (2.1) and its consent record covers what will be shown (7.3): otherwise 409 `case_incomplete` or `case_consent_missing`, with every missing item named in `fields`;
-2. sets the status `active` (or `funded` if a goal is set and already reached, which cannot happen on a draft, FT 7), `publishedAt` to now, `acceptingDonations` from the rules of FT 9;
+`in_review` is a staff-only state, like `draft`: no public route, picture address, total or email exists for it. The super administrator may edit a case in review (this is where the second language is added, decision 7); the author may not until it comes back. The super administrator may also create, submit and approve a case of their own.
+
+### 5.3 Submitting
+
+`POST /admin/cases/{code}/submit`, body `{}`, by the author. It needs nothing complete: the review is where gaps are filled. A case already in review, or published: 409 `case_state_conflict`. The "case waiting for review" email is queued to the super administrators (12.8).
+
+### 5.4 Sending back
+
+`POST /admin/cases/{code}/send-back` with `{ "comment" }`, 10 to 2,000 characters, the text rules of 2.2. The case returns to `draft`; the comment is kept with it (the latest one shown in the staff screens, all of them in its history) and is in the "sent back" email to the author (12.8). The comment is staff-only: never public.
+
+### 5.5 Approving
+
+`POST /admin/cases/{code}/approve`, body `{}`, by the super administrator, on a case `in_review`. In one transaction:
+
+1. checks the case is complete (2.1) and its consent record covers what will be shown (7.3): otherwise 409 `case_incomplete` or `case_consent_missing`, with every missing item named in `fields`;
+2. sets the status `active`, `publishedAt` to now, `acceptingDonations` from the rules of FT 9;
 3. gives each picture that the consent covers a public token (M&P 1);
-4. queues the new-case email (12.2);
+4. queues the new-case email (12.2) and the "approved and published" email to the author (12.8);
 5. writes the audit record.
 
-From the next request the case is in `GET /cases`, its page and its pictures answer. A case already published: 409 `case_state_conflict`.
+From the next request the case is in `GET /cases`, its page and its pictures answer. Two approvals at once: one succeeds, the other 409.
 
-### 5.3 What the screen says first
+### 5.6 What the screen says first
 
-Before the first publication of a case the screen shows, in full, what publishing cannot undo (M&P 4): copies of the page and the pictures that others saved stay where they are; a new-case email, once sent, cannot be recalled.
+Before approving, the screen shows, in full, what publishing cannot undo (M&P 4): copies of the page and the pictures that others saved stay where they are; a new-case email, once sent, cannot be recalled.
 
 ## 6. After publication
 
 ### 6.1 Editing
 
-**[Approved, decision 4]** Title, summary, story, public name, category, pictures and their descriptions, goal, deadline and featured place can change; each change is audited with the field names, and for the goal and deadline the old and new values (texts are recorded as "changed", never copied). The code and the kind never change.
+**[Approved, decisions 1 and 4]** Title, summary, story, public name, category, pictures and their descriptions, goal and deadline of a published case are changed **by the super administrator only** (`cases.review`); administrators ask them for it. The featured place follows section 10. Each change is audited with the field names, and for the goal and deadline the old and new values (texts are recorded as "changed", never copied). The code and the kind never change.
 
 - **Goal.** Raising it above `received` makes a `funded` case `active`; lowering it to `received` or below makes an `active` case `funded` (FT 9). Removing it makes a `funded` case `active`.
 - **Deadline.** Set, moved or removed; set or moved only to today or later in the organisation's zone. A new deadline takes the organisation's zone at that moment (FT 10). Moving it to the future on a case whose collection ended because the deadline passed does not reopen gifts by itself: see 6.3.
@@ -152,7 +172,7 @@ From then `acceptingDonations` is false and stays false. The case records `colle
 5. the collection ends without email; every case email still queued is abandoned;
 6. the case leaves the featured list.
 
-The code, status, totals and ledger stay public. **[Approved, decision 11]** Withdrawal is final: the case cannot be edited, published again or deleted afterwards. Any holder of `cases.manage`.
+The code, status, totals and ledger stay public. **[Approved, decision 11]** Withdrawal is final: the case cannot be edited, published again or deleted afterwards. Any holder of `cases.manage`: taking content down protects the person and must not wait for a review.
 
 ## 7. Consent and private details
 
@@ -181,7 +201,7 @@ Never in a public response, an email, a log or an audit detail. Exported nowhere
 | `picturesInEmails` | "The person agreed that pictures of this case are sent in emails to subscribers and donors, knowing an email cannot be recalled." | A picture in a case email (12.5). Only with `pictures`. |
 | `guardian` | "The person is a minor, or cannot consent alone, and a parent or guardian consented for them." | Recorded, yes or no |
 
-`POST /admin/cases/{code}/consent` carries the five, each `true` or `false`, and `consentGivenOn`, the day the person (or guardian) agreed, not in the future. The server records the session's account and the instant; neither can be sent. The screen shows each statement in full with its own unticked box (section 17).
+`POST /admin/cases/{code}/consent` carries the five, each `true` or `false`, and `consentGivenOn`, the day the person (or guardian) agreed, not in the future. The server records the session's account and the instant; neither can be sent. On a draft, the author or the super administrator records it (the author usually meets the person). On a published case, any holder of `cases.manage` may **narrow** it (taking content down never waits), and only the super administrator may **widen** it. The screen shows each statement in full with its own unticked box (section 17).
 
 ### 7.3 Consent governs what is public, at every moment
 
@@ -217,6 +237,7 @@ Each attestation is kept, never edited: a new one supersedes the previous. The h
 | `POST /admin/cases/{code}/pictures/alt` | Set the descriptions of the cover and of each gallery picture |
 | `GET /admin/cases/{code}/pictures/{pictureId}` | The stored picture, for the staff screen (headers of TM 6.5) |
 
+- **Who.** On a draft: its author or the super administrator. In review and once published: the super administrator; any holder of `cases.manage` may still remove a picture (taking content down).
 - **No attestation header.** Unlike a team member, consent is the case's attestation (7.2), recorded once and narrowed or widened on its own. An upload to a published case whose consent has `pictures` is public from the next request; its description must be complete first (409 `case_incomplete`).
 - **Replacement** retires the old token in the same transaction and deletes the old file after (TM 5.4, the steps without the attestation).
 - **Removal** retires the token at once (M&P 4).
@@ -268,7 +289,7 @@ Three new kinds in the frame of E 2.5: logo, footer, plain-text part, `List-Unsu
 
 ### 12.1 The new preference
 
-**[Approved, decision 13]** `GET` and `POST /me/email-preferences` gain `newCaseEmails`, a boolean, **true by default** for every account, existing ones included. It is about new cases only; `giftEmails` keeps governing the gift emails and the two donor emails below. Permission and counters as E 6.1.
+**[Approved, decision 13 as revised by the owner]** `GET` and `POST /me/email-preferences` gain `newCaseEmails`, a boolean, **false by default**: an opt-in. The finishing page of sign-up (E 4.4) shows an unticked box "Email me when a new case is published", sent as the optional `newCaseEmails` of `POST /auth/verify-email`; the account page shows the same switch. Why opt-in: the mail provider's terms allow bulk email only to people who specifically agreed to receive it, and a provider's spam block would stop every email of the site for up to 48 hours, password resets and gift emails included. It is about new cases only; `giftEmails` keeps governing the gift emails and the two donor emails below. Permission and counters as E 6.1.
 
 ### 12.2 New case
 
@@ -276,8 +297,8 @@ Three new kinds in the frame of E 2.5: logo, footer, plain-text part, `List-Unsu
 |---|---|
 | When | A case is published for the first time. Never again for that case. |
 | Hold | 30 minutes. At sending, the case is read again: withdrawn → abandoned; otherwise the email shows the case as it is then. **[Approved, decision 14]** |
-| To | Every account with a proved address, not disabled, with `newCaseEmails` true. Never a guest address. |
-| Shows | Category, code, title, summary, goal (if any), deadline (if any), "Read the story" to `{origin}/cases/{code}`, "See all current cases" to `{origin}/cases`, the line that the email never asks for a payment, the footer with "Stop new-case emails" and "Manage email preferences" (both `{origin}/account`). The cover picture only with `picturesInEmails` (12.5). |
+| To | Every account with a proved address, not disabled, that turned `newCaseEmails` on. Never a guest address. |
+| Shows | Category, code, title, summary, goal (if any), deadline (if any), "Read the story" to `{origin}/cases/{code}`, "See all current cases" to `{origin}/cases`, the line that the email never asks for a payment, the footer "You receive this email because you asked to hear about new cases" with "Stop new-case emails" and "Manage email preferences" (both `{origin}/account`). The cover picture only with `picturesInEmails` (12.5). |
 | Never | Received amounts or progress (always zero at publication), the story, the public name, payment details. |
 
 ### 12.3 Collection ended
@@ -315,16 +336,31 @@ At sending: every account with a proved address, not disabled, with `giftEmails`
 
 **[Approved, decision 16]** A fourth, lowest class, **announcements**, holds the three kinds. Classes 3 (sign-up) and 4 (announcements) together use at most half of `apv.email.max-per-hour` in any hour (E 2.3, 0.8.4, extended): sign-ups first within that half. Account security and gift emails are never delayed by either. Inside class 4, oldest first.
 
+**A daily limit.** **[Approved, owner, 2026-12-01]** Beside the hourly one, `apv.email.max-per-day` (configuration, default 1,000, never below one) bounds the messages handed to the mail server in any 24 hours, with the same classes and the same share: classes 3 and 4 together use at most half of the day. Both limits are set from the provider's real figures for the sending address before launch (`M4A-review.md`, "The mail provider's limits").
+
+### 12.8 Emails to staff about review
+
+**[Approved, owner's addition]** Three short emails, in the staff member's language, class 2 (with gift emails), always sent (they are about the staff member's own work; no switch):
+
+| Email | To | When | Shows |
+|---|---|---|---|
+| A case is waiting for your review | Every super administrator | A case is submitted (5.3) | Code, title in the language it was written, the author's display name, "Review the case" → `{origin}/admin/cases/{code}` |
+| Your case is approved and published | The author | Approval (5.5) | Code, title, "See the case" → `{origin}/cases/{code}` |
+| Your case was sent back | The author | Send back (5.4) | Code, title, the reviewer's comment, "Open the draft" → `{origin}/admin/cases/{code}` |
+
+No story, no private record, no consent detail in any of them. Not sent to the super administrator about their own action (approving their own case sends nothing to themselves).
+
 ## 13. Permissions, session states and the order of checks
 
 | Operation | Session state | Permission |
 |---|---|---|
-| Every operation under `/admin/cases` and `/admin/featured` | `authenticated` | `cases.manage` |
+| Every operation under `/admin/cases` and `/admin/featured`, except those below | `authenticated` | `cases.manage`, with the author rules of 4 to 8 |
+| Approve, send back, edit a case in review or published, widen consent | `authenticated` | `cases.review` (super administrator only, new) |
 | Posting an update and its picture; editing one's own update | `authenticated` | `case_updates.post` |
 | `/admin/fund` | `authenticated` | `fund.manage` (super administrator only, new) |
 | `/me/email-preferences` | as E 6.1 | as E 6.1 |
 
-**[Approved]** `cases.manage` and `case_updates.post` belong to administrators and the super administrator (I&S 1.2) and become operational with this version. **[M4 design]** The order of checks is I&S 4.3 as TM 7.2 applies it, with "member" read as "case", "update" or "picture", and the upload limits of 8.2. Each operation reads the account again inside its transaction (I&S 6.3). Every answer is `Cache-Control: no-store` (I&S 9.4).
+**[Approved]** `cases.manage` and `case_updates.post` belong to administrators and the super administrator (I&S 1.2) and become operational with this version. **[Approved, decision 1]** `cases.review` and `fund.manage` belong to the super administrator only. A rule that depends on authorship ("its author") is checked at step 8, after the permission: another administrator gets 403 `forbidden` there. **[M4 design]** The order of checks is I&S 4.3 as TM 7.2 applies it, with "member" read as "case", "update" or "picture", and the upload limits of 8.2. Each operation reads the account again inside its transaction (I&S 6.3). Every answer is `Cache-Control: no-store` (I&S 9.4).
 
 **Staff read drafts.** The staff list and detail include drafts, withdrawn and every status. No public route ever does.
 
@@ -346,7 +382,9 @@ Written in the transaction of the change (I&S 10.1). No text of a case, update o
 | Event | Recorded |
 |---|---|
 | Draft created, edited, deleted | Code, actor, field names changed |
-| Published | Code, actor, the consent scopes in force |
+| Submitted, submission withdrawn | Code, actor |
+| Sent back | Code, actor; never the comment |
+| Approved (published) | Code, actor, the author, the consent scopes in force |
 | Edited after publication | Code, actor, field names; goal and deadline old and new values |
 | Paused, resumed, collection ended, delivered, closed, reopened, review flag cleared | Code, actor, from and to status; for an end, how and whether the goal was reached |
 | Withdrawn | Code, actor |
@@ -365,14 +403,15 @@ Proposed; no migration is written yet. The tables of milestone 0 stay and gain c
 
 | Table | Change |
 |---|---|
-| `aid_case` | `summary_en`, `summary_fr`; `paused`; `collection_ended_at`, `collection_goal_reached`; `withdrawn_at`; `review_flag`; draft deletion removes the row (no ledger can exist); constraint: published needs both summaries |
+| `aid_case` | status gains `in_review` (staff-only, like `draft`); `author_account_id`; `summary_en`, `summary_fr`; `paused`; `collection_ended_at`, `collection_goal_reached`; `withdrawn_at`; `review_flag`; draft deletion removes the row (no ledger can exist); constraint: published needs both summaries |
 | `case_code_counter` | The highest number ever assigned, one row, updated in the creating transaction |
 | `case_private` | Exists. `real_name` limits; erased on withdrawal |
+| `case_review_comment` | Case, comment, reviewer, instant: every send-back |
 | `case_consent` | One row per attestation: case, five booleans, day given, actor, instant. The newest is in force. Kept on withdrawal |
 | `case_update` | `author_account_id`, `edited_at`, `removed_at`, `removed_by`, the language written in |
 | `case_photo`, `media_asset` | As today; `media_asset.published` follows consent and state; tokens retired as M&P 4 |
 | `case_email_sent` | Case, kind, keyed hash of the address: the "once per case and person" rule |
-| `account` | `new_case_emails boolean not null default true` |
+| `account` | `new_case_emails boolean not null default false` |
 
 Public reads keep naming their columns one by one; a withdrawn case's public answer is built from the notice, never from its stored texts (which are erased).
 
@@ -386,7 +425,8 @@ They extend I&S 11 and TM 11, unchanged.
 - **Publishing and withdrawing** show what cannot be undone (5.3, 6.6) and need a second, explicit confirmation.
 - A draft shows which fields are missing in which language before publish is offered.
 - The handover picture field reminds the staff member that the picture is taken only with the person's consent.
-- The account page shows the new switch "Email me when a new case is published", on, next to the gift-email switch.
+- The finishing page of sign-up shows the box "Email me when a new case is published", unticked; the account page shows the same switch, off unless the person turned it on.
+- The staff list shows, for an administrator, their drafts and what is in review; for the super administrator, a "Waiting for review" list first. A draft sent back shows the latest comment at the top.
 - No fallback to mock data in real-API mode. Never resend by itself after `csrf_invalid`.
 - Tested in English and French, both themes, phone width, keyboard only, errors tied to their fields.
 
@@ -396,6 +436,8 @@ They extend I&S 11 and TM 11, unchanged.
 |---|---|
 | A beneficiary shown without consent, or after withdrawing it | Publish needs the attestation; pictures follow the consent at every request; withdrawal is one transaction that retires every token (6.6, 7.3) |
 | A picture leaks by email after consent is narrowed | Pictures in emails need their own scope, checked at sending; queued emails with an uncovered picture are abandoned (7.3, 12.5) |
+| An administrator publishes a case nobody reviewed | Only `cases.review` (the super administrator) approves; the review states are checked in one conditional update (5.2) |
+| The mail provider blocks the site for bulk email to people who did not agree | New-case emails are opt-in; one recipient per message; daily and hourly limits from the provider's figures (12.1, 12.7) |
 | A staff member changes a published case's goal or text silently | Audited with old and new goal and deadline, field names for texts (15) |
 | A case code is guessed to see a draft | Drafts have no public route; staff routes check the permission before the code (13) |
 | A private detail reaches the public | Separate table no public query reads; closed public schemas; validated by the contract checks (7.1) |
@@ -408,10 +450,10 @@ They extend I&S 11 and TM 11, unchanged.
 
 | Document | Change |
 |---|---|
-| `openapi.yaml` | 0.9.0: the operations above; `Case` gains `summary` and `summaryLanguage` (required, localized like `title`); `EmailPreferences` gains `newCaseEmails`; new error codes; permissions `cases.manage`, `case_updates.post`, `fund.manage` |
-| I&S 1.2 | `cases.manage` and `case_updates.post` operational in 0.9.0; one row `fund.manage` (super administrator) |
+| `openapi.yaml` | 0.9.0: the operations above; `Case` gains `summary` and `summaryLanguage` (required, localized like `title`); `EmailPreferences` gains `newCaseEmails`; `POST /auth/verify-email` gains the optional `newCaseEmails`; the staff case status gains `in_review`; new error codes; permissions `cases.manage`, `case_updates.post`, `cases.review`, `fund.manage` |
+| I&S 1.2 | `cases.manage` and `case_updates.post` operational in 0.9.0; rows `cases.review` and `fund.manage` (super administrator) |
 | M&P 7 | The consent record gains its scopes, including pictures in emails |
-| E 2.3 | Class 4, announcements; classes 3 and 4 share the half of the hour |
-| E 6.1 | `newCaseEmails` beside `giftEmails` |
+| E 2.3 | Class 4, announcements; classes 3 and 4 share the half of the hour; the daily limit `apv.email.max-per-day` |
+| E 6.1, 4.4 | `newCaseEmails` beside `giftEmails`, off by default; the opt-in box when finishing sign-up |
 | FT 9 | "End of collection" named as the event that ends gifts for good; nothing else changes |
 | Fixtures | Every case gains a summary in both languages; the generator, golden results and the frontend's parity check follow |

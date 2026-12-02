@@ -5,7 +5,7 @@ The contract for case administration: creating, publishing and looking after cas
 - Baseline: `main` at `079b6ab` (email milestone merged).
 - Branch: `contract/m4-cases`.
 - Contract version: 0.9.0 (minor bump; additive except the new required `Case.summary`, see `case-administration.md` 19).
-- Status: **accepted.** On 2026-12-01 the owner approved every recommendation below, answered decisions 3, 7, 13 and 15 in their own words, and added a separate consent for pictures in emails. The rules are in `case-administration.md`.
+- Status: **accepted.** On 2026-12-01 the owner approved every recommendation below except decisions 1 and 13, which they answered differently, answered decisions 3, 7 and 15 in their own words, and added a separate consent for pictures in emails and emails to staff about review. The rules are in `case-administration.md`.
 
 Deliverables in this pull request:
 
@@ -46,7 +46,7 @@ Out (milestone 5, financial and super administration): disbursements and transfe
 
 ### 1. Who publishes a case
 
-*Accepted 2026-12-01: option A.*
+*Accepted 2026-12-01 in the owner's words, against the recommendation: "admin submit a case and then super admin review the case. That was the whole premise of this app." Administrators write drafts and submit them; only the super administrator approves (publishes) or sends back with a comment; after publication administrators post updates, pause, end the collection and mark delivered, and only the super administrator changes what the public sees about the beneficiary. A new permission, `cases.review`. Recommendation A, which followed the permission matrix rather than the purpose of the site, was wrong.*
 
 - **A (recommended). Administrators and the super administrator, as the matrix says, with every action audited.** The matrix is already approved; the owner knows every administrator personally (design doc).
 - B. Administrators prepare drafts; only the super administrator publishes, withdraws and deletes. One accountable person puts a beneficiary on the public site, as for team members.
@@ -157,9 +157,7 @@ The owner asked for two emails: one when a new case is added, one to donors when
 
 ### 13. Who receives the "new case" email
 
-*Accepted 2026-12-01: option B, on by default (owner's answer).*
-
-*Owner answer of 2026-12-01: the switch is **on by default** (option B). Every email carries a one-click "Stop new-case emails" link and List-Unsubscribe. Guests stay out (their address was given for one gift).*
+*Accepted 2026-12-01: first option B, on by default; then revised by the owner the same day to **opt-in**, after reading the mail provider's terms (Proton forbids bulk email to people who have not specifically agreed, and a spam block stops all sending for up to 48 hours). An unticked box when finishing sign-up and the same switch on the account page.*
 
 
 - **A (recommended). Accounts that turned it on.** A new switch on the account's email settings, "Email me when a new case is published", **off by default**: it is an announcement, not a reply to something the person did, so it needs their choice. Guests are not included: the address a guest gives with a gift was given for that gift only (email.md 6.1).
@@ -205,7 +203,7 @@ Canvas: https://claude.ai/artifact/B3mzWyzhjhuBgmNUwuTX8X (new case and collecti
 
 ### Sample wording: new case published
 
-Revised to the owner's sample and answers (on by default, the owner's heading, a summary instead of a cut story).
+Revised to the owner's sample and answers (opt-in, the owner's heading, a summary instead of a cut story).
 
 | Part | English | French |
 |---|---|---|
@@ -219,7 +217,7 @@ Revised to the owner's sample and answers (on by default, the owner's heading, a
 | Secondary action | See all current cases → `{origin}/cases` | Voir tous les cas en cours |
 | Closing line | Every act of solidarity matters. Whether you give or share this case with someone, you make a difference. | Chaque geste de solidarité compte. Que vous donniez ou que vous partagiez ce cas, vous faites la différence. |
 | Safety line | This email never asks for a payment and contains no payment details. To give, open the case on apv.life. | Ce message ne demande jamais de paiement et ne contient aucune coordonnée de paiement. Pour donner, ouvrez le cas sur apv.life. |
-| Footer | You receive this email because new-case emails are on for your account. Stop new-case emails · Manage email preferences (both `{origin}/account`; `List-Unsubscribe` the same) | Vous recevez ce message car les e-mails sur les nouveaux cas sont activés sur votre compte. Ne plus recevoir les nouveaux cas · Gérer mes préférences de notification |
+| Footer | You receive this email because you asked to hear about new cases. Stop new-case emails · Manage email preferences (both `{origin}/account`; `List-Unsubscribe` the same) | Vous recevez ce message car vous avez demandé à être informé des nouveaux cas. Ne plus recevoir les nouveaux cas · Gérer mes préférences de notification |
 
 ### Sample wording: collection ended and help delivered
 
@@ -243,11 +241,17 @@ None changes a decision; each fills a gap the decisions left. Say so in review i
 
 1. **A short summary on every case** (20 to 200 characters, both languages to publish): the owner's sample shows one line under the title, and cases had none. It becomes a required property of the public `Case`, so every client and the fixtures change with it.
 2. **"End the collection"** as a staff action (6.3): a funded case keeps accepting gifts by an earlier decision, so the "goal reached" email needs a moment the staff choose. A pause stays temporary and sends nothing.
-3. **Existing accounts get `newCaseEmails` on** as well as new ones (decision 13 says "on by default").
+3. **Staff emails about review are always sent**, with no switch: they are about the staff member's own work.
 4. **The two donor emails follow `giftEmails`**, the switch donors already have for emails about their gifts; there is no third switch.
 5. **Sign-up and announcement emails share one half of the hour** (12.7). Decision 16 said "the same rule as sign-ups"; two separate halves would again let low-priority emails fill the whole hour and delay a reset link, which is finding R1 of the email review.
 6. **A handover picture is uploaded before the delivery is recorded** and kept private until then (9.4), so marking delivered stays one request.
 
+## The mail provider's limits
+
+The site sends through Proton (owner's Family plan). Proton publishes limits for its free plan only (50 messages an hour, 150 a day); a paid plan's limits depend on the sending address's reputation and are not published, and a new address can start lower. Old published figures for a paid plan were 300 an hour and 1,000 a day; a message to several recipients counts once per recipient (the site sends one recipient per message). Beyond the limits, a spam detection can stop all sending for up to 48 hours.
+
+Therefore (owner decisions of 2026-12-01): new-case emails are opt-in (decision 13); a daily limit is added beside the hourly one (`apv.email.max-per-day`, default 1,000); and **before launch the owner asks Proton support for the hourly and daily limits of the exact sending address**, and both settings are set below them.
+
 ## Advice: the handover picture
 
-The owner plans a picture of the money in the person's hand, taken with their consent. Pictures of cash in the hands of a named, vulnerable person, on a public page and in emails, can tell others that this household has just received money. The contract allows it (consent decides), and the recommendation is to prefer pictures that show the help rather than the cash (school supplies, a paid receipt, the person with what was bought), or to keep the face out when cash is shown. It is the owner's call; nothing in the contract depends on it.
+The owner plans a picture of the money in the person's hand, taken with their consent. Pictures of cash in the hands of a named, vulnerable person, on a public page and in emails, can tell others that this household has just received money. The contract allows it (consent decides), and the recommendation is to prefer pictures that show the help rather than the cash (school supplies, a paid receipt, the person with what was bought), or to keep the face out when cash is shown. It is the owner's call; nothing in the contract depends on it. The owner's answer (2026-12-01): the face will be kept out.

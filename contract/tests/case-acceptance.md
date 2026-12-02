@@ -23,27 +23,32 @@ Where they run:
 | 1.7 | Title of 3 and 91, summary of 19 and 201, story of 49 and 6,001 characters | 400 `too_short` / `too_long` on the field (decision 6) | |
 | 1.8 | A story with `\r`, with two blank lines in a row, with U+202E; a title with a line break | 400 `invalid_format` on the field | |
 | 1.9 | Delete a draft | 200; it, its pictures and private record are gone; the audit has the code, no text | B |
-| 1.10 | Delete a published case | 409 `case_state_conflict` | |
+| 1.10 | Delete a published case; a case in review | 409 `case_state_conflict` | |
 | 1.11 | A donor and a signed-out visitor call `POST /admin/cases` | 403 `forbidden`; 401 | |
 
-## 2. Publishing and consent
+## 2. Review, publication and consent
 
 | # | Test | Expected | B |
 |---|---|---|---|
-| 2.1 | Publish a draft missing the French summary and a picture description | 409 `case_incomplete`, both fields named; still a draft | B |
-| 2.2 | Publish a complete draft with no consent recorded | 409 `case_consent_missing` | |
-| 2.3 | Record consent with `story` only, publish with a non-empty public name | 409 `case_consent_missing`, field `publicName` | |
-| 2.4 | Record consent `story`, `name`, `pictures`; publish | 200, `active`; in `GET /cases`; cover and gallery served; `createdAt` set | B |
-| 2.5 | The same with consent without `pictures` | Published; no picture has a public address; `photoUrl` null | |
-| 2.6 | Consent with `picturesInEmails` but not `pictures` | 400, field `picturesInEmails` | |
-| 2.7 | `consentGivenOn` tomorrow; a body naming the attesting account | 400; 400 `unknown_field` | |
-| 2.8 | Publish twice at the same moment | One 200, one 409; one new-case email queued | |
-| 2.9 | Narrow consent on a published case: remove `pictures` | Every picture of the case and its updates 404 from the next request; tokens retired | B |
-| 2.10 | Widen it again | Pictures public again at new addresses | |
-| 2.11 | Remove `name` while the public name is shown | 409 until the public name is cleared | |
-| 2.12 | Every attestation is kept | The history lists each with its scopes, day, actor, instant | |
-| 2.13 | The consent form | Five statements in full, each with its own unticked box, every time it opens | B |
-| 2.14 | Public answers of a published case | No real name, contact, note or consent field anywhere; valid against the closed public schemas | |
+| 2.1 | The author submits a draft with English only | `in_review`; not public; one "waiting for review" email to each super administrator | B |
+| 2.2 | The author edits a case in review; another administrator edits the author's draft | 409 `case_state_conflict`; 403 `forbidden` | |
+| 2.3 | An administrator calls `/approve` or `/send-back` | 403 `forbidden` (decision 1) | |
+| 2.4 | The owner sends it back with a comment | `draft`; the comment shown to the author; "sent back" email with the comment; the comment in no public answer and no audit detail | B |
+| 2.5 | The owner adds the French texts to a case in review and approves without a consent record | 409 `case_consent_missing` | |
+| 2.6 | Approve a case missing the French summary and a picture description | 409 `case_incomplete`, both fields named; still in review | |
+| 2.7 | Consent with `story` only; approve with a non-empty public name | 409 `case_consent_missing`, field `publicName` | |
+| 2.8 | Consent `story`, `name`, `pictures`; approve | 200, `active`; in `GET /cases`; pictures served; `createdAt` set; "approved and published" email to the author; new-case email queued | B |
+| 2.9 | The same with consent without `pictures` | Published; no picture has a public address; `photoUrl` null | |
+| 2.10 | Consent with `picturesInEmails` but not `pictures`; `consentGivenOn` tomorrow; a body naming the attesting account | 400; 400; 400 `unknown_field` | |
+| 2.11 | Two approvals at the same moment | One 200, one 409; one new-case email, one author email | |
+| 2.12 | The owner submits and approves their own case | Published; no staff email to the owner about it | |
+| 2.13 | An administrator edits the story of a published case; widens its consent; narrows it | 403; 403; 200 | |
+| 2.14 | Narrow consent on a published case: remove `pictures` | Every picture of the case and its updates 404 from the next request; tokens retired | B |
+| 2.15 | The owner widens it again | Pictures public again at new addresses | |
+| 2.16 | Remove `name` while the public name is shown | 409 until the public name is cleared | |
+| 2.17 | Every attestation is kept | The history lists each with its scopes, day, actor, instant | |
+| 2.18 | The consent form | Five statements in full, each with its own unticked box, every time it opens | B |
+| 2.19 | Public answers of a published case | No real name, contact, note, consent field or review comment anywhere; valid against the closed public schemas | |
 
 ## 3. After publication
 
@@ -63,7 +68,8 @@ Where they run:
 | 3.12 | Reopen a closed case with `reopenCollection: true` and a future deadline | `active` or `funded`; accepting gifts; no email | |
 | 3.13 | End the collection again after reopening | No second "collection ended" email to anyone who had one | M |
 | 3.14 | Withdraw a published case with updates and pictures | Neutral notice in both languages; totals and ledger unchanged; every picture 404; update texts replaced; private record erased, consent history kept; queued emails abandoned; leaves the featured list | B |
-| 3.15 | Edit, publish or delete a withdrawn case | 409 `case_state_conflict` | |
+| 3.15 | Edit, submit, approve or delete a withdrawn case | 409 `case_state_conflict` | |
+| 3.16 | An administrator withdraws a published case | 200: taking content down does not wait for review | |
 
 ## 4. Pictures
 
@@ -104,8 +110,8 @@ Where they run:
 
 | # | Test | Expected | M |
 |---|---|---|---|
-| 7.1 | A new account | `newCaseEmails: true`; an account that existed before the migration too | |
-| 7.2 | Publish a case; 30 minutes later | One new-case email to each proved, enabled account with the switch on; none to a guest address; none to an account with it off | M |
+| 7.1 | A new account finishing sign-up without ticking the box; one ticking it | `newCaseEmails: false`; `true` (decision 13, opt-in) | B |
+| 7.2 | Approve a case; 30 minutes later | One new-case email to each proved, enabled account that turned the switch on; none to an account that did not; none to a guest address | M |
 | 7.3 | Withdraw within the 30 minutes | Nothing sent | M |
 | 7.4 | The new-case email | Sender, `Reply-To`, inline logo, no remote image, `List-Unsubscribe` `{origin}/account`; category, code, title, summary, goal, deadline; no amount received, no story, no payment detail; the safety line | M |
 | 7.5 | Consent with `picturesInEmails` | The cover attached inline with its description; without the scope, no picture | M |
@@ -114,8 +120,10 @@ Where they run:
 | 7.8 | A person who gave three times, once as a guest with the same address | One email, the account's, with the sum of the standing gifts | M |
 | 7.9 | Mark delivered with a handover picture and `picturesInEmails` | Help-delivered email with the update's text and the picture inline; without the scope, no picture | M |
 | 7.10 | A burst of 500 new-case emails with sign-ups and a reset waiting | The reset goes first; classes 3 and 4 together never take more than half of the hour | |
+| 7.13 | `apv.email.max-per-day` 20 with 30 emails of every class due | At most 20 handed over in 24 hours; at most 10 of classes 3 and 4; security and gift first | |
+| 7.14 | Staff review emails | Sent whatever the staff member's switches; no story, private record or consent detail; class 2 | M |
 | 7.11 | Logs and audit while sending case emails | No address, no story, no private detail; audit has kind and recipient count | |
-| 7.12 | The account page | The switch "Email me when a new case is published", on; turning it off stops the next new-case email | B |
+| 7.12 | The account page | The switch "Email me when a new case is published", off unless turned on; a change applies to the next new-case email | B |
 
 ## 8. Permissions, order of checks and privacy
 
@@ -126,6 +134,6 @@ Where they run:
 | 8.3 | Every `POST` without the CSRF token | 403 `csrf_invalid` | |
 | 8.4 | Every answer | `Cache-Control: no-store`, no `ETag` | |
 | 8.5 | An administrator demoted while publishing | The publish committed before, or refused | |
-| 8.6 | `GET /me` of an administrator, of the owner | Includes `cases.manage` and `case_updates.post`; `fund.manage` for the owner only | |
+| 8.6 | `GET /me` of an administrator, of the owner | Includes `cases.manage` and `case_updates.post`; `cases.review` and `fund.manage` for the owner only | |
 | 8.7 | Logs at TRACE during the whole journey | No private record field, no consent detail beyond the audit, no story text | |
 | 8.8 | Screens in English and French, both themes, phone width, keyboard only | No overflow, contrast at least 4.5:1, focus visible, errors tied to their fields | B |
