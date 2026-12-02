@@ -49,6 +49,8 @@ const en = {
     narrowing: 'This takes away what was agreed before. From the next request, what is no longer covered stops being public.',
     emailsNeedPictures: 'Pictures in emails needs the pictures statement too.', dateNeeded: 'Write the day consent was given.',
     history: 'Earlier records',
+    removing: 'No longer covered: {scopes}.',
+    short: { story: 'story', name: 'name', pictures: 'pictures', picturesInEmails: 'pictures in emails', guardian: 'guardian consent' } as Record<string, string>,
   },
   private: {
     title: 'Private record', intro: 'Seen by staff only. Never on the site, in an email or in a log.',
@@ -154,6 +156,8 @@ const fr: typeof en = typeset({
     narrowing: 'Cela retire une partie de ce qui avait été accepté. Dès la requête suivante, ce qui n’est plus couvert cesse d’être public.',
     emailsNeedPictures: 'Les photos dans les e-mails exigent aussi la déclaration sur les photos.', dateNeeded: 'Indiquez le jour où le consentement a été donné.',
     history: 'Enregistrements précédents',
+    removing: 'Ne sera plus couvert : {scopes}.',
+    short: { story: 'histoire', name: 'nom', pictures: 'photos', picturesInEmails: 'photos dans les e-mails', guardian: 'consentement du tuteur' } as Record<string, string>,
   },
   private: {
     title: 'Dossier privé', intro: 'Visible par l’équipe seulement. Jamais sur le site, dans un e-mail ou dans un journal.',

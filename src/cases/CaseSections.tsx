@@ -86,7 +86,8 @@ function ConsentSection({ item, onChanged }: Props) {
   const [ticks, setTicks] = useState<Record<string, boolean>>({}); const [local, setLocal] = useState(''); const [note, setNote] = useState('');
   const [history, setHistory] = useState<ConsentHistory | null>(null);
   useEffect(() => { caseAdmin.consentHistory(item.code, locale).then(setHistory, () => undefined); }, [item.code, item.consent?.attestedAt, locale]);
-  const narrowing = !!item.consent && SCOPES.some(s => item.consent![s] && !ticks[s]);
+  const removed = item.consent ? SCOPES.filter(s => item.consent![s] && !ticks[s]) : [];
+  const narrowing = removed.length > 0;
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setNote('');
     const given = textOf(new FormData(event.currentTarget), 'consentGivenOn');
@@ -107,13 +108,13 @@ function ConsentSection({ item, onChanged }: Props) {
     </div> : <p>{c.consent.none}</p>}
     {SCOPES.map(s => <label key={s} className="team-check"><input type="checkbox" checked={!!ticks[s]} onChange={e => { setTicks(t => ({ ...t, [s]: e.target.checked })); setLocal(''); }} /><span>{c.consent[s]}</span></label>)}
     <Field name="consentGivenOn" label={c.consent.given} hint={c.consent.givenHint} initial="" problems={new Map()} options={{ type: 'date', required: true }} />
-    {narrowing && <p className="donation-note" role="status">{c.consent.narrowing}</p>}
+    {narrowing && <p className="donation-note" role="status">{c.consent.narrowing} {fill(c.consent.removing, { scopes: removed.map(s => c.consent.short[s]).join(', ') })}</p>}
     {local && <p className="identity-error" role="alert">{local}</p>}
     <Problem error={error} />
     <button type="submit" className="identity-primary">{busy ? c.saving : c.consent.record}</button>
     <p role="status" className="donation-ok">{note}</p>
     {history && history.attestations.length > 1 && <details><summary>{c.consent.history}</summary><ul>{history.attestations.slice(1).map((h, i) =>
-      <li key={i}>{formatDate(h.attestedAt, locale, true)} · {SCOPES.filter(s => h[s]).join(', ') || '—'}</li>)}</ul></details>}
+      <li key={i}>{formatDate(h.attestedAt, locale, true)} · {SCOPES.filter(s => h[s]).map(s => c.consent.short[s]).join(', ') || '—'}</li>)}</ul></details>}
   </fieldset></form>;
 }
 
@@ -173,14 +174,14 @@ function PicturesSection({ item, onChanged, canUpload }: Props & { canUpload: bo
   return <section className="donation-action"><fieldset disabled={busy}>
     <legend>{c.pictures.title}</legend>
     <p className="donation-note">{c.pictures.chooseHint}</p>
-    <h3>{c.pictures.cover}</h3>
+    <h2 className="case-subheading">{c.pictures.cover}</h2>
     {item.cover ? <div className="case-picture"><StaffPicture key={item.cover.id} code={item.code} pictureId={item.cover.id} label={c.pictures.cover} /><small>{status(item.cover)}</small>
       <button type="button" className="donation-secondary" onClick={() => void apply(token => caseAdmin.act(item.code, 'cover/delete', token, locale), c.pictures.removed)}>{c.pictures.removeCover}</button></div>
       : <p>{c.pictures.none}</p>}
     {canUpload && <div className="identity-field"><label htmlFor="case-cover-file">{c.pictures.choose}</label>
       <input ref={cover} id="case-cover-file" type="file" accept="image/jpeg,image/png" />
       <button type="button" className="donation-secondary" onClick={() => { const f = file(cover); if (f) void apply(token => caseAdmin.uploadCover(item.code, f, token, locale), c.pictures.uploaded); }}>{item.cover ? c.pictures.replaceCover : c.pictures.uploadCover}</button></div>}
-    <h3>{c.pictures.gallery}</h3>
+    <h2 className="case-subheading">{c.pictures.gallery}</h2>
     {item.gallery.length === 0 && <p>{c.pictures.none}</p>}
     <ol className="case-gallery">{item.gallery.map((p, i) => <li key={p.id}>
       <StaffPicture code={item.code} pictureId={p.id} label={fill(c.pictures.picture, { n: String(i + 1) })} /><small>{status(p)}</small>
@@ -243,7 +244,7 @@ function LifecycleSection({ item, onChanged }: Props) {
     </div>}
     {open && !item.collectionEndedAt && <p className="donation-note">{c.lifecycle.endHint}</p>}
     {open && <form className="case-subform" onSubmit={deliver}>
-      <h3>{c.lifecycle.deliver}</h3><p className="donation-note">{c.lifecycle.deliverHint}</p>
+      <h2 className="case-subheading">{c.lifecycle.deliver}</h2><p className="donation-note">{c.lifecycle.deliverHint}</p>
       <Field name="handover.en" label={c.updates.textEn} hint={c.lifecycle.handoverHint} initial="" problems={new Map()} options={{ max: 2000, rows: 3, lang: 'en' }} />
       <Field name="handover.fr" label={c.updates.textFr} initial="" problems={new Map()} options={{ max: 2000, rows: 3, lang: 'fr' }} />
       <div className="identity-field"><label htmlFor="case-handover-file">{c.lifecycle.handoverPhoto}</label>
@@ -311,7 +312,7 @@ function UpdatesSection({ account, item, canPost }: Props & { canPost: boolean }
   return <section className="donation-action"><fieldset disabled={busy}>
     <legend>{c.updates.title}</legend>
     {canPost && !item.withdrawnAt && <form className="case-subform" onSubmit={post}>
-      <h3>{c.updates.post}</h3>
+      <h2 className="case-subheading">{c.updates.post}</h2>
       <Field name="update.en" label={c.updates.textEn} hint={c.updates.textHint} initial="" problems={problemsOf(c, error)} options={{ max: 2000, rows: 4, lang: 'en' }} />
       <Field name="update.fr" label={c.updates.textFr} initial="" problems={problemsOf(c, error)} options={{ max: 2000, rows: 4, lang: 'fr' }} />
       <button type="submit" className="identity-primary">{c.updates.post}</button>

@@ -93,6 +93,9 @@ async function run(browser, locale, theme, width) {
   }
   async function checkLayout() {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `horizontal overflow at ${page.url()}`);
+    // Headings never skip a level (axe heading-order): each is at most one deeper than the one before.
+    const skip = await page.evaluate(() => { let last = 0; for (const h of document.querySelectorAll('main h1, main h2, main h3, main h4')) { const n = Number(h.tagName[1]); if (last && n > last + 1) return h.tagName + ' ' + h.textContent; last = n; } return null; });
+    assert.equal(skip, null, `heading level skipped at ${page.url()}`);
   }
   const posts = path => calls.filter(c => c.method === 'POST' && c.path === path);
   try {

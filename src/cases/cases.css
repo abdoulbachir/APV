@@ -10,3 +10,4 @@
 .case-picture-preview { width: min(20rem, 100%); height: auto; border-radius: var(--radius-xs); border: var(--border-thin) solid var(--border-soft); }
 .case-text { white-space: pre-line; overflow-wrap: anywhere; margin: 0; }
 .case-hint, .case-updates small, .case-comments small { color: var(--text-muted); }
+.case-subheading { font-size: 1.1rem; margin: var(--space-4) 0 var(--space-2); }
