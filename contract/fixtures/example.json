@@ -35,6 +35,7 @@
       "publicName": "",
       "title": { "en": "General fund", "fr": "Fonds général" },
       "story": { "en": "Sample fund that tops up cases. This text is fictional and is used only for tests.", "fr": "Fonds fictif qui complète les dossiers. Ce texte est fictif et sert uniquement aux tests." },
+      "summary": { "en": "Sample fund that tops up cases.", "fr": "Fonds fictif qui complète les dossiers." },
       "goal": null,
       "deadline": null,
       "deadlineTimezone": null,
