@@ -317,4 +317,25 @@ class CasePicturesAndUpdatesIT extends CaseAdminIntegration {
         assertThat(answers).allMatch(answer -> answer.status() == 200);
         assertThat(count("select count(*) from case_photo p join aid_case c on c.id = p.case_id where c.code = '" + code + "'")).isEqualTo(2);
     }
+
+    @Test
+    void ca6_6_theFundTextOfDevelopmentData_matchesFundText() {
+        // The example fixture (this test's data) and the full development dataset: their fund has no summary of its own,
+        // and gets its story's first sentence (CA 11, 16), so the fund form can be read and saved as it is.
+        for (String fixture : List.of("fixtures/example.json", "fixtures/dataset.json")) {
+            if (fixture.endsWith("dataset.json")) {
+                importer.replaceAllData(org.apvgakasinay.support.Json.readMap(org.apvgakasinay.support.Repo.contract(fixture)));
+            }
+            Browser.Answer fund = theOwner().browser().get("/api/admin/fund");
+            assertThat(fund.status()).as(fixture + " " + fund.body()).isEqualTo(200);
+            assertThat(contract.violations("FundText", fund.body())).as(fixture + " " + fund.body()).isEmpty();
+            assertThat(fund.json().at("/summary/en").asText()).as(fixture).isNotBlank();
+            assertThat(fund.json().at("/summary/fr").asText()).as(fixture).isNotBlank();
+            // Saved back unchanged, as the form would.
+            Browser.Answer saved = theOwner().browser().post("/api/admin/fund", fund.body());
+            assertThat(saved.status()).as(fixture + " " + saved.body()).isEqualTo(200);
+        }
+        assertThat(theOwner().browser().get("/api/admin/fund").json().at("/summary/en").asText())
+                .isEqualTo("A reserve for the next urgent need or gifts above a case's goal.");
+    }
 }

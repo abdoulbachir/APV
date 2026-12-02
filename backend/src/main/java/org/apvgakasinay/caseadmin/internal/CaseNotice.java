@@ -11,7 +11,7 @@ final class CaseNotice {
     static final String TITLE_EN = "Case withdrawn";
     static final String TITLE_FR = "Cas retiré";
     static final String TEXT_EN = "This case was withdrawn at the request of the person concerned. Its totals and its record of gifts stay public.";
-    static final String TEXT_FR = "Ce cas a été retiré à la demande de la personne concernée. Ses montants et l’historique de ses dons restent publics.";
+    static final String TEXT_FR = "Ce cas a été retiré à la demande de la personne concernée. Ses montants et l'historique de ses dons restent publics.";
 
     private CaseNotice() {
     }

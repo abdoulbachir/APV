@@ -140,6 +140,30 @@ public class FixtureImporter {
                     """).update();
         }
 
+        /**
+         * A summary taken from a story: its first sentence, when that has the 20 to 200 characters a
+         * summary has (CA 2.1); otherwise the story's beginning, cut at a word, within 200 characters.
+         */
+        static String summaryOf(String story) {
+            if (story == null) {
+                return null;
+            }
+            String text = story.strip().replaceAll("\\s+", " ");
+            java.util.regex.Matcher end = java.util.regex.Pattern.compile("[.!?…](\\s|$)").matcher(text);
+            if (end.find()) {
+                String sentence = text.substring(0, end.start() + 1);
+                int length = sentence.codePointCount(0, sentence.length());
+                if (length >= 20 && length <= 200) {
+                    return sentence;
+                }
+            }
+            if (text.codePointCount(0, text.length()) <= 200) {
+                return text;
+            }
+            int cut = text.lastIndexOf(' ', 198);
+            return text.substring(0, cut > 20 ? cut : 198).strip() + "…";
+        }
+
         /** Codes are never reused (contract/case-administration.md 3): the counter only goes up. */
         void codeCounter() {
             jdbc.sql("""
@@ -200,12 +224,14 @@ public class FixtureImporter {
                                                       title_en, title_fr, story_en, story_fr, goal_cents,
                                                       deadline_date, deadline_timezone, deadline_ends_at, published_at,
                                                       cover_media_id, cover_alt_en, cover_alt_fr,
-                                                      search_title_en, search_title_fr, search_public_name, search_code, created_at, updated_at)
+                                                      search_title_en, search_title_fr, search_public_name, search_code, created_at, updated_at,
+                                                      summary_en, summary_fr)
                                 values (:code, :kind, :status, :accepts, :category, :rank, :publicName,
                                         :titleEn, :titleFr, :storyEn, :storyFr, :goal,
                                         :deadlineDate, :deadlineZone, :cutoff, :publishedAt,
                                         :cover, :coverAltEn, :coverAltFr,
-                                        :searchTitleEn, :searchTitleFr, :searchName, :searchCode, :createdAt, :createdAt)
+                                        :searchTitleEn, :searchTitleFr, :searchName, :searchCode, :createdAt, :createdAt,
+                                        :summaryEn, :summaryFr)
                                 returning id
                                 """)
                         .param("code", code)
@@ -232,6 +258,10 @@ public class FixtureImporter {
                         .param("searchName", SearchText.normalize(text(c, "publicName")))
                         .param("searchCode", SearchText.normalize(code))
                         .param("createdAt", utc(createdAt))
+                        // The fund always has a summary (contract/case-administration.md 11; FundText): a fixture without
+                        // one gets its story's first sentence, as the migration gave the approved fund text.
+                        .param("summaryEn", "fund".equals(text(c, "kind")) ? summaryOf((String) story.get("en")) : null)
+                        .param("summaryFr", "fund".equals(text(c, "kind")) ? summaryOf((String) story.get("fr")) : null)
                         .query(Long.class)
                         .single();
                 caseIds.put(code, id);
