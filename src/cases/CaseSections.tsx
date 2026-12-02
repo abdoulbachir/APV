@@ -23,7 +23,7 @@ export function CaseSections(props: Props) {
     {(r.editable || r.removePictures) && <PicturesSection {...props} canUpload={r.editable} />}
     {r.lifecycle && <LifecycleSection {...props} />}
     {r.published && <UpdatesSection {...props} canPost={r.updates} />}
-    {r.withdraw && <WithdrawSection {...props} />}
+    <WithdrawSection {...props} show={r.withdraw} />
     {r.remove && <DeleteSection item={props.item} />}
   </>;
 }
@@ -40,7 +40,8 @@ function ReviewSection({ account, item, onChanged }: Props) {
   const { locale } = useI18n(); const c = caseCopy(locale); const r = rights(account, item);
   const { busy, error, run } = useAction();
   const [note, setNote] = useState(''); const [asking, setAsking] = useState(false); const [local, setLocal] = useState<[string, string][]>([]);
-  if (!r.submit && !r.takeBack && !r.review) return null;
+  // A section whose action moved the case on stays to say what happened, even when it has nothing left to offer.
+  if (!r.submit && !r.takeBack && !r.review && !note && !error) return null;
   async function act(action: 'submit' | 'withdraw-submission' | 'approve', done: string) {
     setNote(''); const result = await run(token => caseAdmin.act(item.code, action, token, locale));
     setAsking(false); if (result?.value) { setNote(done); onChanged(result.value); }
@@ -353,10 +354,12 @@ function UpdatesSection({ account, item, canPost }: Props & { canPost: boolean }
 
 // ---------------------------------------------------------------- withdraw and delete
 
-function WithdrawSection({ item, onChanged }: Props) {
+function WithdrawSection({ item, onChanged, show }: Props & { show: boolean }) {
   const { locale } = useI18n(); const c = caseCopy(locale);
   const { busy, error, run } = useAction(); const [asking, setAsking] = useState(false); const [note, setNote] = useState('');
   async function withdraw() { const done = await run(token => caseAdmin.withdraw(item.code, token, locale)); setAsking(false); if (done) { onChanged(done.value); setNote(c.withdraw.done); } }
+  if (!show && !note) return null;
+  if (!show) return <p role="status" className="donation-ok">{note}</p>;
   return <section className="donation-action"><fieldset disabled={busy}>
     <legend>{c.withdraw.title}</legend><p>{c.withdraw.intro}</p>
     {asking ? <div className="team-buttons"><button type="button" className="identity-primary team-danger" onClick={() => void withdraw()}>{c.withdraw.confirm}</button>
