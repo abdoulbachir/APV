@@ -128,8 +128,8 @@
         "fr": "Fonds général"
       },
       "story": {
-        "en": "Sample fund that tops up cases.",
-        "fr": "Fonds fictif qui complète les dossiers."
+        "en": "Sample fund that tops up cases. This text is fictional and is used only for tests.",
+        "fr": "Fonds fictif qui complète les dossiers. Ce texte est fictif et sert uniquement aux tests."
       },
       "goal": null,
       "deadline": null,
@@ -151,8 +151,8 @@
         "fr": "Des fournitures pour la rentrée"
       },
       "story": {
-        "en": "Fictional sample story.",
-        "fr": "Histoire fictive d'exemple."
+        "en": "Fictional sample story. This text is fictional and is used only for tests.",
+        "fr": "Histoire fictive d'exemple. Ce texte est fictif et sert uniquement aux tests."
       },
       "goal": 100000,
       "deadline": "2027-01-18",
