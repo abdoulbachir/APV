@@ -62,12 +62,20 @@ public class CaseAdminService {
     private final CaseMail caseMail;
     private final GiftEmailsAgain giftEmails;
     private final CaseClock clock;
+    /**
+     * The clock of the public reads, which decides whether a collection is still open (CA 6.2,
+     * 6.3). The same real time as {@link #clock} in production; the fixture's instant with
+     * development data, so the sweep never ends a fixture collection the public reads show open.
+     */
+    private final org.apvgakasinay.shared.AppClock readClock;
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
 
     CaseAdminService(CaseAdminRepository cases, CasePictureRepository pictures, CaseUpdateRepository updates, CaseEmailRepository emails,
                      CasePublicity publicity, CaseViewBuilder views, CaseAdminAudit audit, StaffAccess staff, CaseStatusService statuses,
-                     CaseMail caseMail, GiftEmailsAgain giftEmails, CaseClock clock, JdbcClient jdbc, PlatformTransactionManager transactions) {
+                     CaseMail caseMail, GiftEmailsAgain giftEmails, CaseClock clock, org.apvgakasinay.shared.AppClock readClock, JdbcClient jdbc,
+                     PlatformTransactionManager transactions) {
+        this.readClock = readClock;
         this.cases = cases;
         this.pictures = pictures;
         this.updates = updates;
@@ -646,12 +654,14 @@ public class CaseAdminService {
      */
     int sweepCollections(int limit) {
         Instant now = clock.now();
+        // The deadline is judged by the clock of the public reads: what they show open stays open.
+        Instant reads = readClock.now();
         int ended = 0;
-        for (Long id : transaction.execute(status -> cases.collectionsPastCutoff(now, limit))) {
+        for (Long id : transaction.execute(status -> cases.collectionsPastCutoff(reads, limit))) {
             Boolean done = transaction.execute(status -> {
                 cases.lockFeaturedChanges();
                 StaffCase c = cases.lockById(id).orElse(null);
-                if (c == null || c.collectionEndedAt() != null || c.withdrawn() || c.deadlineEndsAt() == null || now.isBefore(c.deadlineEndsAt())) {
+                if (c == null || c.collectionEndedAt() != null || c.withdrawn() || c.deadlineEndsAt() == null || reads.isBefore(c.deadlineEndsAt())) {
                     return false;
                 }
                 endCollectionNow(c, c.deadlineEndsAt(), now, null, true, null);
@@ -730,7 +740,7 @@ public class CaseAdminService {
             List<Long> ids = new ArrayList<>();
             for (int i = 0; i < codes.size(); i++) {
                 StaffCase c = cases.lock(codes.get(i)).orElse(null);
-                if (c == null || !c.published() || c.withdrawn() || !c.accepting(now)) {
+                if (c == null || !c.published() || c.withdrawn() || !c.accepting(readClock.now())) {
                     throw CaseRules.stateConflict().field("codes[" + i + "]", "invalid_value");
                 }
                 ids.add(c.id());

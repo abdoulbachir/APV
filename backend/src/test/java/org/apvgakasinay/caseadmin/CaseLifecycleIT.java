@@ -104,6 +104,8 @@ class CaseLifecycleIT extends CaseAdminIntegration {
         postEmpty(theOwner(), path(code, "/approve"));
         theOwner().browser().post("/api/admin/featured", body(map("codes", List.of(code))));
         advance(Duration.ofDays(3));
+        // The sweep judges the deadline by the public reads' clock (pinned in the tests, as the fixtures pin it in dev).
+        publicClock.pin(START.plus(Duration.ofDays(3)));
         Staff again = new Staff(admin().email(), signedInAgain(admin()), admin().secret(), admin().recoveryCodes());
         assertThat(detail(again, code).get("acceptingDonations").asBoolean()).isFalse();
         // The fixture's own cases whose deadline passed end with it.
@@ -221,5 +223,55 @@ class CaseLifecycleIT extends CaseAdminIntegration {
         jdbc.sql("update aid_case set review_flag = true where code = :code").param("code", code).update();
         assertThat(postEmpty(admin(), path(code, "/review-flag/clear")).json().get("reviewFlag").asBoolean()).isFalse();
         assertThat(postEmpty(admin(), path(code, "/review-flag/clear")).code()).isEqualTo("case_state_conflict");
+    }
+
+    @Test
+    void ca3_7b_withTheFixtureClock_theSweepLeavesFixtureCollectionsAsThePublicReadsShowThem() {
+        // As in the dev profile: the public reads keep the fixture's instant while real time runs on, here two months.
+        java.util.Map<String, Boolean> before = new java.util.LinkedHashMap<>();
+        for (String code : jdbc.sql("select code from aid_case where status in ('active', 'funded', 'delivered', 'closed')").query(String.class).list()) {
+            before.put(code, publicCase(code).at("/case/acceptingDonations").asBoolean());
+        }
+        assertThat(before.get("HELP-901")).isTrue();
+        advance(Duration.ofDays(60));
+        sweep.run();
+        // Every public answer is as before; a collection the sweep ended was one the reads already showed closed.
+        for (String code : before.keySet()) {
+            assertThat(publicCase(code).at("/case/acceptingDonations").asBoolean()).as(code).isEqualTo(before.get(code));
+        }
+        for (String ended : jdbc.sql("select code from aid_case where collection_ended_at is not null").query(String.class).list()) {
+            assertThat(before.get(ended)).as(ended).isFalse();
+        }
+        assertThat(count("select count(*) from aid_case where code = 'HELP-901' and collection_ended_at is not null")).isZero();
+        // Once the reads' clock passes a fixture deadline (HELP-901: 2027-01-18), the sweep and the reads agree it ended.
+        publicClock.pin(java.time.Instant.parse("2027-02-01T12:00:00Z"));
+        assertThat(sweep.run()[0]).isGreaterThanOrEqualTo(1);
+        assertThat(publicCase("HELP-901").at("/case/acceptingDonations").asBoolean()).isFalse();
+        assertThat(count("select count(*) from aid_case where code = 'HELP-901' and collection_ended_at is not null")).isEqualTo(1);
+    }
+
+    @Test
+    void ca3_fixtureSummaries_areImported_andTheFundsIsDerivedOnlyWhenMissing() {
+        java.util.Map<String, Object> fixture = org.apvgakasinay.support.Json.readMap(org.apvgakasinay.support.Repo.contract("fixtures/example.json"));
+        @SuppressWarnings("unchecked")
+        List<java.util.Map<String, Object>> cases = (List<java.util.Map<String, Object>>) fixture.get("cases");
+        for (java.util.Map<String, Object> c : cases) {
+            if ("HELP-901".equals(c.get("code"))) {
+                c.put("summary", map("en", "A fictional summary given by the fixture.", "fr", "Un résumé fictif donné par le jeu de données."));
+            }
+            if ("fund".equals(c.get("kind"))) {
+                c.put("summary", map("en", "The fixture's own fund summary, fictional.", "fr", "Le résumé du fonds donné par le jeu de données."));
+            }
+        }
+        importer.replaceAllData(fixture);
+        assertThat(publicCase("HELP-901").at("/case/summary").asText()).isEqualTo("A fictional summary given by the fixture.");
+        assertThat(publicCase("FUND").at("/case/summary").asText()).isEqualTo("The fixture's own fund summary, fictional.");
+        assertThat(publicCase("HELP-904").at("/case/summary").isMissingNode()).isTrue();
+        // Without one, the fund's summary is its story's first sentence.
+        for (java.util.Map<String, Object> c : cases) {
+            c.remove("summary");
+        }
+        importer.replaceAllData(fixture);
+        assertThat(publicCase("FUND").at("/case/summary").asText()).isEqualTo("Sample fund that tops up cases.");
     }
 }

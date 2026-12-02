@@ -25,7 +25,12 @@ class CaseViewBuilder {
     private final CaseUpdateRepository updates;
     private final StaffAccess staff;
 
-    CaseViewBuilder(CaseAdminRepository cases, CasePictureRepository pictures, CaseUpdateRepository updates, StaffAccess staff) {
+    /** Whether a case accepts gifts is shown as the public reads show it, by their clock (CA 6.2). */
+    private final org.apvgakasinay.shared.AppClock readClock;
+
+    CaseViewBuilder(CaseAdminRepository cases, CasePictureRepository pictures, CaseUpdateRepository updates, StaffAccess staff,
+                    org.apvgakasinay.shared.AppClock readClock) {
+        this.readClock = readClock;
         this.cases = cases;
         this.pictures = pictures;
         this.updates = updates;
@@ -56,7 +61,7 @@ class CaseViewBuilder {
         return new CaseViews.Detail(c.code(), c.status(), actor(actors.get(c.authorAccountId())), c.categoryId(),
                 new CaseViews.Text(c.titleEn(), c.titleFr()), new CaseViews.Text(c.summaryEn(), c.summaryFr()),
                 new CaseViews.Text(c.storyEn(), c.storyFr()), c.publicName(), c.goalCents(),
-                c.deadlineDate() == null ? null : c.deadlineDate().toString(), c.deadlineTimezone(), !c.acceptsDonations(), c.accepting(now),
+                c.deadlineDate() == null ? null : c.deadlineDate().toString(), c.deadlineTimezone(), !c.acceptsDonations(), c.accepting(readClock.now()),
                 Timestamps.format(c.collectionEndedAt()), c.collectionGoalReached(), Timestamps.format(c.withdrawnAt()), c.reviewFlag(),
                 c.featuredRank(), Timestamps.format(c.publishedAt()), cover, gallery,
                 consents.isEmpty() ? null : consent(consents.get(0), actors),
@@ -67,7 +72,7 @@ class CaseViewBuilder {
 
     CaseViews.Summary summary(StaffCase c, Map<Long, StaffAccess.Actor> actors, Instant now) {
         return new CaseViews.Summary(c.code(), c.status(), actor(actors.get(c.authorAccountId())), new CaseViews.Text(c.titleEn(), c.titleFr()),
-                c.categoryId(), c.accepting(now), !c.acceptsDonations(), c.received(), c.goalCents(), c.reviewFlag(), c.featuredRank(), c.withdrawn(),
+                c.categoryId(), c.accepting(readClock.now()), !c.acceptsDonations(), c.received(), c.goalCents(), c.reviewFlag(), c.featuredRank(), c.withdrawn(),
                 Timestamps.format(c.updatedAt()));
     }
 

@@ -207,6 +207,7 @@ public class FixtureImporter {
                 boolean isPublic = !"draft".equals(text(c, "status"));
                 Map<String, Object> title = map(c, "title");
                 Map<String, Object> story = map(c, "story");
+                Map<String, Object> summary = c.get("summary") instanceof Map<?, ?> ? map(c, "summary") : null;
                 Map<String, Object> cover = optionalMap(c, "cover");
                 Map<String, Object> coverAlt = cover == null ? Map.of() : map(cover, "alt");
                 Instant createdAt = Instant.parse(text(c, "createdAt"));
@@ -258,10 +259,11 @@ public class FixtureImporter {
                         .param("searchName", SearchText.normalize(text(c, "publicName")))
                         .param("searchCode", SearchText.normalize(code))
                         .param("createdAt", utc(createdAt))
-                        // The fund always has a summary (contract/case-administration.md 11; FundText): a fixture without
-                        // one gets its story's first sentence, as the migration gave the approved fund text.
-                        .param("summaryEn", "fund".equals(text(c, "kind")) ? summaryOf((String) story.get("en")) : null)
-                        .param("summaryFr", "fund".equals(text(c, "kind")) ? summaryOf((String) story.get("fr")) : null)
+                        // A case's summary comes from the fixture when it has one (optional, contract 0.9.0). The fund always
+                        // has one (contract/case-administration.md 11; FundText): a fixture's fund without it gets its story's
+                        // first sentence, as the migration gave the approved fund text.
+                        .param("summaryEn", summary != null ? summary.get("en") : "fund".equals(text(c, "kind")) ? summaryOf((String) story.get("en")) : null)
+                        .param("summaryFr", summary != null ? summary.get("fr") : "fund".equals(text(c, "kind")) ? summaryOf((String) story.get("fr")) : null)
                         .query(Long.class)
                         .single();
                 caseIds.put(code, id);
