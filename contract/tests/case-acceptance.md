@@ -32,7 +32,7 @@ Where they run:
 |---|---|---|---|
 | 2.1 | The author submits a draft with English only | `in_review`; not public; one "waiting for review" email to each super administrator | B |
 | 2.2 | The author edits a case in review; another administrator edits the author's draft; another administrator edits a case in review; another administrator sends a malformed body for the author's draft | 403 `forbidden`; 403; 403; 400 (step 7 before step 8) | |
-| 2.2b | A case in review: `GET /cases/{code}`, a gift report naming it, its pictures' addresses, the directory and its count, the category list, recent donors | 404 `case_not_found`; 404 `case_not_found`; 404; absent; not counted; not counted; absent | |
+| 2.2b | A case in review: `GET /cases/{code}`, a gift report naming it, its pictures' addresses, the directory and its count, the category list, recent donors | 404 `case_not_found`; 400 on `caseCode`, the same answer as for an unknown code (DL 3.3); 404; absent; not counted; not counted; absent | |
 | 2.2c | The author withdraws the submission; the owner sends back a case | Both `draft` again (the schema allows `in_review` → `draft`); a published case can never return to `draft` or `in_review` | |
 | 2.3 | An administrator calls `/approve` or `/send-back` | 403 `forbidden` (decision 1) | |
 | 2.4 | The owner sends it back with a comment | `draft`; the comment shown to the author; "sent back" email with the comment; the comment in no public answer and no audit detail | B |
