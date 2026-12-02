@@ -149,7 +149,7 @@ From then `acceptingDonations` is false and stays false. The case records `colle
 
 ### 6.4 Marked delivered
 
-**[Approved]** (FT 9) `POST /admin/cases/{code}/deliver` moves an `active` or `funded` case to `delivered`. Reaching the goal is not required. **[Approved, decision 15]** The request may carry the handover update (9.4): its text and, separately uploaded, its picture. In one transaction the status changes, the collection ends if it had not, the handover update is posted, and the "help delivered" email is queued (12.4).
+**[Approved]** (FT 9) `POST /admin/cases/{code}/deliver` moves an `active` or `funded` case to `delivered`. Reaching the goal is not required. **[Approved, decision 15]** The request may carry the handover update (9.4): its text and, separately uploaded, its picture, with the picture's descriptions in both languages (`handoverPhotoAlt`, required when `useHandoverPhoto` is true), so the picture can be public, and in the email, from the delivery on. In one transaction the status changes, the collection ends if it had not, the handover update is posted, and the "help delivered" email is queued (12.4).
 
 `delivered` cents are not changed: they move only with disbursements, which come in milestone 5. **[Approved, decision 2]**
 
@@ -235,10 +235,10 @@ Each attestation is kept, never edited: a new one supersedes the previous. The h
 | `POST /admin/cases/{code}/photos/{pictureId}/replace` | Replace one, keeping its place and description |
 | `POST /admin/cases/{code}/photos/{pictureId}/delete` | Remove one; the others move up |
 | `POST /admin/cases/{code}/photos/order` | Set the order of every gallery picture, as TM 3.3 |
-| `POST /admin/cases/{code}/pictures/alt` | Set the descriptions of the cover and of each gallery picture |
+| `POST /admin/cases/{code}/pictures/alt` | Set the descriptions of any pictures of the case: cover, gallery, update pictures. At most 20 per request. For an update picture, any holder of `cases.manage` may add or correct a description at any time, as for an update's text (9.3). |
 | `GET /admin/cases/{code}/pictures/{pictureId}` | The stored picture, for the staff screen (headers of TM 6.5) |
 
-- **Who.** On a draft: its author or the super administrator. In review and once published: the super administrator; any holder of `cases.manage` may still remove a picture (taking content down).
+- **Who.** On a draft: its author or the super administrator. In review: the super administrator. Once published: the super administrator; any holder of `cases.manage` may still remove a picture (taking content down). The table of 13 is the reference.
 - **No attestation header.** Unlike a team member, consent is the case's attestation (7.2), recorded once and narrowed or widened on its own.
 - **A new picture is private until it is described.** The body of an upload is the file only, so a new cover, gallery or update picture is stored without a description and is not public. It becomes public from the next request after both its descriptions are set (`/pictures/alt`, or the update's `photoAlt`) while the case is published and its consent has `pictures`. A **replacement** keeps the description of the picture it replaces, so on a published case it is public at once.
 - **Replacement** retires the old token in the same transaction and deletes the old file after (TM 5.4, the steps without the attestation).
@@ -269,7 +269,7 @@ One optional picture: `POST /admin/cases/{code}/updates/{updateId}/photo` (and `
 
 ### 9.4 The handover update
 
-**[Approved, decision 15]** Marking a case delivered (6.4) may post an update at the same time: its text, as 9.1, and its picture, uploaded first to the case as a pending handover picture (`POST /admin/cases/{code}/handover-photo`, kept private until the delivery is recorded, removed with `/handover-photo/delete`, discarded after 24 hours if never used). It is an ordinary update afterwards. Its picture is public only with `pictures`, and is in the "help delivered" email only with `picturesInEmails` (12.5).
+**[Approved, decision 15]** Marking a case delivered (6.4) may post an update at the same time: its text, as 9.1, and its picture, uploaded first to the case as a pending handover picture (`POST /admin/cases/{code}/handover-photo`, kept private until the delivery is recorded, removed with `/handover-photo/delete`, discarded after 24 hours if never used). It is an ordinary update afterwards. The delivery request carries the picture's descriptions (6.4), so the picture is public from the delivery when the consent has `pictures`, and is in the "help delivered" email only with `picturesInEmails` too (12.5).
 
 The person handing the help over takes the picture only with the person's consent (owner, 2026-12-01). The screen reminds the staff member of it when the picture is chosen.
 
@@ -337,7 +337,7 @@ When the hold ends (12.9): every account with a proved address, not disabled, wi
 
 ### 12.7 Pace
 
-**[Approved, decision 16]** A fourth, lowest class, **announcements**, holds the three kinds. Classes 3 (sign-up) and 4 (announcements) together use at most half of `apv.email.max-per-hour` in any hour (E 2.3, 0.8.4, extended): sign-ups first within that half. **Inside that half, class 4 uses at most half** (a quarter of the hour), rounded down, never below one, so sign-up emails always keep at least a quarter of the hour, even right after an announcement (the email re-check's R1, one class lower). Account security and gift emails are never delayed by either. Inside class 4, oldest first.
+**[Approved, decision 16]** A fourth, lowest class, **announcements**, holds the three kinds. Classes 3 (sign-up) and 4 (announcements) together use at most half of `apv.email.max-per-hour` in any hour (E 2.3, 0.8.4, extended): sign-ups first within that half. **Inside that half, class 4 uses at most half** (a quarter of the hour), rounded down, never below one, so sign-up emails always keep at least a quarter of the hour, even right after an announcement (the email re-check's R1, one class lower). Account security and gift emails are never delayed by either. Inside class 4: the donor emails first, then new-case emails, oldest first within each (12.9).
 
 **A daily limit.** **[Approved, owner, 2026-12-01]** Beside the hourly one, `apv.email.max-per-day` (configuration, default 1,000, never below one) bounds the messages handed to the mail server in any 24 hours, with the same classes and the same shares: classes 3 and 4 together use at most half of the day, and class 4 at most a quarter. Gift and staff emails (class 2) can still use the day ahead of a reset link; at the expected volumes they do not, and the launch figures are chosen with that in mind (`M4A-review.md`). Both limits are set from the provider's real figures for the sending address before launch (`M4A-review.md`, "The mail provider's limits").
 
@@ -359,8 +359,9 @@ No story, no private record, no consent detail in any of them. Not sent to the s
 
 1. **A case email job.** Approving a case, ending a collection, marking a case delivered, and a submission, approval or send-back (12.8) each write one job in the transaction of the change: case, kind, due 30 minutes later (staff review emails: due at once). That job is what is audited as "queued".
 2. **When the job is due**, the email worker reads the case again, computes the recipients (12.2, 12.4.1, 12.8), renders each message then, and writes one outbox row per recipient, in one transaction, with the case and, if it carries one, the picture on the row. That moment is what "when the hold ends" means in 12.2 to 12.5.
-3. **When a row is handed to the mail server**, it is abandoned instead if its case was withdrawn, or if its picture is no longer covered by `pictures` and `picturesInEmails`. Withdrawal (6.6) and narrowing (7.3) also abandon the waiting jobs and rows of the case, found by those columns.
-4. **Age.** A class 4 row is abandoned only after **14 days** waiting, not the 72 hours of E 2.3, so a large announcement is delivered over several days rather than losing its tail; the `email-status` command counts them.
+3. **When a row is handed to the mail server**, it is abandoned instead if: its case was withdrawn; its picture is no longer covered by `pictures` and `picturesInEmails`; it is a "collection ended" email and the collection is open again; or this person is already recorded for this case and kind (item 5). When the job writes its rows, it skips anyone already recorded and anyone who already has a row of the same case and kind waiting. Withdrawal (6.6) and narrowing (7.3) also abandon the waiting jobs and rows of the case, found by those columns.
+3b. **Gift emails carry the case too.** Every gift-email row records its case (`case_id`, null for the fund), so withdrawal finds the waiting ones (6.6). The copies queued again with the notice as the title are ordinary gift emails: they wait on the per-address gift limit like any other.
+4. **Age and order.** A class 4 row is abandoned only after **14 days** waiting, not the 72 hours of E 2.3, so a large announcement is delivered over several days rather than losing its tail. Inside class 4, the two donor emails go before new-case emails, oldest first within each. At the default daily limit class 4 sends at most 250 a day, so 14 days hold about 3,500 emails: `email-status` warns when the class 4 backlog is more than 14 days can deliver at the configured limits. The quarter shares of 12.7 hold as stated from a pace of 4 per hour and 4 per day upward; below that, the "never below one" rule gives class 4 one place.
 5. **Once per case and person** is recorded when a row is handed to the mail server and accepted (the worker's record step), not when it is queued: an email abandoned or refused for good does not count. A person is an account by its identifier, and a guest by the keyed hash of the address; an account that changed its address is the same person.
 
 ## 13. Permissions, session states and the order of checks
@@ -440,15 +441,17 @@ Proposed; no migration is written yet. The tables of milestone 0 stay and gain c
 | `case_consent` | One row per attestation: case, five booleans, day given, actor, instant. The newest is in force. Kept on withdrawal |
 | `case_update` | `author_account_id` (null for updates from before 0.9.0, which keep `author_name`), `edited_at`, `removed_at`, `removed_by`, the language written in. `case_update_photo_has_alt` becomes "a public update picture has both descriptions". |
 | `case_photo`, `media_asset` | `case_photo_has_alt` becomes "a public gallery picture has both descriptions". `media_asset.published` follows consent, state and descriptions; a picture's token is null while it is not public. Withdrawal and removal delete the `case_photo` row and clear `cover_media_id` and `photo_media_id`. |
+| Description rules | "A public picture has both descriptions" depends on the consent and the case's state, held in other tables, so the three rules are **constraint triggers** checked at commit, as for team photos, not plain checks. |
+| `case_picture_discarded` | **New**, as `team_photo_discarded`: a stored file to delete, written in the transaction that removes its picture (removal, replacement, withdrawal, deleted draft, unused handover picture); a housekeeping task deletes the file and the row, retrying until it succeeds, so a stop between the commit and the deletion leaves nothing behind. |
 | `case_picture_token` | **New**, as V8's `team_photo_token`: every public token ever issued for a case, cover, gallery or update picture, with when it was issued and retired. A token is issued once, retired once, never deleted and never issued again; widening consent issues new tokens. |
 | `case_email_job` | Case, kind, due instant, handled instant: the first step of 12.9 |
-| `email_outbox` | Gains `case_id` and `picture_media_id` (12.9); class 4 rows have their own age limit |
+| `email_outbox` | Gains `case_id` (case emails and gift emails, 12.9) and `picture_media_id`; class 4 rows have their own age limit and order |
 | `case_email_sent` | Case, kind, and either the account or the keyed hash of a guest address, written when the mail server accepts the row (12.9, item 5) |
 | `account` | `new_case_emails boolean not null default false` |
 
 Public reads keep naming their columns one by one. A withdrawn case's texts are overwritten with the notice (6.6), so every reader of the stored title, the public answers, gift emails, a donor's gift list and the recent donors, shows the notice.
 
-**Cases from before 0.9.0** (the development fixtures; a real database has none). The migration gives each published case an attestation with `story`, `name` and `pictures` true and `picturesInEmails` false, recorded by no account (`attestedBy: null`) on the migration's day, so their pictures stay public; their author is null. The staff screens show "Imported" for both.
+**Cases from before 0.9.0** (the development fixtures; a real database has none). Both the migration (for cases already in the database) and the importer of development data (for cases imported afterwards, since the migration runs first) give each published case an attestation with `story`, `name` and `pictures` true and `picturesInEmails` false, recorded by no account (`attestedBy: null`) on the migration's day, so their pictures stay public; their author is null. The staff screens show "Imported" for both.
 
 ## 17. Browser rules
 

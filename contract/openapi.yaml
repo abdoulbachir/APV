@@ -4842,6 +4842,9 @@ paths:
                 en: null
                 fr: L’aide a été remise à la famille aujourd’hui.
               useHandoverPhoto: true
+              handoverPhotoAlt:
+                en: School supplies handed over to the family
+                fr: Des fournitures scolaires remises à la famille
       responses:
         '200':
           description: The case, delivered. Never cached.
@@ -10414,6 +10417,19 @@ components:
           oneOf:
           - $ref: '#/components/schemas/CasePictureAltText'
           - type: 'null'
+    CasePictureAltBoth:
+      x-audience: shared
+      description: The description of a picture, both languages given.
+      type: object
+      additionalProperties: false
+      required:
+      - en
+      - fr
+      properties:
+        en:
+          $ref: '#/components/schemas/CasePictureAltText'
+        fr:
+          $ref: '#/components/schemas/CasePictureAltText'
     CaseUpdateTexts:
       x-audience: shared
       description: An update in one language or both; at least one is not null.
@@ -10896,6 +10912,7 @@ components:
       required:
       - handoverText
       - useHandoverPhoto
+      - handoverPhotoAlt
       properties:
         handoverText:
           description: The handover update, or null for none.
@@ -10905,6 +10922,12 @@ components:
         useHandoverPhoto:
           description: Attach the picture uploaded to `/handover-photo`; 409 when there is none.
           type: boolean
+        handoverPhotoAlt:
+          description: 'The picture''s descriptions in both languages: required (not null) when `useHandoverPhoto` is
+            true, else null (case-administration.md 6.4).'
+          oneOf:
+          - $ref: '#/components/schemas/CasePictureAltBoth'
+          - type: 'null'
     CasePhotoOrderRequest:
       x-audience: request
       type: object
@@ -10926,9 +10949,10 @@ components:
       - pictures
       properties:
         pictures:
+          description: 'Any pictures of the case: cover, gallery, update pictures (case-administration.md 8.3).'
           type: array
           minItems: 1
-          maxItems: 11
+          maxItems: 20
           items:
             type: object
             additionalProperties: false

@@ -65,7 +65,7 @@ Where they run:
 | 3.6 | End the collection on a funded case | `acceptingDonations` false for good; `collectionEndedAt` set; goal-reached email queued | B |
 | 3.7 | The deadline cutoff passes on an active case | `acceptingDonations` false from the cutoff; within 5 minutes the sweep records `collectionEndedAt`, clears the featured rank and queues the "ended" email | M |
 | 3.8 | Mark delivered without ending first | `delivered`; collection ended; no "collection ended" email; "help delivered" queued | |
-| 3.9 | Mark delivered with a handover text and picture | One update posted with both; email queued | B |
+| 3.9 | Mark delivered with a handover text, picture and its descriptions | One update posted with both; the picture public (consent with `pictures`); email queued. `useHandoverPhoto: true` without `handoverPhotoAlt`: 400 | B |
 | 3.10 | `delivered` cents after marking delivered | Unchanged (decision 2) | |
 | 3.11 | Close a delivered case; close an active case that received nothing and whose collection ended | Both `closed`; no email | |
 | 3.12 | Reopen a closed case with `reopenCollection: true` and a future deadline | `active` or `funded`; accepting gifts; no email | |
@@ -89,6 +89,8 @@ Where they run:
 | 4.8 | Three uploads at the same moment with the decoder busy | 503 with `Retry-After` for those over the brake | |
 | 4.9 | Narrow `pictures` away, then widen it again | Every token retired and recorded; new tokens issued, never an old one again | |
 | 4.10 | Upload a handover picture, delete it; upload one and leave it 25 hours | Removed; discarded by the housekeeping, never public | |
+| 4.12 | Another administrator sets the French description of an update picture three days after posting | 200 (any holder of `cases.manage`) | |
+| 4.13 | The server stops between removing a picture and deleting its file | The file is deleted after restart (the discard list) | |
 | 4.11 | An imported case from before 0.9.0 | Imported attestation (`attestedBy: null`), null author; its pictures still public | |
 
 ## 5. Updates
@@ -137,6 +139,9 @@ Where they run:
 | 7.18 | `apv.email.max-per-hour` 8: an announcement to 50 subscribers, then a sign-up | The sign-up email goes out within the hour; class 4 never takes more than 2 in an hour (H5) | |
 | 7.19 | A new-case email waiting 4 days because of the pace | Still sent; only after 14 days is a class 4 row abandoned | |
 | 7.20 | Approve a case, then withdraw it after the hold ended but before every row was sent | Rows not yet handed over are abandoned | M |
+| 7.21 | End a collection; after the hold, while its rows wait in the pace, reopen it, then end it again | No "collection ended" email goes out while the collection is open; each donor gets exactly one | M |
+| 7.22 | A new-case backlog and a "help delivered" email waiting | The donor email goes first within class 4; `email-status` warns when the backlog exceeds 14 days at the limits | |
+| 7.23 | Withdraw a case with a gift email waiting | Found by its case; queued again with the notice title, subject to the per-address gift limit | M |
 
 ## 8. Permissions, order of checks and privacy
 

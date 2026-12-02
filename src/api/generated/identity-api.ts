@@ -2,7 +2,7 @@
 // Run: cd contract && npm run generate:types
 // Private to the signed-in account. Never use these types in a public page's data.
 
-import type { CasePictureAlt, CaseStories, CaseSummaries, CaseTitles, CaseUpdateText, CaseUpdateTexts, Cents, DonationAmount, DonationReference, DonationState, FundTextStory, FundTextSummary, FundTextTitle, Locale, MediaPath, MovementCents, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, PictureDescription, RecipientField, SignedCents, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages } from './public-api';
+import type { CasePictureAlt, CasePictureAltBoth, CaseStories, CaseSummaries, CaseTitles, CaseUpdateText, CaseUpdateTexts, Cents, DonationAmount, DonationReference, DonationState, FundTextStory, FundTextSummary, FundTextTitle, Locale, MediaPath, MovementCents, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, PictureDescription, RecipientField, SignedCents, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages } from './public-api';
 
 export type DonationId = string;
 export type PayerName = string;
@@ -103,7 +103,7 @@ export type CasePrivateRecord = { "fullName": string; "contact": string; "notes"
 export type CaseSendBackRequest = { "comment": CaseReviewComment; };
 export type CaseReopenRequest = { "reopenCollection": boolean; };
 export type CaseWithdrawRequest = { "confirm": true; };
-export type CaseDeliverRequest = { "handoverText": CaseUpdateTexts | null; "useHandoverPhoto": boolean; };
+export type CaseDeliverRequest = { "handoverText": CaseUpdateTexts | null; "useHandoverPhoto": boolean; "handoverPhotoAlt": CasePictureAltBoth | null; };
 export type CasePhotoOrderRequest = { "pictureIds": Array<CasePictureId>; };
 export type CasePictureAltRequest = { "pictures": Array<{ "id": CasePictureId; "alt": CasePictureAlt; }>; };
 export type CaseUpdateWriteRequest = { "text": CaseUpdateTexts; "photoAlt": CasePictureAlt | null; };

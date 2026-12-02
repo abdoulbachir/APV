@@ -62,6 +62,7 @@ export type CaseTitles = { "en": CaseTitleText | null; "fr": CaseTitleText | nul
 export type CaseSummaries = { "en": CaseSummaryText | null; "fr": CaseSummaryText | null; };
 export type CaseStories = { "en": CaseStoryText | null; "fr": CaseStoryText | null; };
 export type CasePictureAlt = { "en": CasePictureAltText | null; "fr": CasePictureAltText | null; };
+export type CasePictureAltBoth = { "en": CasePictureAltText; "fr": CasePictureAltText; };
 export type CaseUpdateTexts = { "en": CaseUpdateText | null; "fr": CaseUpdateText | null; };
 export type FundTextTitle = { "en": CaseTitleText; "fr": CaseTitleText; };
 export type FundTextSummary = { "en": CaseSummaryText; "fr": CaseSummaryText; };

@@ -275,6 +275,8 @@ The backend agent reviewed the first complete version (vault, "Contract 0.9.0 Ba
 | L5 class 2 and resets in the daily limit | 12.7 note; the launch figures below |
 | L6 nits | `{pictureId}`, `publishedAt`, test numbering, a delete route for the handover picture, ranks cleared first |
 
+The backend's re-check of `7a1c73b` confirmed all sixteen and found nine more (vault, "Contract 0.9.0 Backend Re-check (7a1c73b)"), also taken: the delivery request carries the handover picture's descriptions (N1, 6.4); a waiting "collection ended" email is dropped if the collection reopened, and a person already recorded or already waiting is skipped (N2, 12.9); description rules as constraint triggers (N3); gift-email rows carry their case (N4); donor emails before new-case emails within class 4, a backlog warning, the small-pace note (N5); picture removal in review is the super administrator's (N6); `/pictures/alt` covers update pictures, any holder, at most 20 (N7); a durable discard list for files (N8); both the migration and the importer write the imported attestation (N9).
+
 `format` stays `jpeg` in the staff schemas, as in the team photo schemas; the stored files keep their `jpg` names.
 
 ## Advice: the handover picture

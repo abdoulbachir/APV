@@ -89,5 +89,6 @@
 {"name": "an update naming its author", "operationId": "postCaseUpdate", "patch": [{"op": "add", "path": "/author", "value": "Sample Admin"}]},
 {"name": "five featured codes", "operationId": "setFeaturedCases", "patch": [{"op": "replace", "path": "/codes", "value": ["HELP-011", "HELP-012", "HELP-013", "HELP-014", "HELP-015"]}]},
 {"name": "the fund text in one language", "operationId": "setFundText", "patch": [{"op": "remove", "path": "/story/fr"}]},
-{"name": "a sign-up finished with new-case emails as a string", "operationId": "confirmSignUp", "patch": [{"op": "add", "path": "/newCaseEmails", "value": "yes"}]}
+{"name": "a sign-up finished with new-case emails as a string", "operationId": "confirmSignUp", "patch": [{"op": "add", "path": "/newCaseEmails", "value": "yes"}]},
+{"name": "a delivery attaching the handover picture without its descriptions", "operationId": "markCaseDelivered", "patch": [{"op": "remove", "path": "/handoverPhotoAlt"}]}
 ]
