@@ -48,7 +48,7 @@ Additive: the public `Case` gains an optional short summary, the email preferenc
 | Gallery | At most 8 pictures, each with its description in both languages | No; shown only with the picture consent |
 | Private record | Section 7 | The consent attestation, with the story scope |
 
-**A draft needs one language.** Creating or editing a draft needs a title and a story in at least one of the two languages; each field may be missing in the other. Publishing is refused, 409 `case_incomplete` naming each missing field, until title, summary and story are complete in both, and every picture shown has its description in both. The owner fills the second language when reviewing the draft. **[Approved, decision 7]**
+**A draft needs one language.** Creating or editing a draft needs a title and a story in at least one of the two languages; each field may be missing in the other. Publishing is refused, 409 `case_incomplete` naming each missing field, until title, summary and story are complete in both, and every picture of the case has its description in both. **[Approved, owner, 2026-12-02]** That includes a picture that would stay private: before approval each picture is described or removed, so nothing undescribed sits on a published case. The owner fills the second language when reviewing the draft. **[Approved, decision 7]**
 
 **A published case** stays complete: an edit that would leave a field of a published case in one language only is refused, 409 `case_incomplete`.
 
@@ -97,7 +97,7 @@ Additive: the public `Case` gains an optional short summary, the email preferenc
 
 ### 5.3 Submitting
 
-`POST /admin/cases/{code}/submit`, body `{}`, by the author. It needs nothing complete: the review is where gaps are filled. A case already in review, or published: 409 `case_state_conflict`. The "case waiting for review" email is queued to the super administrators (12.8).
+`POST /admin/cases/{code}/submit`, with no body (a non-empty one is 400, I&S 9.3), by the author. It needs nothing complete: the review is where gaps are filled. A case already in review, or published: 409 `case_state_conflict`. The "case waiting for review" email is queued to the super administrators (12.8).
 
 ### 5.4 Sending back
 
@@ -105,7 +105,7 @@ Additive: the public `Case` gains an optional short summary, the email preferenc
 
 ### 5.5 Approving
 
-`POST /admin/cases/{code}/approve`, body `{}`, by the super administrator, on a case `in_review`. In one transaction:
+`POST /admin/cases/{code}/approve`, with no body, by the super administrator, on a case `in_review`. In one transaction:
 
 1. checks the case is complete (2.1) and its consent record covers what will be shown (7.3): otherwise 409 `case_incomplete` or `case_consent_missing`, with every missing item named in `fields`;
 2. sets the status `active`, `publishedAt` to now, `acceptingDonations` from the rules of FT 9;
@@ -202,7 +202,7 @@ Never in a public response, an email, a log or an audit detail. Exported nowhere
 | `picturesInEmails` | "The person agreed that pictures of this case are sent in emails to subscribers and donors, knowing an email cannot be recalled." | A picture in a case email (12.5). Only with `pictures`. |
 | `guardian` | "The person is a minor, or cannot consent alone, and a parent or guardian consented for them." | Recorded, yes or no |
 
-`POST /admin/cases/{code}/consent` carries the five, each `true` or `false`, and `consentGivenOn`, the day the person (or guardian) agreed, not in the future. The server records the session's account and the instant; neither can be sent. On a draft, the author or the super administrator records it (the author usually meets the person). On a published case, any holder of `cases.manage` may **narrow** it (taking content down never waits), and only the super administrator may **widen** it. The screen shows each statement in full with its own unticked box (section 17).
+`POST /admin/cases/{code}/consent` carries the five, each `true` or `false`, and `consentGivenOn`, the day the person (or guardian) agreed, not in the future in the organisation's zone. A day in the future is a malformed body: 400 at step 7 (13), before the case's state or the account's authority is looked at. The server records the session's account and the instant; neither can be sent. On a draft, the author or the super administrator records it (the author usually meets the person). On a published case, any holder of `cases.manage` may **narrow** it (taking content down never waits), and only the super administrator may **widen** it. **[Approved, owner, 2026-12-02]** Widening means a scope that was false becomes true; any other new attestation, including the same scopes with another day or guardian answer, is open to any holder of `cases.manage`. The screen shows each statement in full with its own unticked box (section 17).
 
 ### 7.3 Consent governs what is public, at every moment
 
