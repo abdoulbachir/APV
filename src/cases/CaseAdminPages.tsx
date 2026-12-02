@@ -113,7 +113,7 @@ function Featured() {
   return <section className="donation-admin-panel">
     <p className="identity-eyebrow"><Link to="/admin/cases">{c.back}</Link></p>
     <h1>{c.featured.title}</h1><p>{c.featured.intro}</p>
-    {!codes ? <p>{c.loading}</p> : <form className="donation-action" onSubmit={onSubmit} key={codes.join()}><fieldset disabled={busy}>
+    {!codes ? <p>{c.loading}</p> : <form className="donation-action" onSubmit={onSubmit}><fieldset disabled={busy}>
       <legend>{c.featured.title}</legend>
       {[0, 1, 2, 3].map(i => <Field key={i} name={'code' + i} label={fill(c.featured.code, { n: String(i + 1) })} hint={i === 0 ? c.featured.codeHint : null} initial={codes[i] ?? ''} problems={new Map()} options={{ max: 16 }} />)}
       <Problem error={error} />

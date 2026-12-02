@@ -17,7 +17,7 @@ export function CaseSections(props: Props) {
   return <>
     {props.item.reviewComments.length > 0 && <Comments item={props.item} />}
     <ReviewSection {...props} />
-    {r.editable && <CaseTextForm key={props.item.updatedAt} item={props.item} onSaved={props.onChanged} />}
+    {r.editable && <CaseTextForm key={props.item.code + props.item.state} item={props.item} onSaved={props.onChanged} />}
     {r.consent && <ConsentSection {...props} />}
     {r.editable && <PrivateSection {...props} />}
     {(r.editable || r.removePictures) && <PicturesSection {...props} canUpload={r.editable} />}

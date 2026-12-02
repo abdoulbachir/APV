@@ -31,7 +31,8 @@ function backend() {
   let next = 16;
   return { cases, updates, get prefs() { return prefs; }, async handle(path, method, body) {
     const m = /^\/api\/admin\/cases\/([^/]+)(\/.*)?$/.exec(path); const c = m ? cases.get(decodeURIComponent(m[1])) : null; const rest = m?.[2] ?? '';
-    const save = item => { item.updatedAt = now; cases.set(item.code, item); return [200, item]; };
+    // Every change moves updatedAt on, as the server does, so screens keyed on it are caught.
+    let tick = 0; const save = item => { item.updatedAt = `2026-12-02T09:${String(++tick % 60).padStart(2, '0')}:00Z`; cases.set(item.code, item); return [200, item]; };
     if (path === '/api/me') return [200, owner];
     if (path === '/api/auth/csrf') return [200, { headerName: 'X-CSRF-TOKEN', token }];
     if (path === '/api/site') return [200, site];
