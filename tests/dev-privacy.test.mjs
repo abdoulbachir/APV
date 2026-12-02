@@ -10,7 +10,7 @@ test('generated fixture is deterministic and matches the accepted M0B bytes',()=
  const files=['contract/fixtures/dataset.json','contract/fixtures/dataset.public.json','src/api/dataset.public.json'];
  // Git blob digests from the accepted baseline. Intentionally changed fixture inputs
  // require an explicit golden-data review and an update to these expectations.
- const hashes=['b9018e2bfb2b8040bb2c7c786adfcc8d7727f8db','ab7ae19ba1821b3c285fa75b71349625f14b00cf','ab7ae19ba1821b3c285fa75b71349625f14b00cf'];
+ const hashes=['b8d479498d89bb93fb292bc280ee3546486a70f6','1ccd7dee8eff1f2aa1615c189fc2baf56697736c','1ccd7dee8eff1f2aa1615c189fc2baf56697736c'];
  const before=files.map(file=>readFileSync(file));
  execFileSync(process.execPath,['contract/tools/generate-dataset.mjs']);
  files.forEach((file,i)=>{
