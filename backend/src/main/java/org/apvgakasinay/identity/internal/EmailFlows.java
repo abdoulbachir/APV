@@ -266,6 +266,12 @@ public class EmailFlows implements GiftMail {
      */
     public IdentityService.SignIn confirmSignUp(String token, String displayName, String password, boolean staySignedIn,
                                                 HttpServletRequest request, HttpServletResponse response, Caller caller) {
+        return confirmSignUp(token, displayName, password, staySignedIn, false, request, response, caller);
+    }
+
+    /** As above, with the unticked box "Email me when a new case is published" (contract/case-administration.md 12.1). */
+    public IdentityService.SignIn confirmSignUp(String token, String displayName, String password, boolean staySignedIn, boolean newCaseEmails,
+                                                HttpServletRequest request, HttpServletResponse response, Caller caller) {
         policy.accept("password", password, List.of(displayName));
         Instant now = clock.now();
         EmailRows.Link link = rows.find(token).filter(found -> found.purpose().equals("signup") && found.alive(now)).orElse(null);
@@ -289,6 +295,9 @@ public class EmailFlows implements GiftMail {
                 return null;
             }
             accounts.setPassword(id.get(), hash, now);
+            if (newCaseEmails) {
+                rows.setNewCaseEmails(id.get(), true);
+            }
             // Every other pending sign-up of the address, and its links, end with this one.
             rows.deletePendingFor(locked.normalized());
             audit.eventWithin("account.sign_up_confirmed", AuditService.Outcome.SUCCESS, id.get(), caller);
@@ -544,6 +553,21 @@ public class EmailFlows implements GiftMail {
         return on;
     }
 
+    public boolean newCaseEmails(long accountId) {
+        return rows.newCaseEmails(accountId);
+    }
+
+    /** The new-case switch (contract/case-administration.md 12.1): audited with its old and new value, like the gift switch. */
+    public boolean setNewCaseEmails(long accountId, boolean on, Caller caller) {
+        transaction.executeWithoutResult(status -> {
+            boolean before = rows.newCaseEmails(accountId);
+            rows.setNewCaseEmails(accountId, on);
+            audit.eventWithin("account.new_case_emails", AuditService.Outcome.SUCCESS, accountId, caller,
+                    details("from", String.valueOf(before), "to", String.valueOf(on)));
+        });
+        return on;
+    }
+
     /** A guest's opt-out (6.3): every gift email to that address stops, for good. May be used again. */
     public void optOut(String token, Caller caller) {
         Instant now = clock.now();
@@ -580,7 +604,7 @@ public class EmailFlows implements GiftMail {
         Instant now = clock.now();
         outbox.queue(new EmailOutbox.Queued("gift_" + gift.kind().name().toLowerCase(Locale.ROOT), Category.GIFT, account.email(), account.id(),
                 gift.giftId(), null, wording().gift(gift, language(account.locale()), Wording.Recipient.ofAccount()),
-                settings.publicOrigin() + "/account", now), now);
+                settings.publicOrigin() + "/account", now, gift.caseId(), null), now);
         return Outcome.QUEUED;
     }
 
@@ -600,7 +624,7 @@ public class EmailFlows implements GiftMail {
         EmailRows.Issued optOut = rows.issue("opt_out", null, null, gift.giftId(), hash, null, now, null);
         String optOutUrl = link("/email/opt-out", optOut.token());
         outbox.queue(new EmailOutbox.Queued("gift_" + gift.kind().name().toLowerCase(Locale.ROOT), Category.GIFT, address, null, gift.giftId(),
-                null, wording().gift(gift, language(language), Wording.Recipient.ofGuest(optOutUrl)), optOutUrl, now), now);
+                null, wording().gift(gift, language(language), Wording.Recipient.ofGuest(optOutUrl)), optOutUrl, now, gift.caseId(), null), now);
         return Outcome.QUEUED;
     }
 

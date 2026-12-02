@@ -134,6 +134,15 @@ apv:
       floor: ${APV_EVIDENCE_SWEEP_FLOOR:2}
       # Days a file stays in the holding area before it is deleted (1 to 30).
       hold-days: ${APV_EVIDENCE_HOLD_DAYS:7}
+  cases:
+    # The directory case pictures are stored in, at two sizes (contract/case-administration.md 8.2):
+    # a directory of its own on the persistent files volume, apart from the evidence, team and
+    # profile picture directories, outside anything the web server serves. Until it is set, cases
+    # can be managed without pictures, and an upload answers 503.
+    picture-root: ${APV_CASE_PICTURE_ROOT:}
+    # The case sweep: deadline cutoffs, unused handover pictures, files of removed pictures (CA 6.3, 9.4, 16).
+    sweep-initial-delay: ${APV_CASE_SWEEP_INITIAL_DELAY:PT1M}
+    sweep-interval: ${APV_CASE_SWEEP_INTERVAL:PT5M}
   team:
     # The directory the photos of the team are stored in (contract/team-members.md, 6.4): a
     # directory of its own on the persistent files volume, apart from the evidence directory,

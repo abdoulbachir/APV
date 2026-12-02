@@ -53,6 +53,7 @@ public class EmailSettings {
     private final String replyTo;
     private final String publicOrigin;
     private final int maxPerHour;
+    private final int maxPerDay;
     private final Path trustedCertificate;
     private final OutboxKey currentKey;
     private final Map<String, OutboxKey> keys;
@@ -77,6 +78,8 @@ public class EmailSettings {
         this.replyTo = environment.getProperty("apv.email.reply-to", "").strip();
         this.publicOrigin = environment.getProperty("apv.email.public-origin", "").strip();
         this.maxPerHour = environment.getProperty("apv.email.max-per-hour", Integer.class, 200);
+        // The daily limit beside the hourly one (contract/case-administration.md 12.7), set below the provider's real figures.
+        this.maxPerDay = environment.getProperty("apv.email.max-per-day", Integer.class, 1000);
         this.connectTimeoutMillis = environment.getProperty("apv.email.smtp.connect-timeout-millis", Integer.class, 10_000);
         this.readTimeoutMillis = environment.getProperty("apv.email.smtp.read-timeout-millis", Integer.class, 30_000);
         // How long one run of the worker may go on taking rows (E3 of the email review): a mail server that hangs
@@ -90,6 +93,9 @@ public class EmailSettings {
         }
         if (maxPerHour < 1) {
             throw new IllegalStateException("apv.email.max-per-hour must be at least 1.");
+        }
+        if (maxPerDay < 1) {
+            throw new IllegalStateException("apv.email.max-per-day must be at least 1.");
         }
         if (trustedCertificate != null && !development) {
             // A certificate trusted instead of the public ones is for the local mail catcher only.
@@ -264,6 +270,23 @@ public class EmailSettings {
      */
     public int signupShare() {
         return Math.max(1, maxPerHour / 2);
+    }
+
+    /** Messages handed to the mail server in any 24 hours, every class together (CA 12.7). */
+    public int maxPerDay() {
+        return maxPerDay;
+    }
+
+    /**
+     * The shares of classes 3 and 4 together, and of class 4 alone, in a window whose limit is
+     * {@code limit} (CA 12.7): half, and half of that, each rounded down and never below one.
+     */
+    public static int sharedHalf(int limit) {
+        return Math.max(1, limit / 2);
+    }
+
+    public static int announcementQuarter(int limit) {
+        return Math.max(1, sharedHalf(limit) / 2);
     }
 
     private static Duration duration(String value, String name) {

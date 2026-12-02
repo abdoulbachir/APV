@@ -29,7 +29,13 @@ public class OutboxCipher {
     private static final byte[] CONTEXT = "apv/email-outbox/v1".getBytes(StandardCharsets.UTF_8);
 
     /** A message as rendered when it was queued. {@code listUnsubscribe} is empty when the message has none. */
-    public record Rendered(String language, String subject, String text, String html, String listUnsubscribe) {
+    public record Rendered(String language, String subject, String text, String html, String listUnsubscribe, byte[] picture,
+                           String pictureType) {
+
+        /** A message with no picture attached. */
+        public Rendered(String language, String subject, String text, String html, String listUnsubscribe) {
+            this(language, subject, text, html, listUnsubscribe, null, null);
+        }
 
         /** Never the message. */
         @Override
@@ -70,12 +76,19 @@ public class OutboxCipher {
     public byte[] sealMessage(Rendered message) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
-            out.writeByte(1);
+            // Version 2 adds the case picture (CA 12.5) after the five texts; version 1 rows are still read.
+            out.writeByte(2);
             for (String part : new String[] {message.language(), message.subject(), message.text(), message.html(), message.listUnsubscribe()}) {
                 byte[] utf8 = part.getBytes(StandardCharsets.UTF_8);
                 out.writeInt(utf8.length);
                 out.write(utf8);
             }
+            byte[] type = message.picture() == null ? new byte[0] : message.pictureType().getBytes(StandardCharsets.UTF_8);
+            byte[] picture = message.picture() == null ? new byte[0] : message.picture();
+            out.writeInt(type.length);
+            out.write(type);
+            out.writeInt(picture.length);
+            out.write(picture);
         } catch (IOException impossible) {
             throw new IllegalStateException(impossible);
         }
@@ -84,7 +97,8 @@ public class OutboxCipher {
 
     public Rendered openMessage(String keyId, byte[] sealed) {
         try (DataInputStream in = new DataInputStream(new java.io.ByteArrayInputStream(open(keyId, sealed)))) {
-            if (in.readByte() != 1) {
+            byte version = in.readByte();
+            if (version != 1 && version != 2) {
                 throw new KeyMissing();
             }
             String[] parts = new String[5];
@@ -93,7 +107,15 @@ public class OutboxCipher {
                 in.readFully(utf8);
                 parts[i] = new String(utf8, StandardCharsets.UTF_8);
             }
-            return new Rendered(parts[0], parts[1], parts[2], parts[3], parts[4]);
+            if (version == 1) {
+                return new Rendered(parts[0], parts[1], parts[2], parts[3], parts[4]);
+            }
+            byte[] type = new byte[in.readInt()];
+            in.readFully(type);
+            byte[] picture = new byte[in.readInt()];
+            in.readFully(picture);
+            return picture.length == 0 ? new Rendered(parts[0], parts[1], parts[2], parts[3], parts[4])
+                    : new Rendered(parts[0], parts[1], parts[2], parts[3], parts[4], picture, new String(type, StandardCharsets.UTF_8));
         } catch (IOException damaged) {
             throw new KeyMissing();
         }

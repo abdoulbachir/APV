@@ -200,6 +200,8 @@ class IdentitySecurityConfiguration {
                         .requestMatchers("/api/admin/donations", "/api/admin/donations/**").access(fullySignedIn)
                         // The team of the About page: read by anyone, managed by staff only (contract/team-members.md, 7.1).
                         .requestMatchers("/api/admin/team/**").access(fullySignedIn)
+                        // Case administration: staff only (contract/case-administration.md 13); the permission is the operation's.
+                        .requestMatchers("/api/admin/cases", "/api/admin/cases/**", "/api/admin/featured", "/api/admin/fund").access(fullySignedIn)
                         // Deny by default: a path with no rule above is refused.
                         .anyRequest().denyAll())
                 .formLogin(form -> form.disable())

@@ -44,7 +44,7 @@ class EmailController {
     record Accepted(String status) {
     }
 
-    record Preferences(boolean giftEmails) {
+    record Preferences(boolean giftEmails, boolean newCaseEmails) {
     }
 
     private static ResponseEntity<Accepted> accepted() {
@@ -77,16 +77,19 @@ class EmailController {
     @IdentityOperation(states = {ANONYMOUS, MFA_REQUIRED, MFA_ENROLLMENT_REQUIRED}, limit = "credential", body = true)
     Responses.SignedIn confirmSignUp(HttpServletRequest request, HttpServletResponse response) {
         Current current = Current.of(request);
-        JsonBody body = JsonBody.read(request, json, Set.of("token", "displayName", "password", "staySignedIn"));
+        JsonBody body = JsonBody.read(request, json, Set.of("token", "displayName", "password", "staySignedIn", "newCaseEmails"));
         // Any text is a syntactically valid token: a wrong one is answered credential_invalid, whatever its shape.
         String token = body.text("token", 1, 128);
         String displayName = body.text("displayName", 1, 80);
         String password = body.text("password", 1, 128);
         boolean staySignedIn = body.bool("staySignedIn", false);
+        // Contract 0.9.0: the unticked box; absent means false (case-administration.md 12.1).
+        boolean newCaseEmails = body.bool("newCaseEmails", false);
         if (current.state().pending()) {
             Sessions.end(request);
         }
-        IdentityService.SignIn result = email.confirmSignUp(token, displayName, password, staySignedIn, request, response, current.caller());
+        IdentityService.SignIn result = email.confirmSignUp(token, displayName, password, staySignedIn, newCaseEmails, request, response,
+                current.caller());
         Responses.SignedIn answer = new Responses.SignedIn("authenticated", views.of(result.account(), request.getSession(false)));
         identity.confirmSignUpSession(result, request, response, current.caller());
         return answer;
@@ -148,17 +151,22 @@ class EmailController {
     Preferences preferences(HttpServletRequest request) {
         Current current = Current.of(request);
         throttle.attempt(OwnDataBudget.READS, String.valueOf(current.account().id()));
-        return new Preferences(email.giftEmails(current.account().id()));
+        return new Preferences(email.giftEmails(current.account().id()), email.newCaseEmails(current.account().id()));
     }
 
     @PostMapping("/api/me/email-preferences")
     @IdentityOperation(states = {AUTHENTICATED}, body = true, permission = "donations.read_own")
     Preferences setPreferences(HttpServletRequest request) {
         Current current = Current.of(request);
-        JsonBody body = JsonBody.read(request, json, Set.of("giftEmails"));
+        JsonBody body = JsonBody.read(request, json, Set.of("giftEmails", "newCaseEmails"));
         boolean on = body.bool("giftEmails", null);
+        // Absent leaves the new-case switch as it is (contract 0.9.0).
+        Boolean newCases = body.has("newCaseEmails") ? body.bool("newCaseEmails", null) : null;
         throttle.attempt(OwnDataBudget.WRITES, String.valueOf(current.account().id()));
-        return new Preferences(email.setGiftEmails(current.account().id(), on, current.caller()));
+        boolean gifts = email.setGiftEmails(current.account().id(), on, current.caller());
+        boolean cases = newCases == null ? email.newCaseEmails(current.account().id())
+                : email.setNewCaseEmails(current.account().id(), newCases, current.caller());
+        return new Preferences(gifts, cases);
     }
 
     /** A guest's opt-out with the token of the link at the bottom of a gift email (6.3). Any session state. */

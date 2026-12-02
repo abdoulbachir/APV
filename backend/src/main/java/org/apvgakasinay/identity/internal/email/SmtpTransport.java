@@ -168,6 +168,15 @@ public class SmtpTransport {
         logo.setDisposition(MimeBodyPart.INLINE);
         logo.setFileName("apv-logo.png");
         related.addBodyPart(logo);
+        if (rendered.picture() != null) {
+            // A case picture, inside the message like the logo: never a remote image (CA 12.5).
+            MimeBodyPart picture = new MimeBodyPart();
+            picture.setDataHandler(new DataHandler(new ByteArrayDataSource(rendered.picture(), rendered.pictureType())));
+            picture.setContentID("<" + EmailLayout.PICTURE_CONTENT_ID + ">");
+            picture.setDisposition(MimeBodyPart.INLINE);
+            picture.setFileName(rendered.pictureType().equals("image/png") ? "case-picture.png" : "case-picture.jpg");
+            related.addBodyPart(picture);
+        }
         message.setContent(related);
         message.saveChanges();
         return message;

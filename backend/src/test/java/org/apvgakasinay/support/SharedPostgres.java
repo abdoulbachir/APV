@@ -35,11 +35,20 @@ public final class SharedPostgres {
         // And for the profile pictures (contract/donor-accounts.md 6).
         registry.add("apv.identity.picture-root", () -> PROFILE_PICTURES.toString());
         registry.add("apv.identity.picture-sweep-initial-delay", () -> "PT24H");
+        // And for case pictures (contract/case-administration.md 8); the case sweep waits a day.
+        registry.add("apv.cases.picture-root", () -> CASE_PICTURES.toString());
+        registry.add("apv.cases.sweep-initial-delay", () -> "PT24H");
         // Every integration test sends email to the one local mail catcher (contract/email.md 2.1).
         SharedMailpit.register(registry);
     }
 
     private static final java.nio.file.Path PROFILE_PICTURES = directory("apv-test-profile-pictures");
+    private static final java.nio.file.Path CASE_PICTURES = directory("apv-test-case-pictures");
+
+    /** The directory the application stores case pictures in during the tests. */
+    public static java.nio.file.Path casePictureRoot() {
+        return CASE_PICTURES;
+    }
 
     /** The directory the application stores profile pictures in during the tests. */
     public static java.nio.file.Path profilePictureRoot() {

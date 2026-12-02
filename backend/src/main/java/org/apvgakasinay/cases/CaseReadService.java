@@ -48,7 +48,7 @@ public class CaseReadService {
             throw ApiException.invalid("category", "invalid_value", "unknown category");
         }
         Instant now = clock.now();
-        List<CaseResponse> items = repository.directory(query).stream().map(row -> toResponse(row, language, now)).toList();
+        List<CaseResponse> items = repository.directory(query, now).stream().map(row -> toResponse(row, language, now)).toList();
         return Page.of(items, query.page(), repository.countDirectory(query));
     }
 
@@ -93,19 +93,23 @@ public class CaseReadService {
     /** The allowlist: a public response is built field by field, never from a database row as a whole. */
     private static CaseResponse toResponse(CaseRow row, Language language, Instant now) {
         Localized title = Localized.pick(language, row.titleEn(), row.titleFr());
+        Localized summary = row.summaryEn() == null && row.summaryFr() == null
+                ? Localized.NONE : Localized.pick(language, row.summaryEn(), row.summaryFr());
         Localized story = Localized.pick(language, row.storyEn(), row.storyFr());
         Localized photoAlt = row.coverToken() == null ? Localized.NONE : Localized.pick(language, row.coverAltEn(), row.coverAltFr());
-        boolean open = row.status().equals("active") || row.status().equals("funded");
-        boolean beforeCutoff = row.deadlineEndsAt() == null || now.isBefore(row.deadlineEndsAt());
+        boolean accepting = row.accepting(now);
         return new CaseResponse(
                 row.code(),
                 row.kind(),
                 row.status(),
-                row.acceptsDonations() && open && beforeCutoff,
+                accepting,
                 row.categoryId(),
-                row.featuredRank(),
+                // A featured case that stops accepting gifts leaves the list at once (CA 10).
+                accepting ? row.featuredRank() : null,
                 title.text(),
                 title.language(),
+                summary.text(),
+                summary.language(),
                 row.publicName(),
                 story.text(),
                 story.language(),

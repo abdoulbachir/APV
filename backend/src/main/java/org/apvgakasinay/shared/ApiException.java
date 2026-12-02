@@ -11,6 +11,7 @@ public class ApiException extends RuntimeException {
     private final String fieldCode;
 
     private final java.util.Map<String, String> headers = new java.util.LinkedHashMap<>();
+    private final java.util.List<java.util.Map<String, String>> fields = new java.util.ArrayList<>();
 
     private ApiException(HttpStatus status, String code, String message, String fieldName, String fieldCode) {
         super(message);
@@ -33,6 +34,25 @@ public class ApiException extends RuntimeException {
 
     public java.util.Map<String, String> headers() {
         return headers;
+    }
+
+    /**
+     * Names a field this error is about, with the contract's field code, for an error other than
+     * a validation error (for example 409 {@code case_incomplete}, which names each missing field).
+     */
+    public ApiException field(String name, String fieldCode) {
+        fields.add(java.util.Map.of("name", name, "code", fieldCode));
+        return this;
+    }
+
+    /** Every field named, the one of a validation error first. */
+    public java.util.List<java.util.Map<String, String>> fields() {
+        java.util.List<java.util.Map<String, String>> all = new java.util.ArrayList<>();
+        if (fieldName != null) {
+            all.add(java.util.Map.of("name", fieldName, "code", fieldCode));
+        }
+        all.addAll(fields);
+        return all;
     }
 
     /** 400 validation_error naming one query parameter. */

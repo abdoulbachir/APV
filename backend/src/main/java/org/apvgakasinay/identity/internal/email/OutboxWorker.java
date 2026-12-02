@@ -54,11 +54,20 @@ public class OutboxWorker {
 
     private static final Logger LOG = LoggerFactory.getLogger(OutboxWorker.class);
     static final Duration TOO_OLD = Duration.ofHours(72);
+    /** A class 4 row waits up to 14 days, so a large announcement is delivered over several days (CA 12.9, 4). */
+    static final Duration ANNOUNCEMENT_TOO_OLD = Duration.ofDays(14);
+    static final java.util.Set<String> ANNOUNCEMENTS = java.util.Set.of("case_new", "case_collection_ended", "case_help_delivered");
     static final int BATCH = 50;
     private static final long[] BACKOFF_MINUTES = {1, 2, 4, 8, 16, 32, 60};
 
     private record Row(long id, String kind, String keyId, byte[] recipient, byte[] message, String messageId, Instant createdAt,
-                       int attempts, Long linkId, boolean linkRequired, Long accountId, Long giftId) {
+                       int attempts, Long linkId, boolean linkRequired, Long accountId, Long giftId, int priority, Long caseId,
+                       Long pictureMediaId, byte[] recipientHash) {
+
+        /** A case email to a subscriber or a donor: "once per case and person" and the checks at hand-over (CA 12.9). */
+        boolean announcement() {
+            return caseId != null && ANNOUNCEMENTS.contains(kind);
+        }
 
         @Override
         public String toString() {
@@ -93,6 +102,7 @@ public class OutboxWorker {
     private final EmailSettings settings;
     private final Supplier<Instant> clock;
     private final AuditService audit;
+    private volatile org.apvgakasinay.identity.CaseMailChecks caseChecks;
     private final org.apvgakasinay.identity.GiftNames giftNames;
     private final Runnable beforeEachRun;
     private final AtomicBoolean failing = new AtomicBoolean(false);
@@ -131,6 +141,11 @@ public class OutboxWorker {
         stopping = true;
     }
 
+    /** The checks of case emails at hand-over, given by case administration (CA 12.9); none in a test of the sending alone. */
+    public void useCaseChecks(org.apvgakasinay.identity.CaseMailChecks checks) {
+        this.caseChecks = checks;
+    }
+
     /** Lets runs work again after {@link #stop()}. */
     public void resume() {
         stopping = false;
@@ -155,21 +170,11 @@ public class OutboxWorker {
         int failed = 0;
         for (int i = 0; i < BATCH && System.nanoTime() - deadline < 0 && !stopping && !Thread.currentThread().isInterrupted(); i++) {
             Instant now = clock.get();
-            // Sent in the last hour, and claimed by a send in progress (another worker's included): the site-wide pace (2.3),
-            // and how much of it went to sign-up emails (class 3), which have a share of their own (0.8.4).
-            int[] used = jdbc.sql("""
-                            select count(*), count(*) filter (where priority = :signup) from email_outbox
-                             where sent_at >= :since or sending_until > :now
-                            """)
-                    .param("signup", EmailOutbox.SIGNUP_CLASS).param("since", Timestamp.from(now.minus(Duration.ofHours(1))))
-                    .param("now", Timestamp.from(now))
-                    .query((rs, n) -> new int[] {rs.getInt(1), rs.getInt(2)}).single();
-            if (used[0] >= settings.maxPerHour()) {
-                // The rest wait, they are not dropped.
+            int lowest = lowestClassAllowed(now);
+            if (lowest == 0) {
+                // The hour or the day is full: the rest wait, they are not dropped.
                 break;
             }
-            // Over their share, sign-up rows wait; the rest of the hour is kept for account security and gift emails.
-            int lowest = used[1] >= settings.signupShare() ? EmailOutbox.SIGNUP_CLASS - 1 : EmailOutbox.SIGNUP_CLASS;
             Taken taken = transaction.execute(status -> take(now, lowest));
             if (taken == null || (taken.claimed() == null && !taken.handled())) {
                 break;
@@ -196,11 +201,46 @@ public class OutboxWorker {
         return handled;
     }
 
+    /**
+     * The pace (email.md 2.3; contract/case-administration.md 12.7), counted over the last hour and
+     * the last 24 hours, sends in progress included (another worker's too): every class together
+     * within {@code apv.email.max-per-hour} and {@code apv.email.max-per-day}; classes 3 (sign-up)
+     * and 4 (announcements) together within half of each, rounded down, never below one; class 4
+     * alone within half of that. Returns the lowest priority that may be taken now, or 0 for none.
+     * Account security and gift emails are never held back by classes 3 and 4.
+     */
+    private int lowestClassAllowed(Instant now) {
+        int[] hour = used(now, now.minus(Duration.ofHours(1)));
+        int[] day = used(now, now.minus(Duration.ofDays(1)));
+        if (hour[0] >= settings.maxPerHour() || day[0] >= settings.maxPerDay()) {
+            return 0;
+        }
+        boolean shared = hour[1] < EmailSettings.sharedHalf(settings.maxPerHour()) && day[1] < EmailSettings.sharedHalf(settings.maxPerDay());
+        if (!shared) {
+            return EmailOutbox.SIGNUP_CLASS - 1;
+        }
+        boolean announcements = hour[2] < EmailSettings.announcementQuarter(settings.maxPerHour())
+                && day[2] < EmailSettings.announcementQuarter(settings.maxPerDay());
+        return announcements ? EmailOutbox.NEW_CASE_PRIORITY : EmailOutbox.SIGNUP_CLASS;
+    }
+
+    /** Handed over since {@code since}, or claimed now: every class, classes 3 and 4, class 4. */
+    private int[] used(Instant now, Instant since) {
+        return jdbc.sql("""
+                        select count(*), count(*) filter (where priority >= :signup), count(*) filter (where priority >= :donor)
+                          from email_outbox
+                         where sent_at >= :since or sending_until > :now
+                        """)
+                .param("signup", EmailOutbox.SIGNUP_CLASS).param("donor", EmailOutbox.DONOR_PRIORITY)
+                .param("since", Timestamp.from(since)).param("now", Timestamp.from(now))
+                .query((rs, n) -> new int[] {rs.getInt(1), rs.getInt(2), rs.getInt(3)}).single();
+    }
+
     /** Step 1: takes the next due row of class {@code lowest} or higher under its lock, deals with it if it must not be sent, or claims it. */
     private Taken take(Instant now, int lowest) {
         Row row = jdbc.sql("""
                         select id, kind, key_id, recipient_sealed, message_sealed, message_id, created_at, attempts, link_id, link_required,
-                               account_id, gift_id
+                               account_id, gift_id, priority, case_id, picture_media_id, recipient_hash
                           from email_outbox
                          where sent_at is null and abandoned_at is null and not_before <= :now
                            and (sending_until is null or sending_until <= :now) and priority <= :lowest
@@ -212,14 +252,24 @@ public class OutboxWorker {
                 .query((rs, n) -> new Row(rs.getLong("id"), rs.getString("kind"), rs.getString("key_id"), rs.getBytes("recipient_sealed"),
                         rs.getBytes("message_sealed"), rs.getString("message_id"), rs.getTimestamp("created_at").toInstant(), rs.getInt("attempts"),
                         (Long) rs.getObject("link_id"), rs.getBoolean("link_required"), (Long) rs.getObject("account_id"),
-                        (Long) rs.getObject("gift_id")))
+                        (Long) rs.getObject("gift_id"), rs.getInt("priority"), (Long) rs.getObject("case_id"),
+                        (Long) rs.getObject("picture_media_id"), rs.getBytes("recipient_hash")))
                 .optional().orElse(null);
         if (row == null) {
             return Taken.NONE;
         }
-        if (row.createdAt().isBefore(now.minus(TOO_OLD))) {
+        Duration age = row.priority() >= EmailOutbox.DONOR_PRIORITY ? ANNOUNCEMENT_TOO_OLD : TOO_OLD;
+        if (row.createdAt().isBefore(now.minus(age))) {
             abandon(row, "too_old", now);
             return Taken.DEALT_WITH;
+        }
+        if (row.announcement() && caseChecks != null) {
+            // At hand-over (CA 12.9, 3): a withdrawn case, a picture no longer covered, a collection open again, a person already sent one.
+            String refusal = caseChecks.refusal(row.caseId(), row.kind(), row.pictureMediaId(), row.accountId(), row.recipientHash());
+            if (refusal != null) {
+                abandon(row, refusal, now);
+                return Taken.DEALT_WITH;
+            }
         }
         if (row.linkRequired() && !linkAlive(row.linkId(), now)) {
             // A dead link is never sent.
@@ -266,6 +316,10 @@ public class OutboxWorker {
                              where id = :id and sent_at is null and abandoned_at is null
                             """)
                     .param("now", Timestamp.from(now)).param("id", row.id()).update();
+            if (row.announcement() && caseChecks != null) {
+                // Once per case and person, recorded when the mail server accepts the message (CA 12.9, 5).
+                caseChecks.sent(row.caseId(), row.kind(), row.accountId(), row.recipientHash(), now);
+            }
             LOG.info("Email: outbox row {} ({}) sent", row.id(), row.kind());
         } else if (result.permanent()) {
             jdbc.sql("""

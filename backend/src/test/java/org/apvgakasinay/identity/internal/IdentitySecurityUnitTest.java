@@ -195,7 +195,7 @@ class IdentitySecurityUnitTest {
         List<String> own = List.of("account.read_own", "account.change_password", "account.change_email", "account.picture", "donations.read_own");
         List<String> staff = List.of("cases.manage", "case_updates.post", "donation_reports.read");
         List<String> owner = List.of("donations.confirm", "funds.transfer", "payment_methods.manage", "staff.manage",
-                "contact_messages.read", "audit.read", "team.manage");
+                "contact_messages.read", "audit.read", "team.manage", "cases.review", "fund.manage");
         assertThat(Permissions.planned(null, false)).isEmpty();
         List<String> donor = new ArrayList<>(own);
         // Staff cannot delete themselves (donor-accounts.md 5).
@@ -213,13 +213,15 @@ class IdentitySecurityUnitTest {
         assertThat(Permissions.operational("donor", false))
                 .containsExactly("account.read_own", "account.change_password", "account.change_email", "account.delete_own", "account.picture",
                         "donations.read_own");
+        // Contract 0.9.0: cases.manage and case_updates.post for staff, cases.review and fund.manage for the owner only (CA 13).
         assertThat(Permissions.operational("admin", true))
-                .containsExactly("account.read_own", "account.change_password", "account.change_email", "account.picture", "donations.read_own");
+                .containsExactly("account.read_own", "account.change_password", "account.change_email", "account.picture", "donations.read_own",
+                        "cases.manage", "case_updates.post");
         // donations.confirm became operational with the donation review endpoints (donation-lifecycle.md, 6.1),
         // team.manage with the operations that manage the team of the About page (team-members.md, 7.1).
         assertThat(Permissions.operational("super_admin", true))
                 .containsExactly("account.read_own", "account.change_password", "account.change_email", "account.picture", "donations.read_own",
-                        "donations.confirm", "team.manage");
+                        "donations.confirm", "team.manage", "cases.manage", "case_updates.post", "cases.review", "fund.manage");
         assertThat(Permissions.operational(null, false)).isEmpty();
     }
 
