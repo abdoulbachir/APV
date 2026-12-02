@@ -283,6 +283,26 @@ function UpdatesSection({ account, item, canPost }: Props & { canPost: boolean }
     const done = await run(token => caseAdmin.translateUpdate(item.code, u.id, target, text, token, locale));
     if (done) { replace(done.value); setNote(c.saved); }
   }
+  async function edit(u: StaffUpdate, event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); const data = new FormData(event.currentTarget);
+    const done = await run(token => caseAdmin.editUpdate(item.code, u.id, { text: { en: textOf(data, 'edit.en'), fr: textOf(data, 'edit.fr') }, photoAlt: u.photoAlt }, token, locale));
+    if (done) { replace(done.value); setNote(c.saved); }
+  }
+  async function picture(u: StaffUpdate, file: File | null) {
+    if (!file) return;
+    const done = await run(token => caseAdmin.uploadUpdatePicture(item.code, u.id, file, token, locale));
+    if (done) { replace(done.value); setNote(c.pictures.uploaded); }
+  }
+  async function dropPicture(u: StaffUpdate) {
+    const done = await run(token => caseAdmin.deleteUpdatePicture(item.code, u.id, token, locale));
+    if (done) { replace(done.value); setNote(c.pictures.removed); }
+  }
+  async function describePicture(u: StaffUpdate, event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!u.photo) return; const data = new FormData(event.currentTarget);
+    const done = await run(token => caseAdmin.describe(item.code, [{ id: u.photo!.id, alt: { en: textOf(data, 'alt.en'), fr: textOf(data, 'alt.fr') } }], token, locale));
+    if (done) { setList(await caseAdmin.updates(item.code, locale).catch(() => list)); setNote(c.saved); }
+  }
+  const editable = (u: StaffUpdate) => u.author?.id === account.id && Date.now() - Date.parse(u.postedAt) < 24 * 3600 * 1000;
   async function remove(u: StaffUpdate) {
     const done = await run(token => caseAdmin.removeUpdate(item.code, u.id, token, locale));
     if (done) { replace(done.value); setNote(c.updates.removed); }
@@ -306,8 +326,23 @@ function UpdatesSection({ account, item, canPost }: Props & { canPost: boolean }
           <details><summary>{c.updates.translate}</summary><form className="case-subform" onSubmit={e => void translate(u, e)}>
             <Field name="translation" label={other === 'en' ? c.updates.textEn : c.updates.textFr} initial={u.text[other] ?? ''} problems={new Map()} options={{ max: 2000, rows: 3, lang: other }} />
             <button type="submit" className="donation-secondary">{c.updates.save}</button></form></details>
+          {editable(u) && <details><summary>{c.updates.edit}</summary><form className="case-subform" onSubmit={e => void edit(u, e)}>
+            <small className="case-hint">{c.updates.editHint}</small>
+            <Field name="edit.en" label={c.updates.textEn} initial={u.text.en ?? ''} problems={new Map()} options={{ max: 2000, rows: 3, lang: 'en' }} />
+            <Field name="edit.fr" label={c.updates.textFr} initial={u.text.fr ?? ''} problems={new Map()} options={{ max: 2000, rows: 3, lang: 'fr' }} />
+            <button type="submit" className="donation-secondary">{c.updates.save}</button></form></details>}
+          <details><summary>{c.pictures.title}</summary><div className="case-subform">
+            {u.photo ? <><StaffPicture code={item.code} pictureId={u.photo.id} label={c.pictures.title} /><small>{u.photo.public ? c.pictures.isPublic : (!u.photo.alt.en || !u.photo.alt.fr) ? c.pictures.needsAlt : c.pictures.isPrivate}</small>
+              <form className="case-subform" onSubmit={e => void describePicture(u, e)}>
+                <Field name="alt.en" label={c.pictures.altEn} hint={c.pictures.altHint} initial={u.photo.alt.en ?? ''} problems={new Map()} options={{ max: 160, lang: 'en' }} />
+                <Field name="alt.fr" label={c.pictures.altFr} initial={u.photo.alt.fr ?? ''} problems={new Map()} options={{ max: 160, lang: 'fr' }} />
+                <button type="submit" className="donation-secondary">{c.pictures.saveAlt}</button></form>
+              {canPost && <button type="button" className="donation-secondary" onClick={() => void dropPicture(u)}>{c.pictures.remove}</button>}</>
+              : <p>{c.pictures.none}</p>}
+            {canPost && <div className="identity-field"><label htmlFor={'case-update-file-' + u.id}>{c.pictures.choose}</label>
+              <input id={'case-update-file-' + u.id} type="file" accept="image/jpeg,image/png" onChange={e => void picture(u, e.currentTarget.files?.[0] ?? null)} /></div>}
+          </div></details>
           <button type="button" className="donation-secondary" onClick={() => void remove(u)}>{c.updates.remove}</button>
-          {u.author?.id === account.id && <small className="case-hint">{c.updates.editHint}</small>}
         </>}
       </li>;
     })}</ol>}

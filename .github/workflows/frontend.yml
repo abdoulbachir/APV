@@ -39,5 +39,9 @@ jobs:
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/apv-browser/node_modules/playwright/index.mjs
         run: node tests/identity-browser.mjs
+      - name: Intercepted case administration screens
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/apv-browser/node_modules/playwright/index.mjs
+        run: node tests/case-admin-browser.mjs
       - run: npm audit
       - run: npm audit --omit=dev
