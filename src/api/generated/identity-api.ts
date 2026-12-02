@@ -1,8 +1,8 @@
-// Generated from contract/openapi.yaml (v0.8.1). Do not edit.
+// Generated from contract/openapi.yaml (v0.9.0). Do not edit.
 // Run: cd contract && npm run generate:types
 // Private to the signed-in account. Never use these types in a public page's data.
 
-import type { Cents, DonationAmount, DonationReference, DonationState, Locale, MediaPath, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, PictureDescription, RecipientField, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages } from './public-api';
+import type { CasePictureAlt, CaseStories, CaseSummaries, CaseTitles, CaseUpdateText, CaseUpdateTexts, Cents, DonationAmount, DonationReference, DonationState, FundTextStory, FundTextSummary, FundTextTitle, Locale, MediaPath, MovementCents, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, PictureDescription, RecipientField, SignedCents, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages } from './public-api';
 
 export type DonationId = string;
 export type PayerName = string;
@@ -51,7 +51,7 @@ export type AccountId = string;
 export type EmailAddress = string;
 export type DisplayName = string;
 export type Role = "donor" | "admin" | "super_admin";
-export type Permission = "account.read_own" | "account.change_password" | "account.change_email" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage";
+export type Permission = "account.read_own" | "account.change_password" | "account.change_email" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage" | "cases.manage" | "case_updates.post" | "cases.review" | "fund.manage";
 export type NewPassword = string;
 export type ExistingPassword = string;
 export type TotpCode = string;
@@ -62,13 +62,13 @@ export type LoginRequest = { "email": EmailAddress; "password": ExistingPassword
 export type ChangePasswordRequest = { "currentPassword": ExistingPassword; "newPassword": NewPassword; };
 export type SetPasswordRequest = { "credential": OneTimeCredential; "newPassword": NewPassword; };
 export type EmailLinkToken = string;
-export type ConfirmSignUpRequest = { "token": EmailLinkToken; "displayName": DisplayName; "password": NewPassword; "staySignedIn"?: boolean; };
+export type ConfirmSignUpRequest = { "token": EmailLinkToken; "displayName": DisplayName; "password": NewPassword; "staySignedIn"?: boolean; "newCaseEmails"?: boolean; };
 export type EmailLinkRequest = { "token": EmailLinkToken; };
 export type EmailOnlyRequest = { "email": EmailAddress; };
 export type EmailChangeRequest = { "currentPassword": ExistingPassword; "newEmail": EmailAddress; };
 export type SignUpLinkCheck = { "email": EmailAddress; };
 export type EmailRequestAccepted = { "status": "accepted"; };
-export type EmailPreferences = { "giftEmails": boolean; };
+export type EmailPreferences = { "giftEmails": boolean; "newCaseEmails"?: boolean; };
 export type MfaVerifyRequest = TotpVerification | RecoveryCodeVerification;
 export type TotpVerification = { "method": "totp"; "code": TotpCode; };
 export type RecoveryCodeVerification = { "method": "recovery_code"; "code": RecoveryCode; };
@@ -83,6 +83,37 @@ export type AuthOptions = { "registrationOpen": boolean; "emailAvailable"?: bool
 export type CsrfToken = { "headerName": "X-CSRF-TOKEN"; "token": string; };
 export type MfaEnrollment = { "secret": string; "otpauthUri": string; "expiresAt": Timestamp; };
 export type MfaRecoveryCodes = { "codes": Array<string>; "generatedAt": Timestamp; };
+export type StaffCaseState = "draft" | "in_review" | "active" | "funded" | "delivered" | "closed";
+export type StaffCaseCode = string;
+export type StaffCategoryId = string;
+export type CaseReviewComment = string;
+export type CasePublicName = string;
+export type CasePictureId = string;
+export type CaseUpdateId = string;
+export type StaffCasePicture = { "id": CasePictureId; "kind": "cover" | "gallery" | "update" | "handover"; "position": number | null; "alt": CasePictureAlt; "format": "jpeg" | "png"; "width": number; "height": number; "bytes": number; "uploadedAt": Timestamp; "public": boolean; "url": MediaPath | null; "thumbnailUrl": MediaPath | null; };
+export type StaffCaseConsent = { "story": boolean; "name": boolean; "pictures": boolean; "picturesInEmails": boolean; "guardian": boolean; "consentGivenOn": string; "attestedAt": Timestamp; "attestedBy": StaffActor; };
+export type StaffCaseConsentHistory = { "attestations": Array<StaffCaseConsent>; };
+export type StaffReviewComment = { "comment": CaseReviewComment; "by": StaffActor; "at": Timestamp; };
+export type StaffCaseDetail = { "code": StaffCaseCode; "state": StaffCaseState; "author": StaffActor; "category": StaffCategoryId; "title": CaseTitles; "summary": CaseSummaries; "story": CaseStories; "publicName": CasePublicName; "goal": MovementCents | null; "deadline": string | null; "deadlineTimezone": string | null; "paused": boolean; "acceptingDonations": boolean; "collectionEndedAt": Timestamp | null; "collectionGoalReached": boolean | null; "withdrawnAt": Timestamp | null; "reviewFlag": boolean; "featuredRank": number | null; "publishedAt": Timestamp | null; "cover": StaffCasePicture | null; "gallery": Array<StaffCasePicture>; "consent": StaffCaseConsent | null; "reviewComments": Array<StaffReviewComment>; "received": SignedCents; "delivered": Cents; "createdAt": Timestamp; "updatedAt": Timestamp; };
+export type StaffCaseSummary = { "code": StaffCaseCode; "state": StaffCaseState; "author": StaffActor; "title": CaseTitles; "category": StaffCategoryId; "acceptingDonations": boolean; "paused": boolean; "received": SignedCents; "goal": MovementCents | null; "reviewFlag": boolean; "featuredRank": number | null; "withdrawn": boolean; "updatedAt": Timestamp; };
+export type StaffCaseList = { "items": Array<StaffCaseSummary>; "page": number; "pageSize": number; "totalItems": number; };
+export type CaseWriteRequest = { "category": StaffCategoryId; "title": CaseTitles; "summary": CaseSummaries; "story": CaseStories; "publicName": CasePublicName; "goal": number | null; "deadline": string | null; };
+export type CaseConsentRequest = { "story": boolean; "name": boolean; "pictures": boolean; "picturesInEmails": boolean; "guardian": boolean; "consentGivenOn": string; };
+export type CasePrivateRecord = { "fullName": string; "contact": string; "notes": string; };
+export type CaseSendBackRequest = { "comment": CaseReviewComment; };
+export type CaseReopenRequest = { "reopenCollection": boolean; };
+export type CaseWithdrawRequest = { "confirm": true; };
+export type CaseDeliverRequest = { "handoverText": CaseUpdateTexts | null; "useHandoverPhoto": boolean; };
+export type CasePhotoOrderRequest = { "pictureIds": Array<CasePictureId>; };
+export type CasePictureAltRequest = { "pictures": Array<{ "id": CasePictureId; "alt": CasePictureAlt; }>; };
+export type CaseUpdateWriteRequest = { "text": CaseUpdateTexts; "photoAlt": CasePictureAlt | null; };
+export type CaseTranslationRequest = { "locale": Locale; "text": CaseUpdateText; };
+export type StaffCaseUpdate = { "id": CaseUpdateId; "caseCode": StaffCaseCode; "text": CaseUpdateTexts; "writtenIn": Locale; "postedAt": Timestamp; "editedAt": Timestamp | null; "removedAt": Timestamp | null; "author": StaffActor; "photo": StaffCasePicture | null; "photoAlt": CasePictureAlt | null; };
+export type StaffCaseUpdateList = { "updates": Array<StaffCaseUpdate>; };
+export type FeaturedCasesRequest = { "codes": Array<StaffCaseCode>; };
+export type FeaturedCases = { "codes": Array<StaffCaseCode>; };
+export type FundText = { "title": FundTextTitle; "summary": FundTextSummary; "story": FundTextStory; };
+export type FundTextRequest = { "title": FundTextTitle; "summary": FundTextSummary; "story": FundTextStory; };
 
 /** Send this header, with the token from getCsrfToken, on methods other than GET, HEAD and OPTIONS. */
 export const csrfHeaderName = "X-CSRF-TOKEN" as const;
@@ -234,4 +265,93 @@ export const emailPaths = {
   getEmailPreferences: "/me/email-preferences",
   setEmailPreferences: "/me/email-preferences",
   optOutOfGiftEmails: "/email/opt-out",
+} as const;
+
+/** Case administration (contract/case-administration.md, version 0.9.0). Needs cases.manage, case_updates.post, cases.review or fund.manage as each operation says. */
+export interface CaseAdminOperations {
+  listStaffCases: { method: "GET"; request: null; response: StaffCaseList; status: 200; query: { "state"?: "draft" | "in_review" | "active" | "funded" | "delivered" | "closed"; "page"?: number; "pageSize"?: number; }; path: {  }; allowedStates: "authenticated"; };
+  createCase: { method: "POST"; request: CaseWriteRequest; response: StaffCaseDetail; status: 201; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  getStaffCase: { method: "GET"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  updateCase: { method: "POST"; request: CaseWriteRequest; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  deleteCaseDraft: { method: "POST"; request: null; response: null; status: 204; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  submitCase: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  withdrawCaseSubmission: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  sendCaseBack: { method: "POST"; request: CaseSendBackRequest; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  approveCase: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  pauseCaseGifts: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  resumeCaseGifts: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  endCaseCollection: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  closeCase: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  clearCaseReviewFlag: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  markCaseDelivered: { method: "POST"; request: CaseDeliverRequest; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  reopenCase: { method: "POST"; request: CaseReopenRequest; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  withdrawCase: { method: "POST"; request: CaseWithdrawRequest; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  getCasePrivateRecord: { method: "GET"; request: null; response: CasePrivateRecord; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  setCasePrivateRecord: { method: "POST"; request: CasePrivateRecord; response: CasePrivateRecord; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  getCaseConsentHistory: { method: "GET"; request: null; response: StaffCaseConsentHistory; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  attestCaseConsent: { method: "POST"; request: CaseConsentRequest; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  uploadCaseCover: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  deleteCaseCover: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  addCaseGalleryPicture: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  setCaseGalleryOrder: { method: "POST"; request: CasePhotoOrderRequest; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  replaceCaseGalleryPicture: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; "pictureId": string; }; allowedStates: "authenticated"; };
+  deleteCaseGalleryPicture: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; "pictureId": string; }; allowedStates: "authenticated"; };
+  setCasePictureDescriptions: { method: "POST"; request: CasePictureAltRequest; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  getCasePicture: { method: "GET"; request: null; response: null; status: 200; query: {  }; path: { "code": string; "pictureId": string; }; allowedStates: "authenticated"; };
+  uploadCaseHandoverPicture: { method: "POST"; request: null; response: StaffCaseDetail; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  listStaffCaseUpdates: { method: "GET"; request: null; response: StaffCaseUpdateList; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  postCaseUpdate: { method: "POST"; request: CaseUpdateWriteRequest; response: StaffCaseUpdate; status: 201; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  editCaseUpdate: { method: "POST"; request: CaseUpdateWriteRequest; response: StaffCaseUpdate; status: 200; query: {  }; path: { "code": string; "updateId": string; }; allowedStates: "authenticated"; };
+  translateCaseUpdate: { method: "POST"; request: CaseTranslationRequest; response: StaffCaseUpdate; status: 200; query: {  }; path: { "code": string; "updateId": string; }; allowedStates: "authenticated"; };
+  removeCaseUpdate: { method: "POST"; request: null; response: StaffCaseUpdate; status: 200; query: {  }; path: { "code": string; "updateId": string; }; allowedStates: "authenticated"; };
+  uploadCaseUpdatePicture: { method: "POST"; request: null; response: StaffCaseUpdate; status: 200; query: {  }; path: { "code": string; "updateId": string; }; allowedStates: "authenticated"; };
+  deleteCaseUpdatePicture: { method: "POST"; request: null; response: StaffCaseUpdate; status: 200; query: {  }; path: { "code": string; "updateId": string; }; allowedStates: "authenticated"; };
+  getFeaturedCases: { method: "GET"; request: null; response: FeaturedCases; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  setFeaturedCases: { method: "POST"; request: FeaturedCasesRequest; response: FeaturedCases; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  getFundText: { method: "GET"; request: null; response: FundText; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  setFundText: { method: "POST"; request: FundTextRequest; response: FundText; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+}
+
+export const caseAdminPaths = {
+  listStaffCases: "/admin/cases",
+  createCase: "/admin/cases",
+  getStaffCase: "/admin/cases/{code}",
+  updateCase: "/admin/cases/{code}",
+  deleteCaseDraft: "/admin/cases/{code}/delete",
+  submitCase: "/admin/cases/{code}/submit",
+  withdrawCaseSubmission: "/admin/cases/{code}/withdraw-submission",
+  sendCaseBack: "/admin/cases/{code}/send-back",
+  approveCase: "/admin/cases/{code}/approve",
+  pauseCaseGifts: "/admin/cases/{code}/pause",
+  resumeCaseGifts: "/admin/cases/{code}/resume",
+  endCaseCollection: "/admin/cases/{code}/end-collection",
+  closeCase: "/admin/cases/{code}/close",
+  clearCaseReviewFlag: "/admin/cases/{code}/review-flag/clear",
+  markCaseDelivered: "/admin/cases/{code}/deliver",
+  reopenCase: "/admin/cases/{code}/reopen",
+  withdrawCase: "/admin/cases/{code}/withdraw",
+  getCasePrivateRecord: "/admin/cases/{code}/private",
+  setCasePrivateRecord: "/admin/cases/{code}/private",
+  getCaseConsentHistory: "/admin/cases/{code}/consent",
+  attestCaseConsent: "/admin/cases/{code}/consent",
+  uploadCaseCover: "/admin/cases/{code}/cover",
+  deleteCaseCover: "/admin/cases/{code}/cover/delete",
+  addCaseGalleryPicture: "/admin/cases/{code}/photos",
+  setCaseGalleryOrder: "/admin/cases/{code}/photos/order",
+  replaceCaseGalleryPicture: "/admin/cases/{code}/photos/{pictureId}/replace",
+  deleteCaseGalleryPicture: "/admin/cases/{code}/photos/{pictureId}/delete",
+  setCasePictureDescriptions: "/admin/cases/{code}/pictures/alt",
+  getCasePicture: "/admin/cases/{code}/pictures/{pictureId}",
+  uploadCaseHandoverPicture: "/admin/cases/{code}/handover-photo",
+  listStaffCaseUpdates: "/admin/cases/{code}/updates",
+  postCaseUpdate: "/admin/cases/{code}/updates",
+  editCaseUpdate: "/admin/cases/{code}/updates/{updateId}",
+  translateCaseUpdate: "/admin/cases/{code}/updates/{updateId}/translation",
+  removeCaseUpdate: "/admin/cases/{code}/updates/{updateId}/remove",
+  uploadCaseUpdatePicture: "/admin/cases/{code}/updates/{updateId}/photo",
+  deleteCaseUpdatePicture: "/admin/cases/{code}/updates/{updateId}/photo/delete",
+  getFeaturedCases: "/admin/featured",
+  setFeaturedCases: "/admin/featured",
+  getFundText: "/admin/fund",
+  setFundText: "/admin/fund",
 } as const;

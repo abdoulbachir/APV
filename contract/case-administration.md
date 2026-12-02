@@ -12,7 +12,7 @@ Rule labels:
 
 "FT" is `financial-terms.md`. "I&S" is `identity-and-security.md`. "DL" is `donation-lifecycle.md`. "M&P" is `media-and-privacy.md`. "TM" is `team-members.md`. "E" is `email.md`. "DA" is `donor-accounts.md`.
 
-Additive except where section 19 says otherwise: the public `Case` gains a short summary, and the email preferences gain a switch. No accepted answer changes meaning.
+Additive: the public `Case` gains an optional short summary, the email preferences an optional switch, and sign-up's finishing request an optional box. No accepted answer changes meaning.
 
 ## 1. What this adds
 
@@ -450,7 +450,7 @@ They extend I&S 11 and TM 11, unchanged.
 
 | Document | Change |
 |---|---|
-| `openapi.yaml` | 0.9.0: the operations above; `Case` gains `summary` and `summaryLanguage` (required, localized like `title`); `EmailPreferences` gains `newCaseEmails`; `POST /auth/verify-email` gains the optional `newCaseEmails`; the staff case status gains `in_review`; new error codes; permissions `cases.manage`, `case_updates.post`, `cases.review`, `fund.manage` |
+| `openapi.yaml` | 0.9.0: the operations above; `Case` gains `summary` and `summaryLanguage` (localized like `title`; optional in the schema so that data and clients from before 0.9.0 stay valid, and always present on a case published from 0.9.0 and on the fund); `EmailPreferences` gains `newCaseEmails`; `POST /auth/verify-email` gains the optional `newCaseEmails`; the staff case status gains `in_review`; new error codes; permissions `cases.manage`, `case_updates.post`, `cases.review`, `fund.manage` |
 | I&S 1.2 | `cases.manage` and `case_updates.post` operational in 0.9.0; rows `cases.review` and `fund.manage` (super administrator) |
 | M&P 7 | The consent record gains its scopes, including pictures in emails |
 | E 2.3 | Class 4, announcements; classes 3 and 4 share the half of the hour; the daily limit `apv.email.max-per-day` |

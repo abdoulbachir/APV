@@ -4,7 +4,7 @@ The contract for case administration: creating, publishing and looking after cas
 
 - Baseline: `main` at `079b6ab` (email milestone merged).
 - Branch: `contract/m4-cases`.
-- Contract version: 0.9.0 (minor bump; additive except the new required `Case.summary`, see `case-administration.md` 19).
+- Contract version: 0.9.0 (minor bump; additive: 41 new operations, optional properties on `Case`, `EmailPreferences` and `ConfirmSignUpRequest`).
 - Status: **accepted.** On 2026-12-01 the owner approved every recommendation below except decisions 1 and 13, which they answered differently, answered decisions 3, 7 and 15 in their own words, and added a separate consent for pictures in emails and emails to staff about review. The rules are in `case-administration.md`.
 
 Deliverables in this pull request:
@@ -14,7 +14,7 @@ Deliverables in this pull request:
 | `case-administration.md` | The rules |
 | `tests/case-acceptance.md` | The acceptance scenarios |
 | `M4A-review.md` | This file |
-| `openapi.yaml`, `tests/negative-*.json`, `tools/`, generated types, fixtures | 0.9.0, in the following commits of this pull request |
+| `openapi.yaml`, `tests/negative-*.json`, `tools/`, generated types | 0.9.0: 41 operations, their schemas and responses, 8 error codes, 4 permissions; 25 wrong requests and responses and 2 damaged contracts the checks reject; the tag Case administration and a `CaseAdminOperations` interface |
 | `identity-and-security.md`, `media-and-privacy.md`, `email.md`, `financial-terms.md`, `README.md` | The additions listed in `case-administration.md` 19 |
 
 ## What is already decided, and is not asked again
@@ -239,7 +239,7 @@ French: "Ensemble, nous avons réussi", "La collecte est terminée", "L'aide a �
 
 None changes a decision; each fills a gap the decisions left. Say so in review if one is wrong.
 
-1. **A short summary on every case** (20 to 200 characters, both languages to publish): the owner's sample shows one line under the title, and cases had none. It becomes a required property of the public `Case`, so every client and the fixtures change with it.
+1. **A short summary on every case** (20 to 200 characters, both languages to publish): the owner's sample shows one line under the title, and cases had none. It is an optional property of the public `Case`, present on every case published from 0.9.0, so existing clients and fixtures stay valid.
 2. **"End the collection"** as a staff action (6.3): a funded case keeps accepting gifts by an earlier decision, so the "goal reached" email needs a moment the staff choose. A pause stays temporary and sends nothing.
 3. **Staff emails about review are always sent**, with no switch: they are about the staff member's own work.
 4. **The two donor emails follow `giftEmails`**, the switch donors already have for emails about their gifts; there is no third switch.

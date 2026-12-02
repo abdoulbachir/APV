@@ -19,7 +19,7 @@ const PUBLIC_TAGS = ['Site', 'Cases', 'Case history', 'Team'];
 // Non-public operations: identity (M1), the donation lifecycle (M2), managing the team of
 // the About page and the signed-in person's own data (M3), email (0.8.0). All are no-store, declare x-session-state, and may serve account and
 // credential schemas.
-const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration', 'My account', 'Email'];
+const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration', 'My account', 'Email', 'Case administration'];
 const SESSION_STATES = ['anonymous', 'mfa_required', 'mfa_enrollment_required', 'authenticated'];
 // Adding an operation that returns a secret means editing this list on purpose.
 const CREDENTIAL_OPERATIONS = ['getCsrfToken', 'beginMfaEnrollment', 'confirmMfaEnrollment', 'regenerateRecoveryCodes', 'reportDonation'];
@@ -273,6 +273,19 @@ function structuralRules(doc) {
   }
   const notify = schemas.DonationRejectRequest.properties.notifyDonor;
   if (!notify || notify.type !== 'boolean' || schemas.DonationRejectRequest.required.includes('notifyDonor')) bad('DonationRejectRequest.notifyDonor must be an optional boolean');
+
+  // Case administration (version 0.9.0, case-administration.md). Administrators submit; only the
+  // super administrator approves or sends back. A case body never chooses its code, state, place or consent.
+  for (const [route, permission] of [['/admin/cases/{code}/approve', 'cases.review'], ['/admin/cases/{code}/send-back', 'cases.review'], ['/admin/fund', 'fund.manage']]) {
+    for (const operation of Object.values(doc.paths[route] ?? {})) {
+      if (operation['x-permission'] !== permission) bad(`${operation.operationId}: needs ${permission}`);
+    }
+    if (!doc.paths[route]) bad(`${route}: missing`);
+  }
+  for (const forbidden of ['code', 'status', 'state', 'featuredRank', 'consent', 'publishedAt', 'author']) {
+    if (forbidden in (schemas.CaseWriteRequest?.properties ?? {})) bad(`CaseWriteRequest must not accept "${forbidden}"`);
+  }
+  if (!schemas.EmailPreferences.properties.newCaseEmails || schemas.EmailPreferences.required.includes('newCaseEmails')) bad('EmailPreferences.newCaseEmails must exist and be optional');
 
   // The CSRF token is described consistently.
   if (schemas.CsrfToken.properties.headerName.const !== doc.components.parameters.CsrfHeader.name) bad('CsrfToken.headerName must equal the name of the CsrfHeader parameter');
