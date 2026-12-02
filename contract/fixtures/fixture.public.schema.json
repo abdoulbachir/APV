@@ -222,6 +222,10 @@
         "story": {
           "$ref": "#/$defs/bothLanguages"
         },
+        "summary": {
+          "description": "Contract 0.9.0: optional; when present, the public answer carries summary and summaryLanguage.",
+          "$ref": "#/$defs/bothLanguages"
+        },
         "goal": {
           "oneOf": [
             {

@@ -494,4 +494,4 @@ They extend I&S 11 and TM 11, unchanged.
 | E 2.3 | Class 4, announcements; classes 3 and 4 share the half of the hour; the daily limit `apv.email.max-per-day` |
 | E 6.1, 4.4 | `newCaseEmails` beside `giftEmails`, off by default; the opt-in box when finishing sign-up |
 | FT 9 | "End of collection" named as the event that ends gifts for good; nothing else changes |
-| Fixtures | Unchanged in 0.9.0: `summary` is optional. The importer of development data writes the imported attestation and a null author described in 16. Summaries may be added to the fixtures later, with the generator, golden results and the frontend's parity check together. |
+| Fixtures | A case may carry an optional `summary` in both languages, carried into the public answer as `summary` and `summaryLanguage`. The general fund has one in the example and in the full dataset (owner decision of 2026-12-02), as the real fund does; the importer of development data takes it from the fixture and writes the imported attestation and a null author described in 16. |
