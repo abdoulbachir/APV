@@ -73,7 +73,7 @@ class ExampleFixtureIT extends PostgresIntegration {
         // so the answers of 0.6.0 stay valid until it is implemented.
         // 0.8.0 adds email; no public read changes, and the new options field is optional.
         // 0.8.1 redesigns sign-up (email.md 4); no public read changes.
-        assertThat(contract.version()).isEqualTo("0.9.0");
+        assertThat(contract.version()).isEqualTo("0.10.0");
         assertThat(everyPublicResponse()).hasSize(2 + 2 * (10 + 16));
     }
 

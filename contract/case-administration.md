@@ -321,7 +321,7 @@ Three new kinds in the frame of E 2.5: logo, footer, plain-text part, `List-Unsu
 | When | The case is marked delivered (6.4). Once per case and person, even if reopened and delivered again. |
 | Hold | 30 minutes, as above. |
 | To | The donors of the case (12.4.1). |
-| Shows | Code, title, the amount received, the person's own confirmed amount, the text of the handover update if one was posted, its picture only with `picturesInEmails` (12.5), "See the case and its updates", the tracking link. Never an amount delivered: there are no disbursements before milestone 5. |
+| Shows | Code, title, the amount received, the person's own confirmed amount, **[0.10.0]** the amount handed over when the case has standing disbursements (`money-out.md` 9.1), the text of the handover update if one was posted, its picture only with `picturesInEmails` (12.5), "See the case and its updates", the tracking link. Before 0.10.0 never an amount delivered; from 0.10.0 only the sentence of `money-out.md` 9.1. |
 
 #### 12.4.1 The donors of a case
 

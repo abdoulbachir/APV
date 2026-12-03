@@ -46,9 +46,10 @@ An account is never required to give or to report a gift. **[Approved]**
 | `cases.manage` (create and edit cases) | No | No | Yes | Yes | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md`) |
 | `case_updates.post` | No | No | Yes | Yes | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 9) |
 | `donation_reports.read` | No | No | Yes | Yes | Yes | Administration |
-| `disbursements.record` | No | No | No | Yes | Yes | Financial administration |
+| `disbursements.record` | No | No | No | Yes | Yes | **[0.10.0]** Contract 0.10.0 (`money-out.md`) |
+| `disbursements.correct` (correct a disbursement) | No | No | No | No | Yes | **[0.10.0]** Contract 0.10.0 (`money-out.md` 3.3) |
 | `donations.confirm` (confirm and reject) | No | No | No | No | Yes | Financial administration |
-| `funds.transfer` | No | No | No | No | Yes | Financial administration |
+| `funds.transfer` | No | No | No | No | Yes | **[0.10.0]** Contract 0.10.0 (`money-out.md` 5) |
 | `payment_methods.manage` | No | No | No | No | Yes | Financial administration |
 | `team.manage` (the members shown on the About page) | No | No | No | No | Yes | Contract 0.5.0 (`team-members.md`) |
 | `cases.review` (approve and publish, send back, change what the public sees of a published case) | No | No | No | No | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 5) |

@@ -90,5 +90,15 @@
 {"name": "five featured codes", "operationId": "setFeaturedCases", "patch": [{"op": "replace", "path": "/codes", "value": ["HELP-011", "HELP-012", "HELP-013", "HELP-014", "HELP-015"]}]},
 {"name": "the fund text in one language", "operationId": "setFundText", "patch": [{"op": "remove", "path": "/story/fr"}]},
 {"name": "a sign-up finished with new-case emails as a string", "operationId": "confirmSignUp", "patch": [{"op": "add", "path": "/newCaseEmails", "value": "yes"}]},
-{"name": "a delivery attaching the handover picture without its descriptions", "operationId": "markCaseDelivered", "patch": [{"op": "remove", "path": "/handoverPhotoAlt"}]}
+{"name": "a delivery attaching the handover picture without its descriptions", "operationId": "markCaseDelivered", "patch": [{"op": "remove", "path": "/handoverPhotoAlt"}]},
+{"name": "a disbursement naming who recorded it", "operationId": "recordDisbursement", "patch": [{"op": "add", "path": "/recordedBy", "value": "acc_7Yk2mQ9xT1bLw4RmN8cYp3"}]},
+{"name": "a disbursement of zero", "operationId": "recordDisbursement", "patch": [{"op": "replace", "path": "/amount", "value": 0}]},
+{"name": "a disbursement by an unknown method", "operationId": "recordDisbursement", "patch": [{"op": "replace", "path": "/method", "value": "crypto"}]},
+{"name": "a disbursement note of 501 characters", "operationId": "recordDisbursement", "patch": [{"op": "replace", "path": "/note", "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]},
+{"name": "a disbursement correction without a note", "operationId": "correctDisbursement", "patch": [{"op": "remove", "path": "/note"}]},
+{"name": "a disbursement correction for an unknown reason", "operationId": "correctDisbursement", "patch": [{"op": "replace", "path": "/reason", "value": "changed_mind"}]},
+{"name": "a transfer to a code typed by hand", "operationId": "recordTransfer", "patch": [{"op": "replace", "path": "/toCode", "value": "AMINA-1"}]},
+{"name": "a transfer reason of 9 characters", "operationId": "recordTransfer", "patch": [{"op": "replace", "path": "/reason/en", "value": "too short"}]},
+{"name": "a transfer without a reason", "operationId": "recordTransfer", "patch": [{"op": "remove", "path": "/reason"}]},
+{"name": "undoing a transfer of zero", "operationId": "undoTransfer", "patch": [{"op": "replace", "path": "/amount", "value": 0}]}
 ]

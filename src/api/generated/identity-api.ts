@@ -1,8 +1,8 @@
-// Generated from contract/openapi.yaml (v0.9.0). Do not edit.
+// Generated from contract/openapi.yaml (v0.10.0). Do not edit.
 // Run: cd contract && npm run generate:types
 // Private to the signed-in account. Never use these types in a public page's data.
 
-import type { CasePictureAlt, CasePictureAltBoth, CaseStories, CaseSummaries, CaseTitles, CaseUpdateText, CaseUpdateTexts, Cents, DonationAmount, DonationReference, DonationState, FundTextStory, FundTextSummary, FundTextTitle, Locale, MediaPath, MovementCents, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, PictureDescription, RecipientField, SignedCents, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages } from './public-api';
+import type { CasePictureAlt, CasePictureAltBoth, CaseStories, CaseSummaries, CaseTitles, CaseUpdateText, CaseUpdateTexts, Cents, DonationAmount, DonationReference, DonationState, FundTextStory, FundTextSummary, FundTextTitle, Locale, MediaPath, MovementCents, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, PictureDescription, RecipientField, SignedCents, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages, TransferReasons } from './public-api';
 
 export type DonationId = string;
 export type PayerName = string;
@@ -51,7 +51,7 @@ export type AccountId = string;
 export type EmailAddress = string;
 export type DisplayName = string;
 export type Role = "donor" | "admin" | "super_admin";
-export type Permission = "account.read_own" | "account.change_password" | "account.change_email" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage" | "cases.manage" | "case_updates.post" | "cases.review" | "fund.manage";
+export type Permission = "account.read_own" | "account.change_password" | "account.change_email" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage" | "cases.manage" | "case_updates.post" | "cases.review" | "fund.manage" | "disbursements.record" | "funds.transfer" | "disbursements.correct";
 export type NewPassword = string;
 export type ExistingPassword = string;
 export type TotpCode = string;
@@ -114,6 +114,21 @@ export type FeaturedCasesRequest = { "codes": Array<StaffCaseCode>; };
 export type FeaturedCases = { "codes": Array<StaffCaseCode>; };
 export type FundText = { "title": FundTextTitle; "summary": FundTextSummary; "story": FundTextStory; };
 export type FundTextRequest = { "title": FundTextTitle; "summary": FundTextSummary; "story": FundTextStory; };
+export type MoneyCaseCode = string;
+export type LedgerEntryId = string;
+export type DisbursementMethod = "cash" | "mobile_money" | "bank_transfer" | "in_kind" | "other";
+export type MoneyNote = string;
+export type DisbursementCorrectionReason = "recorded_in_error" | "wrong_amount" | "wrong_case" | "money_returned" | "other";
+export type DisbursementRequest = { "amount": MovementCents; "deliveredOn": string; "method": DisbursementMethod; "note": MoneyNote | null; };
+export type DisbursementCorrectionRequest = { "amount": MovementCents; "reason": DisbursementCorrectionReason; "note": MoneyNote; };
+export type TransferRequest = { "fromCode": MoneyCaseCode; "toCode": MoneyCaseCode; "amount": MovementCents; "transferredOn": string; "reason": TransferReasons; };
+export type TransferUndoRequest = { "amount": MovementCents; "reason": TransferReasons; };
+export type DisbursementProofInfo = { "format": "jpeg" | "png"; "width": number; "height": number; "bytes": number; "uploadedAt": Timestamp; };
+export type MoneyCorrection = { "id": LedgerEntryId; "amount": MovementCents; "reason": DisbursementCorrectionReason | null; "note": MoneyNote | null; "at": Timestamp; "by": StaffActor | null; };
+export type StaffDisbursement = { "id": LedgerEntryId; "caseCode": MoneyCaseCode; "amount": MovementCents; "deliveredOn": string; "method": DisbursementMethod | null; "note": MoneyNote | null; "recordedAt": Timestamp; "recordedBy": StaffActor | null; "proof": DisbursementProofInfo | null; "corrections": Array<MoneyCorrection>; "standing": Cents; };
+export type TransferReversal = { "id": LedgerEntryId; "amount": MovementCents; "reason": TransferReasons | null; "at": Timestamp; "by": StaffActor | null; };
+export type StaffTransfer = { "id": LedgerEntryId; "fromCode": MoneyCaseCode; "toCode": MoneyCaseCode; "amount": MovementCents; "transferredOn": string; "reason": TransferReasons | null; "recordedAt": Timestamp; "recordedBy": StaffActor | null; "reversals": Array<TransferReversal>; "standing": Cents; };
+export type CaseMoney = { "code": MoneyCaseCode; "goal": MovementCents | null; "received": SignedCents; "delivered": Cents; "available": SignedCents; "hasShortfall": boolean; "surplus": Cents; "disbursements": Array<StaffDisbursement>; "transfers": Array<StaffTransfer>; };
 
 /** Send this header, with the token from getCsrfToken, on methods other than GET, HEAD and OPTIONS. */
 export const csrfHeaderName = "X-CSRF-TOKEN" as const;
@@ -356,4 +371,27 @@ export const caseAdminPaths = {
   setFeaturedCases: "/admin/featured",
   getFundText: "/admin/fund",
   setFundText: "/admin/fund",
+} as const;
+
+/** Money out (contract/money-out.md, version 0.10.0): disbursements, their proof, transfers and corrections. */
+export interface MoneyOperations {
+  getCaseMoney: { method: "GET"; request: null; response: CaseMoney; status: 200; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  recordDisbursement: { method: "POST"; request: DisbursementRequest; response: StaffDisbursement; status: 201; query: {  }; path: { "code": string; }; allowedStates: "authenticated"; };
+  getDisbursementProof: { method: "GET"; request: null; response: null; status: 200; query: {  }; path: { "entryId": string; }; allowedStates: "authenticated"; };
+  uploadDisbursementProof: { method: "POST"; request: null; response: StaffDisbursement; status: 200; query: {  }; path: { "entryId": string; }; allowedStates: "authenticated"; };
+  deleteDisbursementProof: { method: "POST"; request: null; response: StaffDisbursement; status: 200; query: {  }; path: { "entryId": string; }; allowedStates: "authenticated"; };
+  correctDisbursement: { method: "POST"; request: DisbursementCorrectionRequest; response: StaffDisbursement; status: 200; query: {  }; path: { "entryId": string; }; allowedStates: "authenticated"; };
+  recordTransfer: { method: "POST"; request: TransferRequest; response: StaffTransfer; status: 201; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  undoTransfer: { method: "POST"; request: TransferUndoRequest; response: StaffTransfer; status: 200; query: {  }; path: { "transferId": string; }; allowedStates: "authenticated"; };
+}
+
+export const moneyPaths = {
+  getCaseMoney: "/admin/cases/{code}/money",
+  recordDisbursement: "/admin/cases/{code}/disbursements",
+  getDisbursementProof: "/admin/disbursements/{entryId}/proof",
+  uploadDisbursementProof: "/admin/disbursements/{entryId}/proof",
+  deleteDisbursementProof: "/admin/disbursements/{entryId}/proof/delete",
+  correctDisbursement: "/admin/disbursements/{entryId}/reversals",
+  recordTransfer: "/admin/transfers",
+  undoTransfer: "/admin/transfers/{transferId}/reversals",
 } as const;
