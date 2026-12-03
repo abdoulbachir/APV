@@ -13,13 +13,13 @@ type Status = DonationOperations['getDonationStatus']['response'];
 
 const methods: DonationOperations['listPaymentMethods']['response'] = {
   methods: [
-    { id: 'zelle', currency: 'USD', position: 1, detailsId: 'zelle-v1', labels: { en: 'Zelle', fr: 'Zelle' },
+    { id: 'zelle', currency: 'USD', position: 1, detailsId: 'pmd_MockZelleDetails000001', labels: { en: 'Zelle', fr: 'Zelle' },
       instructions: { en: 'Send with Zelle to the number below, then report your gift here.', fr: 'Envoyez avec Zelle au numéro ci-dessous, puis déclarez votre don ici.' },
       recipient: [{ labels: { en: 'Zelle phone number', fr: 'Numéro Zelle' }, value: '+1 555 0100 (sample)', format: 'text' }] },
-    { id: 'paypal', currency: 'EUR', position: 2, detailsId: 'paypal-v1', labels: { en: 'PayPal', fr: 'PayPal' },
+    { id: 'paypal', currency: 'EUR', position: 2, detailsId: 'pmd_MockPaypalDetails00001', labels: { en: 'PayPal', fr: 'PayPal' },
       instructions: { en: 'Open the PayPal link, send your gift, then report it here.', fr: 'Ouvrez le lien PayPal, envoyez votre don, puis déclarez-le ici.' },
       recipient: [{ labels: { en: 'PayPal link', fr: 'Lien PayPal' }, value: 'https://paypal.me/sample', format: 'link' }] },
-    { id: 'orange-money', position: 3, detailsId: 'orange-money-v1', labels: { en: 'Orange Money', fr: 'Orange Money' },
+    { id: 'orange_money', position: 3, detailsId: 'pmd_MockOrangeDetails00001', labels: { en: 'Orange Money', fr: 'Orange Money' },
       instructions: { en: 'Send with Orange Money to the number below, then report your gift here.', fr: 'Envoyez avec Orange Money au numéro ci-dessous, puis déclarez votre don ici.' },
       recipient: [{ labels: { en: 'Orange Money number', fr: 'Numéro Orange Money' }, value: '+227 00 00 00 00 (sample)', format: 'text' }] },
   ],

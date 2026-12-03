@@ -4,8 +4,7 @@
 // rate note, conversions and their rounding; the super administrator's rate screen; gifts in
 // dollars, euros and F CFA from the giving form to confirmation, with the rate named and a rate
 // that changes in between; what staff, donors and visitors see; the emails. Fictional accounts.
-// Run after m5.mjs. Written before the backend's M6 build: the marked places (TODO(M6B)) follow
-// what that build reports.
+// Run after m5.mjs.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -127,8 +126,7 @@ await check('m6-rate-screen', ENV, 'The owner reaches the rate screen from the d
   assert.match(await card.locator('.donation-summary').innerText(), /From now on, 1 \$ counts as 810 F CFA/);
   assert.match(await card.locator('.donation-summary [role=alert]').innerText(), /35 % more/);
   await card.locator('.donation-summary .donation-secondary').click(); assert.equal(PO.sentPosts(t).filter(r => /exchange-rates/.test(r.path)).length, 0, 'sent before "Yes"');
-  // TODO(M6B): the audit event type the backend writes for a rate change.
-  const audited = () => Number(psql(DB, "select count(*) from audit_event where event_type ilike '%rate%'"));
+  const audited = () => Number(psql(DB, "select count(*) from audit_event where event_type = 'exchange_rate.set'"));
   const before = audited(); await setRate(po, 'USD', '650');
   const usdNow = (await json('/currencies')).currencies.find(c => c.code === 'USD'); assert.equal(usdNow.xofPerUnit, '650'); assert.ok(Date.now() - Date.parse(usdNow.setAt) < 120000);
   assert.equal(audited(), before + 1, 'one audit record');
@@ -315,8 +313,19 @@ await check('m6-rates-unread', ENV, 'With the rates\' own counter spent, a visit
   return `refused after ${refused} reads`;
 });
 
-// TODO(M6B): test 5.10 (USD without a rate, a visitor in USD sees F CFA) needs the rate removed from the
-// database; add it once the backend names its rate table.
+await check('m6-no-rate', ENV, 'With no dollar rate, a visitor in dollars sees F CFA with no note and the dollar method is not offered; the owner then sets 600 again from "no rate yet" (tests 5.10, 2.2)', async () => {
+  // Rates are never edited or deleted; on this disposable database the table is emptied and the euro's row put back as the migration writes it.
+  psql(DB, 'truncate exchange_rate'); psql(DB, "insert into exchange_rate (currency, xof_per_unit, set_at, set_by) values ('EUR', 655.957, date_trunc('second', now()), 'migration')");
+  assert.equal(await rateOf('USD'), null); assert.equal(await rateOf('EUR'), '655.957');
+  assert.ok(!(await json('/giving/methods')).methods.some(m => m.currency === 'USD'), 'the dollar method is offered without a rate');
+  const V = await open({ currency: 'USD' }); const v = await V.open('/cases/' + code); await v.locator('.goal-label').waitFor({ timeout: 15000 }); await sleep(1000);
+  const goal = await v.locator('.goal-label').innerText(); assert.match(goal, fcfa(item.goal)); assert.ok(!goal.includes('$'), goal);
+  assert.equal(await v.locator('.rate-note').count(), 0);
+  await po.goto(origin + '/admin/exchange-rates'); const card = po.locator('.staff-card').filter({ has: po.locator('#rate-USD') });
+  await card.waitFor({ timeout: 15000 }); assert.match(await card.innerText(), /No rate yet/);
+  await setRate(po, 'USD', '600'); assert.equal(await rateOf('USD'), '600');
+  assert.notEqual(psql(DB, "select count(*) from audit_event where event_type = 'exchange_rate.set' and details->>'currency' = 'USD' and details->>'previous' = 'none'"), '0', 'the previous rate recorded as none');
+});
 
 await check('m6-clean', ENV, 'Across every browser of the run: no content-policy violation, no request to another origin, no page error', async () => {
   for (const p of every) { assert.deepEqual(p.log.violations, []); assert.deepEqual(p.log.external, []); assert.deepEqual(p.log.pageErrors, []); }

@@ -23,8 +23,8 @@ const staff = { id: 'acc_abcdefghijklmnopqrstuv', email: 'owner@example.invalid'
   mfa: { required: true, enrolled: true, recoveryCodesRemaining: 10 }, locale: 'en', createdAt: '2026-11-25T00:00:00Z', session: { idleExpiresAt: '2099-11-25T02:00:00Z', absoluteExpiresAt: '2099-11-26T00:00:00Z' } };
 const actor = { id: staff.id, displayName: staff.displayName };
 const methods = { methods: [
-  { id: 'zelle', currency: 'USD', position: 1, detailsId: 'zelle-v1', labels: { en: 'Zelle', fr: 'Zelle' }, instructions: { en: 'Fictional.', fr: 'Fictif.' }, recipient: [{ labels: { en: 'Number', fr: 'Numéro' }, value: '+1 555 0100', format: 'text' }] },
-  { id: 'orange-money', position: 2, detailsId: 'orange-money-v1', labels: { en: 'Orange Money', fr: 'Orange Money' }, instructions: { en: 'Fictional.', fr: 'Fictif.' }, recipient: [{ labels: { en: 'Number', fr: 'Numéro' }, value: '+227 00 00 00 00', format: 'text' }] },
+  { id: 'zelle', currency: 'USD', position: 1, detailsId: 'pmd_MockZelleDetails000001', labels: { en: 'Zelle', fr: 'Zelle' }, instructions: { en: 'Fictional.', fr: 'Fictif.' }, recipient: [{ labels: { en: 'Number', fr: 'Numéro' }, value: '+1 555 0100', format: 'text' }] },
+  { id: 'orange_money', position: 2, detailsId: 'pmd_MockOrangeDetails00001', labels: { en: 'Orange Money', fr: 'Orange Money' }, instructions: { en: 'Fictional.', fr: 'Fictif.' }, recipient: [{ labels: { en: 'Number', fr: 'Numéro' }, value: '+227 00 00 00 00', format: 'text' }] },
 ] };
 const errors = []; let loads = 0;
 // Digits as any locale groups them: "49476" matches "49,476", "49 476" and "49476".
@@ -42,7 +42,7 @@ function backend() {
     reported: { caseCode: 'HELP-106', amount: 8246, paidOn: '2026-12-01', at: '2026-12-01T10:00:00Z' }, ...over });
   const gifts = new Map([
     ['don_usd0000000000000001', gift('don_usd0000000000000001', { currency: 'USD', counted: null, rate: null, netCounted: null })],
-    ['don_xof0000000000000001', gift('don_xof0000000000000001', { method: { id: 'orange-money', description: null }, reported: { caseCode: 'HELP-106', amount: 50000, paidOn: '2026-12-01', at: '2026-12-01T10:00:00Z' } })],
+    ['don_xof0000000000000001', gift('don_xof0000000000000001', { method: { id: 'orange_money', description: null }, reported: { caseCode: 'HELP-106', amount: 50000, paidOn: '2026-12-01', at: '2026-12-01T10:00:00Z' } })],
     ['don_old0000000000000001', gift('don_old0000000000000001', { origin: 'staff_entry', state: 'confirmed', reported: null, currency: 'USD', rate: '590', counted: 29500, netCounted: 29500, netAmount: 5000,
       decision: { state: 'confirmed', amount: 5000, caseCode: 'HELP-106', receivedOn: '2026-11-20', providerReference: null, note: 'Fictional.', rejectionReason: null, by: actor, at: '2026-11-20T10:00:00Z' } })],
   ]);
@@ -170,7 +170,7 @@ async function visitor(browser, locale, theme, width) {
     await give.locator('#amount').fill(t('25.50', '25,50'));
     await give.locator('#paidOn').fill('2026-12-01'); await give.locator('#payerName').fill('Fictional Donor');
     // The same text with an F CFA method is refused: whole francs only.
-    await give.locator('input[name=method][value=orange-money]').check();
+    await give.locator('input[name=method][value=orange_money]').check();
     assert.match(await give.locator('#amount-hint').innerText(), digits('100000'));
     await give.locator('button[type=submit]').click(); await give.locator('#amount-error').waitFor();
     assert.equal(s.posts('/api/donations').length, 0);
@@ -178,7 +178,7 @@ async function visitor(browser, locale, theme, width) {
     await give.locator('input[name=method][value=zelle]').check();
     await give.locator('button[type=submit]').click(); await s.page.getByText('K7Q2-M4XP').first().waitFor();
     const reported = s.posts('/api/donations');
-    assert.equal(reported.length, 1); assert.equal(reported[0].body.amount, 2550); assert.equal(reported[0].body.paymentDetailsId, 'zelle-v1');
+    assert.equal(reported.length, 1); assert.equal(reported[0].body.amount, 2550); assert.equal(reported[0].body.paymentDetailsId, 'pmd_MockZelleDetails000001');
     // Never sent to the server: no request carries it.
     assert.ok(s.calls.every(c => !JSON.stringify(c.body ?? '').includes('apv-currency') && !JSON.stringify(c.body ?? '').includes('"currency"')));
     assert.deepEqual(s.violations, [], 'CSP violations');
