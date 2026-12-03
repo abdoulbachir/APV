@@ -1,5 +1,6 @@
 package org.apvgakasinay.donations.internal;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -17,10 +18,12 @@ import org.apvgakasinay.donations.internal.DonationRepository.Gift;
 import org.apvgakasinay.donations.internal.DonationRepository.HistoryRow;
 import org.apvgakasinay.donations.internal.DonationRepository.Listed;
 import org.apvgakasinay.donations.internal.PaymentMethodRepository.Details;
+import org.apvgakasinay.donations.internal.PaymentMethodRepository.Method;
 import org.apvgakasinay.identity.StaffAccess;
 import org.apvgakasinay.identity.StaffAccess.Actor;
 import org.apvgakasinay.ledger.CorrectionKind;
 import org.apvgakasinay.ledger.DonorListing;
+import org.apvgakasinay.ledger.GiftPayment;
 import org.apvgakasinay.ledger.LedgerWriteService;
 import org.apvgakasinay.ledger.ListingVisibility;
 import org.apvgakasinay.ledger.RecordedCorrection;
@@ -29,6 +32,7 @@ import org.apvgakasinay.shared.ApiCaller;
 import org.apvgakasinay.shared.ApiException;
 import org.apvgakasinay.shared.Page;
 import org.apvgakasinay.shared.PageRequest;
+import org.apvgakasinay.shared.Rates;
 import org.apvgakasinay.shared.Timestamps;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,16 +63,25 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class ReviewService {
 
     static final String PERMISSION = "donations.confirm";
+    /** The bound of one movement (FT 5): what a gift counts for in F CFA never passes it (contract/currencies.md 4.3). */
+    static final long MAX_MOVEMENT = 10_000_000_000L;
     private static final Logger LOG = LoggerFactory.getLogger(ReviewService.class);
 
-    public record Confirm(String caseCode, long amount, LocalDate receivedOn, String providerReference, String listing, String note) {
+    /** {@code expectedRate} is the rate the confirmation screen showed, null when it sent none (contract/currencies.md 4.3). */
+    public record Confirm(String caseCode, long amount, LocalDate receivedOn, String providerReference, String listing, String note,
+                          BigDecimal expectedRate) {
     }
 
     public record Reject(String reason, String note, boolean notifyDonor) {
     }
 
+    /**
+     * {@code currency} is USD or EUR when given, null for F CFA (implicit); {@code expectedRate} the
+     * rate the screen showed, null when it sent none (contract/currencies.md 4.1, 4.3, 4.6).
+     */
     public record Entry(String caseCode, long amount, LocalDate receivedOn, String providerReference, String methodId,
-                        String methodDescription, String payerName, String displayMode, String publicName, String note, String reentryOf) {
+                        String methodDescription, String payerName, String displayMode, String publicName, String note, String reentryOf,
+                        String currency, BigDecimal expectedRate) {
     }
 
     public record Reversal(long amount, String reason, String note) {
@@ -95,11 +108,13 @@ public class ReviewService {
 
     private final org.apvgakasinay.identity.ProfilePictures pictures;
     private final GiftEmails giftEmails;
+    private final CurrencyRepository currencies;
 
     ReviewService(DonationRepository gifts, PaymentMethodRepository methods, CaseResolver cases, CaseStatusService caseStatus,
                   LedgerWriteService ledger, StaffAccess staff, Idempotency idempotency, EvidenceStore store,
                   OrganizationCalendar calendar, DonationAudit audit, DonationClock clock,
-                  org.apvgakasinay.identity.ProfilePictures pictures, GiftEmails giftEmails) {
+                  org.apvgakasinay.identity.ProfilePictures pictures, GiftEmails giftEmails, CurrencyRepository currencies) {
+        this.currencies = currencies;
         this.giftEmails = giftEmails;
         this.pictures = pictures;
         this.gifts = gifts;
@@ -144,15 +159,122 @@ public class ReviewService {
         return new Screenshot(bytes, row.format(), "evidence-" + gift.reference() + (row.format().equals("jpeg") ? ".jpg" : ".png"));
     }
 
+    // ------------------------------------------------------------------ step 7, before the counters
+
+    /**
+     * Step 7 of a confirmation, the part that needs the database (contract/currencies.md 10): the
+     * case is published or the fund, not a draft, and the day is plausible. Run before the
+     * account's counters, in a short read of its own, so an invalid request uses up no write.
+     */
+    @Transactional(readOnly = true)
+    public void checkConfirmation(Confirm request) {
+        caseFor(request.caseCode());
+        received(request.receivedOn(), "receivedOn");
+    }
+
+    /**
+     * Step 7 of a manual entry (contract/currencies.md 10): the case, the named method, the
+     * currency against the method, {@code expectedRate} required or refused for the currency,
+     * and the day. Before the counters, like {@link #checkConfirmation}.
+     */
+    @Transactional(readOnly = true)
+    public void checkEntry(Entry request) {
+        caseFor(request.caseCode());
+        String currency = entryCurrency(request, methodFor(request, false));
+        expectedRateFits(currency, request.expectedRate());
+        received(request.receivedOn(), "receivedOn");
+    }
+
+    /** Step 7 of a refund: the day (DL 8, contract/currencies.md 10). Before the counters. */
+    @Transactional(readOnly = true)
+    public void checkRefund(Refund request) {
+        received(request.refundedOn(), "refundedOn");
+    }
+
+    private ResolvedCase caseFor(String caseCode) {
+        return cases.resolve(caseCode).orElseThrow(() -> ApiException.invalid("caseCode", "invalid_value", "caseCode does not name a published case"));
+    }
+
+    /** The method a manual entry names, if it names one; in the operation's transaction it is read under a shared lock. */
+    private Method methodFor(Entry request, boolean locked) {
+        if (request.methodId() == null) {
+            return null;
+        }
+        return (locked ? methods.shareMethod(request.methodId()) : methods.method(request.methodId()))
+                .orElseThrow(() -> ApiException.invalid("method", "invalid_value", "method.id does not name a payment method"));
+    }
+
+    /** A named method's currency, which a given {@code currency} must match; otherwise the one given, or F CFA (4.1). */
+    private static String entryCurrency(Entry request, Method method) {
+        if (method == null) {
+            return request.currency() == null ? Rates.KEPT : request.currency();
+        }
+        if (request.currency() != null && !request.currency().equals(method.currency())) {
+            throw ApiException.invalid("currency", "invalid_value", "currency is not the currency of the named method");
+        }
+        return method.currency();
+    }
+
+    /** Required for a gift in another currency, refused for one in F CFA (4.3). */
+    private static void expectedRateFits(String currency, BigDecimal expectedRate) {
+        if (Rates.KEPT.equals(currency) && expectedRate != null) {
+            throw ApiException.invalid("expectedRate", "invalid_value", "expectedRate is only for a gift in another currency than F CFA");
+        }
+        if (!Rates.KEPT.equals(currency) && expectedRate == null) {
+            throw ApiException.invalid("expectedRate", "required", "expectedRate is required for a gift in another currency than F CFA");
+        }
+    }
+
     // ------------------------------------------------------------------ decisions
+
+    /** What a gift counts for in F CFA, and the rate it was counted at (null for F CFA). */
+    private record Counting(long counted, BigDecimal rate) {
+
+        GiftPayment paid(String currency, long amount) {
+            return rate == null ? null : new GiftPayment(currency, amount, rate);
+        }
+    }
+
+    /**
+     * Counts a gift at the current rate of its currency (4.3), in the order of section 10: its rate
+     * missing (409), changed since the screen showed it (409), then the counted amount's bound
+     * (400). The currency's lock is shared from here until the transaction ends, so the rate
+     * cannot change before what the gift counted for is written.
+     */
+    private Counting countNow(Gift gift, String currency, long amount, BigDecimal expectedRate, String field, Actor actor, ApiCaller caller) {
+        if (Rates.KEPT.equals(currency)) {
+            return new Counting(amount, null);
+        }
+        BigDecimal rate = currencies.readLocked(currency).map(CurrencyRepository.Current::rate).orElse(null);
+        if (rate == null) {
+            throw refused(gift, actor, caller, "exchange_rate_missing", rateMissing());
+        }
+        if (!Rates.same(rate, expectedRate)) {
+            throw refused(gift, actor, caller, "exchange_rate_changed",
+                    ApiException.of(HttpStatus.CONFLICT, "exchange_rate_changed", "The rate changed since the screen showed it; read it again"));
+        }
+        return counted(amount, rate, field);
+    }
+
+    /** At a given rate, within the bound of one movement (FT 5): 400 on the amount's field otherwise. */
+    private static Counting counted(long amount, BigDecimal rate, String field) {
+        long counted = Rates.counted(amount, 2, rate);
+        if (counted > MAX_MOVEMENT) {
+            throw ApiException.invalid(field, "out_of_range", field + " counts for more than " + MAX_MOVEMENT + " F CFA");
+        }
+        return new Counting(counted, rate);
+    }
+
+    static ApiException rateMissing() {
+        return ApiException.of(HttpStatus.CONFLICT, "exchange_rate_missing", "This currency has no rate yet");
+    }
 
     /** {@code reported} to {@code confirmed}, with one ledger entry, the donor listing and the case status, in this transaction (6.3). */
     public Views.Detail confirm(String donationId, Confirm request, String idempotencyKey, byte[] body, ApiCaller caller) {
         Actor actor = acting(caller);
         Instant now = clock.now();
-        // Validation that needs the database: the case exists and is not a draft; the day is plausible.
-        ResolvedCase aidCase = cases.resolve(request.caseCode())
-                .orElseThrow(() -> ApiException.invalid("caseCode", "invalid_value", "caseCode does not name a published case"));
+        // Step 7 was done before the counters (checkConfirmation); again here, in this transaction.
+        ResolvedCase aidCase = caseFor(request.caseCode());
         received(request.receivedOn(), "receivedOn");
 
         Optional<Views.Detail> earlier = repeated(actor, "confirm", donationId, idempotencyKey, body);
@@ -163,6 +285,9 @@ public class ReviewService {
         if (!gift.state().equals("reported")) {
             throw refused(gift, actor, caller, "state", stateConflict());
         }
+        // Then the gift's currency (contract/currencies.md 10): the rate the screen showed, the rate now, the counted bound.
+        expectedRateFits(gift.currency(), request.expectedRate());
+        Counting counting = countNow(gift, gift.currency(), request.amount(), request.expectedRate(), "confirmedAmount", actor, caller);
         if (!aidCase.code().equals(gift.reportedCaseCode()) && request.note() == null) {
             throw ApiException.invalid("note", "required", "note is required when the case is not the reported one");
         }
@@ -172,10 +297,11 @@ public class ReviewService {
         }
         // Never more than the donor asked: the reviewer's choice can only show less (6.3).
         String listing = lesser(gift.displayMode(), request.listing().equals("as_requested") ? gift.displayMode() : request.listing());
-        RecordedDonation entry = record(gift, actor, caller, aidCase, request.amount(), now, listing, gift.publicName());
+        RecordedDonation entry = record(gift, actor, caller, aidCase, counting.counted(), now, listing, gift.publicName(),
+                counting.paid(gift.currency(), request.amount()));
         try {
             if (!gifts.confirm(gift.id(), now, actor.id(), aidCase.id(), aidCase.code(), request.amount(), request.receivedOn(),
-                    request.providerReference(), request.note(), listing, entry.entryId())) {
+                    request.providerReference(), request.note(), listing, entry.entryId(), counting.counted(), counting.rate())) {
                 throw stateConflict();
             }
         } catch (DuplicateKeyException sameReference) {
@@ -185,14 +311,20 @@ public class ReviewService {
         gifts.history(gift.id(), "confirmed", actor.id(), now);
         // The donor is emailed after the hold, if nothing later changes the gift (contract/email.md 6.4).
         giftEmails.happened(gift.id(), "confirmed", null, now);
-        audit.changed("donation.confirmed", caller, actor.id(), DonationAudit.details().gift(gift.publicId())
+        audit.changed("donation.confirmed", caller, actor.id(), counted(DonationAudit.details().gift(gift.publicId())
                 .put("reported_amount", gift.reportedAmount()).put("confirmed_amount", request.amount())
                 .put("reported_case", gift.reportedCaseCode()).put("confirmed_case", aidCase.code())
                 .put("ledger_entry", entry.entryPublicId()).put("listing", listing)
                 .put("amount_differs", gift.reportedAmount() != request.amount())
-                .put("case_differs", !aidCase.code().equals(gift.reportedCaseCode())));
+                .put("case_differs", !aidCase.code().equals(gift.reportedCaseCode())), gift.currency(), counting));
         afterMoney(aidCase.id(), entry.entryPublicId(), caller, actor);
         return answered(actor, idempotencyKey, 200, gift.id());
+    }
+
+    /** A gift in another currency adds its currency, what it counted for and its rate to its audit record (contract/currencies.md 11). */
+    private static DonationAudit.Details counted(DonationAudit.Details details, String currency, Counting counting) {
+        return counting.rate() == null ? details
+                : details.put("currency", currency).put("counted", counting.counted()).put("rate", Rates.written(counting.rate()));
     }
 
     public Views.Detail reject(String donationId, Reject request, ApiCaller caller) {
@@ -230,12 +362,13 @@ public class ReviewService {
     public Views.Detail enter(Entry request, String idempotencyKey, byte[] body, ApiCaller caller) {
         Actor actor = acting(caller);
         Instant now = clock.now();
-        ResolvedCase aidCase = cases.resolve(request.caseCode())
-                .orElseThrow(() -> ApiException.invalid("caseCode", "invalid_value", "caseCode does not name a published case"));
+        // Step 7 was done before the counters (checkEntry); again here, in this transaction. The
+        // named method is read under a shared lock: its currency cannot change before this commits.
+        ResolvedCase aidCase = caseFor(request.caseCode());
+        Method method = methodFor(request, true);
+        String currency = entryCurrency(request, method);
+        expectedRateFits(currency, request.expectedRate());
         received(request.receivedOn(), "receivedOn");
-        if (request.methodId() != null && methods.method(request.methodId()).isEmpty()) {
-            throw ApiException.invalid("method", "invalid_value", "method.id does not name a payment method");
-        }
 
         Optional<Views.Detail> earlier = repeated(actor, "enter", "", idempotencyKey, body);
         if (earlier.isPresent()) {
@@ -245,15 +378,26 @@ public class ReviewService {
         Gift original = null;
         String displayMode = request.displayMode();
         String publicName = request.publicName();
+        Counting counting;
         if (request.reentryOf() != null) {
             original = gifts.lockByPublicId(request.reentryOf()).orElse(null);
             if (original == null || !reentryAllowed(original)) {
                 throw refused(original, actor, caller, "reentry_not_allowed",
                         ApiException.of(HttpStatus.CONFLICT, "reentry_not_allowed", "The gift named by reentryOf cannot be re-entered"));
             }
+            // The same payment: the same currency, counted at the replaced gift's own rate, which the screen names (4.6).
+            if (!original.currency().equals(currency)) {
+                throw ApiException.invalid("currency", "invalid_value", "a re-entry is in the currency of the gift it replaces");
+            }
+            if (original.rate() != null && !Rates.same(original.rate(), request.expectedRate())) {
+                throw ApiException.invalid("expectedRate", "invalid_value", "a re-entry is counted at the rate of the gift it replaces");
+            }
+            counting = original.rate() == null ? new Counting(request.amount(), null) : counted(request.amount(), original.rate(), "amount");
             // The re-entry takes over how the donor is shown: their choice, and never more than is shown now.
             displayMode = lesser(original.listing(), request.displayMode());
             publicName = displayMode.equals("named") ? original.publicName() : null;
+        } else {
+            counting = countNow(null, currency, request.amount(), request.expectedRate(), "amount", actor, caller);
         }
         if (request.providerReference() != null && request.methodId() != null
                 && gifts.providerReferenceRecorded(request.methodId(), request.providerReference())) {
@@ -267,7 +411,8 @@ public class ReviewService {
         }
         RecordedDonation entry;
         try {
-            entry = ledger.recordDonation(aidCase.id(), request.amount(), now, donorListing(displayMode, publicName));
+            entry = ledger.recordDonation(aidCase.id(), counting.counted(), now, donorListing(displayMode, publicName),
+                    counting.paid(currency, request.amount()));
         } catch (ApiException limit) {
             throw refused(original, actor, caller, limit.code(), limit);
         }
@@ -277,7 +422,7 @@ public class ReviewService {
                     request.payerName(), request.methodId(), request.methodDescription(),
                     original == null ? request.displayMode() : original.displayMode(), publicName, displayMode,
                     now, actor.id(), aidCase.id(), aidCase.code(), request.amount(), request.receivedOn(), request.providerReference(),
-                    request.note(), entry.entryId(), original == null ? null : original.id());
+                    request.note(), entry.entryId(), original == null ? null : original.id(), currency, counting.counted(), counting.rate());
         } catch (DuplicateKeyException sameReference) {
             throw refused(original, actor, caller, "duplicate_payment_reference", duplicateReference());
         }
@@ -287,10 +432,10 @@ public class ReviewService {
             giftEmails.reentered(id, original.id());
             giftEmails.happened(id, "reentered", null, now);
         }
-        audit.changed("donation.entered", caller, actor.id(), DonationAudit.details().gift(publicId)
+        audit.changed("donation.entered", caller, actor.id(), counted(DonationAudit.details().gift(publicId)
                 .put("case", aidCase.code()).put("amount", request.amount())
                 .put("method", request.methodId() == null ? "described" : request.methodId())
-                .put("ledger_entry", entry.entryPublicId()).put("reentry_of", original == null ? null : original.publicId()));
+                .put("ledger_entry", entry.entryPublicId()).put("reentry_of", original == null ? null : original.publicId()), currency, counting));
         afterMoney(aidCase.id(), entry.entryPublicId(), caller, actor);
         return answered(actor, idempotencyKey, 201, id);
     }
@@ -325,6 +470,7 @@ public class ReviewService {
         Actor actor = acting(caller);
         Instant now = clock.now();
         if (refundedOn != null) {
+            // Checked at step 7 already (checkRefund); again here, where the day is recorded.
             received(refundedOn, "refundedOn");
         }
         Optional<Views.Detail> earlier = repeated(actor, action, donationId, idempotencyKey, body);
@@ -338,19 +484,39 @@ public class ReviewService {
         if (providerReference != null && gifts.refundReferenceRecorded(gift.id(), providerReference)) {
             throw refused(gift, actor, caller, "duplicate_payment_reference", duplicateReference());
         }
+        // In F CFA a correction removes its own amount. In another currency it is typed in that currency, up
+        // to what still stands of the gift in it, and removes in F CFA the running total at the gift's own
+        // rate less what the earlier corrections removed (contract/currencies.md 4.4).
+        long removed = amount;
+        GiftPayment paid = null;
+        if (gift.rate() != null) {
+            // Under the gift's lock and then its entry's, as the ledger checks what still stands (8.2).
+            ledger.remaining(gift.ledgerEntryId());
+            DonationRepository.Corrected before = gifts.corrected(gift.id());
+            if (amount > gift.confirmedAmount() - before.amount()) {
+                throw refused(gift, actor, caller, "correction_exceeds_remaining", ApiException.of(HttpStatus.CONFLICT, "correction_exceeds_remaining",
+                        "a correction is for at most what still stands of the gift"));
+            }
+            removed = Rates.removed(before.amount(), before.counted(), amount, 2, gift.rate());
+            paid = new GiftPayment(gift.currency(), amount, gift.rate());
+        }
         // The ledger locks the gift's entry and checks what still stands under that lock (8.2).
         RecordedCorrection entry;
         try {
-            entry = ledger.recordCorrection(gift.ledgerEntryId(), kind, amount, now);
+            entry = ledger.recordCorrection(gift.ledgerEntryId(), kind, removed, now, paid);
         } catch (ApiException limit) {
             throw refused(gift, actor, caller, limit.code(), limit);
         }
-        gifts.insertCorrection(gift.id(), entry.entryId(), kind.stored(), amount, reason, refundedOn, providerReference, note, actor.id(), now);
+        gifts.insertCorrection(gift.id(), entry.entryId(), kind.stored(), amount, removed, reason, refundedOn, providerReference, note, actor.id(), now);
         gifts.history(gift.id(), kind == CorrectionKind.REFUND ? "refunded" : "reversed", actor.id(), now);
         giftEmails.happened(gift.id(), kind == CorrectionKind.REFUND ? "refunded" : "reversed", entry.entryId(), now);
-        audit.changed(kind == CorrectionKind.REFUND ? "donation.refunded" : "donation.reversed", caller, actor.id(),
-                DonationAudit.details().gift(gift.publicId()).put("amount", amount).put("reason", reason)
-                        .put("ledger_entry", entry.entryPublicId()).put("remaining", entry.remainingCents()));
+        DonationAudit.Details details = DonationAudit.details().gift(gift.publicId()).put("amount", amount).put("reason", reason)
+                .put("ledger_entry", entry.entryPublicId()).put("remaining", entry.remainingCents());
+        if (gift.rate() != null) {
+            // Its amount above is in the gift's currency; the F CFA it removed and the gift's rate (contract/currencies.md 11).
+            details.put("currency", gift.currency()).put("counted", removed).put("rate", Rates.written(gift.rate()));
+        }
+        audit.changed(kind == CorrectionKind.REFUND ? "donation.refunded" : "donation.reversed", caller, actor.id(), details);
         afterMoney(gift.confirmedCaseId(), entry.entryPublicId(), caller, actor);
         return answered(actor, idempotencyKey, 200, gift.id());
     }
@@ -450,9 +616,9 @@ public class ReviewService {
 
     /** Writes the one donation entry of a gift, with its listing. A write past the platform bound is refused and recorded as such. */
     private RecordedDonation record(Gift gift, Actor actor, ApiCaller caller, ResolvedCase aidCase, long amount, Instant now,
-                                    String listing, String publicName) {
+                                    String listing, String publicName, GiftPayment paid) {
         try {
-            return ledger.recordDonation(aidCase.id(), amount, now, donorListing(listing, publicName));
+            return ledger.recordDonation(aidCase.id(), amount, now, donorListing(listing, publicName), paid);
         } catch (ApiException limit) {
             throw refused(gift, actor, caller, limit.code(), limit);
         }
@@ -546,11 +712,19 @@ public class ReviewService {
 
     private static Views.ListItem listItem(Listed row) {
         Gift gift = row.gift();
-        return new Views.ListItem(gift.publicId(), gift.reference(), gift.origin(), gift.state(),
+        return new Views.ListItem(foreign(row), gift.publicId(), gift.reference(), gift.origin(), gift.state(),
                 gift.confirmedCaseCode() != null ? gift.confirmedCaseCode() : gift.reportedCaseCode(),
                 gift.reportedAmount(), gift.confirmedAmount(), row.netAmount(), gift.methodId(), gift.payerName(),
                 Timestamps.format(gift.reportedAt() != null ? gift.reportedAt() : gift.createdAt()), Timestamps.format(gift.decidedAt()),
                 row.evidence(), flags(row));
+    }
+
+    /** The currency part of a gift's views; null for a gift in F CFA (contract/currencies.md 4.5). */
+    private static Views.Foreign foreign(Listed row) {
+        Gift gift = row.gift();
+        boolean confirmed = gift.confirmed();
+        return Views.Foreign.of(gift.currency(), confirmed ? gift.counted() : null, confirmed ? gift.rate() : null,
+                confirmed ? row.netCounted() : null);
     }
 
     /** Everything recorded about one gift, as the review screens show it. */
@@ -574,7 +748,7 @@ public class ReviewService {
                 : new Views.Decision(gift.state(), Timestamps.format(gift.decidedAt()), actor(actors, gift.decidedBy()),
                         gift.confirmedCaseCode(), gift.confirmedAmount(), gift.receivedOn() == null ? null : gift.receivedOn().toString(),
                         gift.providerReference(), gift.listing(), gift.rejectionReason(), gift.note());
-        return new Views.Detail(gift.publicId(), gift.reference(), gift.origin(), gift.state(),
+        return new Views.Detail(foreign(row), gift.publicId(), gift.reference(), gift.origin(), gift.state(),
                 gift.reportedAt() == null ? null
                         : new Views.Reported(gift.reportedCaseCode(), gift.reportedAmount(), gift.paidOn().toString(), Timestamps.format(gift.reportedAt())),
                 new Views.MethodRef(gift.methodId(), gift.methodDescription()),
@@ -583,12 +757,13 @@ public class ReviewService {
                 gift.accountId() != null, row.evidence(), flags(row), decision,
                 gift.ledgerEntryId() == null ? null : gifts.ledgerPublicId(gift.ledgerEntryId()).orElse(null),
                 row.netAmount(),
-                gifts.corrections(id).stream().map(correction -> new Views.Correction(correction.ledgerPublicId(), correction.kind(),
-                        correction.amount(), Timestamps.format(correction.at()), correction.reason(), correction.providerReference())).toList(),
+                gifts.corrections(id).stream().map(correction -> new Views.Correction(gift.foreign() ? correction.counted() : null,
+                        correction.ledgerPublicId(), correction.kind(), correction.amount(), Timestamps.format(correction.at()), correction.reason(),
+                        correction.providerReference())).toList(),
                 gift.reentryOf() == null ? null : gifts.publicIdOf(gift.reentryOf()).orElse(null),
                 gifts.reenteredAs(id).orElse(null),
-                gifts.possibleDuplicates(id).stream().map(hint -> new Views.DuplicateHint(hint.publicId(), hint.reference(), hint.state(),
-                        hint.amount(), Timestamps.format(hint.reportedAt()))).toList(),
+                gifts.possibleDuplicates(id).stream().map(hint -> new Views.DuplicateHint(Rates.KEPT.equals(hint.currency()) ? null : hint.currency(),
+                        hint.publicId(), hint.reference(), hint.state(), hint.amount(), Timestamps.format(hint.reportedAt()))).toList(),
                 history.stream().map(entry -> new Views.HistoryEntry(Timestamps.format(entry.at()), entry.action(),
                         actor(actors, entry.actorAccountId()))).toList(),
                 Timestamps.format(gift.erasedAt()));

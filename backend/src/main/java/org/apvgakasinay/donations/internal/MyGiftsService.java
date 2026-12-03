@@ -165,15 +165,21 @@ public class MyGiftsService {
             ids.add(row.id());
         }
         Map<String, String> titles = cases.titles(codes, language);
+        Map<Long, String> currencies = new HashMap<>();
+        rows.forEach(row -> currencies.put(row.id(), row.currency()));
         Map<Long, List<Mine.Correction>> corrections = new HashMap<>();
         for (MineCorrection correction : gifts.corrections(ids)) {
+            // What it removed in F CFA, for a gift in another currency only (contract/currencies.md 4.4).
+            Long counted = org.apvgakasinay.shared.Rates.KEPT.equals(currencies.get(correction.donationId())) ? null : correction.counted();
             corrections.computeIfAbsent(correction.donationId(), id -> new ArrayList<>())
-                    .add(new Mine.Correction(correction.kind(), correction.amount(), Timestamps.format(correction.at())));
+                    .add(new Mine.Correction(counted, correction.kind(), correction.amount(), Timestamps.format(correction.at())));
         }
         List<Mine.Gift> views = new ArrayList<>();
         for (DonationRepository.Mine row : rows) {
             boolean confirmed = row.state().equals("confirmed");
-            views.add(new Mine.Gift(row.reference(), row.state(), row.linkedBy(), row.caseCode(), titles.get(row.caseCode()),
+            Views.Foreign foreign = Views.Foreign.of(row.currency(), confirmed ? row.counted() : null, confirmed ? row.rate() : null,
+                    confirmed ? row.netCounted() : null);
+            views.add(new Mine.Gift(foreign, row.reference(), row.state(), row.linkedBy(), row.caseCode(), titles.get(row.caseCode()),
                     row.reportedAmount(), Timestamps.format(row.recordedAt()), Timestamps.format(row.decidedAt()),
                     confirmed ? row.confirmedAmount() : null, confirmed ? row.confirmedCaseCode() : null,
                     confirmed ? titles.get(row.confirmedCaseCode()) : null, confirmed ? row.netAmount() : null,

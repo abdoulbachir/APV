@@ -207,7 +207,7 @@ paths:
               schema: { $ref: '#/components/schemas/Site' }
               example:
                 timezone: America/Chicago
-                currency: USD
+                currency: XOF
                 locales: [en, fr]
                 defaultLocale: en
                 categories:

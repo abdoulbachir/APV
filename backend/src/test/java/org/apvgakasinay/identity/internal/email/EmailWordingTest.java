@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import org.apvgakasinay.identity.CaseMail;
 import org.apvgakasinay.identity.GiftMail;
 import org.apvgakasinay.shared.Language;
 import org.junit.jupiter.api.Test;
@@ -248,5 +249,43 @@ class EmailWordingTest {
             assertThat(text).doesNotContain("Hello").doesNotContain("Bonjour").doesNotContain("Dear");
             sameWords(message, text, html);
         }
+    }
+    /** contract/currencies.md 8: a confirmed gift in another currency adds what it counted for in F CFA. */
+    @Test
+    void cu7_1_aConfirmedGiftInDollars_saysWhatItCountedFor() {
+        GiftMail.Gift dollars = new GiftMail.Gift(1, GiftMail.Kind.CONFIRMED, "7K4M-2QXD", "HELP-904", "School fees for Amina",
+                "Frais de scolarité pour Amina", 8246, null, null, "USD", null, LocalDate.of(2026, 12, 1), null, 49476L);
+        String english = text(WORDING.gift(dollars, Language.EN, recipient(true))).replace('\u00A0', ' ').replace('\u202F', ' ');
+        assertThat(english).contains("We have confirmed your donation of $82.46, counted as F CFA 49,476. ")
+                .contains("Amount: $82.46").contains("Counted as: F CFA 49,476");
+        String french = text(WORDING.gift(dollars, Language.FR, recipient(true))).replace('\u00A0', ' ').replace('\u202F', ' ');
+        assertThat(french).contains("Votre don de 82,46 $US, compté pour 49 476 F CFA, a été confirmé")
+                .contains("Compté pour : 49 476 F CFA");
+        // A gift in F CFA says nothing more.
+        GiftMail.Gift francs = new GiftMail.Gift(1, GiftMail.Kind.CONFIRMED, "7K4M-2QXD", "HELP-904", "School fees for Amina",
+                "Frais de scolarité pour Amina", 50000, null, null, "XOF", null, LocalDate.of(2026, 12, 1));
+        assertThat(text(WORDING.gift(francs, Language.EN, recipient(true)))).doesNotContain("counted as").doesNotContain("Counted as");
+    }
+
+    /** contract/currencies.md 8: "help delivered" in F CFA, about as much in the reader's currency when it is another. */
+    @Test
+    void cu7_2_cu7_3_theAmountHandedOver_isInFCfa_andAboutAsMuchInTheReadersCurrency() {
+        CaseWording wording = new CaseWording(ORIGIN);
+        CaseMail.CaseCard card = new CaseMail.CaseCard(1L, "HELP-904", "School fees for Amina", "Frais de scolarité pour Amina", "Fees.", "Frais.",
+                "Education", "Éducation", 720000L, null, 720000L, 3);
+        String dollars = text(wording.helpDelivered(Language.EN, "Sample Person", card, 49476, null, null, null, new CaseWording.Footer(true, null), 720000,
+                new CaseWording.About("USD", 1200))).replace('\u00A0', ' ').replace('\u202F', ' ');
+        assertThat(dollars).contains("F CFA 720,000, about $1,200, was handed over to the family.");
+        String euros = text(wording.helpDelivered(Language.FR, "Sample Person", card, 49476, null, null, null, new CaseWording.Footer(true, null), 720000,
+                new CaseWording.About("EUR", 1098))).replace('\u00A0', ' ').replace('\u202F', ' ');
+        assertThat(euros).contains("720 000 F CFA, soit environ 1 098 €, ont été remis à la famille.");
+        String francs = text(wording.helpDelivered(Language.EN, "Sample Person", card, 49476, null, null, null, new CaseWording.Footer(true, null), 720000,
+                null)).replace('\u00A0', ' ').replace('\u202F', ' ');
+        assertThat(francs).contains("F CFA 720,000 was handed over to the family.").doesNotContain("about");
+    }
+
+    /** The plain-text part of a message. */
+    private static String text(org.apvgakasinay.identity.internal.email.EmailMessage message) {
+        return EmailLayout.text(message, ORIGIN, REPLY_TO);
     }
 }

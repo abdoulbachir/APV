@@ -61,9 +61,12 @@ public abstract class DonationIntegration extends IdentityIntegration {
     private void clearDonationData() {
         jdbc.sql("""
                 truncate table donation_correction, donation_history, donation_evidence, donation, payment_method_details, payment_method,
-                               idempotency_record, donation_throttle
+                               idempotency_record, donation_throttle, exchange_rate
                 restart identity cascade
                 """).update();
+        // The rates as migration V15 leaves them: the euro's, and no dollar rate (contract/currencies.md 3.2).
+        jdbc.sql("insert into exchange_rate (currency, xof_per_unit, set_at, set_by) values ('EUR', 655.957, timestamptz '2026-11-01T00:00:00Z', 'migration')")
+                .update();
     }
 
     // ------------------------------------------------------------------ payment methods
@@ -73,9 +76,15 @@ public abstract class DonationIntegration extends IdentityIntegration {
                 List.of(new RecipientField(new Localized("Send to", "Envoyer à"), sendTo, "text")));
     }
 
-    /** Creates an active method with one details version and returns the identifier of that version. */
+    /** Creates an active method in F CFA with one details version and returns the identifier of that version. */
     protected String method(String id, int position) {
-        paymentMethods.create(id, id.substring(0, 1).toUpperCase() + id.substring(1), id.substring(0, 1).toUpperCase() + id.substring(1), position, "test-operator");
+        return method(id, position, "XOF");
+    }
+
+    /** Creates an active method in a currency with one details version and returns the identifier of that version. */
+    protected String method(String id, int position, String currency) {
+        paymentMethods.create(id, id.substring(0, 1).toUpperCase() + id.substring(1), id.substring(0, 1).toUpperCase() + id.substring(1), position,
+                currency, "test-operator");
         paymentMethods.publishDetails(id, sampleDetails("gifts+" + id + "@example.test"), "test-operator");
         paymentMethods.activate(id, null, "test-operator");
         return currentDetails(id);
@@ -83,6 +92,11 @@ public abstract class DonationIntegration extends IdentityIntegration {
 
     protected String zelle() {
         return method("zelle", 1);
+    }
+
+    /** The owner sets the rate of a currency (contract/currencies.md 3.2). */
+    protected Browser.Answer setRate(Staff owner, String currency, Object xofPerUnit) {
+        return owner.browser().post("/api/admin/exchange-rates/" + currency, body(map("xofPerUnit", xofPerUnit)));
     }
 
     protected String currentDetails(String methodId) {
@@ -256,6 +270,9 @@ public abstract class DonationIntegration extends IdentityIntegration {
 
     /** The schema of a successful answer under /api/admin, by method and path. Another module's staff routes add theirs. */
     protected String successSchema(String method, String path) {
+        if (path.startsWith("/api/admin/exchange-rates/")) {
+            return "Currency";
+        }
         return SUCCESS_SCHEMAS.getOrDefault(method + " " + path, "DonationDetail");
     }
 }

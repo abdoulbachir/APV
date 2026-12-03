@@ -34,9 +34,13 @@ public interface CaseMail {
 
     /**
      * A donor of the case (12.4.1): an account, or a guest's address given with a gift. The guest's
-     * gift is the one the opt-out link of the email names.
+     * gift is the one the opt-out link of the email names. One standing gift: {@code ownCents} is
+     * what still stands of it in F CFA; {@code currency} the gift's own, and {@code confirmedAt}
+     * when it was confirmed, so that a donor's latest gift gives the currency of their "help
+     * delivered" email (contract/currencies.md 8).
      */
-    record Donor(Long accountId, String guestAddress, String guestLanguage, Long guestGiftId, long ownCents) {
+    record Donor(Long accountId, String guestAddress, String guestLanguage, Long guestGiftId, long ownCents, String currency,
+                 java.time.Instant confirmedAt) {
 
         @Override
         public String toString() {
@@ -60,6 +64,14 @@ public interface CaseMail {
      * said only when there is some (contract/money-out.md 9.1).
      */
     int queueHelpDelivered(CaseCard card, String handoverEn, String handoverFr, Picture picture, List<Donor> donors, long deliveredCents);
+
+    /**
+     * The same, with the current rates (currency code to F CFA per unit): the amount handed over,
+     * in F CFA, is followed by its value in the currency of the recipient's latest standing gift
+     * when that is not F CFA (contract/currencies.md 8).
+     */
+    int queueHelpDelivered(CaseCard card, String handoverEn, String handoverFr, Picture picture, List<Donor> donors, long deliveredCents,
+                           java.util.Map<String, java.math.BigDecimal> rates);
 
     /** "A case is waiting for your review" to every super administrator but the one who acted (12.8). */
     int queueReviewWaiting(CaseCard card, Long authorAccountId, Long actorAccountId);

@@ -50,6 +50,62 @@ class DevProfileHttpIT {
     private org.springframework.context.ApplicationContext context;
 
     /**
+     * Currencies 2.7 (contract/currencies.md 12): the development data has a USD rate of 600 beside
+     * the euro's 655.957, and one active method per currency: zelle in USD, paypal in EUR,
+     * orange_money in F CFA. Run again here, from no method and no rate, because other test classes
+     * empty the shared database; then a development database seeded before 0.11.0 (two F CFA methods,
+     * no USD rate) is brought up to date.
+     */
+    @Test
+    void cu2_7_theDevelopmentDataHasARateAndAnActiveMethodInEachCurrency() throws Exception {
+        java.util.Collection<org.springframework.boot.ApplicationRunner> runners = context.getBeansOfType(org.springframework.boot.ApplicationRunner.class).values();
+        org.springframework.boot.ApplicationRunner seeder = runners.stream()
+                .filter(runner -> runner.getClass().getSimpleName().startsWith("DevPaymentMethodSeeder")).findFirst().orElseThrow();
+        java.util.function.Supplier<String> state = () -> String.join(" ", jdbc.sql("""
+                        select m.id || '=' || m.currency || (case when m.active then '' else '(inactive)' end) from payment_method m order by m.position
+                        """).query(String.class).list()) + " | " + String.join(" ", jdbc.sql("""
+                        select distinct on (currency) currency || '=' || xof_per_unit::numeric(11, 3)::text from exchange_rate order by currency, set_at desc, id desc
+                        """).query(String.class).list());
+
+        emptyMethodsAndRates();
+        seeder.run(null);
+        assertThat(state.get()).isEqualTo("zelle=USD paypal=EUR orange_money=XOF | EUR=655.957 USD=600.000");
+        HttpResponse<String> methods = call("GET", "/api/giving/methods");
+        assertThat(methods.statusCode()).isEqualTo(200);
+        assertThat(Contract.get().violations("PaymentMethodList", methods.body())).isEmpty();
+        com.fasterxml.jackson.databind.JsonNode listed = org.apvgakasinay.support.Json.parse(methods.body()).get("methods");
+        assertThat(listed).hasSize(3);
+        assertThat(listed.get(0).get("currency").asText()).isEqualTo("USD");
+        assertThat(listed.get(1).get("currency").asText()).isEqualTo("EUR");
+        assertThat(listed.get(2).has("currency")).isFalse();
+        HttpResponse<String> currencies = call("GET", "/api/currencies");
+        assertThat(currencies.statusCode()).isEqualTo(200);
+        assertThat(Contract.get().violations("CurrencyList", currencies.body())).isEmpty();
+        // Seeded again, nothing changes.
+        seeder.run(null);
+        assertThat(state.get()).isEqualTo("zelle=USD paypal=EUR orange_money=XOF | EUR=655.957 USD=600.000");
+        assertThat(jdbc.sql("select count(*) from exchange_rate").query(Long.class).single()).isEqualTo(2);
+
+        // A development database seeded before 0.11.0: zelle and paypal in F CFA, no USD rate.
+        emptyMethodsAndRates();
+        jdbc.sql("""
+                insert into payment_method (id, name_en, name_fr, position, active) values ('zelle', 'Zelle', 'Zelle', 1, false), ('paypal', 'PayPal', 'PayPal', 2, false)
+                """).update();
+        seeder.run(null);
+        assertThat(state.get()).isEqualTo("zelle=USD(inactive) paypal=EUR(inactive) orange_money=XOF | EUR=655.957 USD=600.000");
+        emptyMethodsAndRates();
+    }
+
+    private void emptyMethodsAndRates() {
+        jdbc.sql("""
+                truncate table donation_correction, donation_history, donation_evidence, donation, payment_method_details, payment_method, exchange_rate
+                restart identity cascade
+                """).update();
+        jdbc.sql("insert into exchange_rate (currency, xof_per_unit, set_at, set_by) values ('EUR', 655.957, timestamptz '2026-11-01T00:00:00Z', 'migration')")
+                .update();
+    }
+
+    /**
      * The development seed of the team (contract/team-members.md, development data): two
      * fictional members, published, one with a generated photo that the public route serves.
      * Run again here because other test classes empty the shared database between contexts.

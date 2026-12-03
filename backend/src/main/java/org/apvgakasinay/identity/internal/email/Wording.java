@@ -72,15 +72,22 @@ public final class Wording {
     /** Section 6.5: approved wording. */
     EmailMessage confirmed(GiftMail.Gift gift, Language language, Recipient recipient) {
         String amount = EmailFormats.money(gift.amountMinor(), gift.currency(), language);
+        // A gift in another currency adds what it counted for in F CFA (contract/currencies.md 8).
+        String counted = gift.countedXof() == null ? null : EmailFormats.money(gift.countedXof(), "XOF", language);
+        String givenEn = counted == null ? amount : amount + ", counted as " + counted;
+        String givenFr = counted == null ? amount : amount + ", compté pour " + counted + ",";
         String message = gift.fund()
                 ? pick(language,
-                        "Thank you for your generosity. We have confirmed your donation of " + amount + ". Your contribution will help support vulnerable parents and their families through our general fund.",
-                        "Merci pour votre générosité. Votre don de " + amount + " a été confirmé. Grâce à notre fonds général, votre contribution permettra de soutenir les parents vulnérables et leurs familles.")
+                        "Thank you for your generosity. We have confirmed your donation of " + givenEn + ". Your contribution will help support vulnerable parents and their families through our general fund.",
+                        "Merci pour votre générosité. Votre don de " + givenFr + " a été confirmé. Grâce à notre fonds général, votre contribution permettra de soutenir les parents vulnérables et leurs familles.")
                 : pick(language,
-                        "Thank you for your generosity. We have confirmed your donation of " + amount + ". Your contribution is now counted toward the family's fundraising goal.",
-                        "Merci pour votre générosité. Votre don de " + amount + " a été confirmé et contribue désormais à l'objectif de collecte de la famille.");
+                        "Thank you for your generosity. We have confirmed your donation of " + givenEn + ". Your contribution is now counted toward the family's fundraising goal.",
+                        "Merci pour votre générosité. Votre don de " + givenFr + " a été confirmé et contribue désormais à l'objectif de collecte de la famille.");
         List<Row> panel = new ArrayList<>();
         panel.add(new Row(pick(language, "Amount", "Montant"), amount, true));
+        if (counted != null) {
+            panel.add(new Row(pick(language, "Counted as", "Compté pour"), counted, false));
+        }
         panel.add(new Row(pick(language, "Reference", "Référence"), gift.reference(), false));
         panel.add(destination(gift, language));
         panel.add(new Row(pick(language, "Confirmed on", "Confirmé le"), EmailFormats.date(gift.day(), language), false));

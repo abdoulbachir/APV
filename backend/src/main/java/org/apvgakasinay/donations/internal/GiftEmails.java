@@ -31,8 +31,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * linked to the gift then, or the guest address still on it.
  *
  * <p>An amount in a gift email is always one the super administrator confirmed or recorded,
- * never the amount a reporter typed (2.5). The financial contract has one currency today, US
- * dollars; emails format whatever currency the gift gives them ({@link #CURRENCY}).
+ * never the amount a reporter typed (2.5). It is in the gift's own currency; a confirmed gift in
+ * another currency than F CFA adds what it counted for in F CFA (contract/currencies.md 8).
  */
 @Component
 public class GiftEmails {
@@ -41,8 +41,6 @@ public class GiftEmails {
     static final Duration HOLD = Duration.ofMinutes(10);
     static final Duration LATER = Duration.ofHours(1);
     static final int BATCH = 100;
-    /** The currency of every amount of contract/financial-terms.md today. A later milestone adds others (docs/decisions.md). */
-    static final String CURRENCY = "USD";
 
     private record Event(long id, long donationId, String kind, Long correctionId, Instant createdAt) {
     }
@@ -131,7 +129,7 @@ public class GiftEmails {
         }
         Map<String, Object> gift = jdbc.sql("""
                         select d.id, d.reference, d.state, d.account_id, d.updates_email, d.report_language, d.reported_case_code,
-                               d.confirmed_case_code, d.confirmed_amount_cents, d.rejection_reason, d.decided_at
+                               d.confirmed_case_code, d.confirmed_amount_cents, d.rejection_reason, d.decided_at, d.currency, d.counted_xof
                           from donation d where d.id = :id
                         """)
                 .param("id", event.donationId()).query().singleRow();
@@ -186,8 +184,11 @@ public class GiftEmails {
                 String code = (String) gift.get("confirmed_case_code");
                 Timestamp decided = (Timestamp) gift.get("decided_at");
                 LocalDate decidedOn = decided == null ? day : LocalDate.ofInstant(decided.toInstant(), ZoneId.of(site.site().timezone()));
+                String currency = (String) gift.get("currency");
+                // What a gift in another currency counted for, in F CFA (contract/currencies.md 8).
+                Long counted = org.apvgakasinay.shared.Rates.KEPT.equals(currency) ? null : ((Number) gift.get("counted_xof")).longValue();
                 return gift(event, GiftMail.Kind.CONFIRMED, reference, code, ((Number) gift.get("confirmed_amount_cents")).longValue(), null, null,
-                        null, decidedOn);
+                        null, decidedOn, currency, counted);
             }
             case "rejected" -> {
                 if (!state.equals("rejected")) {
@@ -195,7 +196,7 @@ public class GiftEmails {
                 }
                 // No amount: the reported amount was typed by the reporter (2.5).
                 return gift(event, GiftMail.Kind.REJECTED, reference, (String) gift.get("reported_case_code"), 0, null, null,
-                        (String) gift.get("rejection_reason"), day);
+                        (String) gift.get("rejection_reason"), day, (String) gift.get("currency"), null);
             }
             case "refunded", "reversed" -> {
                 if (event.correctionId() == null) {
@@ -213,7 +214,8 @@ public class GiftEmails {
                 long net = ((Number) correction.get("net")).longValue();
                 boolean refund = event.kind().equals("refunded");
                 return gift(event, refund ? GiftMail.Kind.REFUNDED : GiftMail.Kind.REVERSED, reference, (String) gift.get("confirmed_case_code"),
-                        ((Number) gift.get("confirmed_amount_cents")).longValue(), refund ? amount : null, net, null, day);
+                        ((Number) gift.get("confirmed_amount_cents")).longValue(), refund ? amount : null, net, null, day,
+                        (String) gift.get("currency"), null);
             }
             default -> {
                 return null;
@@ -222,7 +224,7 @@ public class GiftEmails {
     }
 
     private GiftMail.Gift gift(Event event, GiftMail.Kind kind, String reference, String caseCode, long amount, Long refunded, Long net,
-                               String reason, LocalDate day) {
+                               String reason, LocalDate day, String currency, Long counted) {
         String titleEn = null;
         String titleFr = null;
         if (!"FUND".equals(caseCode)) {
@@ -232,8 +234,8 @@ public class GiftEmails {
         // The case's identifier goes on the outbox row, so a withdrawal of the case finds a waiting gift email (CA 12.9, 3b).
         Long caseId = "FUND".equals(caseCode) ? null : jdbc.sql("select id from aid_case where code = :code and kind = 'case'")
                 .param("code", caseCode).query(Long.class).optional().orElse(null);
-        return new GiftMail.Gift(event.donationId(), kind, reference, caseCode, titleEn, titleFr, amount, refunded, net, CURRENCY, reason, day,
-                caseId);
+        return new GiftMail.Gift(event.donationId(), kind, reference, caseCode, titleEn, titleFr, amount, refunded, net, currency, reason, day,
+                caseId, counted);
     }
 
     private void finish(Event event, String outcome, Instant now) {

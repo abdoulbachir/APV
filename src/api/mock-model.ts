@@ -87,7 +87,7 @@ export function createMockModel(fixture:PublicFixture){
   return page(result,query);
  }
  return {
-  site:():Site=>({timezone:fixture.timezone,currency:'USD',locales:['en','fr'],defaultLocale:'en',categories:fixture.categories.slice().sort((a,b)=>a.position-b.position||cmp(a.id,b.id)),fundCode:'FUND',pagination:{defaultPageSize:12,maxPageSize:48}}),
+  site:():Site=>({timezone:fixture.timezone,currency:'XOF',locales:['en','fr'],defaultLocale:'en',categories:fixture.categories.slice().sort((a,b)=>a.position-b.position||cmp(a.id,b.id)),fundCode:'FUND',pagination:{defaultPageSize:12,maxPageSize:48}}),
   stats:():Stats=>{const all=[...totals.values()];const received=all.reduce((s,f)=>s+f.externalDonations,0),delivered=all.reduce((s,f)=>s+f.delivered,0);return {received,delivered,available:received-delivered,peopleHelped:fixture.cases.filter(c=>c.kind==='case'&&totals.get(c.code)!.delivered>0).length,asOf:fixture.clock};},
   list,
   detail:(code:string,locale:Locale):CaseDetail=>{const c=find(code),u=updates(code,locale),d=donors(code),l=ledger(code,locale);const photos:CasePhoto[]=c.photos.slice().sort((a,b)=>a.position-b.position).map(p=>{const [alt,altLanguage]=local(p.alt,locale);return {id:p.id,url:media(p.file,'display')!,thumbnailUrl:media(p.file,'thumb')!,alt,altLanguage,position:p.position};});return {case:toCase(c,locale),financials:totals.get(c.code)!,photos,updates:u.slice(0,10),donors:d.slice(0,10),ledger:l.slice(0,10),counts:{updates:u.length,donors:d.length,ledger:l.length,photos:photos.length},asOf:fixture.clock};},

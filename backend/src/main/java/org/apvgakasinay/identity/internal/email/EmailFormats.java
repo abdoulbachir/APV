@@ -28,7 +28,7 @@ public final class EmailFormats {
     }
 
     /**
-     * @param minorUnits the amount in the currency's smallest unit (cents for US dollars)
+     * @param minorUnits the amount in the currency's smallest unit (cents for dollars and euros, whole francs for F CFA)
      * @param currency   the ISO 4217 code of the gift's currency
      */
     public static String money(long minorUnits, String currency, Language language) {
@@ -40,7 +40,22 @@ public final class EmailFormats {
         boolean whole = value.stripTrailingZeros().scale() <= 0;
         format.setMinimumFractionDigits(whole ? 0 : digits);
         format.setMaximumFractionDigits(whole ? 0 : digits);
-        return format.format(value);
+        return spaced(format.format(value), unit.getSymbol(locale(language)));
+    }
+
+    /**
+     * The space a browser puts between a symbol made of letters and the digits that follow it
+     * ({@code F CFA 60,000}, CLDR currency spacing), which Java's formatter leaves out
+     * ({@code F CFA60,000}): emails show money as the site does (contract/currencies.md 1).
+     */
+    static String spaced(String formatted, String symbol) {
+        int at = formatted.indexOf(symbol);
+        int after = at + symbol.length();
+        if (at >= 0 && !symbol.isEmpty() && Character.isLetter(symbol.charAt(symbol.length() - 1))
+                && after < formatted.length() && Character.isDigit(formatted.charAt(after))) {
+            return formatted.substring(0, after) + '\u00A0' + formatted.substring(after);
+        }
+        return formatted;
     }
 
     /** A calendar day in the message's language: "December 1, 2026", "1 décembre 2026". */

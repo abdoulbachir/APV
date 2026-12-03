@@ -126,8 +126,11 @@ class CaseMailService implements CaseMail {
 
     // ------------------------------------------------------------------ 12.3, 12.4 the donors
 
-    /** A person among the donors: an account, or a guest address, with their standing amount. */
-    private record Person(Reader account, String guestAddress, String guestLanguage, Long guestGiftId, long ownCents) {
+    /**
+     * A person among the donors: an account, or a guest address, with their standing amount in F
+     * CFA, and their latest standing gift, whose currency their "help delivered" email adds.
+     */
+    private record Person(Reader account, String guestAddress, String guestLanguage, Long guestGiftId, long ownCents, Donor latest) {
 
         @Override
         public String toString() {
@@ -142,15 +145,17 @@ class CaseMailService implements CaseMail {
      */
     private List<Person> people(List<Donor> donors) {
         Map<Long, Long> byAccount = new LinkedHashMap<>();
+        Map<Long, Donor> latestOfAccount = new LinkedHashMap<>();
         Map<String, Donor> latestGuest = new LinkedHashMap<>();
         Map<String, Long> byGuest = new LinkedHashMap<>();
         for (Donor donor : donors) {
             if (donor.accountId() != null) {
                 byAccount.merge(donor.accountId(), donor.ownCents(), Long::sum);
+                latestOfAccount.merge(donor.accountId(), donor, CaseMailService::later);
             } else if (donor.guestAddress() != null) {
                 String key = donor.guestAddress().toLowerCase(Locale.ROOT);
                 byGuest.merge(key, donor.ownCents(), Long::sum);
-                latestGuest.put(key, donor);
+                latestGuest.merge(key, donor, CaseMailService::later);
             }
         }
         Map<String, Person> accounts = new LinkedHashMap<>();
@@ -159,7 +164,8 @@ class CaseMailService implements CaseMail {
             if (reader == null || !reader.giftEmails()) {
                 continue;
             }
-            accounts.put(reader.email().toLowerCase(Locale.ROOT), new Person(reader, null, null, null, entry.getValue()));
+            accounts.put(reader.email().toLowerCase(Locale.ROOT), new Person(reader, null, null, null, entry.getValue(),
+                    latestOfAccount.get(entry.getKey())));
         }
         List<Person> guests = new ArrayList<>();
         for (Map.Entry<String, Long> entry : byGuest.entrySet()) {
@@ -167,7 +173,8 @@ class CaseMailService implements CaseMail {
             Person account = accounts.get(address);
             if (account != null) {
                 // One email per address, the account's, with both amounts (12.4.1).
-                accounts.put(address, new Person(account.account(), null, null, null, account.ownCents() + entry.getValue()));
+                accounts.put(address, new Person(account.account(), null, null, null, account.ownCents() + entry.getValue(),
+                        later(account.latest(), latestGuest.get(address))));
                 continue;
             }
             Boolean ownersChoice = jdbc.sql("select gift_emails from account where email_normalized = :address and deleted_at is null")
@@ -180,15 +187,25 @@ class CaseMailService implements CaseMail {
                 continue;
             }
             Donor latest = latestGuest.get(address);
-            guests.add(new Person(null, latest.guestAddress(), latest.guestLanguage(), latest.guestGiftId(), entry.getValue()));
+            guests.add(new Person(null, latest.guestAddress(), latest.guestLanguage(), latest.guestGiftId(), entry.getValue(), latest));
         }
         List<Person> people = new ArrayList<>(accounts.values());
         people.addAll(guests);
         return people;
     }
 
+    /** Of two standing gifts, the one confirmed later; the later recorded when they were confirmed at the same instant. */
+    private static Donor later(Donor one, Donor other) {
+        if (one == null || other == null) {
+            return one == null ? other : one;
+        }
+        int order = java.util.Comparator.comparing(Donor::confirmedAt, java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder()))
+                .thenComparing(Donor::guestGiftId, java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())).compare(one, other);
+        return order >= 0 ? one : other;
+    }
+
     private interface Render {
-        EmailMessage render(Language language, String name, long ownCents, CaseWording.Footer footer);
+        EmailMessage render(Language language, String name, long ownCents, CaseWording.Footer footer, Donor latest);
     }
 
     private int queueDonors(String kind, CaseCard card, Picture picture, List<Donor> donors, Render render) {
@@ -203,7 +220,8 @@ class CaseMailService implements CaseMail {
                 if (accountHasOne(card.caseId(), kind, reader.id())) {
                     continue;
                 }
-                EmailMessage message = render.render(language(reader.locale()), reader.name(), person.ownCents(), new CaseWording.Footer(true, null));
+                EmailMessage message = render.render(language(reader.locale()), reader.name(), person.ownCents(), new CaseWording.Footer(true, null),
+                        person.latest());
                 outbox.queue(new EmailOutbox.Queued(kind, Category.ANNOUNCEMENT, reader.email(), reader.id(), null, null, message,
                         settings.publicOrigin() + "/account", now, card.caseId(), picture == null ? null : picture.mediaId()), now);
             } else {
@@ -214,7 +232,8 @@ class CaseMailService implements CaseMail {
                 // The guest's way out is the opt-out of gift emails, as on every gift email to them (E 6.3).
                 EmailRows.Issued optOut = rows.issue("opt_out", null, null, person.guestGiftId(), hash, null, now, null);
                 String optOutUrl = settings.publicOrigin() + "/email/opt-out#" + optOut.token();
-                EmailMessage message = render.render(language(person.guestLanguage()), null, person.ownCents(), new CaseWording.Footer(false, optOutUrl));
+                EmailMessage message = render.render(language(person.guestLanguage()), null, person.ownCents(), new CaseWording.Footer(false, optOutUrl),
+                        person.latest());
                 outbox.queue(new EmailOutbox.Queued(kind, Category.ANNOUNCEMENT, person.guestAddress(), null, person.guestGiftId(), null, message,
                         optOutUrl, now, card.caseId(), picture == null ? null : picture.mediaId()), now);
             }
@@ -233,14 +252,33 @@ class CaseMailService implements CaseMail {
                         """)
                 .param("now", Timestamp.from(clock.now())).param("caseId", card.caseId()).update();
         return queueDonors("case_collection_ended", card, null, donors,
-                (language, name, own, footer) -> wording().collectionEnded(language, name, card, goalReached, own, footer));
+                (language, name, own, footer, latest) -> wording().collectionEnded(language, name, card, goalReached, own, footer));
     }
 
     @Override
     public int queueHelpDelivered(CaseCard card, String handoverEn, String handoverFr, Picture picture, List<Donor> donors, long deliveredCents) {
+        return queueHelpDelivered(card, handoverEn, handoverFr, picture, donors, deliveredCents, Map.of());
+    }
+
+    @Override
+    public int queueHelpDelivered(CaseCard card, String handoverEn, String handoverFr, Picture picture, List<Donor> donors, long deliveredCents,
+                                  Map<String, java.math.BigDecimal> rates) {
         return queueDonors("case_help_delivered", card, picture, donors,
-                (language, name, own, footer) -> wording().helpDelivered(language, name, card, own, handoverEn, handoverFr, picture, footer,
-                        deliveredCents));
+                (language, name, own, footer, latest) -> wording().helpDelivered(language, name, card, own, handoverEn, handoverFr, picture, footer,
+                        deliveredCents, about(deliveredCents, latest, rates)));
+    }
+
+    /**
+     * The amount handed over in the currency of the recipient's latest standing gift, at the
+     * current rate, rounded to whole units; null when that gift is in F CFA or the currency has no
+     * rate (contract/currencies.md 8).
+     */
+    private static CaseWording.About about(long deliveredXof, Donor latest, Map<String, java.math.BigDecimal> rates) {
+        if (deliveredXof <= 0 || latest == null || latest.currency() == null || org.apvgakasinay.shared.Rates.KEPT.equals(latest.currency())) {
+            return null;
+        }
+        java.math.BigDecimal rate = rates.get(latest.currency());
+        return rate == null ? null : new CaseWording.About(latest.currency(), org.apvgakasinay.shared.Rates.converted(deliveredXof, rate));
     }
 
     // ------------------------------------------------------------------ 12.8 staff

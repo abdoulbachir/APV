@@ -126,7 +126,12 @@ class ProductionProfileIT {
                 .containsExactly("FUND/fund/active");
         assertThat(jdbc.sql("select count(*) from ledger_entry").query(Long.class).single()).isZero();
         assertThat(jdbc.sql("select version from flyway_schema_history order by installed_rank desc limit 1").query(String.class).single())
-                .isEqualTo("14");
+                .isEqualTo("15");
+        // Currencies (migration V15): the three, the euro's rate and nothing else; no development rate or method.
+        assertThat(jdbc.sql("select code from currency order by position").query(String.class).list()).containsExactly("XOF", "USD", "EUR");
+        assertThat(jdbc.sql("select currency || ' ' || xof_per_unit || ' ' || set_by from exchange_rate").query(String.class).list())
+                .containsExactly("EUR 655.9570 migration");
+        assertThat(jdbc.sql("select count(*) from ledger_entry_payment").query(Long.class).single()).isZero();
         // Money out (migration V14): no disbursement detail, proof, correction detail or transfer reason on a fresh database.
         assertThat(jdbc.sql("""
                 select (select count(*) from disbursement_detail) + (select count(*) from disbursement_proof)

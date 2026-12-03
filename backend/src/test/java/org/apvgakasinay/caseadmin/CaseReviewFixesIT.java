@@ -90,7 +90,7 @@ class CaseReviewFixesIT extends CaseAdminIntegration {
 
     @Test
     void f1_anEarlierEndingsEmail_isNeverSentAfterTheCollectionEndsAgain() {
-        // The reviewer's reproduction: goal $1,200, the collection ends short, its emails are held, then the case is
+        // The reviewer's reproduction: goal 120,000 F CFA, the collection ends short, its emails are held, then the case is
         // delivered, reopened, a new donor gives, and the collection ends again with the goal reached.
         String code = published(false);
         guestGift(code, 60000, "first.donor@example.org");
@@ -114,7 +114,7 @@ class CaseReviewFixesIT extends CaseAdminIntegration {
             List<MailCatcher.Mail> mail = MailCatcher.to(donor).stream().filter(m -> m.subject().contains(code) || m.subject().contains("Thank you"))
                     .filter(m -> !m.subject().contains("donation")).toList();
             assertThat(mail).as(donor).hasSize(1);
-            assertThat(mail.get(0).text()).as(donor).contains("Together, we made it happen").contains("$1,300").doesNotContain("$700");
+            assertThat(mail.get(0).text()).as(donor).contains("Together, we made it happen").contains(org.apvgakasinay.support.Xof.en("130,000")).doesNotContain(org.apvgakasinay.support.Xof.en("70,000"));
         }
         assertThat(audits("case.email_abandoned")).contains("case_collection_ended").contains("collection_reopened");
     }

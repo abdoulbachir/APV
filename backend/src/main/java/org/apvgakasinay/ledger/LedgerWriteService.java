@@ -37,10 +37,22 @@ public class LedgerWriteService {
      * {@code platform_limit_reached} (6.3).
      */
     public RecordedDonation recordDonation(long caseId, long amountCents, Instant at, DonorListing listing) {
+        return recordDonation(caseId, amountCents, at, listing, null);
+    }
+
+    /**
+     * The same, for a gift that may be in another currency (contract/currencies.md 4.3, 7): the
+     * entry is written for {@code amountCents}, the F CFA it counts for, and {@code paid}, when not
+     * null, records what it was in its own currency and at which rate, with the entry.
+     */
+    public RecordedDonation recordDonation(long caseId, long amountCents, Instant at, DonorListing listing, GiftPayment paid) {
         Instant effectiveAt = at.truncatedTo(ChronoUnit.SECONDS);
         guardPlatformBound(amountCents);
         String entryPublicId = LedgerWriteRepository.publicId("led_");
         long entryId = insert(() -> repository.insertDonation(caseId, amountCents, effectiveAt, entryPublicId));
+        if (paid != null) {
+            repository.insertPayment(entryId, paid.currency(), paid.paidMinor(), paid.rate());
+        }
         String listingPublicId = LedgerWriteRepository.publicId("lst_");
         repository.insertListing(entryId, listingPublicId, listing.visibility().stored(),
                 listing.visibility() == ListingVisibility.NAMED ? listing.donorName() : null);
@@ -57,6 +69,15 @@ public class LedgerWriteService {
      * this adds the lock on the ledger entry, keeping the order gift, entry, case, platform total.
      */
     public RecordedCorrection recordCorrection(long donationEntryId, CorrectionKind kind, long amountCents, Instant at) {
+        return recordCorrection(donationEntryId, kind, amountCents, at, null);
+    }
+
+    /**
+     * The same, for a gift that may be in another currency: {@code amountCents} is the F CFA the
+     * correction removes (contract/currencies.md 4.4), and {@code paid}, when not null, what it
+     * was in the gift's currency, at the gift's rate.
+     */
+    public RecordedCorrection recordCorrection(long donationEntryId, CorrectionKind kind, long amountCents, Instant at, GiftPayment paid) {
         if (amountCents < 1) {
             throw new IllegalArgumentException("a correction is for at least one cent");
         }
@@ -70,6 +91,9 @@ public class LedgerWriteService {
         guardPlatformBound(amountCents);
         String entryPublicId = LedgerWriteRepository.publicId("led_");
         long entryId = insert(() -> repository.insertCorrection(target.caseId(), donationEntryId, kind.stored(), amountCents, effectiveAt, entryPublicId));
+        if (paid != null) {
+            repository.insertPayment(entryId, paid.currency(), paid.paidMinor(), paid.rate());
+        }
         return new RecordedCorrection(entryId, entryPublicId, remaining - amountCents);
     }
 

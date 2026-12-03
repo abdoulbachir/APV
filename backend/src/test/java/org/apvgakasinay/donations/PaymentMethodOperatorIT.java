@@ -81,9 +81,11 @@ class PaymentMethodOperatorIT {
     void d1_10_aMethodIsCreatedInactiveAndItsDetailsArePublishedFromAFileAfterTypingTheIdentifierAgain(@TempDir Path folder) throws Exception {
         assertThat(run("payment-method-list", "")).startsWith("0\n").contains("No payment method exists");
 
-        String created = run("payment-method-create", "zelle\nZelle\nZelle\n1\n");
-        assertThat(created).startsWith("0\n").contains("Created, inactive");
-        assertThat(one("select active::text from payment_method where id = 'zelle'")).isEqualTo("false");
+        // Contract 0.11.0 (currencies.md 4.1): the command asks for the currency after the position.
+        assertThat(run("payment-method-create", "zelle\nZelle\nZelle\n1\nGBP\n")).startsWith("1\n").contains("XOF (F CFA), USD or EUR");
+        String created = run("payment-method-create", "zelle\nZelle\nZelle\n1\nxof\n");
+        assertThat(created).startsWith("0\n").contains("Created, inactive, in XOF");
+        assertThat(one("select active::text || '|' || currency from payment_method where id = 'zelle'")).isEqualTo("false|XOF");
 
         Path definition = folder.resolve("zelle.json");
         Files.writeString(definition, """
@@ -164,6 +166,43 @@ class PaymentMethodOperatorIT {
         // The command made this database real for good, like every operator command.
         assertThat(one("select database_real::text from identity_guard")).isEqualTo("true");
         assertThat(run("payment-method-nothing", "")).startsWith("2\n").contains("Unknown command").contains("payment-method-create");
+    }
+
+    /**
+     * Currencies 2.1 and 2.6 (contract/tests/currency-acceptance.md): a method created in USD by
+     * the command; {@code payment-method-currency} changes the currency of a method no gift names,
+     * audited, and is refused, changing nothing, once a gift names it.
+     */
+    @Test
+    @Order(5)
+    void cu2_1_cu2_6_aMethodIsCreatedInItsCurrency_andItsCurrencyChangesOnlyWhileNoGiftNamesIt() throws Exception {
+        assertThat(run("payment-method-create", "wave\nWave\nWave\n2\nUSD\n")).startsWith("0\n").contains("in USD");
+        assertThat(one("select currency from payment_method where id = 'wave'")).isEqualTo("USD");
+        assertThat(run("payment-method-list", "")).contains("currency=USD");
+
+        String changed = run("payment-method-currency", "wave\neur\n");
+        assertThat(changed).startsWith("0\n").contains("wave is now in EUR");
+        assertThat(one("select currency from payment_method where id = 'wave'")).isEqualTo("EUR");
+        assertThat(one("select details::text from audit_event where event_type = 'payment_method.currency_set'"))
+                .contains("\"method\": \"wave\"").contains("\"previous\": \"USD\"").contains("\"new\": \"EUR\"");
+        assertThat(run("payment-method-currency", "wave\nEUR\n")).startsWith("1\n");
+        assertThat(run("payment-method-currency", "nothing\nEUR\n")).startsWith("1\n");
+
+        // A fictional gift names zelle: its currency never changes again.
+        try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             Statement statement = connection.createStatement()) {
+            statement.execute("""
+                    insert into donation (public_id, reference, secret, origin, state, reported_case_code, reported_amount_cents, paid_on,
+                                          reported_at, payer_name, payment_method_id, payment_details_id, display_mode)
+                    values ('don_AAAAAAAAAAAAAAAAAAAAAA', 'AAAA-AAAA', decode(repeat('00', 32), 'hex'), 'reported', 'reported', 'FUND', 1000,
+                            date '2026-11-24', timestamptz '2026-11-24T12:00:00Z', 'Sample Donor', 'zelle',
+                            (select id from payment_method_details where method_id = 'zelle' and superseded_at is null), 'anonymous')
+                    """);
+        }
+        String refused = run("payment-method-currency", "zelle\nUSD\n");
+        assertThat(refused).startsWith("1\n").contains("Refused");
+        assertThat(one("select currency from payment_method where id = 'zelle'")).isEqualTo("XOF");
+        assertThat(one("select count(*)::text from audit_event where event_type = 'payment_method.currency_set'")).isEqualTo("1");
     }
 
     /**

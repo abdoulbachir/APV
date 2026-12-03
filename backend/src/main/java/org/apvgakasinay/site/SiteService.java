@@ -32,7 +32,7 @@ public class SiteService {
         SettingsRepository.Settings current = settings.current();
         return new SiteResponse(
                 current.timezone(),
-                "USD",
+                org.apvgakasinay.shared.Rates.KEPT,
                 List.of("en", "fr"),
                 current.defaultLocale(),
                 categories.listed(),

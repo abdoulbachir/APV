@@ -14,6 +14,7 @@ import org.apvgakasinay.donations.internal.PaymentMethodRepository.Method;
 import org.apvgakasinay.donations.internal.PaymentMethodRepository.ShownDetails;
 import org.apvgakasinay.shared.ApiCaller;
 import org.apvgakasinay.shared.ApiException;
+import org.apvgakasinay.shared.Rates;
 import org.apvgakasinay.shared.Timestamps;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -59,11 +60,13 @@ public class GivingService {
     private final DonationAudit audit;
     private final DonationClock clock;
     private final DonationSettings settings;
+    private final CurrencyRepository currencies;
     private final TransactionTemplate reading;
 
     GivingService(DonationRepository gifts, PaymentMethodRepository methods, CaseResolver cases, OrganizationCalendar calendar, Idempotency idempotency,
                   Brakes brakes, DonationThrottle throttle, DonationKeys keys, DonationAudit audit, DonationClock clock,
-                  DonationSettings settings, PlatformTransactionManager transactions) {
+                  DonationSettings settings, CurrencyRepository currencies, PlatformTransactionManager transactions) {
+        this.currencies = currencies;
         this.reading = new TransactionTemplate(transactions);
         this.reading.setReadOnly(true);
         this.gifts = gifts;
@@ -88,7 +91,8 @@ public class GivingService {
     private static Views.PaymentMethod view(ShownDetails shown) {
         Method method = shown.method();
         Details details = shown.details();
-        return new Views.PaymentMethod(method.id(), new PaymentMethodRepository.Localized(method.nameEn(), method.nameFr()),
+        return new Views.PaymentMethod(Rates.KEPT.equals(method.currency()) ? null : method.currency(), method.id(),
+                new PaymentMethodRepository.Localized(method.nameEn(), method.nameFr()),
                 method.position(), details.publicId(), details.instructions(), details.recipient());
     }
 
@@ -124,9 +128,14 @@ public class GivingService {
         if (!aidCase.accepting()) {
             throw ApiException.of(HttpStatus.CONFLICT, "case_not_accepting", "This case does not accept gifts now");
         }
-        Method method = methods.method(details.methodId()).orElseThrow();
+        // Shared until this commits: the gift is recorded in the currency read here (contract/currencies.md 4.1).
+        Method method = methods.shareMethod(details.methodId()).orElseThrow();
         if (noLongerShown(details, method, now)) {
             throw ApiException.of(HttpStatus.CONFLICT, "payment_details_changed", "The recipient details have changed");
+        }
+        // Nobody is asked to pay in a currency the site cannot count (contract/currencies.md 3.4).
+        if (!Rates.KEPT.equals(method.currency()) && currencies.current(method.currency()).map(CurrencyRepository.Current::rate).isEmpty()) {
+            throw ReviewService.rateMissing();
         }
 
         // The brakes of the whole site, last: counted before the report is recorded.
@@ -140,7 +149,7 @@ public class GivingService {
             reference = Codes.newReference();
             id = gifts.insertReported(publicId, reference, secret, caller.accountId(), aidCase.code(), report.amount(), report.paidOn(), now,
                     report.payerName(), report.paymentReference(), report.contact(), method.id(), details.id(),
-                    report.displayMode(), report.publicName(), report.updatesEmail(), report.language()).orElse(null);
+                    report.displayMode(), report.publicName(), report.updatesEmail(), report.language(), method.currency()).orElse(null);
         }
         if (id == null) {
             throw new IllegalStateException("no free reference after eight draws");
@@ -170,7 +179,8 @@ public class GivingService {
                 : new Views.EvidenceUpload(keys.evidenceToken(gift.reference(), gift.secret()),
                         Timestamps.format(gift.reportedAt().plus(EVIDENCE_WINDOW)), org.apvgakasinay.shared.ApiOperation.IMAGE_MAX_BYTES,
                         EVIDENCE_FORMATS);
-        return new Views.Receipt(gift.reference(), keys.trackingCode(gift.reference(), gift.secret()), "reported",
+        return new Views.Receipt(Rates.KEPT.equals(gift.currency()) ? null : gift.currency(), gift.reference(),
+                keys.trackingCode(gift.reference(), gift.secret()), "reported",
                 gift.reportedCaseCode(), gift.reportedAmount(), Timestamps.format(gift.reportedAt()), upload);
     }
 
@@ -224,7 +234,10 @@ public class GivingService {
             record = reentry.get();
         }
         boolean confirmed = record.state().equals("confirmed");
-        return new Views.Status(gift.reference(), record.state(), gift.reportedCaseCode(), gift.reportedAmount(),
+        // The gift's currency is the report's; a re-entry is in the same one (contract/currencies.md 4.6).
+        Views.Foreign foreign = Views.Foreign.of(gift.currency(), confirmed ? record.counted() : null, confirmed ? record.rate() : null,
+                confirmed ? record.netCounted() : null);
+        return new Views.Status(foreign, gift.reference(), record.state(), gift.reportedCaseCode(), gift.reportedAmount(),
                 Timestamps.format(gift.reportedAt()), Timestamps.format(record.decidedAt()),
                 confirmed ? record.confirmedAmount() : null, confirmed ? record.confirmedCaseCode() : null,
                 confirmed ? record.netAmount() : null, record.state().equals("rejected") ? record.rejectionReason() : null,

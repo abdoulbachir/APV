@@ -44,7 +44,9 @@ class AuditAndPrivacyIT extends DonationIntegration {
             "case_differs", "reentry_of", "remaining", "rule", "from", "to", "status", "brake", "fields", "revision", "position", "attested",
             "operation", "permission", "state",
             // Contract 0.8.0, email: whether a guest asked for gift emails, and whether a rejection was emailed (email.md 6).
-            "updates_requested", "notify_donor");
+            "updates_requested", "notify_donor",
+            // Contract 0.11.0, currencies (currencies.md 11): a gift's currency, what it counted for and at which rate.
+            "currency", "counted", "rate");
 
     private static void add(List<String[]> secrets, String kind, String value) {
         secrets.add(new String[] {kind, value});

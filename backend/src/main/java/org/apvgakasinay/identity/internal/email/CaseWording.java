@@ -19,7 +19,12 @@ import org.apvgakasinay.shared.Language;
  */
 public final class CaseWording {
 
-    static final String CURRENCY = "USD";
+    /** Case money is kept in F CFA (contract/currencies.md 2). */
+    static final String CURRENCY = "XOF";
+
+    /** Case money in another currency, converted at the current rate and rounded to whole units: "about $1,200" (contract/currencies.md 8). */
+    public record About(String currency, long units) {
+    }
 
     private final String origin;
 
@@ -182,6 +187,11 @@ public final class CaseWording {
 
     public EmailMessage helpDelivered(Language language, String name, CaseMail.CaseCard card, long ownCents, String handoverEn, String handoverFr,
                                       CaseMail.Picture picture, Footer footer, long deliveredCents) {
+        return helpDelivered(language, name, card, ownCents, handoverEn, handoverFr, picture, footer, deliveredCents, null);
+    }
+
+    public EmailMessage helpDelivered(Language language, String name, CaseMail.CaseCard card, long ownCents, String handoverEn, String handoverFr,
+                                      CaseMail.Picture picture, Footer footer, long deliveredCents, About about) {
         String title = localized(language, card.titleEn(), card.titleFr());
         List<Row> panel = new ArrayList<>();
         panel.add(caseRow(language, card));
@@ -192,8 +202,13 @@ public final class CaseWording {
                 "L'aide pour un cas que vous avez soutenu a été remise à la famille."));
         if (deliveredCents > 0) {
             // What still stands of the case's disbursements when the job runs (contract/money-out.md 9.1).
-            paragraphs.add(pick(language, money(deliveredCents, language) + " was handed over to the family.",
-                    money(deliveredCents, language) + " ont été remis à la famille."));
+            // In F CFA, then about as much in the currency of the reader's latest standing gift (contract/currencies.md 8).
+            String delivered = money(deliveredCents, language);
+            if (about != null) {
+                String converted = EmailFormats.money(Math.multiplyExact(about.units(), 100L), about.currency(), language);
+                delivered = delivered + pick(language, ", about " + converted + ",", ", soit environ " + converted + ",");
+            }
+            paragraphs.add(pick(language, delivered + " was handed over to the family.", delivered + " ont été remis à la famille."));
         }
         String handover = localized(language, handoverEn, handoverFr);
         if (handover != null) {

@@ -204,6 +204,10 @@ class IdentitySecurityConfiguration {
                         .requestMatchers("/api/admin/cases", "/api/admin/cases/**", "/api/admin/featured", "/api/admin/fund").access(fullySignedIn)
                         // Contract 0.10.0, money out: disbursements, their proofs and corrections, transfers (money-out.md 11).
                         .requestMatchers("/api/admin/disbursements/**", "/api/admin/transfers", "/api/admin/transfers/**").access(fullySignedIn)
+                        // Contract 0.11.0, currencies (currencies.md 3): the rates read by anyone, set by staff only; the permission is the operation's.
+                        .requestMatchers(HttpMethod.GET, "/api/currencies").permitAll()
+                        .requestMatchers(HttpMethod.HEAD, "/api/currencies").permitAll()
+                        .requestMatchers("/api/admin/exchange-rates/**").access(fullySignedIn)
                         // Deny by default: a path with no rule above is refused.
                         .anyRequest().denyAll())
                 .formLogin(form -> form.disable())

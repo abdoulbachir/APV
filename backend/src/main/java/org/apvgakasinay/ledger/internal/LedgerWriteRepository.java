@@ -82,6 +82,12 @@ public class LedgerWriteRepository {
                 .single();
     }
 
+    /** What a gift's movement was in its own currency, and the gift's rate (contract/currencies.md 7). */
+    public void insertPayment(long entryId, String currency, long paidMinor, java.math.BigDecimal rate) {
+        jdbc.sql("insert into ledger_entry_payment (ledger_entry_id, currency, paid_minor, rate) values (:entry, :currency, :paid, :rate)")
+                .param("entry", entryId).param("currency", currency).param("paid", paidMinor).param("rate", rate).update();
+    }
+
     public void insertListing(long entryId, String publicId, String visibility, String donorName) {
         jdbc.sql("""
                  insert into donation_listing (ledger_entry_id, public_id, visibility, donor_name, avatar_media_id, avatar_consent)

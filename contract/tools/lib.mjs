@@ -309,7 +309,7 @@ export function site(fixture) {
   const used = new Set(fixture.cases.filter(isPublic).map(c => c.category));
   return {
     timezone: fixture.timezone,
-    currency: 'USD',
+    currency: 'XOF',
     locales: ['en', 'fr'],
     defaultLocale: 'en',
     categories: fixture.categories

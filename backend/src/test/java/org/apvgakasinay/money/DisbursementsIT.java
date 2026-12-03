@@ -180,7 +180,7 @@ class DisbursementsIT extends MoneyIntegration {
         assertThat(count("select count(*) from email_outbox where kind = 'disbursement_recorded' and category = 'staff'")).isEqualTo(1);
         MailCatcher.Mail mail = mailAbout("sample.owner@example.org", "A disbursement was recorded");
         assertThat(mail.subject()).contains("A disbursement was recorded").contains(code);
-        assertThat(mail.text()).contains(code).contains("School fees for a family").contains("$300").contains("November 24, 2026").contains("Cash")
+        assertThat(mail.text()).contains(code).contains("School fees for a family").contains(org.apvgakasinay.support.Xof.en("30,000")).contains("November 24, 2026").contains("Cash")
                 .contains("Sample Staff").contains("/admin/cases/" + code + "/money").doesNotContain("Fictional private note");
     }
 
@@ -333,7 +333,7 @@ class DisbursementsIT extends MoneyIntegration {
         advance(Duration.ofMinutes(31));
         outboxWorker.sendDue();
         MailCatcher.Mail first = mailAbout("first.guest@example.org", "reached the family");
-        assertThat(first.text()).contains("$1,200 was handed over to the family.");
+        assertThat(first.text()).contains(org.apvgakasinay.support.Xof.en("120,000") + " was handed over to the family.");
         MailCatcher.Mail second = mailAbout("second.guest@example.org", "reached the family");
         assertThat(second.text().toLowerCase(Locale.ROOT)).doesNotContain("was handed over to the family");
     }
