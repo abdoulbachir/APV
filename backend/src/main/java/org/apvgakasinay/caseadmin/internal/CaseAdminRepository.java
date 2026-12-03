@@ -88,7 +88,10 @@ class CaseAdminRepository {
     }
 
     private static final String CASE_COLUMNS = """
-            select c.id, c.code, c.kind, c.status, c.accepts_donations, c.category_id, c.featured_rank, c.public_name,
+            select c.id, c.code, c.kind, c.status, c.accepts_donations, c.category_id,
+                   case when c.featured_rank is null then null
+                        else (select count(*) from aid_case f where f.featured_rank <= c.featured_rank)::int end as featured_rank,
+                   c.public_name,
                    c.title_en, c.title_fr, c.summary_en, c.summary_fr, c.story_en, c.story_fr, c.goal_cents,
                    c.deadline_date, c.deadline_timezone, c.deadline_ends_at, c.published_at, c.collection_ended_at,
                    c.collection_goal_reached, c.withdrawn_at, c.review_flag, c.author_account_id, c.cover_media_id,
@@ -238,17 +241,17 @@ class CaseAdminRepository {
     /** The advisory lock of featured changes: a fixed number of this application's own. */
     static final long FEATURED_LOCK = 0x4150_5646_4541_5455L;
 
-    /** A case leaves the featured list; the cases after it move up, so the ranks stay 1, 2, 3… without a gap (note 8). */
+    /**
+     * A case leaves the featured list. Only its own row changes: the stored ranks of the others are
+     * a sort key, and every read numbers them 1, 2, 3… without a gap (CASE_COLUMNS, note 8).
+     * Writing the others' rows here would lock cases this operation does not otherwise touch, and a
+     * transfer holding one of them could then wait for this case while this waits for it (money-out.md
+     * 13; test 4.10).
+     */
     void clearFeatured(long id) {
-        if (jdbc.sql("update aid_case set featured_rank = null where id = :id and featured_rank is not null").param("id", id).update() == 0) {
-            return;
-        }
-        List<Long> rest = jdbc.sql("select id from aid_case where featured_rank is not null order by featured_rank").query(Long.class).list();
-        for (int i = 0; i < rest.size(); i++) {
-            // In order, each into a place already freed: the uniqueness of ranks holds at every statement.
-            jdbc.sql("update aid_case set featured_rank = :rank where id = :id").param("rank", i + 1).param("id", rest.get(i)).update();
-        }
+        jdbc.sql("update aid_case set featured_rank = null where id = :id and featured_rank is not null").param("id", id).update();
     }
+
 
     /** Withdrawal (CA 6.6, 1): the texts overwritten with the notice, the public name and the search text cleared but the code's. */
     void withdraw(long id, String noticeTitleEn, String noticeTitleFr, String noticeStoryEn, String noticeStoryFr, Instant now) {

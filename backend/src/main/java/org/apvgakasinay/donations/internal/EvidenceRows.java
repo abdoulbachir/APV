@@ -8,8 +8,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * What the database says of the files in the evidence directory. Read-only, and only for
- * {@link EvidenceSweep}: the row of a screenshot is written and marked by the operations.
+ * What the database says of the files in the evidence directory: gift screenshots and
+ * disbursement proofs (contract/money-out.md 3.2). Read-only, and only for {@link EvidenceSweep}:
+ * the rows are written and marked by the operations.
  */
 @Component
 public class EvidenceRows implements GuardedSweep.Rows {
@@ -22,10 +23,10 @@ public class EvidenceRows implements GuardedSweep.Rows {
         this.jdbc = jdbc;
     }
 
-    /** How many screenshot rows the database has, deleted ones included. */
+    /** How many rows of stored files the database has, deleted ones included: screenshots and disbursement proofs. */
     @Override
     public long count() {
-        return jdbc.sql("select count(*) from donation_evidence").query(Long.class).single();
+        return jdbc.sql("select (select count(*) from donation_evidence) + (select count(*) from disbursement_proof)").query(Long.class).single();
     }
 
     /**
@@ -36,7 +37,12 @@ public class EvidenceRows implements GuardedSweep.Rows {
     public Map<String, Boolean> known(List<String> storageKeys) {
         Map<String, Boolean> known = new HashMap<>();
         for (int from = 0; from < storageKeys.size(); from += BATCH) {
-            jdbc.sql("select storage_key, deleted_at is not null as deleted from donation_evidence where storage_key in (:keys)")
+            // Disbursement proofs are stored here too (contract/money-out.md 3.2): a proof marked gone is a deleted one.
+            jdbc.sql("""
+                            select storage_key, deleted_at is not null as deleted from donation_evidence where storage_key in (:keys)
+                            union all
+                            select storage_key, gone_at is not null from disbursement_proof where storage_key in (:keys)
+                            """)
                     .param("keys", storageKeys.subList(from, Math.min(storageKeys.size(), from + BATCH)))
                     .query((rs, row) -> known.put(rs.getString("storage_key"), rs.getBoolean("deleted")))
                     .list();

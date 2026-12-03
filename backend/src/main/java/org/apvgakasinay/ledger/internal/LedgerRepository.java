@@ -12,6 +12,7 @@ import org.apvgakasinay.ledger.PublicDonorResponse;
 import org.apvgakasinay.ledger.RecentDonorResponse;
 import org.apvgakasinay.media.MediaPath;
 import org.apvgakasinay.shared.Language;
+import org.apvgakasinay.shared.Localized;
 import org.apvgakasinay.shared.PageRequest;
 import org.apvgakasinay.shared.Timestamps;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -66,11 +67,13 @@ public class LedgerRepository {
 
     public List<LedgerEntryResponse> entries(long caseId, Language language, PageRequest page) {
         return jdbc.sql("""
-                        select public_id, kind, amount_cents, allocated_delta, delivered_delta, effective_at,
-                               label_en, label_fr, corrects_public_id, corrected_by, corrected_cents, counterpart_code
-                          from ledger_entry_detail
-                         where case_id = :caseId
-                         order by effective_at desc, public_id desc
+                        select d.public_id, d.kind, d.amount_cents, d.allocated_delta, d.delivered_delta, d.effective_at,
+                               d.label_en, d.label_fr, d.corrects_public_id, d.corrected_by, d.corrected_cents, d.counterpart_code,
+                               r.reason_en, r.reason_fr
+                          from ledger_entry_detail d
+                          left join ledger_entry_reason r on r.ledger_entry_id = d.id
+                         where d.case_id = :caseId
+                         order by d.effective_at desc, d.public_id desc
                          limit :limit offset :offset
                         """)
                 .param("caseId", caseId)
@@ -79,6 +82,7 @@ public class LedgerRepository {
                 .query((rs, row) -> {
                     long amount = rs.getLong("amount_cents");
                     long corrected = exact(rs, "corrected_cents");
+                    Localized reason = Localized.pick(language, rs.getString("reason_en"), rs.getString("reason_fr"));
                     return new LedgerEntryResponse(
                             rs.getString("public_id"),
                             rs.getString("kind"),
@@ -91,7 +95,10 @@ public class LedgerRepository {
                             strings(rs.getArray("corrected_by")),
                             corrected,
                             amount - corrected,
-                            rs.getString("counterpart_code"));
+                            rs.getString("counterpart_code"),
+                            // A transfer's public reason, localized like a case's title (MO 8).
+                            reason.text(),
+                            reason.language());
                 })
                 .list();
     }

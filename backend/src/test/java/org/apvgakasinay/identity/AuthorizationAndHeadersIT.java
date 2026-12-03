@@ -47,6 +47,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         int donations = 0;
         int team = 0;
         int cases = 0;
+        int money = 0;
         int own = 0;
         for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : mappings.getHandlerMethods().entrySet()) {
             boolean declaredIdentity = Arrays.stream(entry.getValue().getMethod().getAnnotations())
@@ -72,6 +73,12 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
                     assertThat(declared.access()).as(pattern).isEqualTo(org.apvgakasinay.shared.ApiOperation.Access.SIGNED_IN);
                     assertThat(declared.permission()).as(pattern)
                             .isEqualTo(pattern.startsWith("/api/me/donations") ? "donations.read_own" : "account.picture");
+                } else if (declared != null && (pattern.startsWith("/api/admin/disbursements/") || pattern.startsWith("/api/admin/transfers")
+                        || pattern.equals("/api/admin/cases/{code}/money") || pattern.equals("/api/admin/cases/{code}/disbursements"))) {
+                    // Money out (contract/money-out.md 11): staff only, one declared permission each.
+                    money++;
+                    assertThat(declared.access()).as(pattern).isEqualTo(org.apvgakasinay.shared.ApiOperation.Access.SIGNED_IN);
+                    assertThat(declared.permission()).as(pattern).isIn("disbursements.record", "disbursements.correct", "funds.transfer");
                 } else if (declared != null && (pattern.startsWith("/api/admin/cases") || pattern.equals("/api/admin/featured")
                         || pattern.equals("/api/admin/fund"))) {
                     // Case administration (contract/case-administration.md 13): staff only, one of its four permissions.
@@ -107,6 +114,8 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         // Ten: the photo's read and upload share one path, with two methods.
         assertThat(team).as("the ten operations that manage the team").isEqualTo(10);
         assertThat(cases).as("the 42 operations of case administration").isEqualTo(42);
+        // Eight: the proof's read and upload share one path, with two methods.
+        assertThat(money).as("the eight money administration operations").isEqualTo(8);
     }
 
     @Test
@@ -129,16 +138,18 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         Browser.Answer ownerAccount = owner.browser().get("/api/me");
         assertValid("Account", ownerAccount);
         assertThat(ownerAccount.json().get("permissions").toString())
-                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\",\"cases.manage\",\"case_updates.post\",\"cases.review\",\"fund.manage\"]");
+                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\",\"cases.manage\",\"case_updates.post\",\"cases.review\",\"fund.manage\",\"disbursements.record\",\"funds.transfer\",\"disbursements.correct\"]");
         assertThat(admin.browser().get("/api/me").json().at("/mfa/required").asBoolean()).isTrue();
         assertThat(admin.browser().get("/api/me").json().at("/mfa/recoveryCodesRemaining").asInt()).isEqualTo(10);
         assertThat(owner.browser().get("/api/me").json().get("role").asText()).isEqualTo("super_admin");
 
-        // An administrator with the disbursement permission: still exactly those of an administrator, after signing in again.
+        // An administrator chosen to disburse: also disbursements.record, operational since contract 0.10.0 (money-out.md 11),
+        // after signing in again.
         staffAdministration.setCanDisburse(admin.email(), true, "test-operator");
         Browser again = pending(admin);
         assertThat(again.post("/api/auth/mfa/verify", json("method", "totp", "code", code(admin.secret()))).status()).isEqualTo(200);
-        assertThat(again.get("/api/me").json().get("permissions").toString()).isEqualTo(adminExpected);
+        assertThat(again.get("/api/me").json().get("permissions").toString())
+                .isEqualTo(adminExpected.substring(0, adminExpected.length() - 1) + ",\"disbursements.record\"]");
     }
 
     @Test

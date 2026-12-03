@@ -54,14 +54,49 @@ public interface CaseMail {
     /** The "collection ended" email (12.3) to the donors, the same exceptions, a newer ending replacing a waiting one. */
     int queueCollectionEnded(CaseCard card, boolean goalReached, List<Donor> donors);
 
-    /** The "help delivered" email (12.4) to the donors, with the handover update's text and picture. */
-    int queueHelpDelivered(CaseCard card, String handoverEn, String handoverFr, Picture picture, List<Donor> donors);
+    /**
+     * The "help delivered" email (12.4) to the donors, with the handover update's text and picture,
+     * and the amount handed over: what still stands of the case's disbursements when the job runs,
+     * said only when there is some (contract/money-out.md 9.1).
+     */
+    int queueHelpDelivered(CaseCard card, String handoverEn, String handoverFr, Picture picture, List<Donor> donors, long deliveredCents);
 
     /** "A case is waiting for your review" to every super administrator but the one who acted (12.8). */
     int queueReviewWaiting(CaseCard card, Long authorAccountId, Long actorAccountId);
 
     /** "Your case is approved and published" or "Your case was sent back" to the author (12.8). */
     int queueToAuthor(String kind, CaseCard card, long authorAccountId, String comment);
+
+    /**
+     * A disbursement as the staff email about it shows it (contract/money-out.md 9.2): the case's
+     * code and title as they are now, the amount, the day, the method and who recorded it. Never
+     * the note or the proof.
+     */
+    record DisbursementNotice(long caseId, String code, String titleEn, String titleFr, long ledgerEntryId, long amountCents,
+                              LocalDate deliveredOn, String method, String recordedBy) {
+
+        @Override
+        public String toString() {
+            return "DisbursementNotice[" + code + "]";
+        }
+    }
+
+    /**
+     * "A disbursement was recorded" to every super administrator, at once, in class 2 with the staff
+     * review emails (MO 9.2). The caller sends it only for an administrator's disbursement. Returns
+     * how many were queued.
+     */
+    int queueDisbursementRecorded(DisbursementNotice notice);
+
+    /** The same email to these accounts only, still super administrators: one given up by a withdrawal, queued again (MO 9.2). */
+    int queueDisbursementRecordedTo(DisbursementNotice notice, Collection<Long> accountIds);
+
+    /**
+     * Gives up the waiting staff emails about the case's disbursements (MO 9.2, as CA 6.6 does for
+     * gift emails) and returns, by disbursement entry, the accounts they were for, so that they can
+     * be queued again with the case's new title.
+     */
+    java.util.Map<Long, List<Long>> abandonDisbursementNotices(long caseId);
 
     /**
      * Gives up the waiting outbox rows of the case of one kind, or of every kind when {@code kind}

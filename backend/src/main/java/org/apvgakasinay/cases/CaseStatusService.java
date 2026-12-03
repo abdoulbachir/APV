@@ -49,6 +49,17 @@ public class CaseStatusService {
     }
 
     /**
+     * After a transfer in or out (contract/money-out.md 3.1, 5): {@code active} and {@code funded}
+     * follow {@code received} as for a gift (FT 9), and a transfer never raises the review flag,
+     * whatever the case's status. Its undoing is a correction, and goes through
+     * {@link #afterMoneyMoved}.
+     */
+    public StatusOutcome afterTransfer(long caseId) {
+        StatusRow row = repository.lockForStatus(caseId).orElseThrow(() -> new IllegalStateException("no case " + caseId));
+        return recompute(caseId, row);
+    }
+
+    /**
      * After a goal was changed by staff (CA 6.1): {@code active} and {@code funded} follow the goal
      * and {@code received} (FT 9). A delivered or closed case does not change.
      */

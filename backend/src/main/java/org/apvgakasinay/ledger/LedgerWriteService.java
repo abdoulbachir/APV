@@ -87,6 +87,118 @@ public class LedgerWriteService {
         repository.restrictListing(donationEntryId, to.stored());
     }
 
+    // ------------------------------------------------------------------ money out (contract/money-out.md)
+
+    /** An entry this service wrote: its row and its public identifier. */
+    public record WrittenEntry(long entryId, String publicId) {
+    }
+
+    /** The two entries of a transfer or of its undoing: the side money left, and the side it reached. */
+    public record WrittenTransfer(WrittenEntry out, WrittenEntry in) {
+    }
+
+    /**
+     * What the case holds now (financial-terms.md 3): received less delivered. The caller holds the
+     * case's lock, so nothing can change it before the entry it decides about is written (MO 13).
+     */
+    public long available(long caseId) {
+        return repository.available(caseId);
+    }
+
+    /**
+     * Writes a disbursement on a case the caller has locked, dated at {@code effectiveAt} (the start
+     * of the day the help was handed over, MO 3.1). Refused with 409 {@code money_exceeds_available}
+     * when it would leave the case's {@code available} below zero (FT 6).
+     */
+    public WrittenEntry recordDisbursement(long caseId, long amountCents, Instant effectiveAt) {
+        requireAvailable(caseId, amountCents);
+        guardPlatformBound(amountCents);
+        String publicId = LedgerWriteRepository.publicId("led_");
+        long id = insert(() -> repository.insertEntry(caseId, "disbursement", amountCents, effectiveAt.truncatedTo(ChronoUnit.SECONDS), publicId,
+                null, null));
+        return new WrittenEntry(id, publicId);
+    }
+
+    /**
+     * Writes a {@code disbursement_reversal} correcting a disbursement, on the disbursement's case,
+     * dated at {@code at} (MO 3.3). The disbursement's entry is locked while what still stands of it
+     * is checked: 409 {@code correction_exceeds_remaining} above that. Never refused for a shortfall.
+     * The caller holds the case's lock already.
+     */
+    public WrittenEntry recordDisbursementCorrection(long disbursementEntryId, long amountCents, Instant at) {
+        LedgerWriteRepository.LockedEntry target = repository.lockEntry(disbursementEntryId, "disbursement")
+                .orElseThrow(() -> new IllegalStateException("no disbursement entry " + disbursementEntryId));
+        if (amountCents > target.amountCents() - repository.correctionsTotal(disbursementEntryId)) {
+            throw correctionExceedsRemaining();
+        }
+        guardPlatformBound(amountCents);
+        String publicId = LedgerWriteRepository.publicId("led_");
+        long id = insert(() -> repository.insertEntry(target.caseId(), "disbursement_reversal", amountCents, at.truncatedTo(ChronoUnit.SECONDS),
+                publicId, disbursementEntryId, null));
+        return new WrittenEntry(id, publicId);
+    }
+
+    /**
+     * Writes a transfer: {@code transfer_out} on the source and {@code transfer_in} on the
+     * destination, one amount, one instant, one pair, and its public reason (MO 5, 8). The caller
+     * has locked both cases, in code order. Refused with 409 {@code money_exceeds_available} above
+     * the source's {@code available}.
+     */
+    public WrittenTransfer recordTransfer(long fromCaseId, long toCaseId, long amountCents, Instant effectiveAt, String reasonEn, String reasonFr) {
+        requireAvailable(fromCaseId, amountCents);
+        guardPlatformBound(2 * amountCents);
+        Instant at = effectiveAt.truncatedTo(ChronoUnit.SECONDS);
+        String pair = LedgerWriteRepository.publicId("tp_");
+        String outId = LedgerWriteRepository.publicId("led_");
+        String inId = LedgerWriteRepository.publicId("led_");
+        long out = insert(() -> repository.insertEntry(fromCaseId, "transfer_out", amountCents, at, outId, null, pair));
+        long in = insert(() -> repository.insertEntry(toCaseId, "transfer_in", amountCents, at, inId, null, pair));
+        repository.insertReason(out, reasonEn, reasonFr);
+        return new WrittenTransfer(new WrittenEntry(out, outId), new WrittenEntry(in, inId));
+    }
+
+    /**
+     * Undoes a transfer in whole or in part (MO 5): {@code transfer_out_reversal} on the source and
+     * {@code transfer_in_reversal} on the destination, dated at {@code at}, with their public
+     * reason. The caller has locked both cases in code order; this locks the two entries. 409
+     * {@code correction_exceeds_remaining} above what still stands of the transfer, then 409
+     * {@code money_exceeds_available} when the destination would go below zero (FT 6).
+     */
+    public WrittenTransfer recordTransferReversal(long transferOutEntryId, long amountCents, Instant at, String reasonEn, String reasonFr) {
+        LedgerWriteRepository.LockedEntry out = repository.lockEntry(transferOutEntryId, "transfer_out")
+                .orElseThrow(() -> new IllegalStateException("no transfer entry " + transferOutEntryId));
+        LedgerWriteRepository.LockedEntry in = repository.lockPartner(out.pairId(), out.id())
+                .orElseThrow(() -> new IllegalStateException("a transfer without its other side " + transferOutEntryId));
+        if (amountCents > out.amountCents() - repository.correctionsTotal(out.id())) {
+            throw correctionExceedsRemaining();
+        }
+        requireAvailable(in.caseId(), amountCents);
+        guardPlatformBound(2 * amountCents);
+        Instant when = at.truncatedTo(ChronoUnit.SECONDS);
+        String pair = LedgerWriteRepository.publicId("tp_");
+        String outId = LedgerWriteRepository.publicId("led_");
+        String inId = LedgerWriteRepository.publicId("led_");
+        long outReversal = insert(() -> repository.insertEntry(out.caseId(), "transfer_out_reversal", amountCents, when, outId, out.id(), pair));
+        long inReversal = insert(() -> repository.insertEntry(in.caseId(), "transfer_in_reversal", amountCents, when, inId, in.id(), pair));
+        repository.insertReason(outReversal, reasonEn, reasonFr);
+        return new WrittenTransfer(new WrittenEntry(outReversal, outId), new WrittenEntry(inReversal, inId));
+    }
+
+    /** The neutral notice over every public reason of a transfer touching a withdrawn case (MO 3.4). Returns how many. */
+    public int overwriteTransferReasons(long caseId, String noticeEn, String noticeFr) {
+        return repository.overwriteReasons(caseId, noticeEn, noticeFr);
+    }
+
+    private void requireAvailable(long caseId, long amountCents) {
+        if (amountCents > repository.available(caseId)) {
+            throw ApiException.of(HttpStatus.CONFLICT, "money_exceeds_available", "Not enough money available");
+        }
+    }
+
+    private static ApiException correctionExceedsRemaining() {
+        return ApiException.of(HttpStatus.CONFLICT, "correction_exceeds_remaining", "A correction is for at most what still stands");
+    }
+
     /** Refuses before the insert when the platform-wide total would pass its bound. */
     private void guardPlatformBound(long amountCents) {
         if (repository.platformGross() + amountCents > LedgerWriteRepository.PLATFORM_BOUND_CENTS) {

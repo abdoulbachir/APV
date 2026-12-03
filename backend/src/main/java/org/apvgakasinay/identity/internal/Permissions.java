@@ -22,11 +22,15 @@ public final class Permissions {
      * and {@code donations.read_own}. Contract 0.9.0 made four more operational with case
      * administration (contract/case-administration.md 13): {@code cases.manage} and
      * {@code case_updates.post} for staff, {@code cases.review} and {@code fund.manage} for the super
-     * administrator only. The order is the contract's {@code Permission} list.
+     * administrator only. Contract 0.10.0 made three more operational with money out
+     * (contract/money-out.md 11): {@code disbursements.record} for the super administrator and the
+     * administrators with {@code can_disburse}, {@code funds.transfer} and the new
+     * {@code disbursements.correct} for the super administrator only. The order is the contract's
+     * {@code Permission} list.
      */
     public static final List<String> OPERATIONAL = List.of("account.read_own", "account.change_password", "account.change_email",
             "account.delete_own", "account.picture", "donations.read_own", "donations.confirm", "team.manage", "cases.manage", "case_updates.post",
-            "cases.review", "fund.manage");
+            "cases.review", "fund.manage", "disbursements.record", "funds.transfer", "disbursements.correct");
 
     /** Contract 0.8.0 adds {@code account.change_email} for every role (contract/email.md 7). */
     private static final List<String> EVERY_ACCOUNT = List.of("account.read_own", "account.change_password", "account.change_email",
@@ -35,7 +39,7 @@ public final class Permissions {
     private static final List<String> DONOR = List.of("account.delete_own");
     private static final List<String> STAFF = List.of("cases.manage", "case_updates.post", "donation_reports.read");
     private static final List<String> SUPER_ADMIN = List.of("donations.confirm", "funds.transfer", "payment_methods.manage",
-            "staff.manage", "contact_messages.read", "audit.read", "team.manage", "cases.review", "fund.manage");
+            "staff.manage", "contact_messages.read", "audit.read", "team.manage", "cases.review", "fund.manage", "disbursements.correct");
 
     private Permissions() {
     }

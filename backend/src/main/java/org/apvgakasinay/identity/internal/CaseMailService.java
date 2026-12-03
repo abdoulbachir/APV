@@ -237,9 +237,10 @@ class CaseMailService implements CaseMail {
     }
 
     @Override
-    public int queueHelpDelivered(CaseCard card, String handoverEn, String handoverFr, Picture picture, List<Donor> donors) {
+    public int queueHelpDelivered(CaseCard card, String handoverEn, String handoverFr, Picture picture, List<Donor> donors, long deliveredCents) {
         return queueDonors("case_help_delivered", card, picture, donors,
-                (language, name, own, footer) -> wording().helpDelivered(language, name, card, own, handoverEn, handoverFr, picture, footer));
+                (language, name, own, footer) -> wording().helpDelivered(language, name, card, own, handoverEn, handoverFr, picture, footer,
+                        deliveredCents));
     }
 
     // ------------------------------------------------------------------ 12.8 staff
@@ -279,6 +280,52 @@ class CaseMailService implements CaseMail {
         Instant now = clock.now();
         outbox.queue(new EmailOutbox.Queued(kind, Category.STAFF, reader.email(), reader.id(), null, null, message, null, now, card.caseId(), null), now);
         return 1;
+    }
+
+    // ------------------------------------------------------------------ money out (contract/money-out.md 9.2)
+
+    static final String DISBURSEMENT_RECORDED = "disbursement_recorded";
+
+    @Override
+    public int queueDisbursementRecorded(DisbursementNotice notice) {
+        if (!settings.enabled()) {
+            return 0;
+        }
+        return queueNotice(notice, jdbc.sql(STAFF_READERS + " and role = 'super_admin' order by id").query(CaseMailService::reader).list());
+    }
+
+    @Override
+    public int queueDisbursementRecordedTo(DisbursementNotice notice, Collection<Long> accountIds) {
+        if (!settings.enabled() || accountIds.isEmpty()) {
+            return 0;
+        }
+        return queueNotice(notice, jdbc.sql(STAFF_READERS + " and role = 'super_admin' and id in (:ids) order by id").param("ids", accountIds)
+                .query(CaseMailService::reader).list());
+    }
+
+    private int queueNotice(DisbursementNotice notice, List<Reader> readers) {
+        Instant now = clock.now();
+        for (Reader reader : readers) {
+            long row = outbox.queue(new EmailOutbox.Queued(DISBURSEMENT_RECORDED, Category.STAFF, reader.email(), reader.id(), null, null,
+                    wording().disbursementRecorded(language(reader.locale()), notice), null, now, notice.caseId(), null), now);
+            jdbc.sql("update email_outbox set ledger_entry_id = :entry where id = :id").param("entry", notice.ledgerEntryId()).param("id", row).update();
+        }
+        return readers.size();
+    }
+
+    @Override
+    public Map<Long, List<Long>> abandonDisbursementNotices(long caseId) {
+        Map<Long, List<Long>> byEntry = new java.util.TreeMap<>();
+        jdbc.sql("""
+                        update email_outbox set abandoned_at = :now, abandon_reason = 'case_withdrawn', recipient_sealed = null,
+                                                message_sealed = null, sending_until = null
+                         where case_id = :caseId and kind = :kind and sent_at is null and abandoned_at is null
+                        returning ledger_entry_id, account_id
+                        """)
+                .param("now", Timestamp.from(clock.now())).param("caseId", caseId).param("kind", DISBURSEMENT_RECORDED)
+                .query((rs, row) -> byEntry.computeIfAbsent(rs.getLong("ledger_entry_id"), entry -> new ArrayList<>()).add(rs.getLong("account_id")))
+                .list();
+        return byEntry;
     }
 
     // ------------------------------------------------------------------ giving up

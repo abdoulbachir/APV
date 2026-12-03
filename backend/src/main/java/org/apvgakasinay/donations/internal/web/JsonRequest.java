@@ -218,6 +218,48 @@ final class JsonRequest {
         return text(name, min, max, required, false);
     }
 
+    /**
+     * A text of a money operation (contract/money-out.md 3.1, 3.3, 5), under the text rules of
+     * CA 2.2: as {@link #text}, and also no character that turns the direction of text or shows
+     * as nothing, and in a text with line breaks no carriage return and no more than one empty
+     * line in a row. The property must be sent; null is accepted when {@code nullable}.
+     */
+    String caseText(String name, int min, int max, boolean nullable, boolean multiline) {
+        String field = prefix + name;
+        if (!values.containsKey(name)) {
+            throw ApiException.invalid(field, "required", field + " is required");
+        }
+        if (values.get(name) == null) {
+            if (nullable) {
+                return null;
+            }
+            throw ApiException.invalid(field, "required", field + " is required");
+        }
+        if (!(values.get(name) instanceof String text)) {
+            throw ApiException.invalid(field, "invalid_type", field + " must be text");
+        }
+        if (isCardNumber(text.strip())) {
+            // Named, never echoed: the site never holds a card number.
+            throw ApiException.invalid(field, "card_number", field + " looks like a payment card number, which this site never accepts");
+        }
+        int length = text.codePointCount(0, text.length());
+        if (length == 0) {
+            throw ApiException.invalid(field, "required", field + " is required");
+        }
+        if (!text.equals(text.strip()) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text, multiline)
+                || NameCharacters.refused(text) || multiline && text.contains("\n\n\n")) {
+            throw ApiException.invalid(field, "invalid_format", field + " has surrounding white space, a control or direction character, "
+                    + "a line break where none is allowed, or is not normalized");
+        }
+        if (length < min) {
+            throw ApiException.invalid(field, "too_short", field + " is too short");
+        }
+        if (length > max) {
+            throw ApiException.invalid(field, "too_long", field + " is too long");
+        }
+        return text;
+    }
+
     /** A text property that must match a pattern, such as an identifier. */
     String matching(String name, Pattern pattern, boolean required) {
         String field = prefix + name;

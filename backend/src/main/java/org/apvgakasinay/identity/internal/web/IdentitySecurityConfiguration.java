@@ -202,6 +202,8 @@ class IdentitySecurityConfiguration {
                         .requestMatchers("/api/admin/team/**").access(fullySignedIn)
                         // Case administration: staff only (contract/case-administration.md 13); the permission is the operation's.
                         .requestMatchers("/api/admin/cases", "/api/admin/cases/**", "/api/admin/featured", "/api/admin/fund").access(fullySignedIn)
+                        // Contract 0.10.0, money out: disbursements, their proofs and corrections, transfers (money-out.md 11).
+                        .requestMatchers("/api/admin/disbursements/**", "/api/admin/transfers", "/api/admin/transfers/**").access(fullySignedIn)
                         // Deny by default: a path with no rule above is refused.
                         .anyRequest().denyAll())
                 .formLogin(form -> form.disable())

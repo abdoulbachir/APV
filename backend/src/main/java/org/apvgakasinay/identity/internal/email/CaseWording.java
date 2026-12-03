@@ -181,7 +181,7 @@ public final class CaseWording {
     }
 
     public EmailMessage helpDelivered(Language language, String name, CaseMail.CaseCard card, long ownCents, String handoverEn, String handoverFr,
-                                      CaseMail.Picture picture, Footer footer) {
+                                      CaseMail.Picture picture, Footer footer, long deliveredCents) {
         String title = localized(language, card.titleEn(), card.titleFr());
         List<Row> panel = new ArrayList<>();
         panel.add(caseRow(language, card));
@@ -190,6 +190,11 @@ public final class CaseWording {
         List<String> paragraphs = new ArrayList<>();
         paragraphs.add(thanks(language, name) + " " + pick(language, "The help for a case you supported has been handed over to the family.",
                 "L'aide pour un cas que vous avez soutenu a été remise à la famille."));
+        if (deliveredCents > 0) {
+            // What still stands of the case's disbursements when the job runs (contract/money-out.md 9.1).
+            paragraphs.add(pick(language, money(deliveredCents, language) + " was handed over to the family.",
+                    money(deliveredCents, language) + " ont été remis à la famille."));
+        }
         String handover = localized(language, handoverEn, handoverFr);
         if (handover != null) {
             paragraphs.add(handover);
@@ -199,6 +204,38 @@ public final class CaseWording {
                 heading, Mark.SUCCESS, heading, paragraphs, panel,
                 new Action(pick(language, "See the case and its updates", "Voir le cas et ses nouvelles"), at("/cases/" + card.code())),
                 track(language, footer), safety(language), footerLink(language, footer), null, picture(language, picture), whyDonor(language), null);
+    }
+
+    // ------------------------------------------------------------------ money out: a disbursement recorded (contract/money-out.md 9.2)
+
+    private static String method(Language language, String method) {
+        return switch (method) {
+            case "cash" -> pick(language, "Cash", "Espèces");
+            case "mobile_money" -> pick(language, "Mobile money", "Mobile money");
+            case "bank_transfer" -> pick(language, "Bank transfer", "Virement bancaire");
+            case "in_kind" -> pick(language, "In kind", "En nature");
+            default -> pick(language, "Other", "Autre");
+        };
+    }
+
+    /** To each super administrator, for an administrator's disbursement: never the note or the proof. */
+    public EmailMessage disbursementRecorded(Language language, CaseMail.DisbursementNotice notice) {
+        String title = localized(language, notice.titleEn(), notice.titleFr());
+        String amount = money(notice.amountCents(), language);
+        String heading = pick(language, "A disbursement was recorded", "Une remise d'aide a été enregistrée");
+        String who = notice.recordedBy() == null ? pick(language, "An administrator", "Un administrateur") : notice.recordedBy();
+        List<Row> panel = new ArrayList<>();
+        panel.add(new Row(pick(language, "Case", "Cas"), title + " (" + notice.code() + ")", false));
+        panel.add(new Row(pick(language, "Amount", "Montant"), amount, true));
+        panel.add(new Row(pick(language, "Handed over on", "Remise le"), EmailFormats.date(notice.deliveredOn(), language), false));
+        panel.add(new Row(pick(language, "How", "Comment"), method(language, notice.method()), false));
+        panel.add(new Row(pick(language, "Recorded by", "Enregistrée par"), who, false));
+        return new EmailMessage(language, heading + " · " + notice.code(), amount + " · " + title, Mark.NEUTRAL, heading,
+                List.of(pick(language, who + " recorded help handed over to the beneficiary of " + notice.code() + ". It is public on the case's ledger.",
+                        who + " a enregistré une aide remise au bénéficiaire de " + notice.code() + ". Elle est publique dans le registre du cas.")),
+                panel,
+                new Action(pick(language, "See the case's money", "Voir l'argent du cas"), at("/admin/cases/" + notice.code() + "/money")),
+                null, null, null, null);
     }
 
     // ------------------------------------------------------------------ 12.8 emails to staff about review

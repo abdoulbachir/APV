@@ -72,6 +72,14 @@ public class StaffAccess {
         return new Staff(actor, Permissions.operational(account.role(), account.canDisburse()));
     }
 
+    /**
+     * Whether the account is a super administrator, as read now: a disbursement recorded by
+     * anyone else is emailed to the super administrators (contract/money-out.md 9.2).
+     */
+    public boolean isSuperAdministrator(long accountId) {
+        return accounts.findById(accountId).map(account -> "super_admin".equals(account.role())).orElse(false);
+    }
+
     /** The accounts with these identifiers, for naming who acted in a review history. */
     @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     public Map<Long, Actor> actors(Collection<Long> accountIds) {
