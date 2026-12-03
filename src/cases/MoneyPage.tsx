@@ -60,30 +60,33 @@ type Pending = { summary: string; warning: string | null; extra: string[] };
  * until "Yes, record it". The key is made when the summary is shown. Once an answer arrives it is
  * dropped (MO 10), except when the answer was lost: then it is kept with the values it was sent
  * with, and reviewing the same values again reuses it, so the server answers the first attempt
- * instead of recording a second time.
+ * instead of recording a second time. A kept key is forgotten only when an answer arrives for that
+ * key itself: a refusal of other values says nothing about it.
  */
 function useConfirm() {
   const [pending, setPending] = useState<Pending | null>(null);
-  const [back, setBack] = useState(0);
+  const [back, setBack] = useState(0); const [lost, setLost] = useState(0);
   const key = useRef<string | null>(null); const body = useRef('');
-  const unsure = useRef<{ key: string; body: string } | null>(null);
+  /** The keys whose answer was lost, by the values they were sent with. */
+  const unsure = useRef(new Map<string, string>());
   const round = useRef(0); const sending = useRef(false);
   const form = useRef<HTMLFormElement>(null);
   // Back on the form after an answer: the keyboard continues from its button.
   useEffect(() => { if (back) form.current?.querySelector<HTMLButtonElement>('button[type=submit]')?.focus(); }, [back]);
   return {
-    pending, key, form, sending,
+    pending, key, form, sending, lost,
     /** A review starts; a change to the form while it runs makes it stale. */
     begin: () => ++round.current,
     show(r: number, p: Pending, request: unknown) {
       if (r !== round.current) return;
       body.current = JSON.stringify(request);
-      key.current = unsure.current?.body === body.current ? unsure.current.key : newIdempotencyKey(); setPending(p);
+      key.current = unsure.current.get(body.current) ?? newIdempotencyKey(); setPending(p);
     },
     cancel() { round.current++; key.current = null; setPending(null); },
     settle(outcome: 'done' | 'refused' | 'unknown', sent: string) {
-      if (outcome === 'unknown') { unsure.current = { key: sent, body: body.current }; return; }
-      unsure.current = null; round.current++; key.current = null; setPending(null); setBack(n => n + 1);
+      if (outcome === 'unknown') { unsure.current.set(body.current, sent); setLost(n => n + 1); return; }
+      if (unsure.current.get(body.current) === sent) unsure.current.delete(body.current);
+      round.current++; key.current = null; setPending(null); setBack(n => n + 1);
     },
   };
 }
@@ -102,16 +105,19 @@ async function attempt<T>(confirm: Confirm, run: ReturnType<typeof useAction>['r
 }
 
 function ConfirmBox({ c, confirm, busy, onYes }: { c: MoneyCopy; confirm: Confirm; busy: boolean; onYes: () => void }) {
-  const p = confirm.pending; const id = useFormId(); const summary = useRef<HTMLParagraphElement>(null);
+  const p = confirm.pending; const id = useFormId(); const summary = useRef<HTMLParagraphElement>(null); const yes = useRef<HTMLButtonElement>(null);
   // The summary takes the focus, so a screen reader reads it as it appears.
   useEffect(() => { if (p) summary.current?.focus(); }, [p]);
+  // After a lost answer the keyboard is back on "Yes, record it", which is safe to press again.
+  const lostSeen = useRef(confirm.lost);
+  useEffect(() => { if (confirm.lost !== lostSeen.current) { lostSeen.current = confirm.lost; yes.current?.focus(); } }, [confirm.lost]);
   if (!p) return null;
   return <div className="money-confirm" role="group" aria-labelledby={id + '-summary'}>
     {p.warning && <p className="donation-note" role="alert">{fill(c.confirm.duplicate, { what: p.warning })}</p>}
     <p id={id + '-summary'} className="money-summary" ref={summary} tabIndex={-1}><strong>{p.summary}</strong></p>
     {p.extra.map(line => <p key={line} className="donation-note">{line}</p>)}
     <div className="team-buttons">
-      <button type="button" className="identity-primary" disabled={busy} onClick={onYes}>{busy ? c.confirm.sending : c.confirm.yes}</button>
+      <button ref={yes} type="button" className="identity-primary" disabled={busy} onClick={onYes}>{busy ? c.confirm.sending : c.confirm.yes}</button>
       <button type="button" className="donation-secondary" disabled={busy} onClick={confirm.cancel}>{c.confirm.change}</button>
     </div>
   </div>;

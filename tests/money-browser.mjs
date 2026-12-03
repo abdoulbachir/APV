@@ -131,10 +131,17 @@ async function run(browser, locale, theme, width) {
     dropNext = true; await disburse.locator('.money-confirm .identity-primary').click();
     await disburse.locator('.identity-error', { hasText: t('may have been recorded', 'peut-être été enregistré') }).waitFor();
     for (let i = 0; i < 100 && await listed() === before; i++) await sleep(50); assert.equal(await listed(), before + 1, 'the list is read again after a lost answer');
-    await disburse.locator('.money-confirm .donation-secondary').click(); await disburse.locator('button[type=submit]').click();
+    // The keyboard is back on "Yes, record it" (re-check R2).
+    await page.waitForFunction(() => document.activeElement?.matches('.money-confirm .identity-primary'), null, { timeout: 5000 });
+    // Other values, refused, do not make the screen forget the kept key (re-check R1).
+    await disburse.locator('.money-confirm .donation-secondary').click(); await disburse.locator('[name=amount]').fill('999999'); await disburse.locator('button[type=submit]').click();
+    await disburse.locator('.money-confirm .identity-primary').click();
+    await disburse.locator('.identity-error', { hasText: t('more than what is available', 'plus que le disponible') }).waitFor(); assert.equal(await disburse.locator('.money-confirm').count(), 0);
+    await disburse.locator('[name=amount]').fill('40'); await disburse.locator('button[type=submit]').click();
     await disburse.locator('.money-confirm [role=alert]').waitFor(); await disburse.locator('.money-confirm .identity-primary').click();
     await disburse.locator('.donation-ok', { hasText: t('Recorded.', 'Enregistré.') }).waitFor();
-    const twice = posts('/api/admin/cases/HELP-031/disbursements').slice(-2); assert.equal(twice[0].key, twice[1].key, 'a new key after a lost answer');
+    const three = posts('/api/admin/cases/HELP-031/disbursements').slice(-3);
+    assert.notEqual(three[1].key, three[0].key); assert.equal(three[2].key, three[0].key, 'a new key for the first values after a refusal of other values');
     assert.equal(api.m.disbursements.filter(d => d.amount === 4000).length, 1, 'recorded twice');
     // 10. Every id is unique and every field has its label, with every form open (review F3).
     await page.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; }));
