@@ -19,6 +19,7 @@ import org.apvgakasinay.caseadmin.internal.CasePictureRepository.Picture;
 import org.apvgakasinay.caseadmin.internal.CaseRules.Operation;
 import org.apvgakasinay.cases.CaseStatusService;
 import org.apvgakasinay.donations.GiftEmailsAgain;
+import org.apvgakasinay.donations.MoneyOnWithdrawal;
 import org.apvgakasinay.identity.CaseMail;
 import org.apvgakasinay.identity.StaffAccess;
 import org.apvgakasinay.shared.ApiCaller;
@@ -61,6 +62,7 @@ public class CaseAdminService {
     private final CaseStatusService statuses;
     private final CaseMail caseMail;
     private final GiftEmailsAgain giftEmails;
+    private final MoneyOnWithdrawal moneyOnWithdrawal;
     private final CaseClock clock;
     /**
      * The clock of the public reads, which decides whether a collection is still open (CA 6.2,
@@ -73,8 +75,9 @@ public class CaseAdminService {
 
     CaseAdminService(CaseAdminRepository cases, CasePictureRepository pictures, CaseUpdateRepository updates, CaseEmailRepository emails,
                      CasePublicity publicity, CaseViewBuilder views, CaseAdminAudit audit, StaffAccess staff, CaseStatusService statuses,
-                     CaseMail caseMail, GiftEmailsAgain giftEmails, CaseClock clock, org.apvgakasinay.shared.AppClock readClock, JdbcClient jdbc,
-                     PlatformTransactionManager transactions) {
+                     CaseMail caseMail, GiftEmailsAgain giftEmails, MoneyOnWithdrawal moneyOnWithdrawal, CaseClock clock,
+                     org.apvgakasinay.shared.AppClock readClock, JdbcClient jdbc, PlatformTransactionManager transactions) {
+        this.moneyOnWithdrawal = moneyOnWithdrawal;
         this.readClock = readClock;
         this.cases = cases;
         this.pictures = pictures;
@@ -712,6 +715,8 @@ public class CaseAdminService {
             updates.overwriteTexts(c.id(), CaseNotice.TEXT_EN, CaseNotice.TEXT_FR);
             // 4. The private record erased; the consent history stays.
             cases.setPrivateRecord(c.id(), new PrivateRecord("", "", ""));
+            // Money out (MO 3.4): notes erased, proofs deleted, transfer reasons overwritten; its waiting staff emails given up.
+            MoneyOnWithdrawal.Withdrawn money = moneyOnWithdrawal.withdrawing(c.id());
             // 5. Every case email job and outbox row of the case still waiting is abandoned.
             java.util.Map<String, Integer> jobs = emails.abandonWaiting(c.id(), null, "withdrawn", now);
             auditAbandonedJobs(code, jobs, "case_withdrawn", caller, locked.actor());
@@ -723,9 +728,13 @@ public class CaseAdminService {
             java.util.Map<String, Integer> rows = caseMail.abandonCaseEmails(c.id(), null, "case_withdrawn");
             auditAbandoned(code, rows, "case_withdrawn", caller, locked.actor());
             giftEmails.again(gifts, now);
+            // The staff emails about its disbursements are about staff work: queued again with the neutral title (MO 9.2).
+            int notices = moneyOnWithdrawal.queueAgain(c.id(), money);
             audit.changed("case.withdrawn", caller, locked.actor(), CaseAdminAudit.details().code(code).put("status", c.status())
                     .put("pictures_retired", stored.size()).put("jobs_abandoned", jobs.values().stream().mapToInt(Integer::intValue).sum())
-                    .put("emails_abandoned", rows.values().stream().mapToInt(Integer::intValue).sum()).put("gift_emails_requeued", gifts.size()));
+                    .put("emails_abandoned", rows.values().stream().mapToInt(Integer::intValue).sum()).put("gift_emails_requeued", gifts.size())
+                    .put("money_notes_erased", money.notesErased()).put("proofs_deleted", money.proofsDeleted())
+                    .put("transfer_reasons_overwritten", money.reasonsOverwritten()).put("staff_emails_requeued", notices));
             return views.detail(c.id(), now);
         });
     }
@@ -737,6 +746,11 @@ public class CaseAdminService {
             cases.lockFeaturedChanges();
             StaffAccess.Actor actor = staff.require(caller, CaseRules.MANAGE);
             Instant now = clock.now();
+            // Every case whose row this writes, the listed ones and those featured now, locked in code
+            // order first, as a transfer locks its two (money-out.md 13): neither can wait for the other.
+            java.util.TreeSet<String> written = new java.util.TreeSet<>(codes);
+            written.addAll(cases.featured());
+            written.forEach(cases::lock);
             List<Long> ids = new ArrayList<>();
             for (int i = 0; i < codes.size(); i++) {
                 StaffCase c = cases.lock(codes.get(i)).orElse(null);

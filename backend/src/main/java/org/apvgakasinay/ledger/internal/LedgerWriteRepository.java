@@ -141,6 +141,81 @@ public class LedgerWriteRepository {
                 .update();
     }
 
+    // ------------------------------------------------------------------ money out (contract/money-out.md)
+
+    /** An entry locked for the rest of the transaction: its case, amount, instant and pair. */
+    public record LockedEntry(long id, String publicId, long caseId, String kind, long amountCents, Instant effectiveAt, String pairId) {
+    }
+
+    /** What a case holds now: received less delivered (financial-terms.md 3), from every entry on it. */
+    public long available(long caseId) {
+        return jdbc.sql("select allocated - delivered from case_balance where case_id = :caseId")
+                .param("caseId", caseId).query(java.math.BigDecimal.class).optional().map(java.math.BigDecimal::longValueExact).orElse(0L);
+    }
+
+    public long insertEntry(long caseId, String kind, long amountCents, Instant effectiveAt, String publicId, Long correctsId, String pairId) {
+        return jdbc.sql("""
+                        insert into ledger_entry (public_id, case_id, kind, amount_cents, effective_at, corrects_id, pair_id)
+                        values (:publicId, :caseId, :kind, :amount, :effectiveAt, :corrects, :pair)
+                        returning id
+                        """)
+                .param("publicId", publicId)
+                .param("caseId", caseId)
+                .param("kind", kind)
+                .param("amount", amountCents)
+                .param("effectiveAt", OffsetDateTime.ofInstant(effectiveAt, ZoneOffset.UTC))
+                .param("corrects", correctsId)
+                .param("pair", pairId)
+                .query(Long.class)
+                .single();
+    }
+
+    /** Locks an entry of this kind, or answers empty when there is none. */
+    public java.util.Optional<LockedEntry> lockEntry(long entryId, String kind) {
+        return jdbc.sql("select id, public_id, case_id, kind, amount_cents, effective_at, pair_id from ledger_entry where id = :id and kind = :kind for update")
+                .param("id", entryId).param("kind", kind)
+                .query(LedgerWriteRepository::lockedEntry)
+                .optional();
+    }
+
+    /** Locks the other entry of a transfer pair. */
+    public java.util.Optional<LockedEntry> lockPartner(String pairId, long entryId) {
+        return jdbc.sql("""
+                        select id, public_id, case_id, kind, amount_cents, effective_at, pair_id from ledger_entry
+                         where pair_id = :pair and id <> :id for update
+                        """)
+                .param("pair", pairId).param("id", entryId)
+                .query(LedgerWriteRepository::lockedEntry)
+                .optional();
+    }
+
+    private static LockedEntry lockedEntry(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+        return new LockedEntry(rs.getLong("id"), rs.getString("public_id"), rs.getLong("case_id"), rs.getString("kind"), rs.getLong("amount_cents"),
+                rs.getObject("effective_at", OffsetDateTime.class).toInstant(), rs.getString("pair_id"));
+    }
+
+    public void insertReason(long transferOutSideEntryId, String reasonEn, String reasonFr) {
+        jdbc.sql("insert into transfer_reason (ledger_entry_id, reason_en, reason_fr) values (:entry, :en, :fr)")
+                .param("entry", transferOutSideEntryId).param("en", reasonEn).param("fr", reasonFr).update();
+    }
+
+    /**
+     * Writes the neutral notice over the reason of every transfer and transfer undoing that
+     * touches the case, on either side (MO 3.4). Returns how many reasons were overwritten.
+     */
+    public int overwriteReasons(long caseId, String noticeEn, String noticeFr) {
+        return jdbc.sql("""
+                        update transfer_reason r set reason_en = :en, reason_fr = :fr
+                         where r.ledger_entry_id in (
+                                select o.id from ledger_entry o
+                                 where o.kind in ('transfer_out', 'transfer_out_reversal')
+                                   and (o.case_id = :caseId
+                                        or exists (select 1 from ledger_entry p where p.pair_id = o.pair_id and p.id <> o.id and p.case_id = :caseId)))
+                           and (r.reason_en is distinct from :en or r.reason_fr is distinct from :fr)
+                        """)
+                .param("caseId", caseId).param("en", noticeEn).param("fr", noticeFr).update();
+    }
+
     /** The case and amount of a locked donation entry. */
     public record LockedDonation(long caseId, long amountCents) {
     }

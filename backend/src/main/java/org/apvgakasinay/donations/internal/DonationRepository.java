@@ -582,7 +582,11 @@ class DonationRepository {
     }
 
     long evidenceBytesStored() {
-        return jdbc.sql("select coalesce(sum(bytes), 0) from donation_evidence where deleted_at is null").query(Long.class).single();
+        // Disbursement proofs share the evidence storage, and so its budget (contract/money-out.md 3.2).
+        return jdbc.sql("""
+                        select (select coalesce(sum(bytes), 0) from donation_evidence where deleted_at is null)
+                             + (select coalesce(sum(bytes), 0) from disbursement_proof where gone_at is null)
+                        """).query(Long.class).single();
     }
 
     // ------------------------------------------------------------------ retention

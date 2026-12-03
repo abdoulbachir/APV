@@ -352,8 +352,12 @@ class CaseReviewFixesIT extends CaseAdminIntegration {
             List<Browser.Answer> answers = together(List.<java.util.concurrent.Callable<Browser.Answer>>of(
                     () -> first.postEmpty(path(a, "/pause")), () -> second.postEmpty(path(b, "/pause"))));
             assertThat(answers).as("round " + round).allMatch(answer -> answer.status() == 200);
-            assertThat(jdbc.sql("select featured_rank from aid_case where featured_rank is not null order by featured_rank").query(Integer.class).list())
-                    .as("round " + round).containsExactly(1, 2);
+            // Since 5B only the paused case's own row changes (money-out.md 13, test 4.10): the ranks shown stay without a gap.
+            List<String> left = codes.stream().filter(code -> !code.equals(a) && !code.equals(b)).toList();
+            assertThat(left.stream().map(code -> detail(admin(), code).get("featuredRank").asInt()).toList()).as("round " + round)
+                    .containsExactly(1, 2);
+            assertThat(jdbc.sql("select code from aid_case where featured_rank is not null order by featured_rank").query(String.class).list())
+                    .as("round " + round).isEqualTo(left);
             postEmpty(admin(), path(a, "/resume"));
             postEmpty(admin(), path(b, "/resume"));
         }

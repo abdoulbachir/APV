@@ -28,7 +28,10 @@ import org.springframework.stereotype.Repository;
 public class CaseRepository {
 
     private static final String PUBLIC_CASES = """
-            select c.id, c.code, c.kind, c.status, c.accepts_donations, c.category_id, c.featured_rank, c.public_name,
+            select c.id, c.code, c.kind, c.status, c.accepts_donations, c.category_id,
+                   case when c.featured_rank is null then null
+                        else (select count(*) from aid_case f where f.featured_rank <= c.featured_rank)::int end as featured_rank,
+                   c.public_name,
                    c.title_en, c.title_fr, c.summary_en, c.summary_fr, c.story_en, c.story_fr, c.goal_cents,
                    c.deadline_date, c.deadline_timezone, c.deadline_ends_at, c.published_at, c.collection_ended_at,
                    cover.token as cover_token, cover.format as cover_format, c.cover_alt_en, c.cover_alt_fr,
@@ -280,6 +283,37 @@ public class CaseRepository {
                 rs.getString("cover_alt_fr"),
                 rs.getBigDecimal("allocated").longValueExact(),
                 rs.getBigDecimal("delivered").longValueExact());
+    }
+
+    // ------------------------------------------------------------------ money out (contract/money-out.md)
+
+    /** A case or the fund as the money operations see it: drafts and cases in review included, for their 409. */
+    public record MoneyRow(long id, String code, String kind, String status, Instant publishedAt, Instant withdrawnAt, String titleEn,
+                           String titleFr, Long goalCents) {
+
+        /** Never its texts: a withdrawn case's texts must disappear from every log (F3 of the M4 review). */
+        @Override
+        public String toString() {
+            return "MoneyRow[" + code + "]";
+        }
+    }
+
+    private static final String MONEY_COLUMNS = """
+            select c.id, c.code, c.kind, c.status, c.published_at, c.withdrawn_at, c.title_en, c.title_fr, c.goal_cents
+              from aid_case c
+            """;
+
+    public Optional<MoneyRow> moneyByCode(String canonicalCode, String lock) {
+        return jdbc.sql(MONEY_COLUMNS + " where c.code = :code" + lock).param("code", canonicalCode).query(CaseRepository::moneyRow).optional();
+    }
+
+    public Optional<MoneyRow> moneyById(long id, String lock) {
+        return jdbc.sql(MONEY_COLUMNS + " where c.id = :id" + lock).param("id", id).query(CaseRepository::moneyRow).optional();
+    }
+
+    private static MoneyRow moneyRow(ResultSet rs, int row) throws SQLException {
+        return new MoneyRow(rs.getLong("id"), rs.getString("code"), rs.getString("kind"), rs.getString("status"), instant(rs, "published_at"),
+                instant(rs, "withdrawn_at"), rs.getString("title_en"), rs.getString("title_fr"), rs.getObject("goal_cents", Long.class));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {
