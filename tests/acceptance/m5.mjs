@@ -61,11 +61,11 @@ await check('m5-access', ENV, 'Signed out, the money screen sends to sign-in and
 
 let entry = '';
 await check('m5-disburse', ENV, 'The owner\'s condition: nothing is sent on the first press; the summary is in words with the amount and the case; "Yes, record it" sends one request with an Idempotency-Key; the public ledger and "delivered" follow at once', async () => {
-  const form = pa.locator('form').filter({ has: pa.locator('#money-method') });
+  const form = pa.locator('form').filter({ has: pa.locator('select[name=method]') });
   await form.locator('[name=amount]').fill('300'); await form.locator('[name=deliveredOn]').fill(today);
-  let t = Date.now(); await form.locator('button[type=submit]').click(); await pa.locator('#money-summary').waitFor();
+  let t = Date.now(); await form.locator('button[type=submit]').click(); await pa.locator('.money-summary').waitFor();
   assert.equal(sentPosts(PA, t, /disbursements$/).length, 0, 'sent on the first press');
-  assert.match(await pa.locator('#money-summary').innerText(), new RegExp(`\\$300.*${code}`));
+  assert.match(await pa.locator('.money-summary').innerText(), new RegExp(`\\$300.*${code}`));
   t = Date.now(); await pa.locator('.money-confirm .identity-primary').click(); await form.locator('.donation-ok').waitFor({ timeout: 15000 });
   const sent = PA.log.responses.filter(r => r.at >= t && r.method === 'POST' && /disbursements$/.test(r.path));
   assert.equal(sent.length, 1); assert.equal(sent[0].status, 201); entry = sent[0].body.id;
@@ -81,7 +81,7 @@ await check('m5-staff-email', ENV, 'The super administrator is emailed about the
 });
 
 await check('m5-duplicate', ENV, 'The same amount again: the summary says a disbursement of that amount was just recorded, and "Change" sends nothing', async () => {
-  const form = pa.locator('form').filter({ has: pa.locator('#money-method') });
+  const form = pa.locator('form').filter({ has: pa.locator('select[name=method]') });
   await form.locator('[name=amount]').fill('300'); await form.locator('[name=deliveredOn]').fill(today);
   const t = Date.now(); await form.locator('button[type=submit]').click(); await pa.locator('.money-confirm [role=alert]').waitFor();
   await pa.locator('.money-confirm .donation-secondary').click(); assert.equal(sentPosts(PA, t, /disbursements$/).length, 0);

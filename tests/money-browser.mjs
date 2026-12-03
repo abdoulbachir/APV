@@ -32,6 +32,9 @@ function backend() {
     if (path === '/api/auth/csrf') return [200, { headerName: 'X-CSRF-TOKEN', token }];
     if (path === '/api/admin/cases/HELP-031') return [200, staffCase];
     if (path === '/api/admin/cases/HELP-031/money') return [200, m];
+    if (path === '/api/admin/cases/HELP-077') return [200, { ...staffCase, code: 'HELP-077', state: 'closed', withdrawnAt: '2026-12-01T00:00:00Z' }];
+    if (path === '/api/admin/cases/HELP-060/money') return [200, { code: 'HELP-060', goal: null, received: 5000, delivered: 0, available: 5700, hasShortfall: false, surplus: 0, disbursements: [],
+      transfers: [{ id: 'L8001', fromCode: 'HELP-050', toCode: 'HELP-060', amount: 700, transferredOn: '2026-12-02', reason: { en: 'Fictional sample reason.', fr: null }, recordedAt: now(), recordedBy: actor, reversals: [], standing: 700 }] }];
     if (method === 'POST' && !key) return [400, { error: { code: 'validation_error', message: 'Idempotency-Key', fields: [{ name: 'Idempotency-Key', code: 'required' }] } }];
     if (method === 'POST' && seen.has(key)) return seen.get(key);
     let answer = [404, { error: { code: 'not_found', message: 'x' } }];
@@ -51,7 +54,7 @@ function backend() {
 
 async function run(browser, locale, theme, width) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, locale: locale === 'fr' ? 'fr-FR' : 'en-US' });
-  const page = await context.newPage(); const api = backend(); const calls = []; const violations = [];
+  const page = await context.newPage(); const api = backend(); const calls = []; const violations = []; let dropNext = false;
   await page.exposeFunction('apvTestCspViolation', d => { violations.push(d); });
   await page.addInitScript(({ locale, theme }) => { localStorage.setItem('apv-locale', locale); localStorage.setItem('apv-theme', theme); document.addEventListener('securitypolicyviolation', e => window.apvTestCspViolation(e.violatedDirective)); }, { locale, theme });
   page.on('pageerror', e => errors.push('pageerror ' + e.message));
@@ -61,6 +64,7 @@ async function run(browser, locale, theme, width) {
     calls.push({ path: url.pathname, method: req.method(), body, key: req.headers()['idempotency-key'] ?? null });
     if (req.method() === 'POST' && req.headers()['x-csrf-token'] !== token) return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: { code: 'csrf_invalid', message: 'x' } }) });
     const [status, value] = await api.handle(url.pathname, req.method(), body, req.headers()['idempotency-key']);
+    if (dropNext && req.method() === 'POST') { dropNext = false; return route.abort('failed'); } // recorded, but the answer is lost
     return route.fulfill({ status, headers: { 'Cache-Control': 'no-store', 'Content-Type': 'application/json' }, body: JSON.stringify(value) });
   });
   const posts = p => calls.filter(c => c.method === 'POST' && c.path === p);
@@ -75,22 +79,24 @@ async function run(browser, locale, theme, width) {
     assert.equal(response.headers()['content-security-policy'], contentSecurityPolicy);
     await page.locator('.money-totals').waitFor(); await page.waitForFunction(l => document.documentElement.lang === l, locale); loads++; await layout();
     // 1. Nothing on the first press; a summary in words with the formatted amount and the case.
-    const disburse = page.locator('form').filter({ has: page.locator('#money-method') });
+    const disburse = page.locator('form').filter({ has: page.locator('select[name=method]') });
     await disburse.locator('[name=amount]').fill('300'); await disburse.locator('[name=deliveredOn]').fill('2026-12-05');
     await disburse.locator('button[type=submit]').click();
-    const summary = await page.locator('#money-summary').innerText();
+    const summary = await page.locator('.money-summary').innerText();
     assert.equal(posts('/api/admin/cases/HELP-031/disbursements').length, 0, 'sent on the first press');
     assert.match(summary, /300/); assert.match(summary, /HELP-031 \(Amina\)/); assert.match(summary, t(/in cash/, /en espèces/));
-    // 2. A change returns to the form; the next review makes a new summary.
-    await disburse.locator('[name=amount]').fill('250'); await page.locator('#money-summary').waitFor({ state: 'detached' });
-    await disburse.locator('button[type=submit]').click(); assert.match(await page.locator('#money-summary').innerText(), /250/);
+    // 2. A change returns to the form. "1,200" is refused, not guessed; "250,50" is $250.50 in both languages.
+    await disburse.locator('[name=amount]').fill('1,200'); await page.locator('.money-summary').waitFor({ state: 'detached' });
+    await disburse.locator('button[type=submit]').click(); await disburse.locator('.identity-field-error').waitFor(); assert.equal(await page.locator('.money-summary').count(), 0);
+    await disburse.locator('[name=amount]').fill('250,50'); await disburse.locator('button[type=submit]').click();
+    assert.match(await page.locator('.money-summary').innerText(), /250[.,]50/);
     // 3. "Yes, record it" sends exactly one request with a key.
     await page.locator('.money-confirm .identity-primary').click(); await disburse.locator('.donation-ok', { hasText: t('Recorded.', 'Enregistré.') }).waitFor();
     const sent = posts('/api/admin/cases/HELP-031/disbursements'); assert.equal(sent.length, 1); assert.match(sent[0].key, /^[A-Za-z0-9_-]{22,64}$/);
-    assert.deepEqual(sent[0].body, { amount: 25000, deliveredOn: '2026-12-05', method: 'cash', note: null });
+    assert.deepEqual(sent[0].body, { amount: 25050, deliveredOn: '2026-12-05', method: 'cash', note: null });
     // 4. The same amount again: the duplicate is said before the confirmation.
-    await disburse.locator('[name=amount]').fill('250'); await disburse.locator('[name=deliveredOn]').fill('2026-12-06'); await disburse.locator('button[type=submit]').click();
-    assert.match(await page.locator('.money-confirm [role=alert]').innerText(), /250/);
+    await disburse.locator('[name=amount]').fill('250.50'); await disburse.locator('[name=deliveredOn]').fill('2026-12-06'); await disburse.locator('button[type=submit]').click();
+    assert.match(await page.locator('.money-confirm [role=alert]').innerText(), /250[.,]50/);
     await page.locator('.money-confirm .donation-secondary').click(); assert.equal(posts('/api/admin/cases/HELP-031/disbursements').length, 1);
     // 5. Transfer the surplus: prefilled, the summary says the reason is public, one request.
     const transfer = page.locator('form').filter({ has: page.locator('[name=toCode]') });
@@ -108,6 +114,33 @@ async function run(browser, locale, theme, width) {
     await correct.locator('button[type=submit]').click(); assert.equal(calls.filter(c => c.method === 'POST' && /reversals$/.test(c.path)).length, 0);
     await correct.locator('.money-confirm .identity-primary').click(); await correct.locator('.donation-ok').waitFor();
     const fix = calls.filter(c => c.method === 'POST' && /reversals$/.test(c.path)); assert.equal(fix.length, 1); assert.equal(fix[0].body.reason, 'money_returned');
+    // 7. A transfer typed from another case that was withdrawn says before "Yes" that the reason is replaced.
+    await transfer.locator('[name=fromCode]').fill('HELP-077'); await transfer.locator('[name=toCode]').fill('FUND'); await transfer.locator('[name=amount]').fill('10');
+    await transfer.locator('[name=transferredOn]').fill('2026-12-06'); await transfer.locator('[name="reason.en"]').fill('Fictional sample: moving what is left.');
+    await transfer.locator('button[type=submit]').click(); await transfer.locator('.money-confirm').waitFor();
+    assert.match(await transfer.locator('.money-confirm').innerText(), t(/HELP-077: withdrawn/, /HELP-077\s*: retiré/));
+    await transfer.locator('.money-confirm .donation-secondary').click();
+    // 8. Between two other cases, in the other direction: the duplicate warning reads the source's own list.
+    await transfer.locator('[name=fromCode]').fill('HELP-060'); await transfer.locator('[name=toCode]').fill('HELP-050'); await transfer.locator('[name=amount]').fill('7');
+    await transfer.locator('button[type=submit]').click(); await transfer.locator('.money-confirm [role=alert]').waitFor();
+    await transfer.locator('.money-confirm .donation-secondary').click(); assert.equal(posts('/api/admin/transfers').length, 1);
+    // 9. A lost answer: the screen says it may have been recorded and reads the list again; "Change" and the
+    // same values reviewed again keep the key and warn of the duplicate; "Yes" then records nothing new.
+    const listed = () => page.locator('section[aria-labelledby=money-disbursements] > ol > li').count(); const before = await listed();
+    await disburse.locator('[name=amount]').fill('40'); await disburse.locator('[name=deliveredOn]').fill('2026-12-07'); await disburse.locator('button[type=submit]').click();
+    dropNext = true; await disburse.locator('.money-confirm .identity-primary').click();
+    await disburse.locator('.identity-error', { hasText: t('may have been recorded', 'peut-être été enregistré') }).waitFor();
+    for (let i = 0; i < 100 && await listed() === before; i++) await sleep(50); assert.equal(await listed(), before + 1, 'the list is read again after a lost answer');
+    await disburse.locator('.money-confirm .donation-secondary').click(); await disburse.locator('button[type=submit]').click();
+    await disburse.locator('.money-confirm [role=alert]').waitFor(); await disburse.locator('.money-confirm .identity-primary').click();
+    await disburse.locator('.donation-ok', { hasText: t('Recorded.', 'Enregistré.') }).waitFor();
+    const twice = posts('/api/admin/cases/HELP-031/disbursements').slice(-2); assert.equal(twice[0].key, twice[1].key, 'a new key after a lost answer');
+    assert.equal(api.m.disbursements.filter(d => d.amount === 4000).length, 1, 'recorded twice');
+    // 10. Every id is unique and every field has its label, with every form open (review F3).
+    await page.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; }));
+    const labels = await page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
+      return { repeated: ids.filter((id, i) => ids.indexOf(id) !== i), unlabelled: [...document.querySelectorAll('main input, main select, main textarea')].filter(e => e.labels.length === 0).map(e => e.name) }; });
+    assert.deepEqual(labels, { repeated: [], unlabelled: [] });
     await layout();
     assert.deepEqual(await page.evaluate(() => ({ local: Object.keys(localStorage).sort(), session: Object.keys(sessionStorage) })), { local: ['apv-locale', 'apv-theme'], session: [] });
     assert.deepEqual(violations, [], 'CSP violations');
