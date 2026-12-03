@@ -4,6 +4,7 @@ import { Link, useSearchParams, useLocation, useNavigationType } from 'react-rou
 import { api } from '../api/client';
 import { APP_CONFIG, SITE_NAME } from '../config';
 import { CompactCaseCard } from '../components/CompactCaseCard';
+import { RateNote } from '../money/CurrencyContext';
 import { ErrorState, LoadingState } from '../components/States';
 import { useAsync } from '../hooks/useAsync';
 import { usePageMotion } from '../hooks/usePageMotion';
@@ -130,6 +131,7 @@ export function CaseDirectoryPage({ group = 'active' }: { group?: 'active' | 'co
       </div>
       {fetching ? <p role="status">{t.common.loading}</p> : visible.length ? <>
         <div className={'directory-grid directory-view-' + view}>{visible.map(item => <CompactCaseCard key={item.code} item={item} categoryLabel={categories.find(c=>c.id===item.category)?.labels[locale]} from={location.pathname + location.search}/>)}</div>
+        <RateNote />
         <p className="directory-range">{fill(t.directory.range, { start: String(start + 1), end: String(start + visible.length), total: String(total) })}</p>
         {pages > 1 && <nav className="directory-pagination" aria-label={t.directory.pagination}>
           <button type="button" disabled={page === 1} onClick={() => goPage(page - 1)}>{t.directory.previous}</button>

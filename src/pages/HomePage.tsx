@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { RateNote, useMoney } from '../money/CurrencyContext';
 import { fundCopy } from './fund-copy';
 import { RecentSupporters } from '../components/DonorTicker';
 import { Link, useLocation } from 'react-router-dom';
@@ -11,7 +12,6 @@ import { StatsStrip } from '../components/StatsStrip';
 import { useAsync } from '../hooks/useAsync';
 import { usePageMotion } from '../hooks/usePageMotion';
 import { useI18n } from '../i18n/I18nContext';
-import { formatMoney } from '../utils/format';
 import { APP_CONFIG } from '../config';
 import { artworkSource } from '../assets/case-artwork';
 
@@ -19,6 +19,7 @@ const heroArt = artworkSource('renewal');
 
 export function HomePage() {
   const { t, locale } = useI18n();
+  const money = useMoney();
   const { hash, key } = useLocation();
   const handledNavigation = useRef<string | null>(null);
   const result = useAsync(async () => {
@@ -71,12 +72,13 @@ export function HomePage() {
       <div className="transparency-grid">
         <div className="record-panel" data-motion="funding">
           <h3>{t.redesign.fundsOverview}</h3>
-          <div className="record-row"><span>{t.stats.received}</span><strong>{formatMoney(stats.received, locale)}</strong><div className="record-track"><span style={{width: Math.max(0, stats.received / barMax * 100) + '%'}} /></div></div>
-          <div className="record-row delivered-row"><span>{t.stats.delivered}</span><strong>{formatMoney(stats.delivered, locale)}</strong><div className="record-track"><span style={{width: Math.max(0, stats.delivered / barMax * 100) + '%'}} /></div></div>
+          <div className="record-row"><span>{t.stats.received}</span><strong>{money.of(stats.received)}</strong><div className="record-track"><span style={{width: Math.max(0, stats.received / barMax * 100) + '%'}} /></div></div>
+          <div className="record-row delivered-row"><span>{t.stats.delivered}</span><strong>{money.of(stats.delivered)}</strong><div className="record-track"><span style={{width: Math.max(0, stats.delivered / barMax * 100) + '%'}} /></div></div>
           {deliveredRatio !== null && <p className="record-ratio"><strong>{percent.format(deliveredRatio)}</strong> {t.redesign.deliveredRatio}</p>}
         </div>
-        <div className="fund-panel" data-motion="reveal"><div className="fund-intro"><p className="eyebrow">{t.home.generalFund}</p><h3>{t.home.fundTitle}</h3>{fund ? <strong className="fund-value">{formatMoney(fund.financials.available, locale)}</strong> : <p>{t.redesign.unavailable}</p>}<p>{t.home.fundBalance}</p><p className="fund-explain">{t.home.fundBody}</p>{APP_CONFIG.sampleData && <p className="fund-preview">{t.home.fundSoon}</p>}</div>{fund && <dl className="fund-breakdown"><div><dt>{t.publicRead.fundDonations}</dt><dd>{formatMoney(fund.financials.externalDonations, locale)}</dd></div><div><dt>{t.publicRead.fundAllocated}</dt><dd>{formatMoney(fund.financials.transfersOut-fund.financials.transfersIn, locale)}</dd></div></dl>}<p className="fund-give"><Link className="action action-lime" to="/give">{t.home.fundGive}<span aria-hidden="true">↗</span></Link><Link className="fund-see" to="/fund#donors">{fundCopy(locale).seeWho}</Link></p></div>
+        <div className="fund-panel" data-motion="reveal"><div className="fund-intro"><p className="eyebrow">{t.home.generalFund}</p><h3>{t.home.fundTitle}</h3>{fund ? <strong className="fund-value">{money.of(fund.financials.available)}</strong> : <p>{t.redesign.unavailable}</p>}<p>{t.home.fundBalance}</p><p className="fund-explain">{t.home.fundBody}</p>{APP_CONFIG.sampleData && <p className="fund-preview">{t.home.fundSoon}</p>}</div>{fund && <dl className="fund-breakdown"><div><dt>{t.publicRead.fundDonations}</dt><dd>{money.of(fund.financials.externalDonations)}</dd></div><div><dt>{t.publicRead.fundAllocated}</dt><dd>{money.of(fund.financials.transfersOut-fund.financials.transfersIn)}</dd></div></dl>}<p className="fund-give"><Link className="action action-lime" to="/give">{t.home.fundGive}<span aria-hidden="true">↗</span></Link><Link className="fund-see" to="/fund#donors">{fundCopy(locale).seeWho}</Link></p></div>
       </div>
+      <RateNote />
     </section>
     <section className="how-section section-wrap" id="how" tabIndex={-1} aria-labelledby="how-heading">
       <header className="v2-heading" data-motion="reveal"><p className="eyebrow"><span />{t.home.howEyebrow}</p><div><h2 id="how-heading">{t.redesign.howLead}</h2></div></header>

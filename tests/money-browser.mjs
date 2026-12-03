@@ -1,4 +1,4 @@
-// Browser-only frontend evidence for the money screen (contract 0.10.0) against the real-mode dist
+// Browser-only frontend evidence for the money screen (contract 0.11.0: case money in whole F CFA) against the real-mode dist
 // and the actual HTTP content policy. The API is intercepted by a small in-memory stand-in: NOT a
 // backend acceptance test. It checks the owner's condition (money-out.md 7): nothing is sent on the
 // first press, the summary is in words with the formatted amount, a possible duplicate is said, a
@@ -17,6 +17,8 @@ const owner = { id: 'acc_abcdefghijklmnopqrstuv', email: 'owner@example.invalid'
   permissions: ['account.read_own', 'account.change_password', 'cases.manage', 'cases.review', 'donations.confirm', 'disbursements.record', 'funds.transfer', 'disbursements.correct'],
   mfa: { required: true, enrolled: true, recoveryCodesRemaining: 10 }, locale: 'en', createdAt: '2026-11-25T00:00:00Z', session: { idleExpiresAt: '2099-11-25T02:00:00Z', absoluteExpiresAt: '2099-11-26T00:00:00Z' } };
 const actor = { id: owner.id, displayName: owner.displayName };
+const rates = { kept: 'XOF', currencies: [{ code: 'XOF', minorUnit: 0, xofPerUnit: null, setAt: null }, { code: 'USD', minorUnit: 2, xofPerUnit: '600', setAt: '2026-12-03T15:00:00Z' }, { code: 'EUR', minorUnit: 2, xofPerUnit: '655.957', setAt: '2026-12-03T15:00:00Z' }] };
+const xof = digits => new RegExp(digits.replace(/(\d)(?=(\d{3})+$)/g, '$1[\\s\\u00a0\\u202f,]?'));
 const errors = []; let loads = 0;
 
 function backend() {
@@ -29,6 +31,7 @@ function backend() {
   const recompute = () => { m.delivered = m.disbursements.reduce((a, d) => a + d.standing, 0); const out = m.transfers.reduce((a, t) => a + t.standing, 0); m.available = m.received - out - m.delivered; m.surplus = Math.max(0, m.received - out - m.goal); };
   return { m, async handle(path, method, body, key) {
     if (path === '/api/me') return [200, owner];
+    if (path === '/api/currencies') return [200, rates];
     if (path === '/api/auth/csrf') return [200, { headerName: 'X-CSRF-TOKEN', token }];
     if (path === '/api/admin/cases/HELP-031') return [200, staffCase];
     if (path === '/api/admin/cases/HELP-031/money') return [200, m];
@@ -85,23 +88,24 @@ async function run(browser, locale, theme, width) {
     const summary = await page.locator('.money-summary').innerText();
     assert.equal(posts('/api/admin/cases/HELP-031/disbursements').length, 0, 'sent on the first press');
     assert.match(summary, /300/); assert.match(summary, /HELP-031 \(Amina\)/); assert.match(summary, t(/in cash/, /en espèces/));
-    // 2. A change returns to the form. "1,200" is refused, not guessed; "250,50" is $250.50 in both languages.
+    // 2. A change returns to the form. Whole F CFA only: "1,200" and "250,50" are refused, not guessed; "25 050" is 25050.
     await disburse.locator('[name=amount]').fill('1,200'); await page.locator('.money-summary').waitFor({ state: 'detached' });
     await disburse.locator('button[type=submit]').click(); await disburse.locator('.identity-field-error').waitFor(); assert.equal(await page.locator('.money-summary').count(), 0);
-    await disburse.locator('[name=amount]').fill('250,50'); await disburse.locator('button[type=submit]').click();
-    assert.match(await page.locator('.money-summary').innerText(), /250[.,]50/);
+    await disburse.locator('[name=amount]').fill('250,50'); await disburse.locator('button[type=submit]').click(); await disburse.locator('.identity-field-error').waitFor(); assert.equal(await page.locator('.money-summary').count(), 0);
+    await disburse.locator('[name=amount]').fill('25 050'); await disburse.locator('button[type=submit]').click();
+    const said = await page.locator('.money-summary').innerText(); assert.match(said, xof('25050')); assert.match(said, /F\s?CFA/);
     // 3. "Yes, record it" sends exactly one request with a key.
     await page.locator('.money-confirm .identity-primary').click(); await disburse.locator('.donation-ok', { hasText: t('Recorded.', 'Enregistré.') }).waitFor();
     const sent = posts('/api/admin/cases/HELP-031/disbursements'); assert.equal(sent.length, 1); assert.match(sent[0].key, /^[A-Za-z0-9_-]{22,64}$/);
     assert.deepEqual(sent[0].body, { amount: 25050, deliveredOn: '2026-12-05', method: 'cash', note: null });
     // 4. The same amount again: the duplicate is said before the confirmation.
-    await disburse.locator('[name=amount]').fill('250.50'); await disburse.locator('[name=deliveredOn]').fill('2026-12-06'); await disburse.locator('button[type=submit]').click();
-    assert.match(await page.locator('.money-confirm [role=alert]').innerText(), /250[.,]50/);
+    await disburse.locator('[name=amount]').fill('25050'); await disburse.locator('[name=deliveredOn]').fill('2026-12-06'); await disburse.locator('button[type=submit]').click();
+    assert.match(await page.locator('.money-confirm [role=alert]').innerText(), xof('25050'));
     await page.locator('.money-confirm .donation-secondary').click(); assert.equal(posts('/api/admin/cases/HELP-031/disbursements').length, 1);
     // 5. Transfer the surplus: prefilled, the summary says the reason is public, one request.
     const transfer = page.locator('form').filter({ has: page.locator('[name=toCode]') });
     await transfer.locator('button', { hasText: t('Transfer the surplus', 'Transférer l’excédent') }).click();
-    assert.equal(await transfer.locator('[name=toCode]').inputValue(), 'FUND'); assert.equal(await transfer.locator('[name=amount]').inputValue(), '120');
+    assert.equal(await transfer.locator('[name=toCode]').inputValue(), 'FUND'); assert.equal(await transfer.locator('[name=amount]').inputValue(), '12000');
     await transfer.locator('[name=transferredOn]').fill('2026-12-06'); await transfer.locator('[name="reason.en"]').fill('Goal reached: the surplus goes to the general fund.');
     await transfer.locator('button[type=submit]').click(); assert.equal(posts('/api/admin/transfers').length, 0);
     assert.match(await transfer.locator('.money-confirm').innerText(), t(/public/, /public/));
@@ -121,13 +125,13 @@ async function run(browser, locale, theme, width) {
     assert.match(await transfer.locator('.money-confirm').innerText(), t(/HELP-077: withdrawn/, /HELP-077\s*: retiré/));
     await transfer.locator('.money-confirm .donation-secondary').click();
     // 8. Between two other cases, in the other direction: the duplicate warning reads the source's own list.
-    await transfer.locator('[name=fromCode]').fill('HELP-060'); await transfer.locator('[name=toCode]').fill('HELP-050'); await transfer.locator('[name=amount]').fill('7');
+    await transfer.locator('[name=fromCode]').fill('HELP-060'); await transfer.locator('[name=toCode]').fill('HELP-050'); await transfer.locator('[name=amount]').fill('700');
     await transfer.locator('button[type=submit]').click(); await transfer.locator('.money-confirm [role=alert]').waitFor();
     await transfer.locator('.money-confirm .donation-secondary').click(); assert.equal(posts('/api/admin/transfers').length, 1);
     // 9. A lost answer: the screen says it may have been recorded and reads the list again; "Change" and the
     // same values reviewed again keep the key and warn of the duplicate; "Yes" then records nothing new.
     const listed = () => page.locator('section[aria-labelledby=money-disbursements] > ol > li').count(); const before = await listed();
-    await disburse.locator('[name=amount]').fill('40'); await disburse.locator('[name=deliveredOn]').fill('2026-12-07'); await disburse.locator('button[type=submit]').click();
+    await disburse.locator('[name=amount]').fill('4000'); await disburse.locator('[name=deliveredOn]').fill('2026-12-07'); await disburse.locator('button[type=submit]').click();
     dropNext = true; await disburse.locator('.money-confirm .identity-primary').click();
     await disburse.locator('.identity-error', { hasText: t('may have been recorded', 'peut-être été enregistré') }).waitFor();
     for (let i = 0; i < 100 && await listed() === before; i++) await sleep(50); assert.equal(await listed(), before + 1, 'the list is read again after a lost answer');
@@ -137,7 +141,7 @@ async function run(browser, locale, theme, width) {
     await disburse.locator('.money-confirm .donation-secondary').click(); await disburse.locator('[name=amount]').fill('999999'); await disburse.locator('button[type=submit]').click();
     await disburse.locator('.money-confirm .identity-primary').click();
     await disburse.locator('.identity-error', { hasText: t('more than what is available', 'plus que le disponible') }).waitFor(); assert.equal(await disburse.locator('.money-confirm').count(), 0);
-    await disburse.locator('[name=amount]').fill('40'); await disburse.locator('button[type=submit]').click();
+    await disburse.locator('[name=amount]').fill('4000'); await disburse.locator('button[type=submit]').click();
     await disburse.locator('.money-confirm [role=alert]').waitFor(); await disburse.locator('.money-confirm .identity-primary').click();
     await disburse.locator('.donation-ok', { hasText: t('Recorded.', 'Enregistré.') }).waitFor();
     const three = posts('/api/admin/cases/HELP-031/disbursements').slice(-3);

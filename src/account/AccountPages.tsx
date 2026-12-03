@@ -11,7 +11,8 @@ import type { Permission } from '../api/generated/identity-api';
 import { Guard } from '../identity/IdentityPages';
 import { useIdentitySession } from '../identity/SessionProvider';
 import { useI18n } from '../i18n/I18nContext';
-import { formatDate, formatMoney } from '../utils/format';
+import { formatDate } from '../utils/format';
+import { useMoney } from '../money/CurrencyContext';
 import { RequiredMark, RequiredNote } from '../forms/Required';
 import { accountCopy, type AccountCopy } from './copy';
 import './account.css';
@@ -110,7 +111,10 @@ function MyGifts() {
 
 function GiftItem({ gift }: { gift: MyDonation }) {
   const { locale } = useI18n(); const c = accountCopy(locale);
-  const money = (cents: number) => formatMoney(cents, locale);
+  // A gift's own amounts, exactly, in its currency; once confirmed, what it counted for (CU 4.5).
+  const own = useMoney();
+  const money = (minor: number) => own.paid(minor, gift.currency);
+  const counted = own.counted(gift.currency, gift.counted, gift.rate);
   const day = (instant: string) => formatDate(instant, locale, true);
   const applied = gift.state === 'confirmed' && gift.confirmedCaseTitle ? gift.confirmedCaseTitle : gift.caseTitle;
   return <li className="account-gift">
@@ -121,7 +125,7 @@ function GiftItem({ gift }: { gift: MyDonation }) {
     </dl>
     <ul className="account-gift-lines">
       {gift.reportedAmount !== null && <li>{fill(c.gifts.reported, { amount: money(gift.reportedAmount), date: day(gift.recordedAt) })}</li>}
-      {gift.state === 'confirmed' && gift.confirmedAmount !== null && gift.decidedAt && <li>{fill(c.gifts.confirmed, { amount: money(gift.confirmedAmount), date: day(gift.decidedAt) })}</li>}
+      {gift.state === 'confirmed' && gift.confirmedAmount !== null && gift.decidedAt && <li>{fill(c.gifts.confirmed, { amount: money(gift.confirmedAmount), date: day(gift.decidedAt) })}{counted ? ` (${counted})` : ''}</li>}
       {gift.corrections.map((k, i) => <li key={i}>{fill(k.kind === 'refund' ? c.gifts.refund : c.gifts.reversal, { amount: money(k.amount), date: day(k.at) })}</li>)}
       {gift.corrections.length > 0 && gift.netAmount !== null && <li><strong>{fill(c.gifts.net, { amount: money(gift.netAmount) })}</strong></li>}
       {gift.state === 'rejected' && gift.rejectionReason && <li>{fill(c.gifts.rejected, { reason: c.gifts.reasons[gift.rejectionReason] })}</li>}

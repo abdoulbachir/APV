@@ -94,7 +94,7 @@ export function useCase(code: string) {
  * using the same names gives each form its own `prefix`, so every id stays unique. */
 export function Field({ name, label, hint, initial, problems, options, prefix = 'case' }: {
   name: string; label: string; hint?: string | null; initial: string; problems: Map<string, string>; prefix?: string;
-  options: { required?: boolean; max?: number; min?: number; lang?: 'en' | 'fr'; rows?: number; type?: string; inputMode?: 'decimal' };
+  options: { required?: boolean; max?: number; min?: number; lang?: 'en' | 'fr'; rows?: number; type?: string; inputMode?: 'decimal' | 'numeric' };
 }) {
   const id = prefix + '-' + name.replace(/\./g, '-'); const problem = problems.get(name);
   const described = [hint ? id + '-hint' : null, problem ? id + '-error' : null].filter(Boolean).join(' ') || undefined;

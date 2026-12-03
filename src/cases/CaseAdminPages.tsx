@@ -7,7 +7,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { caseAdmin, type StaffCaseState, type StaffCaseSummary } from '../api/case-admin-client';
 import type { Account } from '../api/generated/identity-api';
 import { useI18n } from '../i18n/I18nContext';
-import { formatDate, formatMoney } from '../utils/format';
+import { formatDate } from '../utils/format';
+import { formatExact } from '../money/currency';
 import { RequiredNote } from '../forms/Required';
 import { caseCopy } from './copy';
 import { CaseSections } from './CaseSections';
@@ -44,7 +45,7 @@ function CaseList({ account }: { account: Account }) {
       <strong><Link to={`/admin/cases/${encodeURIComponent(item.code)}`}>{item.code}</Link> · <bdi>{titleOf(item.title, locale)}</bdi></strong>
       <small>{c.states[item.state]}{item.withdrawn ? ` · ${c.list.withdrawn}` : ''}{item.paused ? ` · ${c.list.paused}` : ''}{item.reviewFlag ? ` · ${c.list.flag}` : ''}
         {' · '}{item.author ? <>{c.list.author} <bdi>{item.author.displayName}</bdi></> : c.imported}
-        {item.goal !== null ? ` · ${formatMoney(Math.max(item.received, 0), locale)} / ${formatMoney(item.goal, locale)}` : ''}</small>
+        {item.goal !== null ? ` · ${formatExact(Math.max(item.received, 0), 'XOF', locale)} / ${formatExact(item.goal, 'XOF', locale)}` : ''}</small>
     </div>
   </li>;
   return <section className="donation-admin-panel">

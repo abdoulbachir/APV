@@ -11,7 +11,8 @@ import type { Account } from '../api/generated/identity-api';
 import { money, type CaseMoney, type CorrectionReason, type DisbursementMethod, type StaffDisbursement, type StaffTransfer } from '../api/money-client';
 import type { Locale } from '../api/public-types';
 import { useI18n } from '../i18n/I18nContext';
-import { formatDate, formatMoney } from '../utils/format';
+import { formatDate } from '../utils/format';
+import { formatExact, parseAmount, typedAmount } from '../money/currency';
 import { moneyCopy, type MoneyCopy } from './money-copy';
 import { asError, Field, fill, Staff, textOf, useAction } from './shared';
 import '../donations/donations.css';
@@ -25,18 +26,14 @@ const WEEK = 7 * 24 * 3600 * 1000;
 const ORG_ZONE = 'America/Chicago';
 
 /**
- * Dollars as typed to cents, or null when it is not an amount. Digits, then at most one decimal
- * separator, a dot or a comma (the French decimal key), and one or two digits; spaces and "$" are
- * ignored. A thousands separator is refused rather than guessed: "1,200" could be 1.20 or 1200.
+ * Whole F CFA as typed, or null when it is not an amount (currencies.md 2): digits only; spaces are
+ * ignored, any other separator is refused rather than guessed ("60.000" could be 60 or 60000).
  */
-export const cents = (text: string | null) => {
-  const m = /^(\d{1,8})(?:[.,](\d{1,2}))?$/.exec((text ?? '').replace(/[\s$]/g, ''));
-  if (!m) return null;
-  const value = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
-  return value > 0 ? value : null;
-};
-/** Cents as a form would hold them, with the language's decimal separator: "120", "3,50". */
-const typed = (value: number, locale: Locale) => { const s = (value / 100).toFixed(2).replace(/\.00$/, ''); return locale === 'fr' ? s.replace('.', ',') : s; };
+export const francs = (text: string | null) => parseAmount(text, 'XOF');
+/** F CFA as a form holds them: "120000". */
+const typed = (value: number, locale: Locale) => typedAmount(value, 'XOF', locale);
+/** Case money, exactly, in F CFA (staff screens, CU 6.3). */
+const formatMoney = (value: number, locale: Locale) => formatExact(value, 'XOF', locale);
 /** A calendar day (yyyy-mm-dd), and the day an instant falls on in the organisation's zone. */
 const day = (date: string, locale: Locale) => formatDate(date, locale, true);
 const dayOf = (instant: string, locale: Locale) =>
@@ -192,7 +189,7 @@ function DisburseForm({ c, view, caseName, onDone }: { c: MoneyCopy; view: CaseM
   const sent = useRef<Parameters<typeof money.disburse>[1] | null>(null);
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setNote(''); const r = confirm.begin();
-    const data = new FormData(event.currentTarget); const amount = cents(textOf(data, 'amount')); const date = textOf(data, 'deliveredOn'); const method = String(data.get('method') ?? '') as DisbursementMethod;
+    const data = new FormData(event.currentTarget); const amount = francs(textOf(data, 'amount')); const date = textOf(data, 'deliveredOn'); const method = String(data.get('method') ?? '') as DisbursementMethod;
     const problems: [string, string][] = [];
     if (amount === null) problems.push(['amount', c.errors.amount!]); if (!date) problems.push(['deliveredOn', c.errors.required!]);
     setLocal(problems); if (problems.length) return;
@@ -208,7 +205,7 @@ function DisburseForm({ c, view, caseName, onDone }: { c: MoneyCopy; view: CaseM
   const problems = new Map(local);
   return <form ref={confirm.form} className="donation-action" onSubmit={review} onChange={() => { if (confirm.pending) confirm.cancel(); }}><fieldset disabled={busy}>
     <legend>{c.disburse.title}</legend>
-    <Field prefix={id} name="amount" label={c.disburse.amount} hint={c.disburse.amountHint} initial="" problems={problems} options={{ inputMode: 'decimal', required: true }} />
+    <Field prefix={id} name="amount" label={c.disburse.amount} hint={c.disburse.amountHint} initial="" problems={problems} options={{ inputMode: 'numeric', required: true }} />
     <Field prefix={id} name="deliveredOn" label={c.disburse.date} initial="" problems={problems} options={{ type: 'date', required: true }} />
     <div className="identity-field"><label htmlFor={id + '-method'}>{c.disburse.method}</label>
       <select id={id + '-method'} name="method" defaultValue="cash">{METHODS.map(m => <option key={m} value={m}>{c.methodLabels[m]}</option>)}</select></div>
@@ -231,7 +228,7 @@ function TransferForm({ c, view, name, onDone }: { c: MoneyCopy; view: CaseMoney
   async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setNote(''); const r = confirm.begin();
     const data = new FormData(event.currentTarget); const t = (n: string) => textOf(data, n);
-    const amount = cents(t('amount')); const from = (t('fromCode') ?? '').toUpperCase(); const to = (t('toCode') ?? '').toUpperCase(); const date = t('transferredOn');
+    const amount = francs(t('amount')); const from = (t('fromCode') ?? '').toUpperCase(); const to = (t('toCode') ?? '').toUpperCase(); const date = t('transferredOn');
     const reason = { en: t('reason.en'), fr: t('reason.fr') };
     const problems: [string, string][] = [];
     if (!from) problems.push(['fromCode', c.errors.required!]); if (!to) problems.push(['toCode', c.errors.required!]);
@@ -258,7 +255,7 @@ function TransferForm({ c, view, name, onDone }: { c: MoneyCopy; view: CaseMoney
     {view.surplus > 0 && !confirm.pending && <p><button type="button" className="donation-secondary" onClick={() => setPrefill(view.surplus)}>{c.transfer.surplus} ({formatMoney(view.surplus, locale)})</button></p>}
     <Field prefix={id} name="fromCode" label={c.transfer.from} hint={c.transfer.codeHint} initial={view.code} problems={problems} options={{ max: 12, required: true }} />
     <Field prefix={id} name="toCode" label={c.transfer.to} initial={prefill ? 'FUND' : ''} problems={problems} options={{ max: 12, required: true }} />
-    <Field prefix={id} name="amount" label={c.transfer.amount} hint={c.amountFormat} initial={prefill ? typed(prefill, locale) : ''} problems={problems} options={{ inputMode: 'decimal', required: true }} />
+    <Field prefix={id} name="amount" label={c.transfer.amount} hint={c.amountFormat} initial={prefill ? typed(prefill, locale) : ''} problems={problems} options={{ inputMode: 'numeric', required: true }} />
     <Field prefix={id} name="transferredOn" label={c.transfer.date} initial="" problems={problems} options={{ type: 'date', required: true }} />
     <Field prefix={id} name="reason.en" label={c.transfer.reasonEn} hint={c.transfer.reasonHint} initial="" problems={problems} options={{ max: 300, rows: 2, lang: 'en' }} />
     <Field prefix={id} name="reason.fr" label={c.transfer.reasonFr} initial="" problems={problems} options={{ max: 300, rows: 2, lang: 'fr' }} />
@@ -320,7 +317,7 @@ function CorrectForm({ c, d, caseName, onDone }: { c: MoneyCopy; d: StaffDisburs
   const sent = useRef<Parameters<typeof money.correct>[1] | null>(null);
   function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setDone(''); const r = confirm.begin();
-    const data = new FormData(event.currentTarget); const amount = cents(textOf(data, 'amount')); const note = textOf(data, 'note');
+    const data = new FormData(event.currentTarget); const amount = francs(textOf(data, 'amount')); const note = textOf(data, 'note');
     const reason = (returned ? 'money_returned' : String(data.get('reason') ?? 'recorded_in_error')) as CorrectionReason;
     const problems: [string, string][] = []; if (amount === null) problems.push(['amount', c.errors.amount!]); if (!note) problems.push(['note', c.errors.required!]);
     setLocal(problems); if (problems.length) return;
@@ -343,7 +340,7 @@ function CorrectForm({ c, d, caseName, onDone }: { c: MoneyCopy; d: StaffDisburs
       {returned !== null && <>
         {returned === false && <div className="identity-field"><label htmlFor={id + '-reason'}>{c.correct.reason}</label>
           <select id={id + '-reason'} name="reason" defaultValue="recorded_in_error">{WRONG.map(r => <option key={r} value={r}>{c.list.reasonOf[r]}</option>)}</select></div>}
-        <Field prefix={id} name="amount" label={c.correct.amount} hint={c.amountFormat} initial={typed(d.standing, locale)} problems={problems} options={{ inputMode: 'decimal', required: true }} />
+        <Field prefix={id} name="amount" label={c.correct.amount} hint={c.amountFormat} initial={typed(d.standing, locale)} problems={problems} options={{ inputMode: 'numeric', required: true }} />
         <Field prefix={id} name="note" label={c.correct.note} hint={c.correct.noteHint} initial="" problems={problems} options={{ max: 500, rows: 2, required: true }} />
         {!confirm.pending && <button type="submit" className="identity-primary">{c.correct.review}</button>}
         <ConfirmBox c={c} confirm={confirm} busy={busy} onYes={() => void record()} />
@@ -372,7 +369,7 @@ function UndoForm({ c, x, name, onDone }: { c: MoneyCopy; x: StaffTransfer; name
   const [local, setLocal] = useState<[string, string][]>([]); const [done, setDone] = useState(''); const sent = useRef<Parameters<typeof money.undo>[1] | null>(null);
   async function review(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setDone(''); const r = confirm.begin();
-    const data = new FormData(event.currentTarget); const amount = cents(textOf(data, 'amount')); const reason = { en: textOf(data, 'reason.en'), fr: textOf(data, 'reason.fr') };
+    const data = new FormData(event.currentTarget); const amount = francs(textOf(data, 'amount')); const reason = { en: textOf(data, 'reason.en'), fr: textOf(data, 'reason.fr') };
     const problems: [string, string][] = []; if (amount === null) problems.push(['amount', c.errors.amount!]); if (!reason.en && !reason.fr) problems.push(['reason.en', c.errors.reasonNeeded!]);
     setLocal(problems); if (problems.length) return;
     const body = { amount: amount!, reason }; sent.current = body;
@@ -388,7 +385,7 @@ function UndoForm({ c, x, name, onDone }: { c: MoneyCopy; x: StaffTransfer; name
   return <details><summary>{c.transfer.undo}</summary>
     <form ref={confirm.form} className="case-subform" onSubmit={event => void review(event)} onChange={() => { if (confirm.pending) confirm.cancel(); else confirm.begin(); }}><fieldset disabled={busy}>
       <legend>{c.transfer.undoTitle}</legend>
-      <Field prefix={id} name="amount" label={c.transfer.undoAmount} hint={c.amountFormat} initial={typed(x.standing, locale)} problems={problems} options={{ inputMode: 'decimal', required: true }} />
+      <Field prefix={id} name="amount" label={c.transfer.undoAmount} hint={c.amountFormat} initial={typed(x.standing, locale)} problems={problems} options={{ inputMode: 'numeric', required: true }} />
       <Field prefix={id} name="reason.en" label={c.transfer.reasonEn} hint={c.transfer.reasonHint} initial="" problems={problems} options={{ max: 300, rows: 2, lang: 'en' }} />
       <Field prefix={id} name="reason.fr" label={c.transfer.reasonFr} initial="" problems={problems} options={{ max: 300, rows: 2, lang: 'fr' }} />
       {!confirm.pending && <button type="submit" className="identity-primary">{c.transfer.review}</button>}

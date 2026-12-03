@@ -17,6 +17,7 @@ const copy = {
     gifts: 'Gifts', waiting: '{count} waiting to be verified', waitingUnknown: 'The number waiting could not be read.', review: 'Review gifts', enter: 'Record a gift by hand',
     team: 'Team', teamBody: 'The people shown on the About page.', manageTeam: 'Manage the team',
     cases: 'Cases', casesBody: 'Write cases and follow them from review to delivery.', manageCases: 'Manage cases', fundMoney: 'The general fund’s money',
+    rates: 'Exchange rates', ratesBody: 'How many F CFA a dollar and a euro count for.', setRates: 'Set the rates',
     later: 'Coming later', methods: 'Payment methods: set on the server until their screens exist.',
     account: 'Your account', myAccount: 'My account', password: 'Change password',
   },
@@ -25,6 +26,7 @@ const copy = {
     gifts: 'Dons', waiting: '{count} en attente de vérification', waitingUnknown: 'Impossible d’afficher le nombre de dons en attente.', review: 'Vérifier les dons', enter: 'Saisir un don manuellement',
     team: 'Équipe', teamBody: 'Les personnes présentées sur la page À propos.', manageTeam: 'Gérer l’équipe',
     cases: 'Cas', casesBody: 'Rédiger les cas et les suivre de la relecture à la remise de l’aide.', manageCases: 'Gérer les cas', fundMoney: 'L’argent du fonds général',
+    rates: 'Taux de change', ratesBody: 'Combien de F CFA valent un dollar et un euro.', setRates: 'Fixer les taux',
     later: 'À venir', methods: 'Moyens de paiement : configurés sur le serveur, en attendant des écrans dédiés.',
     account: 'Votre compte', myAccount: 'Mon compte', password: 'Modifier le mot de passe',
   }),
@@ -55,6 +57,8 @@ export function DashboardPage() {
         <p className="staff-actions"><Link className="identity-primary" to="/admin/donations">{c.review}</Link><Link to="/admin/donations/new">{c.enter}</Link></p></section>}
       {account.permissions.includes('cases.manage') && <section className="staff-card"><h2>{c.cases}</h2><p>{c.casesBody}</p>
         <p className="staff-actions"><Link className="identity-primary" to="/admin/cases">{c.manageCases}</Link>{account.permissions.includes('funds.transfer') && <Link to="/admin/cases/FUND/money">{c.fundMoney}</Link>}</p></section>}
+      {account.permissions.includes('exchange_rates.manage') && <section className="staff-card"><h2>{c.rates}</h2><p>{c.ratesBody}</p>
+        <p className="staff-actions"><Link className="identity-primary" to="/admin/exchange-rates">{c.setRates}</Link></p></section>}
       {account.permissions.includes('team.manage') && <section className="staff-card"><h2>{c.team}</h2><p>{c.teamBody}</p>
         <p className="staff-actions"><Link className="identity-primary" to="/admin/team">{c.manageTeam}</Link></p></section>}
       <section className="staff-card"><h2>{c.account}</h2>
