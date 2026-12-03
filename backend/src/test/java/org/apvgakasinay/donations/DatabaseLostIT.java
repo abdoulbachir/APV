@@ -16,10 +16,10 @@ import org.apvgakasinay.identity.Browser;
 import org.apvgakasinay.support.Logs;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.core.env.Environment;
 
 /**
  * A database connection lost while a request is using it (re-check of milestone 2B, observation
@@ -38,9 +38,6 @@ class DatabaseLostIT extends DonationIntegration {
 
     @Autowired
     private DataSource dataSource;
-
-    @Autowired
-    private Environment environment;
 
     /**
      * Locks the tables, sends the request, ends the connection of whatever is then waiting for
@@ -77,8 +74,8 @@ class DatabaseLostIT extends DonationIntegration {
     /**
      * 503 unavailable in the contract's shape, promptly; and in the log one warning line for it,
      * no error, no stack trace. The pool's own record of the connection this test ended is left
-     * out (support/Logs): whether it is printed depends on the level another test class left the
-     * pool's logger at. That the application keeps it off is checked on its configuration, below.
+     * out of the lines (support/Logs); that it is not printed at all is checked on the level in
+     * effect, below.
      */
     private void assertToldUnavailable(Browser.Answer answer, CapturedOutput output, int logFrom) {
         assertThat(answer.status()).as("%s %s -> %s", answer.method(), answer.path(), answer.body()).isEqualTo(503);
@@ -96,9 +93,10 @@ class DatabaseLostIT extends DonationIntegration {
         // Nothing else warns either: not the transaction machinery. (The schema validator of these tests is not the application.)
         assertThat(lines.stream().filter(line -> line.contains(" WARN ") && !line.contains("UnknownKeywordFactory")).toList())
                 .as("no other warning").containsExactly(ofThisRequest.get(0));
-        // Nor the pool: the application's configuration keeps its warning, with a stack trace, off
-        // (the request's own line above says the same in one line).
-        assertThat(environment.getProperty("logging.level.com.zaxxer.hikari.pool.ProxyConnection")).as("the pool's warning is off").isEqualTo("ERROR");
+        // Nor the pool: the application keeps its warning, with a stack trace, off (application.yaml;
+        // the request's own line above says the same in one line). This is the level in effect, which
+        // no longer depends on the test class that ran first (support/RestoreLogLevels).
+        assertThat(LoggerFactory.getLogger("com.zaxxer.hikari.pool.ProxyConnection").isWarnEnabled()).as("the pool's warning is off").isFalse();
     }
 
     @Test
