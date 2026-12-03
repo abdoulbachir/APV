@@ -19,7 +19,7 @@ const PUBLIC_TAGS = ['Site', 'Cases', 'Case history', 'Team'];
 // Non-public operations: identity (M1), the donation lifecycle (M2), managing the team of
 // the About page and the signed-in person's own data (M3), email (0.8.0). All are no-store, declare x-session-state, and may serve account and
 // credential schemas.
-const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration', 'My account', 'Email', 'Case administration', 'Money administration'];
+const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration', 'My account', 'Email', 'Case administration', 'Money administration', 'Currencies'];
 const SESSION_STATES = ['anonymous', 'mfa_required', 'mfa_enrollment_required', 'authenticated'];
 // Adding an operation that returns a secret means editing this list on purpose.
 const CREDENTIAL_OPERATIONS = ['getCsrfToken', 'beginMfaEnrollment', 'confirmMfaEnrollment', 'regenerateRecoveryCodes', 'reportDonation'];

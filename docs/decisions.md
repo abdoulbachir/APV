@@ -222,6 +222,8 @@ Email design (owner's design brief, with the owner's decisions where it differed
 
 ## Planned: other currencies (owner decision of 2026-11-30)
 
+Replaced by the decisions of 2026-12-03 below (milestone 6, contract 0.11.0).
+
 | Topic | Decision |
 |---|---|
 | When | With the payment-screens milestone. Until then the financial contract stays USD-only (`contract/financial-terms.md`), unchanged. |
@@ -279,3 +281,20 @@ The owner's decisions on `contract/M5A-review.md`; the rules in `contract/money-
 | Transfers | The super administrator's, with a public reason; surplus above a goal is shown and never moved automatically. |
 | Emails | "Help delivered" shows the amount handed over; no new donor email. |
 | French wording | Reviewed once, for everything, as the last step before production (owner, 2026-12-02). |
+
+## Approved on 2026-12-03: milestone 6, currencies (contract 0.11.0)
+
+The owner's decisions of 2026-12-03; the rules in `contract/currencies.md`, the design choices D1 to D16, accepted with the merge, in `contract/M6A-review.md`.
+
+| Topic | Approved decision |
+|---|---|
+| Order of the remaining work | M6 currencies; M7 super administration, now with the payment-method screens. |
+| Kept currency | Case money is kept in F CFA; administrators always enter case amounts in F CFA. |
+| Donors | Pay in USD, F CFA or EUR. A gift keeps the amount and currency paid, and what it counted for in F CFA at the rate of its confirmation. |
+| Rates | Set by the super administrator; the euro's is in practice fixed (655.957). |
+| Visitors | See case amounts in their own currency, defaulted from the browser's settings, switchable next to the language; no lookup of the visitor's address. |
+| Rounding | Converted amounts to the nearest whole unit (82.46 → 82, 82.50 → 83). What a donor paid is shown exactly. |
+| When | Before launch. |
+| Recipient details (M7) | Changing them asks for the password and an authenticator code again, emails every super administrator, is audited and takes effect at once. |
+| Money out | Recorded in F CFA: the amount handed over in local money. |
+| Case goals | 1 to 100,000,000 F CFA (about $167,000), kept by the owner. |

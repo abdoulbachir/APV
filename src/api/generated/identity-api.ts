@@ -1,8 +1,8 @@
-// Generated from contract/openapi.yaml (v0.10.0). Do not edit.
+// Generated from contract/openapi.yaml (v0.11.0). Do not edit.
 // Run: cd contract && npm run generate:types
 // Private to the signed-in account. Never use these types in a public page's data.
 
-import type { CasePictureAlt, CasePictureAltBoth, CaseStories, CaseSummaries, CaseTitles, CaseUpdateText, CaseUpdateTexts, Cents, DonationAmount, DonationReference, DonationState, FundTextStory, FundTextSummary, FundTextTitle, Locale, MediaPath, MovementCents, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, PictureDescription, RecipientField, SignedCents, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages, TransferReasons } from './public-api';
+import type { CasePictureAlt, CasePictureAltBoth, CaseStories, CaseSummaries, CaseTitles, CaseUpdateText, CaseUpdateTexts, Currency, CurrencyList, DonationAmount, DonationReference, DonationState, ExchangeRate, ForeignCurrency, FundTextStory, FundTextSummary, FundTextTitle, GiftTotal, Locale, MediaPath, MovementXof, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, PictureDescription, RecipientField, SignedXof, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages, TransferReasons, Xof } from './public-api';
 
 export type DonationId = string;
 export type PayerName = string;
@@ -10,12 +10,12 @@ export type PublicDonorName = string;
 export type DonationDisplay = { "mode": "named" | "anonymous" | "hidden"; "publicName"?: PublicDonorName; };
 export type DonationReportRequest = { "caseCode": string; "amount": DonationAmount; "paymentDetailsId": PaymentDetailsId; "paidOn": PaidDate; "payerName": PayerName; "paymentReference"?: string; "contact"?: string; "updatesEmail"?: EmailAddress; "display": DonationDisplay; };
 export type EvidenceUpload = { "token": string; "expiresAt": Timestamp; "maxBytes": 5242880; "formats": Array<"image/jpeg" | "image/png">; };
-export type DonationReceipt = { "reference": DonationReference; "trackingCode": string; "state": DonationState; "caseCode": string; "amount": DonationAmount; "reportedAt": Timestamp; "evidenceUpload": EvidenceUpload | null; };
+export type DonationReceipt = { "currency"?: ForeignCurrency; "reference": DonationReference; "trackingCode": string; "state": DonationState; "caseCode": string; "amount": DonationAmount; "reportedAt": Timestamp; "evidenceUpload": EvidenceUpload | null; };
 export type DonationStatusRequest = { "trackingCode": string; };
-export type DonationStatus = { "reference": DonationReference; "state": DonationState; "caseCode": string; "reportedAmount": DonationAmount; "reportedAt": Timestamp; "decidedAt": Timestamp | null; "confirmedAmount": DonationAmount | null; "confirmedCaseCode": string | null; "netAmount": Cents | null; "rejectionReason": "not_received" | "duplicate" | "other" | null; "evidenceAttached": boolean; };
-export type DonationConfirmRequest = { "caseCode": string; "confirmedAmount": DonationAmount; "receivedOn": PaidDate; "providerReference"?: string; "listing": "as_requested" | "anonymous" | "hidden"; "note"?: string; };
+export type DonationStatus = { "currency"?: ForeignCurrency; "counted"?: Xof | null; "rate"?: ExchangeRate | null; "netCounted"?: Xof | null; "reference": DonationReference; "state": DonationState; "caseCode": string; "reportedAmount": DonationAmount; "reportedAt": Timestamp; "decidedAt": Timestamp | null; "confirmedAmount": DonationAmount | null; "confirmedCaseCode": string | null; "netAmount": GiftTotal | null; "rejectionReason": "not_received" | "duplicate" | "other" | null; "evidenceAttached": boolean; };
+export type DonationConfirmRequest = { "expectedRate"?: ExchangeRate; "caseCode": string; "confirmedAmount": DonationAmount; "receivedOn": PaidDate; "providerReference"?: string; "listing": "as_requested" | "anonymous" | "hidden"; "note"?: string; };
 export type DonationRejectRequest = { "reason": "not_received" | "duplicate" | "other"; "note"?: string; "notifyDonor"?: boolean; };
-export type DonationEntryRequest = { "caseCode": string; "amount": DonationAmount; "receivedOn": PaidDate; "providerReference"?: string; "method": { "id"?: PaymentMethodId; "description"?: string; }; "payerName": PayerName; "display": DonationDisplay; "note": string; "reentryOf"?: DonationId; };
+export type DonationEntryRequest = { "currency"?: ForeignCurrency; "expectedRate"?: ExchangeRate; "caseCode": string; "amount": DonationAmount; "receivedOn": PaidDate; "providerReference"?: string; "method": { "id"?: PaymentMethodId; "description"?: string; }; "payerName": PayerName; "display": DonationDisplay; "note": string; "reentryOf"?: DonationId; };
 export type DonationReversalRequest = { "amount": DonationAmount; "reason": "duplicate_confirmation" | "wrong_amount" | "wrong_case" | "not_received" | "other"; "note": string; };
 export type DonationRefundRequest = { "amount": DonationAmount; "refundedOn": PaidDate; "providerReference"?: string; "note": string; };
 export type DonationListingRequest = { "listing": "anonymous" | "hidden"; };
@@ -24,15 +24,15 @@ export type ShownDetails = { "detailsId": PaymentDetailsId; "revision": number; 
 export type DonationMethodRef = { "id": PaymentMethodId | null; "description": string | null; };
 export type DonationReported = { "caseCode": string; "amount": DonationAmount; "paidOn": PaidDate; "at": Timestamp; };
 export type DonationDecision = { "state": "confirmed" | "rejected"; "at": Timestamp; "by": StaffActor; "caseCode": string | null; "amount": DonationAmount | null; "receivedOn": PaidDate | null; "providerReference": string | null; "listing": "named" | "anonymous" | "hidden" | null; "rejectionReason": "not_received" | "duplicate" | "other" | null; "note": string | null; };
-export type DonationCorrection = { "ledgerEntryId": string; "kind": "donation_reversal" | "refund"; "amount": DonationAmount; "at": Timestamp; "reason": string | null; "providerReference": string | null; };
+export type DonationCorrection = { "counted"?: Xof; "ledgerEntryId": string; "kind": "donation_reversal" | "refund"; "amount": DonationAmount; "at": Timestamp; "reason": string | null; "providerReference": string | null; };
 export type DonationHistoryEntry = { "at": Timestamp; "action": "reported" | "evidence_attached" | "evidence_deleted" | "confirmed" | "rejected" | "reopened" | "entered" | "reversed" | "refunded" | "listing_restricted"; "by": StaffActor | null; };
-export type DonationDuplicateHint = { "id": DonationId; "reference": DonationReference; "state": DonationState; "amount": DonationAmount; "reportedAt": Timestamp; };
-export type DonationListItem = { "id": DonationId; "reference": DonationReference; "origin": "reported" | "staff_entry"; "state": DonationState; "caseCode": string; "reportedAmount": DonationAmount | null; "confirmedAmount": DonationAmount | null; "netAmount": Cents | null; "methodId": PaymentMethodId | null; "payerName": string | null; "reportedAt": Timestamp; "decidedAt": Timestamp | null; "evidence": "none" | "attached" | "deleted"; "flags": Array<"superseded_details" | "possible_duplicate" | "shortfall" | "reentered" | "different_case">; };
+export type DonationDuplicateHint = { "currency"?: ForeignCurrency; "id": DonationId; "reference": DonationReference; "state": DonationState; "amount": DonationAmount; "reportedAt": Timestamp; };
+export type DonationListItem = { "currency"?: ForeignCurrency; "counted"?: Xof | null; "rate"?: ExchangeRate | null; "netCounted"?: Xof | null; "id": DonationId; "reference": DonationReference; "origin": "reported" | "staff_entry"; "state": DonationState; "caseCode": string; "reportedAmount": DonationAmount | null; "confirmedAmount": DonationAmount | null; "netAmount": GiftTotal | null; "methodId": PaymentMethodId | null; "payerName": string | null; "reportedAt": Timestamp; "decidedAt": Timestamp | null; "evidence": "none" | "attached" | "deleted"; "flags": Array<"superseded_details" | "possible_duplicate" | "shortfall" | "reentered" | "different_case">; };
 export type DonationPage = { "items": Array<DonationListItem>; "page": PageNumber; "pageSize": PageSizeValue; "totalItems": TotalItems; "totalPages": TotalPages; "pendingCount": number; };
-export type DonationDetail = { "id": DonationId; "reference": DonationReference; "origin": "reported" | "staff_entry"; "state": DonationState; "reported": DonationReported | null; "method": DonationMethodRef; "shownDetails": ShownDetails | null; "payerName": string | null; "paymentReference": string | null; "contact": string | null; "updatesEmail"?: EmailAddress; "display": DonationDisplayState; "linkedAccount": boolean; "evidence": "none" | "attached" | "deleted"; "flags": Array<"superseded_details" | "possible_duplicate" | "shortfall" | "reentered" | "different_case">; "decision": DonationDecision | null; "ledgerEntryId": string | null; "netAmount": Cents | null; "corrections": Array<DonationCorrection>; "reentryOf": DonationId | null; "reenteredAs": DonationId | null; "possibleDuplicates": Array<DonationDuplicateHint>; "history": Array<DonationHistoryEntry>; "privateDetailsErasedAt": Timestamp | null; };
+export type DonationDetail = { "currency"?: ForeignCurrency; "counted"?: Xof | null; "rate"?: ExchangeRate | null; "netCounted"?: Xof | null; "id": DonationId; "reference": DonationReference; "origin": "reported" | "staff_entry"; "state": DonationState; "reported": DonationReported | null; "method": DonationMethodRef; "shownDetails": ShownDetails | null; "payerName": string | null; "paymentReference": string | null; "contact": string | null; "updatesEmail"?: EmailAddress; "display": DonationDisplayState; "linkedAccount": boolean; "evidence": "none" | "attached" | "deleted"; "flags": Array<"superseded_details" | "possible_duplicate" | "shortfall" | "reentered" | "different_case">; "decision": DonationDecision | null; "ledgerEntryId": string | null; "netAmount": GiftTotal | null; "corrections": Array<DonationCorrection>; "reentryOf": DonationId | null; "reenteredAs": DonationId | null; "possibleDuplicates": Array<DonationDuplicateHint>; "history": Array<DonationHistoryEntry>; "privateDetailsErasedAt": Timestamp | null; };
 export type DonationDisplayState = { "mode": "named" | "anonymous" | "hidden"; "publicName": string | null; };
-export type MyDonation = { "reference": DonationReference; "state": DonationState; "linkedBy": "report" | "claim"; "caseCode": string; "caseTitle": string; "reportedAmount": DonationAmount | null; "recordedAt": Timestamp; "decidedAt": Timestamp | null; "confirmedAmount": DonationAmount | null; "confirmedCaseCode": string | null; "confirmedCaseTitle": string | null; "netAmount": Cents | null; "corrections": Array<MyDonationCorrection>; "rejectionReason": "not_received" | "duplicate" | "other" | null; "listing": "named" | "anonymous" | "hidden" | null; "reentryOf": DonationReference | null; "evidenceAttached": boolean; };
-export type MyDonationCorrection = { "kind": "donation_reversal" | "refund"; "amount": DonationAmount; "at": Timestamp; };
+export type MyDonation = { "currency"?: ForeignCurrency; "counted"?: Xof | null; "rate"?: ExchangeRate | null; "netCounted"?: Xof | null; "reference": DonationReference; "state": DonationState; "linkedBy": "report" | "claim"; "caseCode": string; "caseTitle": string; "reportedAmount": DonationAmount | null; "recordedAt": Timestamp; "decidedAt": Timestamp | null; "confirmedAmount": DonationAmount | null; "confirmedCaseCode": string | null; "confirmedCaseTitle": string | null; "netAmount": GiftTotal | null; "corrections": Array<MyDonationCorrection>; "rejectionReason": "not_received" | "duplicate" | "other" | null; "listing": "named" | "anonymous" | "hidden" | null; "reentryOf": DonationReference | null; "evidenceAttached": boolean; };
+export type MyDonationCorrection = { "counted"?: Xof; "kind": "donation_reversal" | "refund"; "amount": DonationAmount; "at": Timestamp; };
 export type MyDonationPage = { "items": Array<MyDonation>; "page": PageNumber; "pageSize": PageSizeValue; "totalItems": TotalItems; "totalPages": TotalPages; };
 export type DonationClaimRequest = { "trackingCode": string; };
 export type DeleteAccountRequest = { "currentPassword": ExistingPassword; "hideNameOnGifts": boolean; };
@@ -47,11 +47,12 @@ export type TeamConsent = { "attestedAt": Timestamp; "attestedBy": StaffActor; "
 export type TeamPhotoInfo = { "format": "jpeg" | "png"; "width": number; "height": number; "bytes": number; "uploadedAt": Timestamp; "public": boolean; "url": MediaPath | null; };
 export type TeamMemberDetail = { "id": TeamMemberId; "name": TeamMemberName; "title": TeamMemberTitle; "bio": TeamMemberBio | null; "photoAlt": TeamPhotoAlt | null; "photo": TeamPhotoInfo | null; "position": number; "published": boolean; "publishedAt": Timestamp | null; "consent": TeamConsent | null; "createdAt": Timestamp; "updatedAt": Timestamp; };
 export type TeamRoster = { "members": Array<TeamMemberDetail>; };
+export type ExchangeRateRequest = { "xofPerUnit": ExchangeRate; };
 export type AccountId = string;
 export type EmailAddress = string;
 export type DisplayName = string;
 export type Role = "donor" | "admin" | "super_admin";
-export type Permission = "account.read_own" | "account.change_password" | "account.change_email" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage" | "cases.manage" | "case_updates.post" | "cases.review" | "fund.manage" | "disbursements.record" | "funds.transfer" | "disbursements.correct";
+export type Permission = "account.read_own" | "account.change_password" | "account.change_email" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage" | "cases.manage" | "case_updates.post" | "cases.review" | "fund.manage" | "disbursements.record" | "funds.transfer" | "exchange_rates.manage" | "disbursements.correct";
 export type NewPassword = string;
 export type ExistingPassword = string;
 export type TotpCode = string;
@@ -94,8 +95,8 @@ export type StaffCasePicture = { "id": CasePictureId; "kind": "cover" | "gallery
 export type StaffCaseConsent = { "story": boolean; "name": boolean; "pictures": boolean; "picturesInEmails": boolean; "guardian": boolean; "consentGivenOn": string; "attestedAt": Timestamp; "attestedBy": StaffActor | null; };
 export type StaffCaseConsentHistory = { "attestations": Array<StaffCaseConsent>; };
 export type StaffReviewComment = { "comment": CaseReviewComment; "by": StaffActor; "at": Timestamp; };
-export type StaffCaseDetail = { "code": StaffCaseCode; "state": StaffCaseState; "author": StaffActor | null; "category": StaffCategoryId; "title": CaseTitles; "summary": CaseSummaries; "story": CaseStories; "publicName": CasePublicName; "goal": MovementCents | null; "deadline": string | null; "deadlineTimezone": string | null; "paused": boolean; "acceptingDonations": boolean; "collectionEndedAt": Timestamp | null; "collectionGoalReached": boolean | null; "withdrawnAt": Timestamp | null; "reviewFlag": boolean; "featuredRank": number | null; "publishedAt": Timestamp | null; "cover": StaffCasePicture | null; "gallery": Array<StaffCasePicture>; "consent": StaffCaseConsent | null; "reviewComments": Array<StaffReviewComment>; "received": SignedCents; "delivered": Cents; "createdAt": Timestamp; "updatedAt": Timestamp; };
-export type StaffCaseSummary = { "code": StaffCaseCode; "state": StaffCaseState; "author": StaffActor | null; "title": CaseTitles; "category": StaffCategoryId; "acceptingDonations": boolean; "paused": boolean; "received": SignedCents; "goal": MovementCents | null; "reviewFlag": boolean; "featuredRank": number | null; "withdrawn": boolean; "updatedAt": Timestamp; };
+export type StaffCaseDetail = { "code": StaffCaseCode; "state": StaffCaseState; "author": StaffActor | null; "category": StaffCategoryId; "title": CaseTitles; "summary": CaseSummaries; "story": CaseStories; "publicName": CasePublicName; "goal": MovementXof | null; "deadline": string | null; "deadlineTimezone": string | null; "paused": boolean; "acceptingDonations": boolean; "collectionEndedAt": Timestamp | null; "collectionGoalReached": boolean | null; "withdrawnAt": Timestamp | null; "reviewFlag": boolean; "featuredRank": number | null; "publishedAt": Timestamp | null; "cover": StaffCasePicture | null; "gallery": Array<StaffCasePicture>; "consent": StaffCaseConsent | null; "reviewComments": Array<StaffReviewComment>; "received": SignedXof; "delivered": Xof; "createdAt": Timestamp; "updatedAt": Timestamp; };
+export type StaffCaseSummary = { "code": StaffCaseCode; "state": StaffCaseState; "author": StaffActor | null; "title": CaseTitles; "category": StaffCategoryId; "acceptingDonations": boolean; "paused": boolean; "received": SignedXof; "goal": MovementXof | null; "reviewFlag": boolean; "featuredRank": number | null; "withdrawn": boolean; "updatedAt": Timestamp; };
 export type StaffCaseList = { "items": Array<StaffCaseSummary>; "page": number; "pageSize": number; "totalItems": number; };
 export type CaseWriteRequest = { "category": StaffCategoryId; "title": CaseTitles; "summary": CaseSummaries; "story": CaseStories; "publicName": CasePublicName; "goal": number | null; "deadline": string | null; };
 export type CaseConsentRequest = { "story": boolean; "name": boolean; "pictures": boolean; "picturesInEmails": boolean; "guardian": boolean; "consentGivenOn": string; };
@@ -119,16 +120,16 @@ export type LedgerEntryId = string;
 export type DisbursementMethod = "cash" | "mobile_money" | "bank_transfer" | "in_kind" | "other";
 export type MoneyNote = string;
 export type DisbursementCorrectionReason = "recorded_in_error" | "wrong_amount" | "wrong_case" | "money_returned" | "other";
-export type DisbursementRequest = { "amount": MovementCents; "deliveredOn": string; "method": DisbursementMethod; "note": MoneyNote | null; };
-export type DisbursementCorrectionRequest = { "amount": MovementCents; "reason": DisbursementCorrectionReason; "note": MoneyNote; };
-export type TransferRequest = { "fromCode": MoneyCaseCode; "toCode": MoneyCaseCode; "amount": MovementCents; "transferredOn": string; "reason": TransferReasons; };
-export type TransferUndoRequest = { "amount": MovementCents; "reason": TransferReasons; };
+export type DisbursementRequest = { "amount": MovementXof; "deliveredOn": string; "method": DisbursementMethod; "note": MoneyNote | null; };
+export type DisbursementCorrectionRequest = { "amount": MovementXof; "reason": DisbursementCorrectionReason; "note": MoneyNote; };
+export type TransferRequest = { "fromCode": MoneyCaseCode; "toCode": MoneyCaseCode; "amount": MovementXof; "transferredOn": string; "reason": TransferReasons; };
+export type TransferUndoRequest = { "amount": MovementXof; "reason": TransferReasons; };
 export type DisbursementProofInfo = { "format": "jpeg" | "png"; "width": number; "height": number; "bytes": number; "uploadedAt": Timestamp; };
-export type MoneyCorrection = { "id": LedgerEntryId; "amount": MovementCents; "reason": DisbursementCorrectionReason | null; "note": MoneyNote | null; "at": Timestamp; "by": StaffActor | null; };
-export type StaffDisbursement = { "id": LedgerEntryId; "caseCode": MoneyCaseCode; "amount": MovementCents; "deliveredOn": string; "method": DisbursementMethod | null; "note": MoneyNote | null; "recordedAt": Timestamp; "recordedBy": StaffActor | null; "proof": DisbursementProofInfo | null; "corrections": Array<MoneyCorrection>; "standing": Cents; };
-export type TransferReversal = { "id": LedgerEntryId; "amount": MovementCents; "reason": TransferReasons | null; "at": Timestamp; "by": StaffActor | null; };
-export type StaffTransfer = { "id": LedgerEntryId; "fromCode": MoneyCaseCode; "toCode": MoneyCaseCode; "amount": MovementCents; "transferredOn": string; "reason": TransferReasons | null; "recordedAt": Timestamp; "recordedBy": StaffActor | null; "reversals": Array<TransferReversal>; "standing": Cents; };
-export type CaseMoney = { "code": MoneyCaseCode; "goal": MovementCents | null; "received": SignedCents; "delivered": Cents; "available": SignedCents; "hasShortfall": boolean; "surplus": Cents; "disbursements": Array<StaffDisbursement>; "transfers": Array<StaffTransfer>; };
+export type MoneyCorrection = { "id": LedgerEntryId; "amount": MovementXof; "reason": DisbursementCorrectionReason | null; "note": MoneyNote | null; "at": Timestamp; "by": StaffActor | null; };
+export type StaffDisbursement = { "id": LedgerEntryId; "caseCode": MoneyCaseCode; "amount": MovementXof; "deliveredOn": string; "method": DisbursementMethod | null; "note": MoneyNote | null; "recordedAt": Timestamp; "recordedBy": StaffActor | null; "proof": DisbursementProofInfo | null; "corrections": Array<MoneyCorrection>; "standing": Xof; };
+export type TransferReversal = { "id": LedgerEntryId; "amount": MovementXof; "reason": TransferReasons | null; "at": Timestamp; "by": StaffActor | null; };
+export type StaffTransfer = { "id": LedgerEntryId; "fromCode": MoneyCaseCode; "toCode": MoneyCaseCode; "amount": MovementXof; "transferredOn": string; "reason": TransferReasons | null; "recordedAt": Timestamp; "recordedBy": StaffActor | null; "reversals": Array<TransferReversal>; "standing": Xof; };
+export type CaseMoney = { "code": MoneyCaseCode; "goal": MovementXof | null; "received": SignedXof; "delivered": Xof; "available": SignedXof; "hasShortfall": boolean; "surplus": Xof; "disbursements": Array<StaffDisbursement>; "transfers": Array<StaffTransfer>; };
 
 /** Send this header, with the token from getCsrfToken, on methods other than GET, HEAD and OPTIONS. */
 export const csrfHeaderName = "X-CSRF-TOKEN" as const;
@@ -394,4 +395,15 @@ export const moneyPaths = {
   correctDisbursement: "/admin/disbursements/{entryId}/reversals",
   recordTransfer: "/admin/transfers",
   undoTransfer: "/admin/transfers/{transferId}/reversals",
+} as const;
+
+/** Currencies (contract/currencies.md, version 0.11.0): the three currencies and their rates. The read is public; setting a rate needs exchange_rates.manage. */
+export interface CurrencyOperations {
+  listCurrencies: { method: "GET"; request: null; response: CurrencyList; status: 200; query: {  }; path: {  }; allowedStates: "anonymous" | "mfa_required" | "mfa_enrollment_required" | "authenticated"; };
+  setExchangeRate: { method: "POST"; request: ExchangeRateRequest; response: Currency; status: 200; query: {  }; path: { "currency": string; }; allowedStates: "authenticated"; };
+}
+
+export const currencyPaths = {
+  listCurrencies: "/currencies",
+  setExchangeRate: "/admin/exchange-rates/{currency}",
 } as const;

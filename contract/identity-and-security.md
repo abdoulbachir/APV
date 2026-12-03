@@ -50,7 +50,8 @@ An account is never required to give or to report a gift. **[Approved]**
 | `disbursements.correct` (correct a disbursement) | No | No | No | No | Yes | **[0.10.0]** Contract 0.10.0 (`money-out.md` 3.3) |
 | `donations.confirm` (confirm and reject) | No | No | No | No | Yes | Financial administration |
 | `funds.transfer` | No | No | No | No | Yes | **[0.10.0]** Contract 0.10.0 (`money-out.md` 5) |
-| `payment_methods.manage` | No | No | No | No | Yes | Financial administration |
+| `payment_methods.manage` | No | No | No | No | Yes | Financial administration (screens: milestone 7) |
+| `exchange_rates.manage` (set the rates of `currencies.md` 3) | No | No | No | No | Yes | **[0.11.0]** Contract 0.11.0 (`currencies.md`) |
 | `team.manage` (the members shown on the About page) | No | No | No | No | Yes | Contract 0.5.0 (`team-members.md`) |
 | `cases.review` (approve and publish, send back, change what the public sees of a published case) | No | No | No | No | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 5) |
 | `fund.manage` (the general fund's title, summary and story) | No | No | No | No | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 11) |

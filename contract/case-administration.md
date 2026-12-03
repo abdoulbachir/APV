@@ -26,7 +26,7 @@ Additive: the public `Case` gains an optional short summary, the email preferenc
 | General fund | Its title, summary and story | 11 |
 | Emails | New case (opt-in), collection ended, help delivered; three emails to staff about review; a daily sending limit | 12 |
 
-**Not in this version** (milestone 5): disbursements and transfers and their reversals, so `delivered` cents stay what the ledger already says **[Approved, decision 2]**; category management **[Approved, decision 12]**; staff invitations and permissions; the contact form; reading the audit log; other currencies.
+**Not in this version** (milestone 5): disbursements and transfers and their reversals, so the `delivered` total stays what the ledger already says **[Approved, decision 2]**; category management **[Approved, decision 12]**; staff invitations and permissions; the contact form; reading the audit log; other currencies.
 
 ## 2. A case's fields
 
@@ -42,7 +42,7 @@ Additive: the public `Case` gains an optional short summary, the email preferenc
 | Summary **[new]** | English and French, 20 to 200 characters each, one paragraph. What a card and an email show. | Both languages |
 | Story | English and French, 50 to 6,000 characters each; paragraphs separated by one blank line | Both languages |
 | Public name | 2 to 60 characters, never translated, or empty | Allowed only with the name consent (7.2); empty otherwise |
-| Goal | 1 to 100,000,000 cents, or none | No |
+| Goal | 1 to 100,000,000 F CFA (**[0.11.0]** whole F CFA, `currencies.md` 2), or none | No |
 | Deadline | A calendar day, or none. Its zone is the organisation's at the moment it is set (FT 10). Not in the past when set. | No |
 | Cover picture | One, with its description in both languages | No; shown only with the picture consent |
 | Gallery | At most 8 pictures, each with its description in both languages | No; shown only with the picture consent |
@@ -151,7 +151,7 @@ From then `acceptingDonations` is false and stays false. The case records `colle
 
 **[Approved]** (FT 9) `POST /admin/cases/{code}/deliver` moves an `active` or `funded` case to `delivered`. Reaching the goal is not required. **[Approved, decision 15]** The request may carry the handover update (9.4): its text and, separately uploaded, its picture, with the picture's descriptions in both languages (`handoverPhotoAlt`, required when `useHandoverPhoto` is true), so the picture can be public, and in the email, from the delivery on. A picture needs an update to belong to: `useHandoverPhoto: true` with `handoverText: null` is refused, 400 on `handoverText`. In one transaction the status changes, the collection ends if it had not, the handover update is posted, and the "help delivered" email is queued (12.4).
 
-`delivered` cents are not changed: they move only with disbursements, which come in milestone 5. **[Approved, decision 2]**
+The `delivered` total is not changed: it moves only with disbursements, which come in milestone 5. **[Approved, decision 2]**
 
 ### 6.5 Close and reopen
 

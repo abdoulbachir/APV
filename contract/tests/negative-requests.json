@@ -100,5 +100,14 @@
 {"name": "a transfer to a code typed by hand", "operationId": "recordTransfer", "patch": [{"op": "replace", "path": "/toCode", "value": "AMINA-1"}]},
 {"name": "a transfer reason of 9 characters", "operationId": "recordTransfer", "patch": [{"op": "replace", "path": "/reason/en", "value": "too short"}]},
 {"name": "a transfer without a reason", "operationId": "recordTransfer", "patch": [{"op": "remove", "path": "/reason"}]},
-{"name": "undoing a transfer of zero", "operationId": "undoTransfer", "patch": [{"op": "replace", "path": "/amount", "value": 0}]}
+{"name": "undoing a transfer of zero", "operationId": "undoTransfer", "patch": [{"op": "replace", "path": "/amount", "value": 0}]},
+  {"name": "rate with five decimals", "operationId": "setExchangeRate", "patch": [{"op": "replace", "path": "/xofPerUnit", "value": "600.12345"}]},
+  {"name": "rate as a number", "operationId": "setExchangeRate", "patch": [{"op": "replace", "path": "/xofPerUnit", "value": 600}]},
+  {"name": "rate with a sign", "operationId": "setExchangeRate", "patch": [{"op": "replace", "path": "/xofPerUnit", "value": "-600"}]},
+  {"name": "rate with a comma", "operationId": "setExchangeRate", "patch": [{"op": "replace", "path": "/xofPerUnit", "value": "655,957"}]},
+  {"name": "rate missing", "operationId": "setExchangeRate", "patch": [{"op": "remove", "path": "/xofPerUnit"}]},
+  {"name": "rate request naming its currency", "operationId": "setExchangeRate", "patch": [{"op": "add", "path": "/currency", "value": "USD"}]},
+  {"name": "expected rate written with a comma", "operationId": "confirmDonation", "patch": [{"op": "add", "path": "/expectedRate", "value": "600,5"}]},
+  {"name": "manual entry in an unknown currency", "operationId": "enterDonation", "patch": [{"op": "add", "path": "/currency", "value": "GBP"}]},
+  {"name": "manual entry naming F CFA explicitly", "operationId": "enterDonation", "patch": [{"op": "add", "path": "/currency", "value": "XOF"}]}
 ]

@@ -104,13 +104,14 @@ A donor reads the details, leaves for their payment application, pays, comes bac
 
 ### 2.5 The minimum for milestone 2, and who manages methods until milestone 5
 
-**[Approved]** Every change to payment configuration is restricted to super administrators and written to the audit log. Browser screens for it belong to milestone 5 (`payment_methods.manage`).
+**[Approved]** Every change to payment configuration is restricted to super administrators and written to the audit log. Browser screens for it belong to milestone 7 (`payment_methods.manage`; moved from milestone 5 by the owner on 2026-12-02 and 2026-12-03).
 
 **[Approved, decision 6]** Until then, payment methods are managed with the operator command, like staff accounts (I&S 8.1): on the server, by someone who already has access to it, prompting on the terminal, never over the network.
 
 | Command | Effect |
 |---|---|
-| `payment-method-create` | Creates a method, inactive, with its identifier, names and position. |
+| `payment-method-create` | Creates a method, inactive, with its identifier, names and position. **[0.11.0]** And its currency (`currencies.md` 4.1). |
+| `payment-method-currency` | **[0.11.0]** Sets a method's currency, only while no gift names the method (`currencies.md` 4.1). |
 | `payment-method-publish-details` | Reads a details definition (the instructions and fields of 2.1) from a file it asks for, shows it next to the current version, and publishes it as a new version after the operator types the method identifier to confirm. |
 | `payment-method-activate` | Activates a method that has a details version. In production it first asks for the eligibility attestation below. |
 | `payment-method-deactivate` | Deactivates. Gifts already reported keep their reference. |
@@ -145,7 +146,7 @@ The report form says, before anything is typed: the site never asks for a card n
 | Field | Rule |
 |---|---|
 | `caseCode` | A public case or `FUND`, matched case-insensitively. It must be accepting gifts when the report is made (`Case.acceptingDonations`): otherwise 409 `case_not_accepting`. An unknown code and a draft are answered alike: 400, field `caseCode`, `invalid_value`. |
-| `amount` | Integer US cents, 1 to 10,000,000,000 (`financial-terms.md` section 5). What the donor says they sent. |
+| `amount` | **[0.11.0]** In the minor unit of the method's currency (`currencies.md` 4.2): cents for USD and EUR, whole francs for F CFA. 1 to 10,000,000,000. What the donor says they sent. |
 | `paymentDetailsId` | The details version the page showed (2.4). It also names the method. |
 | `paidOn` | The calendar day the donor paid, `YYYY-MM-DD`. From 90 days before today to one day after today in the organization timezone; the extra day is for donors east of it. |
 | `payerName` | The name the payment was sent from, as the recipient will see it in their payment application. 2 to 80 characters. Private. It is what the super administrator matches the payment with. |
@@ -332,7 +333,7 @@ Both are `Cache-Control: no-store`.
 | Field | Rule |
 |---|---|
 | `caseCode` | Required, never prefilled by the server. A published case or `FUND`. Not a draft: no money moves on a draft (`financial-terms.md` section 7). The case does not have to be accepting gifts now: the donor acted when it was, and the money has arrived. |
-| `confirmedAmount` | Required, never prefilled by the server. 1 to 10,000,000,000 cents. What was received. |
+| `confirmedAmount` | Required, never prefilled by the server. 1 to 10,000,000,000, in the minor unit of the gift's currency (`currencies.md` 4.2). What was received. A gift in another currency is counted in F CFA at the current rate, and the request carries the rate the screen showed (`expectedRate`, `currencies.md` 4.3). |
 | `receivedOn` | The calendar day the money arrived, as the payment account shows it. Not after tomorrow, not more than 366 days ago. |
 | `providerReference` | Optional. The payment's own identifier in the provider's records. 1 to 64 characters. |
 | `listing` | `as_requested`, `anonymous` or `hidden`. `as_requested` applies the donor's choice. The other two show less than the donor asked, for example when the typed name cannot be published. Never more: a gift the donor asked to hide cannot be listed, and a name is never edited. |
@@ -412,7 +413,7 @@ They are two operations with different required fields, so neither can be sent b
 All from `financial-terms.md` section 2 **[Approved]**, applied to the write side **[M2A design]**:
 
 - Only a `confirmed` gift can be corrected. Otherwise 409 `donation_state_conflict`.
-- A correction is for 1 cent up to what still stands of the gift. The sum of all corrections of one gift never exceeds its confirmed amount; a request that would pass it answers 409 `correction_exceeds_remaining`. The limit is checked under a lock on the gift and on its ledger entry, in the transaction that writes the correction, so two simultaneous corrections cannot both pass.
+- A correction is for 1 unit of the gift's currency (a cent, or a franc for F CFA) up to what still stands of the gift; a gift in another currency is corrected at its own rate (`currencies.md` 4.4). The sum of all corrections of one gift never exceeds its confirmed amount; a request that would pass it answers 409 `correction_exceeds_remaining`. The limit is checked under a lock on the gift and on its ledger entry, in the transaction that writes the correction, so two simultaneous corrections cannot both pass.
 - A correction is recorded on the case the gift was confirmed for, dated at the instant it is recorded, and is never earlier than the gift's entry.
 - A correction cannot be corrected or removed. One made by mistake is repaired by a new original movement: a manual entry (section 7).
 - Each carries an `Idempotency-Key` (6.6).
@@ -553,6 +554,7 @@ Counters use the mechanism of I&S 7.3: one atomic statement, counted before the 
 | Counter | Limit | When exceeded |
 |---|---|---|
 | Payment methods read, per client address | 120 in 1 minute | 429 until the minute ends |
+| **[0.11.0]** Currencies read, per client address | 600 in 1 minute | 429 until the minute ends (`currencies.md` 3.3) |
 | Reports, per client address | 6 in 1 hour | 429 until the window ends, at most 60 minutes |
 | Evidence uploads, per client address | 12 in 1 hour | 429 until the window ends |
 | Status lookups, per client address | 10 in 15 minutes | 429 until the window ends |
