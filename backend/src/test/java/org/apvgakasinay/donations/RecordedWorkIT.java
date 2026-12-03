@@ -7,6 +7,7 @@ import org.apvgakasinay.identity.Browser;
 import org.apvgakasinay.shared.InARequest;
 import org.apvgakasinay.support.AfterTheAnswerStarted;
 import org.apvgakasinay.support.ConnectionCut;
+import org.apvgakasinay.support.Logs;
 import org.apvgakasinay.support.WritesOutsideTransactions;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -39,10 +40,14 @@ class RecordedWorkIT extends DonationIntegration {
                 .query(Long.class).single();
     }
 
-    /** In the log: one warning line, which names the request and what was left out, and no error. */
+    /**
+     * In the log: one warning line, which names the request and what was left out, and no error.
+     * The pool's own record of the connection this test cut is not the application's: it is left
+     * out (support/Logs), whatever level another test class left the pool's logger at.
+     */
     private void assertOneWarningAboutTheSession(Browser.Answer answer, CapturedOutput output, int logFrom) {
         String requestId = answer.header("X-Request-Id");
-        List<String> lines = output.getAll().substring(logFrom).lines().toList();
+        List<String> lines = Logs.withoutCutConnections(output.getAll().substring(logFrom));
         assertThat(lines).as("no error line").noneMatch(line -> line.contains(" ERROR "));
         assertThat(lines).as("no stack trace").noneMatch(line -> line.startsWith("\tat ") || line.startsWith("Caused by: "));
         List<String> warnings = lines.stream().filter(line -> line.contains(" WARN ") && !line.contains("UnknownKeywordFactory")).toList();
