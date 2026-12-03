@@ -41,7 +41,7 @@ Additive: new operations and permissions, an optional reason on public transfer 
 
 | Field | Rule **[Approved, decision 8]** |
 |---|---|
-| `amount` | 1 to 10,000,000,000 cents (FT 5), and not more than the case's `available` (FT 6) |
+| `amount` | 1 to 10,000,000,000 F CFA (FT 5; **[0.11.0]** whole F CFA, `currencies.md` 2), and not more than the case's `available` (FT 6) |
 | `deliveredOn` | The day the help was handed over: not in the future in the organisation's zone, not before the day the case was published. **[M5 design]** The ledger entry's instant is the start of that day in the organisation's zone, so a correction recorded the same day is never dated before it (FT 2.4). |
 | `method` | `cash`, `mobile_money`, `bank_transfer`, `in_kind`, `other` |
 | `note` | Private, optional, at most 500 characters, the text rules of CA 2.2 with line breaks |
@@ -106,7 +106,7 @@ The public ledger shows the entry as today: kind `disbursement`, amount, date (`
 | Field | Rule |
 |---|---|
 | `fromCode`, `toCode` | Two different codes; either may be `FUND`. Both published. The source may be withdrawn (moving the money of a withdrawn case is allowed); the destination may not (409 `case_state_conflict`). |
-| `amount` | 1 to 10,000,000,000 cents, and not more than the source's `available` (409 `money_exceeds_available`) |
+| `amount` | 1 to 10,000,000,000 F CFA, and not more than the source's `available` (409 `money_exceeds_available`) |
 | `transferredOn` | Not in the future; not before the day either case was published. The entries' instant is the start of that day in the organisation's zone, as for a disbursement. |
 | `reason` | **Public** **[Approved, decision 6]**: in one language at least, 10 to 300 characters each, the other falling back; the text rules of CA 2.2. The form says it is public and must name no private detail. |
 

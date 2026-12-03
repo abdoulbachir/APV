@@ -104,13 +104,14 @@ A donor reads the details, leaves for their payment application, pays, comes bac
 
 ### 2.5 The minimum for milestone 2, and who manages methods until milestone 5
 
-**[Approved]** Every change to payment configuration is restricted to super administrators and written to the audit log. Browser screens for it belong to milestone 5 (`payment_methods.manage`).
+**[Approved]** Every change to payment configuration is restricted to super administrators and written to the audit log. Browser screens for it belong to milestone 7 (`payment_methods.manage`; moved from milestone 5 by the owner on 2026-12-02 and 2026-12-03).
 
 **[Approved, decision 6]** Until then, payment methods are managed with the operator command, like staff accounts (I&S 8.1): on the server, by someone who already has access to it, prompting on the terminal, never over the network.
 
 | Command | Effect |
 |---|---|
-| `payment-method-create` | Creates a method, inactive, with its identifier, names and position. |
+| `payment-method-create` | Creates a method, inactive, with its identifier, names and position. **[0.11.0]** And its currency (`currencies.md` 4.1). |
+| `payment-method-currency` | **[0.11.0]** Sets a method's currency, only while no gift names the method (`currencies.md` 4.1). |
 | `payment-method-publish-details` | Reads a details definition (the instructions and fields of 2.1) from a file it asks for, shows it next to the current version, and publishes it as a new version after the operator types the method identifier to confirm. |
 | `payment-method-activate` | Activates a method that has a details version. In production it first asks for the eligibility attestation below. |
 | `payment-method-deactivate` | Deactivates. Gifts already reported keep their reference. |
@@ -553,6 +554,7 @@ Counters use the mechanism of I&S 7.3: one atomic statement, counted before the 
 | Counter | Limit | When exceeded |
 |---|---|---|
 | Payment methods read, per client address | 120 in 1 minute | 429 until the minute ends |
+| **[0.11.0]** Currencies read, per client address | 600 in 1 minute | 429 until the minute ends (`currencies.md` 3.3) |
 | Reports, per client address | 6 in 1 hour | 429 until the window ends, at most 60 minutes |
 | Evidence uploads, per client address | 12 in 1 hour | 429 until the window ends |
 | Status lookups, per client address | 10 in 15 minutes | 429 until the window ends |

@@ -24,17 +24,23 @@ A gift keeps the amount and the currency the donor actually paid (4). What it co
 
 **[M6 design] F CFA is implicit; any other currency is explicit.** In the API an amount of case money never carries a currency: it is F CFA. A gift paid in F CFA carries no currency field either. Only a gift paid in another currency says so (`currency`), with what it was counted for (`counted`) and at which rate (`rate`). The same holds in the public ledger (7).
 
+**[M6 design]** `Site.currency` (`GET /site`) is `XOF` from 0.11.0. Until the milestone 6 build merges, the schema also accepts `USD`, which the current backend and the frontend's mock still send; the build changes both, with the fixtures and the example, and tightens the schema to `XOF` alone.
+
 ## 3. Exchange rates
 
 ### 3.1 What a rate is
 
-A rate says how many F CFA one unit of another currency counts for: `xofPerUnit`, written as a decimal string with at most 7 digits before the point and at most 4 after it, greater than zero (`"600"`, `"655.957"`). Rates are never floating-point numbers: the backend uses exact decimals and the frontend integer arithmetic on the string.
+A rate says how many F CFA one unit of another currency counts for: `xofPerUnit`, written as a decimal string with at most 7 digits before the point and at most 4 after it, (`"600"`, `"655.957"`). Rates are never floating-point numbers: the backend uses exact decimals and the frontend integer arithmetic on the string.
+
+- **[M6 design] Bounds:** from 100 to 10,000 inclusive, otherwise 400 `out_of_range`. One cent then always counts at least one franc, so no counted amount and no correction is ever 0 F CFA (4.3, 4.4), and a missing or extra digit is refused.
+- **Comparing:** two rates are compared as numbers: `"600"` equals `"600.0000"`.
+- **Writing:** the server always writes a rate in its shortest form, with no trailing zero after the point and no point without decimals (`"655.957"`, `"600"`), so a screen sends back exactly the string it read.
 
 ### 3.2 Who sets it
 
 **[Approved]** The super administrator sets the rates. New permission `exchange_rates.manage`, super administrator only (I&S table).
 
-`POST /admin/exchange-rates/{currency}` (`USD` or `EUR`; `XOF` is 404 `currency_not_found`, it has no rate) with `{ "xofPerUnit": "600" }`:
+`POST /admin/exchange-rates/{currency}` (`USD` or `EUR`; `XOF`, which has no rate, and any other code of three capital letters are 404 `currency_not_found`; a malformed code such as `usd` is 400 at step 7) with `{ "xofPerUnit": "600" }`:
 
 - Sets the rate from this instant. The previous rate is kept in the history with its period; a rate is never edited or deleted.
 - Gifts already confirmed keep the rate they were counted at (4.3). Only what is shown to visitors (6) and gifts confirmed afterwards change.
@@ -46,7 +52,7 @@ A rate says how many F CFA one unit of another currency counts for: `xofPerUnit`
 
 ### 3.3 Public read
 
-`GET /currencies`, no account or session, rate-limited by client address like `GET /giving/methods` (DL 12.2). `Cache-Control: no-store`: a stale rate would show visitors wrong amounts.
+`GET /currencies`, no account or session. **[M6 design]** It has its own counter, larger than the methods list's because every public page needs it and visitors in Niger often share one address: **600 in 1 minute per client address**, 429 until the minute ends (DL 12.2 gains this line). `Cache-Control: no-store`, like every answer of this group: a stale rate would show visitors wrong amounts. The frontend reads it once per visit and keeps it in memory. When the read fails (429, 503, no answer), the page shows F CFA and the frontend reads it again on the next page it opens.
 
 ```json
 { "kept": "XOF",
@@ -68,7 +74,7 @@ Always the three currencies, in this order. A currency without a rate has `xofPe
 
 ### 4.1 Its currency
 
-**[M6 design]** A payment method has one currency, chosen when it is created and never changed: gifts refer to it. Mobile money (Orange Money, Moov Money, Airtel Money) are ordinary method records in F CFA. `PaymentMethod.currency` is present only when it is not F CFA (2). Until the payment-method screens of milestone 7, the operator command `payment-method-create` (DL 2.5) asks for the currency.
+**[M6 design]** A payment method has one currency, chosen when it is created. It can be changed only while no gift refers to the method, so a gift's currency never changes: operator command `payment-method-currency <method> <XOF|USD|EUR>`, refused once a gift names the method. Mobile money (Orange Money, Moov Money, Airtel Money) are ordinary method records in F CFA. `PaymentMethod.currency` is present only when it is not F CFA (2). Until the payment-method screens of milestone 7, the operator command `payment-method-create` (DL 2.5) asks for the currency.
 
 A reported gift is in its method's currency: the report carries no currency. A manual entry (DL 7) whose `method` is a description gives `currency` when it is not F CFA; one that names a method uses that method's currency, and a `currency` that differs answers 400, field `currency`, `invalid_value`.
 
@@ -86,15 +92,27 @@ Example: $82.46 at 600 counts 49,476 F CFA. The ledger entry (DL 9.1) is written
 
 **[M6 design] The screen names the rate it showed.** The confirm and manual-entry requests of a gift in another currency carry `expectedRate`: the `xofPerUnit` the summary used. If the current rate differs, 409 `exchange_rate_changed` and nothing is recorded; the screen reads the rate again and shows a new summary. `expectedRate` is required for a gift in another currency (400, field `expectedRate`, `required`) and refused for a gift in F CFA (400, `invalid_value`).
 
-Order of checks (DL 11.2, step 8): after the gift's state and before the case checks, the rate exists (409 `exchange_rate_missing`), then it matches (409 `exchange_rate_changed`). The counted amount is checked against the movement bound of FT 5 like any amount (400, field `confirmedAmount` or `amount`, `out_of_range`).
+The counted amount is checked against the movement bound of FT 5 like any amount (400, field `confirmedAmount` or `amount`, `out_of_range`). Where each check sits: section 10.
 
 ### 4.4 Correcting it
 
-A reversal or a refund (DL 8) of a gift in another currency is typed in the gift's currency, up to what still stands of it in that currency. Its F CFA effect is counted at the gift's own rate, never the current one: `round(amount ÷ 10^minorUnit × rate)`, as in 4.3. **[M6 design]** The correction that leaves nothing standing of the gift removes exactly what still stands of `counted`, so a gift corrected in full leaves no franc behind through rounding. The F CFA total of a gift's corrections never exceeds its `counted`.
+A reversal or a refund (DL 8) of a gift in another currency is typed in the gift's currency, up to what still stands of it in that currency. Its F CFA effect uses the gift's own rate, never the current one.
+
+**[M6 design] Rounded on the running total, not on each correction.** After a correction, the F CFA removed from the gift so far is `round(corrected so far ÷ 10^minorUnit × rate)`, rounded as in 4.3, where `corrected so far` is the sum of the gift's corrections in its own currency, this one included. The correction removes the difference between that and what the earlier ones removed. So:
+
+- the F CFA removed never exceeds `counted`, whatever the number of corrections;
+- the correction that leaves nothing standing removes exactly what remains of `counted`;
+- with the bounds of 3.1, every correction removes at least 1 F CFA.
+
+Example: €0.03 at 655.957 counts 20 F CFA. Corrected one cent at a time, the running totals are 7, 13 and 20, so the corrections remove 7, 6 and 7.
 
 ### 4.5 What the gift views show
 
 The tracking page, the donor's account, the staff list and detail (DL 5, 6.2; donor accounts) show the gift's own amounts in its currency, and, once confirmed, "counted as 49,476 F CFA (1 $ = 600 F CFA)". In the API: `currency`, `counted` and `rate` beside the gift's amounts, present only for a gift in another currency; `netAmount` is in the gift's currency, `netCounted` in F CFA.
+
+### 4.6 Re-entering it
+
+**[M6 design]** A manual entry that re-enters a gift in another currency (`reentryOf`, DL 8.3) is in the same currency (otherwise 400, field `currency`, `invalid_value`) and is counted at the replaced gift's own rate, not the current one: it is the same payment, so a rate change in between does not change what the case received. Its `expectedRate` is that rate; a different one is 409 `exchange_rate_changed`. `exchange_rate_missing` does not apply.
 
 ## 5. Disbursements and transfers
 
@@ -132,20 +150,28 @@ A `donation`, `donation_reversal` or `refund` entry of a gift in another currenc
 
 ## 8. Emails
 
-**[M6 design]** EM 2.5 stands: a gift's own amount in its own currency. Once confirmed, a gift in another currency adds "counted as 49,476 F CFA". Case money in an email (the amount handed over in "help delivered", MO 9) is shown in F CFA, followed, when the recipient's gift was in another currency, by the converted amount in that currency at the current rate ("60,000 F CFA, about $100").
+**[M6 design]** EM 2.5 stands: a gift's own amount in its own currency. Once confirmed, a gift in another currency adds "counted as 49,476 F CFA". Case money in an email (the amount handed over in "help delivered", MO 9) is shown in F CFA, followed, when the recipient's gift was in another currency, by the converted amount in that currency at the current rate ("60,000 F CFA, about $100"). **[M6 design]** A recipient with several gifts to the case gets the currency of their latest confirmed one; when that one is in F CFA, nothing is added.
 
 ## 9. On a real database
 
-**[M6 design]** The unit changes from US cents to whole F CFA without changing any stored number. On a database that is not a `dev` or `test` one, the migration refuses to run if any ledger entry exists: no real money has been recorded yet, and none can be re-read in another unit by accident. It sets the euro's rate (3.2) and records methods that exist as F CFA unless the operator says otherwise.
+**[M6 design]** The unit changes from US cents to whole F CFA without changing any stored number. On a database that is not disposable (I&S 10.2: no disposable marker, or the operator command already used), the migration refuses to run while anything holds an amount in the old unit: any ledger entry, any gift in any state (a reported gift has no ledger entry), or any case with a goal, drafts included. Its error names what it found. No real money has been recorded yet, and none may be re-read in another unit by accident.
+
+It sets the euro's rate (3.2). Methods that already exist become F CFA methods; the operator sets another currency with `payment-method-currency` (4.1) before any gift names them.
 
 ## 10. Order of checks and permissions
 
-| Operation | Permission | Notes |
-|---|---|---|
-| `GET /currencies` | None | Public. |
-| `POST /admin/exchange-rates/{currency}` | `exchange_rates.manage` | Steps of I&S 4.3; step 7: body (`xofPerUnit` format, 400 `invalid_format`); step 8: the account's write counter, then the currency (404 `currency_not_found`). |
+The steps of I&S 4.3 and DL 11.2 apply unchanged; this section only places the new checks. **[M6 design]**
 
-**Implementation fix folded into milestone 6 (found during M5; no rule changes):** DL 11.2 already checks the body, the date included (step 7), before the account's counters (step 8). The milestone 6 build makes confirm (`receivedOn`), manual entry (`receivedOn`) and the refund correction (`refundedOn`) follow that order, as the money-out writes do.
+| Operation | Permission | Step 7 (400) | Step 8, in this order |
+|---|---|---|---|
+| `GET /currencies` | None | | Its own counter (3.3) |
+| `POST /admin/exchange-rates/{currency}` | `exchange_rates.manage` | The path's form (`usd` is 400); `xofPerUnit` present, its form and its bounds (`out_of_range`) | The account's write counter (429); the currency (404 `currency_not_found`) |
+| Report (`POST /donations`) | None | As DL 3.3 | As DL 11.2; `exchange_rate_missing` (409) right after `payment_details_changed`, before the brakes of DL 12.3 |
+| Confirm (`POST /admin/donations/{id}/confirm`) | `donations.confirm` | As DL 6.3, the case and the date included | Counters (429); the key; the gift (404); its state (409); `expectedRate` required or refused for the gift's currency (400); `exchange_rate_missing`; `exchange_rate_changed`; the counted amount's bound (400); the note required for another case (400); `duplicate_payment_reference`; `platform_limit_reached` |
+| Manual entry (`POST /admin/donations`) | `donations.confirm` | As DL 7: the case, the named method, `currency` against the method, `expectedRate` required or refused for the currency, and the date | Counters (429); the key; the re-entry (`reentry_not_allowed`; then 4.6: its currency, 400); `exchange_rate_missing`; `exchange_rate_changed`; the counted amount's bound (400); `duplicate_payment_reference`; `platform_limit_reached` |
+| Reversal and refund | `donations.confirm` | As DL 8, the date included | As DL 11.2 |
+
+**Implementation fix folded into milestone 6 (found during M5; no rule changes):** every step-7 check, database lookups included (the case, the named method, the currency against the method, the date), comes before the account's counters of step 8. The milestone 6 build makes confirm, manual entry and the refund correction follow that order, as the money-out writes do since M5 (N6). A request that is invalid at step 7 is answered 400 even when the account's write counter is spent.
 
 ## 11. Audit
 
@@ -153,8 +179,14 @@ A `donation`, `donation_reversal` or `refund` entry of a gift in another currenc
 |---|---|
 | Rate set | Currency, previous and new `xofPerUnit`, actor |
 | Gift confirmed or entered | As in DL 13, plus `currency`, `counted` and `rate` for a gift in another currency |
+| Correction of a gift in another currency | As in DL 13, plus its amount in the gift's currency, the F CFA it removed (4.4) and the gift's rate |
+| Method currency set | Method, previous and new currency, operator (4.1) |
 
-## 12. Not in this milestone
+## 12. Development data
+
+**[M6 design]** The development data includes a USD rate of 600 besides the euro's 655.957, and at least one active payment method in each currency, so a joint run exercises all three. They come from the backend's development data, not from the contract fixtures; the frontend's mock uses the same rates and methods.
+
+## 13. Not in this milestone
 
 - Payment-method screens (milestone 7, with re-checking of the password and code, and an email to every super administrator on each change).
 - Fetching rates from another service: the super administrator sets them.

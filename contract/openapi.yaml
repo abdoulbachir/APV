@@ -55,10 +55,12 @@ info:
     ## Conventions
 
     - **Base path.** Every path is relative to `/api`. Frontend and API are served from one origin.
-    - **Money.** Integer US cents. Never a decimal, never a string. One movement is at most
-      10,000,000,000 cents. Every total is at most 1,000,000,000,000,000 cents in absolute
-      value, which is inside the JavaScript safe integer range. See
-      `contract/financial-terms.md` for the exact meaning of each field and for the bounds.
+    - **Money.** From 0.11.0, every case amount is whole F CFA (XOF), the kept currency;
+      a gift's own amounts are in the minor unit of its currency (`contract/currencies.md`).
+      Never a decimal, never a string. One movement is at most 10,000,000,000. Every total is
+      at most 1,000,000,000,000,000 in absolute value, which is inside the JavaScript safe
+      integer range. Exchange rates are the one exception: decimal strings, never numbers.
+      See `contract/financial-terms.md` for the exact meaning of each field and for the bounds.
     - **Timestamps.** RFC 3339 instants in UTC with a `Z` suffix and whole seconds, for example
       `2026-11-21T12:00:00Z`. Clients display them in the browser's local timezone.
     - **Date-only values.** `YYYY-MM-DD` with no time and no zone. Only `deadline` uses this.
@@ -4829,7 +4831,7 @@ paths:
       x-permission: cases.manage
       summary: Mark the case delivered, with the handover update if any.
       description: |
-        Ends the collection if needed, posts the handover update, queues the "help delivered" email (case-administration.md 6.4, 9.4, 12.4). `delivered` cents do not change.
+        Ends the collection if needed, posts the handover update, queues the "help delivered" email (case-administration.md 6.4, 9.4, 12.4). The `delivered` total does not change.
       security:
       - sessionCookie: []
       parameters:
@@ -7892,7 +7894,8 @@ paths:
         Always XOF, USD and EUR, in that order (currencies.md 3.3). Case money is kept in
         F CFA; clients convert it into the visitor's currency with these rates and round it to
         the nearest whole unit (currencies.md 6.2). Never cached: a stale rate would show wrong
-        amounts.
+        amounts. Its own counter, 600 a minute per client address (currencies.md 3.3). The
+        frontend reads it once per visit; when that fails, pages show F CFA.
       responses:
         '200':
           description: The currencies. Never cached.
@@ -7929,7 +7932,7 @@ paths:
         - name: currency
           in: path
           required: true
-          description: USD or EUR. Anything else is 404 `currency_not_found`.
+          description: USD or EUR. XOF and any other three capital letters are 404 `currency_not_found`; anything else (`usd`) is 400 at step 7.
           schema: { type: string, pattern: '^[A-Z]{3}$' }
       requestBody:
         required: true
@@ -9150,8 +9153,8 @@ components:
       additionalProperties: false
       required: [caseCode, amount, receivedOn, method, payerName, display, note]
       properties:
-        currency: { description: 'When the money came in another currency than F CFA and `method` is a description; a named method''s currency must match (currencies.md 4.1).', $ref: '#/components/schemas/ForeignCurrency' }
-        expectedRate: { description: 'The rate the screen showed. Required for a gift in another currency (currencies.md 4.3).', $ref: '#/components/schemas/ExchangeRate' }
+        currency: { description: 'When the money came in another currency than F CFA and `method` is a description; a named method''s currency must match (currencies.md 4.1), and a re-entry keeps the replaced gift''s (4.6).', $ref: '#/components/schemas/ForeignCurrency' }
+        expectedRate: { description: 'The rate the screen showed. Required for a gift in another currency, refused for one in F CFA (currencies.md 4.3); for a re-entry, the replaced gift''s rate (4.6).', $ref: '#/components/schemas/ExchangeRate' }
         caseCode:
           type: string
           pattern: '^[A-Za-z]{2,8}(-[0-9]{1,6})?$'
@@ -9306,7 +9309,7 @@ components:
       additionalProperties: false
       required: [ledgerEntryId, kind, amount, at, reason, providerReference]
       properties:
-        counted: { description: 'The F CFA effect of this correction, at the gift''s own rate (currencies.md 4.4). Present only for a gift in another currency.', $ref: '#/components/schemas/Xof' }
+        counted: { description: 'The F CFA this correction removed, at the gift''s own rate and rounded on the running total (currencies.md 4.4). Present only for a gift in another currency.', $ref: '#/components/schemas/Xof' }
         ledgerEntryId: { type: string }
         kind: { type: string, enum: [donation_reversal, refund] }
         amount: { $ref: '#/components/schemas/DonationAmount' }
@@ -9567,7 +9570,7 @@ components:
       additionalProperties: false
       required: [kind, amount, at]
       properties:
-        counted: { description: 'The F CFA effect of this correction, at the gift''s own rate (currencies.md 4.4). Present only for a gift in another currency.', $ref: '#/components/schemas/Xof' }
+        counted: { description: 'The F CFA this correction removed, at the gift''s own rate and rounded on the running total (currencies.md 4.4). Present only for a gift in another currency.', $ref: '#/components/schemas/Xof' }
         kind: { type: string, enum: [donation_reversal, refund] }
         amount: { $ref: '#/components/schemas/DonationAmount' }
         at: { $ref: '#/components/schemas/Timestamp' }
@@ -9943,8 +9946,9 @@ components:
       x-audience: shared
       description: |
         How many F CFA one unit of a currency counts for (currencies.md 3.1): a decimal string
-        with at most 7 digits before the point and 4 after it. Greater than zero (a zero rate
-        is 400 `out_of_range`). Never a floating-point number.
+        with at most 7 digits before the point and 4 after it, from 100 to 10,000 inclusive
+        (otherwise 400 `out_of_range`). Never a floating-point number. Compared as numbers
+        ("600" equals "600.0000"); the server writes the shortest form ("600", "655.957").
       type: string
       pattern: '^[0-9]{1,7}(\.[0-9]{1,4})?$'
     Currency:
@@ -10175,7 +10179,13 @@ components:
             zone its deadline was set in: read `deadlineTimezone` on the case, not this value,
             to interpret an existing deadline.
           type: string
-        currency: { type: string, const: USD }
+        currency:
+          description: |
+            The kept currency of every case amount: XOF from 0.11.0 (currencies.md 2). Until the
+            milestone 6 build merges, servers and mocks built before it still send USD; that build
+            changes them and the example, and narrows this to XOF alone.
+          type: string
+          enum: [XOF, USD]
         locales:
           type: array
           items: { $ref: '#/components/schemas/Locale' }
@@ -11674,7 +11684,7 @@ components:
         publicName:
           $ref: '#/components/schemas/CasePublicName'
         goal:
-          description: 1 to 100,000,000 cents, or null.
+          description: 1 to 100,000,000 F CFA, or null.
           type:
           - integer
           - 'null'
