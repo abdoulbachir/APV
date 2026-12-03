@@ -135,3 +135,6 @@ The backend agent's review (vault, "Contract 0.10.0 Backend Review (d416b62)"): 
 | Staff email and withdrawal | 9.2: kept |
 | Order of checks | 11: unknown codes 404, a date before publication 400 after the state, correcting a correction 404 |
 | Nits | 7.2 replay shows the entry as it is now; 6 the fund's view not paged; 11 one declared permission is enough |
+
+The backend's re-check of `0a65700` (vault, "Contract 0.10.0 Backend Re-check (0a65700)") confirmed every fix and found one medium point and three low ones, all taken: notes and transfer reasons recorded **after** a withdrawal are stored as empty and as the neutral notice (N1, 3.4, test 7.6b); gift confirmations and corrections still flag a delivered or closed case, as DL 9.3 (L1, 3.1, test 7.6c); a test of transfers against the featured renumbering (L2, test 4.10); a waiting staff notice is queued again with the neutral title at withdrawal (L3, 9.2); and the nits on older entries' dates, which notice replaces a reason, proof rows and lock wording.
+

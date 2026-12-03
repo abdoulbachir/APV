@@ -48,7 +48,7 @@ Additive: new operations and permissions, an optional reason on public transfer 
 
 - **Which cases.** Any published case, whatever its status, a withdrawn one included: handing over help is a real event. Not a draft or a case in review (409 `case_state_conflict`), never the general fund (409 `case_state_conflict`, the fund never disburses).
 - **Who.** `disbursements.record`. The server records the account and the instant; neither can be sent.
-- **No status change.** **[Approved, decision 4]** Recording a disbursement never changes the case's status, and never raises the review flag. **[M5 design]** Only the correction kinds (a disbursement correction, a transfer reversal, a gift correction) flag a `delivered` or `closed` case for review, as FT 9 says; a transfer moves `active` ⇄ `funded` with the goal, as a gift does (FT 9). Marking it delivered stays the action of CA 6.4.
+- **No status change.** **[Approved, decision 4]** Recording a disbursement never changes the case's status, and never raises the review flag. **[M5 design]** Disbursements and transfers never flag a case; the correction kinds (a disbursement correction, a transfer reversal) flag a `delivered` or `closed` case for review, as FT 9 says, and gift confirmations and corrections still do, as DL 9.3 says; a transfer moves `active` ⇄ `funded` with the goal, as a gift does (FT 9). Marking it delivered stays the action of CA 6.4.
 
 ### 3.2 The proof
 
@@ -84,13 +84,15 @@ It writes one `disbursement_reversal` correcting the disbursement, dated when re
 - overwrites the public reason of every transfer and transfer reversal touching the case, on both sides, with the neutral notice of CA 6.6;
 - keeps every amount, date, method and ledger entry.
 
+**After a withdrawal** the same holds for what is recorded later: a disbursement, a correction or a transfer touching the case can still be recorded (real events), but the server keeps no note sent for it (stored as empty) and stores the neutral notice as the public reason of any transfer or undo touching it, whatever reason was sent. The screens say so before the summary. The neutral notice used as a reason is the notice's sentence (CA 6.6), not its title.
+
 ## 4. Disbursement data
 
 | Staff-visible field | Notes |
 |---|---|
 | Ledger entry identifier, case, amount, `deliveredOn`, `method`, `note` | The note and method are staff-only |
 | Recorded by, recorded at | The account and the instant |
-| Disbursements and corrections from before 0.10.0 | Their method, note, reason and author are null (the development data has such entries) |
+| Disbursements and corrections from before 0.10.0 | Their method, note, reason and author are null (the development data has such entries). Their `deliveredOn` or `transferredOn` is their ledger date's day in the organisation's zone, and their `recordedAt` the ledger instant. |
 | Proof | Format, dimensions, size, upload instant, or null |
 | Corrections | Each: amount, reason, note, by, at |
 | What still stands | `amount` minus its corrections |
@@ -152,7 +154,7 @@ Each of the four writing operations carries an `Idempotency-Key` (the parameter 
 
 ### 9.2 To the super administrators
 
-**[Approved, decision 7]** A disbursement recorded by an administrator (not a super administrator) sends each super administrator, in class 2 (E 2.3, with the staff review emails), at once: the case's code and title, the amount, `deliveredOn`, the method, who recorded it, and "See the case's money" → `{origin}/admin/cases/{code}/money`. Never the note or the proof. A withdrawal does not drop a notice still waiting: it is about staff work, and shows the case's title as it is when sent (the neutral notice after a withdrawal).
+**[Approved, decision 7]** A disbursement recorded by an administrator (not a super administrator) sends each super administrator, in class 2 (E 2.3, with the staff review emails), at once: the case's code and title, the amount, `deliveredOn`, the method, who recorded it, and "See the case's money" → `{origin}/admin/cases/{code}/money`. Never the note or the proof. A withdrawal does not drop a notice still waiting: it is about staff work. Because a waiting email is sealed when queued, the withdrawal abandons it and queues it again with the neutral title, as CA 6.6 does for gift emails.
 
 No donor email for transfers or corrections. **[Approved, decision 7]**
 
@@ -198,11 +200,11 @@ Proposed. The ledger already holds every kind; the new data is staff-only.
 | Table | Content |
 |---|---|
 | `disbursement_detail` | Ledger entry (one-to-one), `delivered_on`, `method`, `note`, recorded by, recorded at |
-| `disbursement_proof` | Entry, storage key in the evidence storage, format, dimensions, size, SHA-256, upload instant; removed by the evidence sweep (3.2) |
+| `disbursement_proof` | One row per stored file: entry, storage key in the evidence storage, format, dimensions, size, SHA-256, upload instant, and a "gone" mark once replaced, removed or withdrawn; the evidence sweep deletes the file of a gone row (3.2) |
 | `ledger_correction_detail` | Correction entry, reason code, note, by (for disbursement corrections) |
 | `transfer_reason` | The `transfer_out` entry (and its reversals), reason in English and French |
 
-`available` checks run under a lock on the case, in the transaction that writes the entries, so two simultaneous writes cannot both pass. **A transfer locks both cases, in code order, before its first ledger entry** (and so before the platform-total counter every entry takes), so it cannot deadlock with a gift, a disbursement or another transfer. No operation of this contract locks a case it does not write.
+`available` checks run under a lock on the case, in the transaction that writes the entries, so two simultaneous writes cannot both pass. **A transfer locks both cases, in code order, before its first ledger entry** (and so before the platform-total counter every entry takes), so it cannot deadlock with a gift, a disbursement or another transfer. No operation of this contract locks for update a case it does not write. (A proof upload holds a shared lock on its case against a concurrent withdrawal.)
 
 ## 14. Threats
 

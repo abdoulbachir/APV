@@ -50,6 +50,7 @@ The tests the milestone 5B implementation must pass. The rules are in `../money-
 | 4.7 | A transfer recorded before 0.10.0 (fixtures) | No `reason` property | |
 | 4.8 | Transfer from HELP-031 to FUND while a gift is confirmed for FUND and a disbursement is recorded on HELP-031, many times | No deadlock, no 500; `available` never below zero (MO 13) | |
 | 4.9 | An unknown `fromCode` | 404 `case_not_found` | |
+| 4.10 | Transfers between two featured cases while one is paused, its collection ended or withdrawn, many times | No deadlock, no 500; the featured ranks stay without gaps | |
 
 ## 5. The staff money view and surplus
 
@@ -79,6 +80,8 @@ The tests the milestone 5B implementation must pass. The rules are in `../money-
 | 7.3 | Every answer of these operations | `no-store`; the order of checks of MO 11 | |
 | 7.4 | Logs at TRACE through the whole journey | No note, no proof, no private reason text | |
 | 7.6 | Withdraw a case with disbursements (notes, proof) and a transfer with a reason | Notes erased, proof deleted, both sides' reasons overwritten with the neutral notice; amounts and entries kept; a new proof refused 409; a new disbursement accepted | |
+| 7.6b | After a withdrawal: a new disbursement with a note, a correction with a note, a transfer out with a reason | All recorded; the notes stored as empty; the transfer's public reason is the neutral notice on both ledgers | |
+| 7.6c | A gift confirmed on a delivered case | The review flag is raised (DL 9.3) | |
 | 7.7 | The money view of every case of the development dataset | Valid against `CaseMoney`, including older corrections without reason, note or author | |
 | 7.8 | A disbursement on a delivered case; a disbursement correction on it | The review flag stays down; it is raised by the correction | |
 | 7.5 | Screens in English and French, both themes, phone width, keyboard only | No overflow, contrast, focus, errors tied to fields; heading order | B |
