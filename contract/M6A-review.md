@@ -5,7 +5,7 @@ The contract for currencies: F CFA as the kept currency, gifts in dollars and eu
 - Baseline: `main` at `a60ecd1` (milestone 5 merged).
 - Branch: `contract/m6-currencies`.
 - Contract version: 0.11.0 (minor bump). The unit of every case amount changes from US cents to whole F CFA; the shapes stay compatible (see "Compatibility").
-- Status: **proposed, revised after the backend agent's review** (3 medium, 7 low, nits; all taken, see the end). The owner's decisions of 2026-12-03 are tagged **[Approved]** in `currencies.md`; the choices tagged **[M6 design]** are listed below for the owner's acceptance.
+- Status: **accepted.** On 2026-12-03 the owner accepted the design choices D1 to D16 (with the merge of this contract) and kept the case goal bound at 100,000,000 F CFA. The backend agent's review (3 medium, 7 low, nits) and re-check were all taken; see the end. The owner's decisions are tagged **[Approved]** in `currencies.md`; the accepted design choices **[M6 design]**.
 
 | File | What |
 |---|---|
@@ -54,7 +54,7 @@ The contract for currencies: F CFA as the kept currency, gifts in dollars and eu
 - Every new response field is optional, so the closed-schema validation in the backend tests still passes against the current backend; `Site.currency` accepts USD until the build (D14). Main's backend passed `mvnw verify` against this contract (772 integration tests, 0 failures). New request fields (`expectedRate`, `currency` on a manual entry) are optional in the schema; their conditional rules are in `currencies.md` 4.
 - `Cents`, `MovementCents` and `SignedCents` are renamed `Xof`, `MovementXof` and `SignedXof`. The frontend keeps a `Cents` alias until its currency work replaces it. No backend test names these schemas.
 - `netAmount` on gift views is now in the gift's currency (`GiftTotal`), as its amounts are.
-- Case goals stay 1 to 100,000,000, now F CFA: about $167,000 instead of $1,000,000. The owner may raise it.
+- Case goals stay 1 to 100,000,000, now F CFA: about $167,000 instead of $1,000,000. The owner kept it (2026-12-03).
 - The fixtures and the development data keep their numbers, now read as F CFA. The M6 build may give them more realistic F CFA amounts, together in the backend's loader and the frontend's mock (the live check compares them).
 - `ExampleFixtureIT` pins 0.11.0.
 

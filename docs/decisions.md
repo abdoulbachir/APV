@@ -282,9 +282,9 @@ The owner's decisions on `contract/M5A-review.md`; the rules in `contract/money-
 | Emails | "Help delivered" shows the amount handed over; no new donor email. |
 | French wording | Reviewed once, for everything, as the last step before production (owner, 2026-12-02). |
 
-## Proposed on 2026-12-03: milestone 6, currencies (contract 0.11.0)
+## Approved on 2026-12-03: milestone 6, currencies (contract 0.11.0)
 
-The owner's decisions of 2026-12-03; the rules in `contract/currencies.md`, the design choices still to accept in `contract/M6A-review.md`.
+The owner's decisions of 2026-12-03; the rules in `contract/currencies.md`, the design choices D1 to D16, accepted with the merge, in `contract/M6A-review.md`.
 
 | Topic | Approved decision |
 |---|---|
@@ -297,3 +297,4 @@ The owner's decisions of 2026-12-03; the rules in `contract/currencies.md`, the 
 | When | Before launch. |
 | Recipient details (M7) | Changing them asks for the password and an authenticator code again, emails every super administrator, is audited and takes effect at once. |
 | Money out | Recorded in F CFA: the amount handed over in local money. |
+| Case goals | 1 to 100,000,000 F CFA (about $167,000), kept by the owner. |

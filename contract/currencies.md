@@ -1,6 +1,6 @@
 # Currencies
 
-Rules behind contract 0.11.0 (milestone 6): which currencies exist, the kept currency, exchange rates, how a gift paid in another currency is counted, and how amounts are shown to visitors. Tags: **[Approved]** is an owner decision (2026-12-03, `docs/decisions.md`); **[M6 design]** is a design choice the owner may still change; neither tag means a rule carried over from an earlier contract.
+Rules behind contract 0.11.0 (milestone 6): which currencies exist, the kept currency, exchange rates, how a gift paid in another currency is counted, and how amounts are shown to visitors. Tags: **[Approved]** is an owner decision (2026-12-03, `docs/decisions.md`); **[M6 design]** is a design choice of `M6A-review.md` (D1 to D16), accepted by the owner on 2026-12-03; neither tag means a rule carried over from an earlier contract.
 
 Abbreviations: FT `financial-terms.md`, DL `donation-lifecycle.md`, MO `money-out.md`, CA `case-administration.md`, I&S `identity-and-security.md`, EM `email.md`.
 
