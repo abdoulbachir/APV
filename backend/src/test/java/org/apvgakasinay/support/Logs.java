@@ -10,7 +10,36 @@ public final class Logs {
     /** The start of a log record of the application's format: timestamp, level, process id, "---". */
     private static final Pattern RECORD = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}T\\S+\\s+(TRACE|DEBUG|INFO|WARN|ERROR)\\s+\\d+\\s+---\\s.*");
 
+    /**
+     * The pool's warning that it threw away a connection that {@link ConnectionCut} ended on
+     * purpose (the database backend terminated: SQLSTATE 57P01).
+     */
+    private static final Pattern CUT_CONNECTION_THROWN_AWAY = Pattern.compile(
+            "(com\\.zaxxer|c\\.z)\\.hikari\\.pool\\.ProxyConnection\\s+: .* marked as broken because of SQLSTATE\\(57P01\\)");
+
     private Logs() {
+    }
+
+    /**
+     * The lines of the output without the pool's records of connections a test cut on purpose,
+     * each with the stack trace printed under it (every line up to the next record). The
+     * application keeps that warning at ERROR (application.yaml), but a test that cuts a
+     * connection must not depend on the levels another test class left behind. Every other line
+     * stays, the application's own record of the lost connection among them.
+     */
+    public static List<String> withoutCutConnections(String output) {
+        List<String> kept = new ArrayList<>();
+        boolean dropping = false;
+        for (String line : output.lines().toList()) {
+            var record = RECORD.matcher(line);
+            if (record.matches()) {
+                dropping = record.group(1).equals("WARN") && CUT_CONNECTION_THROWN_AWAY.matcher(line).find();
+            }
+            if (!dropping) {
+                kept.add(line);
+            }
+        }
+        return kept;
     }
 
     /** The records of one level, each cut to a readable length. */

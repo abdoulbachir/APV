@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import org.apvgakasinay.support.AfterTheAnswerStarted;
 import org.apvgakasinay.support.ConnectionCut;
+import org.apvgakasinay.support.Logs;
 import org.apvgakasinay.support.NoConnectionFor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -48,7 +49,7 @@ class AuditBeforeSessionIT extends IdentityIntegration {
         assertThat(Integer.parseInt(answer.header("Retry-After"))).isBetween(1, 60);
         assertThat(answer.headers().allValues("Set-Cookie")).as("no cookie is issued or withdrawn").isEmpty();
         String requestId = answer.json().at("/error/requestId").asText();
-        List<String> ofThisRequest = output.getAll().substring(logFrom).lines().filter(line -> line.contains(requestId)).toList();
+        List<String> ofThisRequest = Logs.withoutCutConnections(output.getAll().substring(logFrom)).stream().filter(line -> line.contains(requestId)).toList();
         assertThat(ofThisRequest).as("one line for the request").hasSize(1);
         assertThat(ofThisRequest.get(0)).contains(" WARN ").contains("Database connection lost (SQLSTATE 57P01)");
     }
@@ -59,7 +60,7 @@ class AuditBeforeSessionIT extends IdentityIntegration {
         assertThat(answer.header("Retry-After")).isNull();
         assertThat(answer.headers().allValues("Set-Cookie")).as("no cookie is issued or withdrawn").isEmpty();
         String requestId = answer.json().at("/error/requestId").asText();
-        List<String> ofThisRequest = output.getAll().substring(logFrom).lines().filter(line -> line.contains(requestId)).toList();
+        List<String> ofThisRequest = Logs.withoutCutConnections(output.getAll().substring(logFrom)).stream().filter(line -> line.contains(requestId)).toList();
         assertThat(ofThisRequest).as("one line for the request").hasSize(1);
         assertThat(ofThisRequest.get(0)).contains(" ERROR ").contains("Database connection lost (SQLSTATE 57P01)");
     }
@@ -204,7 +205,7 @@ class AuditBeforeSessionIT extends IdentityIntegration {
         // The code's use is stored, and recorded: what the audit log says happened did happen.
         assertThat(successes("session.second_factor")).isEqualTo(1);
         String requestId = answer.json().at("/error/requestId").asText();
-        assertThat(output.getAll().substring(from).lines().filter(line -> line.contains(requestId) && line.contains(" ERROR ")).count()).isEqualTo(1);
+        assertThat(Logs.withoutCutConnections(output.getAll().substring(from)).stream().filter(line -> line.contains(requestId) && line.contains(" ERROR ")).count()).isEqualTo(1);
         // The person signs in again from the password.
         Browser again = pending(staff);
         nextCode();

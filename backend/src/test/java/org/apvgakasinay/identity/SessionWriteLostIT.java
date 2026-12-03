@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.apvgakasinay.support.ConnectionCut;
+import org.apvgakasinay.support.Logs;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,7 +42,7 @@ class SessionWriteLostIT extends IdentityIntegration {
         assertThat(answer.header("Retry-After")).isNull();
         assertThat(answer.headers().allValues("Set-Cookie")).as("the cookie is left as it was").isEmpty();
         String requestId = answer.json().at("/error/requestId").asText();
-        List<String> ofThisRequest = output.getAll().substring(logFrom).lines().filter(line -> line.contains(requestId)).toList();
+        List<String> ofThisRequest = Logs.withoutCutConnections(output.getAll().substring(logFrom)).stream().filter(line -> line.contains(requestId)).toList();
         assertThat(ofThisRequest).as("one line for the request").hasSize(1);
         assertThat(ofThisRequest.get(0)).contains(" ERROR ").contains("Database connection lost (SQLSTATE 57P01)")
                 .contains("after this request had recorded work");
@@ -115,7 +116,7 @@ class SessionWriteLostIT extends IdentityIntegration {
         assertThat(browser.get("/api/me").status()).isEqualTo(200);
         assertThat(count("select count(*) from audit_event where event_type = 'session.sign_out'")).isZero();
         String requestId = answer.json().at("/error/requestId").asText();
-        List<String> ofThisRequest = output.getAll().substring(from).lines().filter(line -> line.contains(requestId)).toList();
+        List<String> ofThisRequest = Logs.withoutCutConnections(output.getAll().substring(from)).stream().filter(line -> line.contains(requestId)).toList();
         assertThat(ofThisRequest).hasSize(1);
         assertThat(ofThisRequest.get(0)).contains(" WARN ").contains("Database connection lost (SQLSTATE 57P01)");
 
@@ -143,7 +144,7 @@ class SessionWriteLostIT extends IdentityIntegration {
         // And the browser is told so: its cookie is withdrawn.
         assertThat(browser.sessionId).isNull();
         String requestId = answer.json().at("/error/requestId").asText();
-        List<String> ofThisRequest = output.getAll().substring(from).lines().filter(line -> line.contains(requestId)).toList();
+        List<String> ofThisRequest = Logs.withoutCutConnections(output.getAll().substring(from)).stream().filter(line -> line.contains(requestId)).toList();
         assertThat(ofThisRequest).hasSize(1);
         assertThat(ofThisRequest.get(0)).contains(" ERROR ").contains("after this request had recorded work");
     }
