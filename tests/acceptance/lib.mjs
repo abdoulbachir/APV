@@ -279,7 +279,7 @@ export function linkIn(message, origin, path) {
  * Sign-up as a person does it (email.md 4.1, 0.8.1): the address alone, the email, its link, then the
  * name and the password on the finishing page. Ends on the welcome screen, signed in.
  */
-export async function signUpByEmail(p, page, { email, name, password, stay = false, locale = 'en' }) {
+export async function signUpByEmail(p, page, { email, name, password, stay = false, locale = 'en', newCases = false }) {
   const words = locale === 'fr' ? { join: 'Rejoignez notre communauté', check: 'Consultez vos e-mails', finish: 'Créez votre compte', welcome: 'Vous faites partie de la communauté !' }
     : { join: 'Join our community', check: 'Check your email', finish: 'Create your account', welcome: 'You’re part of the community!' };
   const since = Date.now();
@@ -288,7 +288,7 @@ export async function signUpByEmail(p, page, { email, name, password, stay = fal
   const message = await waitMail(email, { since });
   const link = linkIn(message, p.origin, '/auth/verify-email');
   await page.goto(link.url); await waitHeading(page, words.finish); await page.locator('#displayName').waitFor({ timeout: 15000 });
-  await fill(page, { displayName: name, password, passwordConfirm: password }); if (stay) await page.locator('input[name=staySignedIn]').check();
+  await fill(page, { displayName: name, password, passwordConfirm: password }); if (stay) await page.locator('input[name=staySignedIn]').check(); if (newCases) await page.locator('input[name=newCaseEmails]').check();
   await submit(page); await waitHeading(page, words.welcome, 20000);
   return { message, link };
 }

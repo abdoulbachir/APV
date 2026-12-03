@@ -367,30 +367,42 @@ function ProveAddress() {
   </div>;
 }
 
-/** The gift-email switch (email.md 6.3): read when the screen opens, saved when changed. */
+/**
+ * The email switches (email.md 6.3; case-administration.md 12.1): gift emails, on by default, and
+ * new-case emails, an opt-in. Read when the screen opens, saved when changed; each change sends the
+ * other switch as the server last answered it.
+ */
 function GiftEmails() {
   const { locale } = useI18n(); const c = accountCopy(locale); const e = emailCopy(locale);
-  const [on, setOn] = useState<boolean | null>(null); const [failed, setFailed] = useState(false);
-  const { busy, error, run } = useRun(); const [saved, setSaved] = useState(false);
+  const [prefs, setPrefs] = useState<{ giftEmails: boolean; newCaseEmails: boolean } | null>(null); const [failed, setFailed] = useState(false);
+  const { busy, error, run } = useRun(); const [saved, setSaved] = useState<'gift' | 'cases' | null>(null);
   useEffect(() => {
     let alive = true;
-    accountEmail.preferences(locale).then(p => { if (alive) setOn(p.giftEmails); }, () => { if (alive) setFailed(true); });
+    accountEmail.preferences(locale).then(p => { if (alive) setPrefs({ giftEmails: p.giftEmails, newCaseEmails: p.newCaseEmails ?? false }); }, () => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [locale]);
-  async function change(next: boolean) {
-    setSaved(false);
-    const result = await run(token => accountEmail.setPreferences({ giftEmails: next }, token, locale));
-    if (result) { setOn(result.value.giftEmails); setSaved(true); }
+  async function change(next: { giftEmails: boolean; newCaseEmails: boolean }, which: 'gift' | 'cases') {
+    setSaved(null);
+    const result = await run(token => accountEmail.setPreferences(next, token, locale));
+    if (result) { setPrefs({ giftEmails: result.value.giftEmails, newCaseEmails: result.value.newCaseEmails ?? next.newCaseEmails }); setSaved(which); }
   }
-  return <section className="account-section" aria-labelledby="gift-emails-title">
-    <h2 id="gift-emails-title">{e.giftsTitle}</h2>
-    {failed ? <p role="alert">{c.errors.generic}</p> : on === null ? <p role="status">{c.loading}</p> : <>
-      <label className="account-check"><input type="checkbox" checked={on} disabled={busy} aria-describedby="gift-emails-hint" onChange={ev => void change(ev.currentTarget.checked)} /><span>{e.giftsLabel}</span></label>
-      <small id="gift-emails-hint">{e.giftsHint}</small>
-      <Problem c={c} error={error} />
-      {saved && <p className="identity-notice" role="status">{e.giftsSaved}</p>}
-    </>}
-  </section>;
+  return <>
+    <section className="account-section" aria-labelledby="gift-emails-title">
+      <h2 id="gift-emails-title">{e.giftsTitle}</h2>
+      {failed ? <p role="alert">{c.errors.generic}</p> : prefs === null ? <p role="status">{c.loading}</p> : <>
+        <label className="account-check"><input type="checkbox" checked={prefs.giftEmails} disabled={busy} aria-describedby="gift-emails-hint" onChange={ev => void change({ ...prefs, giftEmails: ev.currentTarget.checked }, 'gift')} /><span>{e.giftsLabel}</span></label>
+        <small id="gift-emails-hint">{e.giftsHint}</small>
+        {saved === 'gift' && <p className="identity-notice" role="status">{e.giftsSaved}</p>}
+      </>}
+    </section>
+    {prefs && <section className="account-section" aria-labelledby="new-case-emails-title">
+      <h2 id="new-case-emails-title">{e.newCasesTitle}</h2>
+      <label className="account-check"><input type="checkbox" checked={prefs.newCaseEmails} disabled={busy} aria-describedby="new-case-emails-hint" onChange={ev => void change({ ...prefs, newCaseEmails: ev.currentTarget.checked }, 'cases')} /><span>{e.newCasesLabel}</span></label>
+      <small id="new-case-emails-hint">{e.newCasesHint}</small>
+      {saved === 'cases' && <p className="identity-notice" role="status">{e.giftsSaved}</p>}
+    </section>}
+    <Problem c={c} error={error} />
+  </>;
 }
 
 /** Changing the address: the current password, then a link to the new one (email.md 7.1). */

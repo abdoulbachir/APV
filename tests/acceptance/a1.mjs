@@ -72,9 +72,11 @@ const lostSignUp = await loseAnswerOnce(P, '/api/auth/register'); t0 = Date.now(
 await fill(page, { email: D.email }); await submit(page); await settle(page); await sleep(1500); await lostSignUp.stop();
 await check('3.17', ENV, 'Answer of sign-up dropped after the server recorded it: the page says the request could not be confirmed and to look for the email; the sign-up is not sent again; the email arrives', async () => {
   assert.equal(lostSignUp.status, 202); assert.equal(P.sentPosts(t0).length, 1); assert.match(await noticeText(page), /could not confirm that your sign-up was received\. Check your email/);
+  // Since contract 0.8.3 the email worker records the pending sign-up shortly after the request
+  // (email.md 2.2): wait for the email first, then count.
+  await waitMail(D.email, { since: t0 });
   assert.equal(psql(DB, `select count(*) from pending_signup where email_normalized='${D.email}'`), '1');
   assert.equal(psql(DB, `select count(*) from account where email_normalized='${D.email}'`), '0');
-  await waitMail(D.email, { since: t0 });
   return 'after: ' + trail(P, t0).join(' , ') + '; one pending sign-up, no account, the email arrived';
 });
 await check('4.15', ENV, 'After the stale refusal the sign-up was submitted again and accepted with the new token (202)', async () => { assert.equal(lostSignUp.status, 202); });

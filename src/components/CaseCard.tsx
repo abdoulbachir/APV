@@ -9,15 +9,16 @@ export function CaseCard({ item }: { item: Case }) {
   const ratio = item.goal && item.goal > 0 ? Math.max(0, item.received / item.goal * 100) : null;
   const delivery = item.goal && item.goal > 0 ? Math.max(0, item.delivered / item.goal * 100) : null;
   const formatPercent = (value: number) => new Intl.NumberFormat(locale === 'fr' ? 'fr-FR' : 'en-US', { style: 'percent', maximumFractionDigits: 1 }).format(value / 100);
+  // Contract 0.9.0: the case's own summary when it has one; otherwise the story's first paragraph, cut.
   const paragraph = item.story.split('\n\n')[0];
-  const excerpt = paragraph.length > 230 ? paragraph.slice(0, 230).replace(/\s+\S*$/, '') + '…' : paragraph;
+  const excerpt = item.summary ?? (paragraph.length > 230 ? paragraph.slice(0, 230).replace(/\s+\S*$/, '') + '…' : paragraph);
   const money = (cents: number) => formatMoney(cents, locale);
   return <article className="case-card" data-motion="funding">
     <div className="case-card-portrait"><Portrait name={item.publicName} photoUrl={item.photoThumbnailUrl} photoAlt={item.photoAlt} photoAltLanguage={item.photoAltLanguage} artwork={getCaseArtwork(item.code)} variant="small" /><span className="case-code">{item.code}</span></div>
     <div className="case-card-copy">
       <div className="case-card-top"><p className="case-person">{item.publicName}</p>{item.deadline && <p className="case-deadline">{t.home.deadlineLabel} <strong>{formatDate(item.deadline, locale, true)}</strong></p>}</div>
       <h3 lang={item.titleLanguage}>{item.title}</h3>
-      <p className="case-excerpt" lang={item.storyLanguage}>{excerpt}</p>
+      <p className="case-excerpt" lang={item.summary ? item.summaryLanguage : item.storyLanguage}>{excerpt}</p>
       <div className="mini-line">
         <div className="mini-amounts"><span><b>{money(item.received)}</b>{t.publicRead.allocated}</span><span><b>{money(item.delivered)}</b>{t.stats.delivered}</span><span><b>{item.goal === null ? '—' : money(item.goal)}</b>{t.casePage.goal}</span></div>
         {ratio !== null && delivery !== null && <>

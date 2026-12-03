@@ -9,6 +9,7 @@ import { IdentityRoutes, SignInPage, SignUpPage, ChallengePage, AccountPage, Enr
 import { GivingPage, StatusPage } from './donations/DonationPages';
 import { ReviewQueuePage, GiftPage, ManualEntryPage } from './donations/AdminDonationPages';
 import { TeamListPage, TeamNewPage, TeamMemberPage } from './team/TeamAdminPages';
+import { CaseListPage, CaseNewPage, CaseOnePage, FeaturedPage, FundTextPage } from './cases/CaseAdminPages';
 import { DashboardPage } from './staff/Dashboard';
 import { DeleteAccountPage, EmailSettingsPage, MyGiftsPage, MyPicturePage } from './account/AccountPages';
 
@@ -47,6 +48,11 @@ const router = createBrowserRouter([
       { path: '/admin/team', element: <TeamListPage /> },
       { path: '/admin/team/new', element: <TeamNewPage /> },
       { path: '/admin/team/:memberId', element: <TeamMemberPage /> },
+      { path: '/admin/cases', element: <CaseListPage /> },
+      { path: '/admin/cases/new', element: <CaseNewPage /> },
+      { path: '/admin/cases/:code', element: <CaseOnePage /> },
+      { path: '/admin/featured', element: <FeaturedPage /> },
+      { path: '/admin/fund', element: <FundTextPage /> },
     ] },
     { path: '*', element: <MissingState /> },
   ] },
