@@ -11,3 +11,9 @@
 .case-text { white-space: pre-line; overflow-wrap: anywhere; margin: 0; }
 .case-hint, .case-updates small, .case-comments small { color: var(--text-muted); }
 .case-subheading { font-size: 1.1rem; margin: var(--space-4) 0 var(--space-2); }
+.money-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3); margin: 0; }
+.money-totals div { padding: var(--space-3); border: var(--border-thin) solid var(--border-soft); border-radius: var(--radius-xs); }
+.money-totals dt { color: var(--text-muted); font-size: .9rem; }
+.money-totals dd { margin: var(--space-1) 0 0; font-weight: 700; font-size: 1.15rem; overflow-wrap: anywhere; }
+.money-confirm { display: grid; gap: var(--space-3); padding: var(--space-4); border: var(--border-thin) solid var(--accent); border-radius: var(--radius-xs); }
+.money-confirm p { margin: 0; }

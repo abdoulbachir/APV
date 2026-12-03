@@ -43,5 +43,9 @@ jobs:
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/apv-browser/node_modules/playwright/index.mjs
         run: node tests/case-admin-browser.mjs
+      - name: Intercepted money screen
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/apv-browser/node_modules/playwright/index.mjs
+        run: node tests/money-browser.mjs
       - run: npm audit
       - run: npm audit --omit=dev

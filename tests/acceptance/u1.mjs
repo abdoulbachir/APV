@@ -241,7 +241,7 @@ await check('u-confirm-form', ENV, 'Confirming: "How to list it" starts at "As t
   return marked.join(', ');
 });
 await check('u-manual-entry', ENV, 'Recording by hand: the method is chosen from a list by name or "another way" with a description; the correction of an earlier entry is folded away; empty fields are reported at once', async () => {
-  await s.goto(origin + '/admin/donations/new'); await s.locator('#methodId option').nth(1).waitFor({ state: 'attached' });
+  await s.goto(origin + '/admin/donations/new'); await s.waitForFunction(() => document.querySelectorAll('#methodId option').length >= 3, null, { timeout: 15000 }); // "—" and "Another way" are always there; wait for the named methods
   const options = await s.locator('#methodId option').allInnerTexts(); assert.ok(options.length >= 3, JSON.stringify(options));
   assert.equal(await s.locator('#methodDescription').count(), 0);
   await s.locator('#methodId').selectOption('__other'); await s.locator('#methodDescription').waitFor();

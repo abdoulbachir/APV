@@ -73,11 +73,11 @@ export function useAction() {
   return { busy, error, run, clear: () => setError(null), setError };
 }
 
-export function Staff({ permission = 'cases.manage', children }: { permission?: Permission; children: (account: Account) => ReactNode }) {
+export function Staff({ permission = 'cases.manage', denied, children }: { permission?: Permission; denied?: string; children: (account: Account) => ReactNode }) {
   const { locale } = useI18n(); const c = caseCopy(locale);
   return <Guard allowed={['authenticated']}>{account => account && (account.permissions.includes(permission)
     ? <Lease><div className="donation-admin">{children(account)}</div></Lease>
-    : <div className="donation-wrap"><section className="identity-panel"><p role="alert">{c.noPermission}</p><Link to="/account">{c.account}</Link></section></div>)}</Guard>;
+    : <div className="donation-wrap"><section className="identity-panel"><p role="alert">{denied ?? c.noPermission}</p><Link to="/account">{c.account}</Link></section></div>)}</Guard>;
 }
 
 /** The case as the server has it now. */
@@ -90,12 +90,13 @@ export function useCase(code: string) {
   return { item, setItem, error, load };
 }
 
-/** One labelled field with its hint and the server's problem tied to it. */
-export function Field({ name, label, hint, initial, problems, options }: {
-  name: string; label: string; hint?: string | null; initial: string; problems: Map<string, string>;
+/** One labelled field with its hint and the server's problem tied to it. A page with several forms
+ * using the same names gives each form its own `prefix`, so every id stays unique. */
+export function Field({ name, label, hint, initial, problems, options, prefix = 'case' }: {
+  name: string; label: string; hint?: string | null; initial: string; problems: Map<string, string>; prefix?: string;
   options: { required?: boolean; max?: number; min?: number; lang?: 'en' | 'fr'; rows?: number; type?: string; inputMode?: 'decimal' };
 }) {
-  const id = 'case-' + name.replace(/\./g, '-'); const problem = problems.get(name);
+  const id = prefix + '-' + name.replace(/\./g, '-'); const problem = problems.get(name);
   const described = [hint ? id + '-hint' : null, problem ? id + '-error' : null].filter(Boolean).join(' ') || undefined;
   const shared = { id, name, required: options.required, maxLength: options.max, defaultValue: initial, lang: options.lang, dir: 'auto' as const, autoComplete: 'off',
     'aria-invalid': problem ? true : undefined, 'aria-describedby': described };
