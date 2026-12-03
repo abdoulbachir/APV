@@ -13,6 +13,7 @@
 | `donor-accounts.md` | A donor's own gifts, claiming a guest gift, staying signed in, deleting a donor account, profile pictures (version 0.7.0). |
 | `email.md` | Email (version 0.8.0, approved on 2026-11-30): address proof at sign-up, password reset, gift emails, changing the address, the outbox and its limits. |
 | `money-out.md` | Money out (version 0.10.0, approved on 2026-12-02): disbursements and their private proof, transfers between cases and the general fund, corrections, the confirmation step. |
+| `currencies.md` | Currencies (version 0.11.0, proposed): F CFA as the kept currency, USD and EUR gifts counted at the super administrator's rates, each visitor's currency, rounding. |
 | `case-administration.md` | Case administration (version 0.9.0, approved on 2026-12-01): drafts, publication, consent and private details, pictures, updates, featured cases, the fund's text, the three case emails. |
 | `fixtures/` | The shared bilingual test dataset: format, example, expected values, public projection. |
 | `tools/`, `tests/` | The validation scripts and the deliberately wrong inputs they must reject. |
@@ -22,8 +23,10 @@
 | `tests/account-acceptance.md` | The tests the donor accounts implementation must pass. |
 | `tests/email-acceptance.md` | The tests the email implementation must pass. |
 | `tests/money-acceptance.md` | The tests the money out implementation must pass. |
+| `tests/currency-acceptance.md` | The tests the currencies implementation must pass. |
 | `tests/case-acceptance.md` | The tests the case administration implementation must pass. |
 | `M5A-review.md` | Review status and the owner decisions for money out (version 0.10.0). |
+| `M6A-review.md` | Review status, the owner decisions and the design choices for currencies (version 0.11.0). |
 | `M4A-review.md` | Review status and the owner decisions for case administration (version 0.9.0). |
 | `EMAIL-review.md` | Review status and the owner decisions for email (version 0.8.0). |
 | `M3A-review.md` | Review status and the owner decisions for donor accounts (version 0.7.0). |

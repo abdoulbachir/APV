@@ -132,8 +132,8 @@ It writes `transfer_out` on the source and `transfer_in` on the destination, one
 
 **[Approved, decision 1, owner's condition]** No disbursement, transfer or reversal is ever recorded on the first press.
 
-1. The form, once valid, shows a summary in words, with the amount formatted in its currency: *"Record $300.00 handed over to HELP-031 (Amina) on 5 December 2026, in cash?"*; *"Move $120.00 from HELP-031 to the general fund on 5 December 2026? The reason will be public."*; *"Correct $300.00 of the disbursement of 3 December 2026 on HELP-031: recorded in error?"*
-2. **Possible duplicate.** If the case already has a standing disbursement of the same amount recorded in the last 7 days, the summary says so first: *"A disbursement of $300.00 was recorded on 3 December 2026."* The same for a transfer between the same two cases with the same amount in the last 7 days.
+1. The form, once valid, shows a summary in words, with the amount formatted in its currency: *"Record 300,000 F CFA handed over to HELP-031 (Amina) on 5 December 2026, in cash?"*; *"Move 120,000 F CFA from HELP-031 to the general fund on 5 December 2026? The reason will be public."*; *"Correct 300,000 F CFA of the disbursement of 3 December 2026 on HELP-031: recorded in error?"*
+2. **Possible duplicate.** If the case already has a standing disbursement of the same amount recorded in the last 7 days, the summary says so first: *"A disbursement of 300,000 F CFA was recorded on 3 December 2026."* The same for a transfer between the same two cases with the same amount in the last 7 days.
 3. Only the second, explicit press (*"Yes, record it"*) sends the request. Changing any field returns to step 1.
 
 This is a browser rule (section 10); the server's guard is 7.2.
@@ -150,7 +150,7 @@ Each of the four writing operations carries an `Idempotency-Key` (the parameter 
 
 ### 9.1 "Help delivered"
 
-**[Approved, decisions 4 and 7]** CA 12.4 gains one line: when the case has standing disbursements at the moment the job runs, the email says *"$1,200 was handed over to the family."* (French: *« 1 200 $US ont été remis à la famille. »*), the sum of what still stands of them, formatted as every amount in an email is (E 2.5). Without one, the email says nothing about money handed over, as in 0.9.0.
+**[Approved, decisions 4 and 7]** CA 12.4 gains one line: when the case has standing disbursements at the moment the job runs, the email says *"720,000 F CFA was handed over to the family."* (French: *« 720 000 F CFA ont été remis à la famille. »*; **[0.11.0]** followed by the amount in the gift's currency when it was not F CFA, `currencies.md` 8), the sum of what still stands of them, formatted as every amount in an email is (E 2.5). Without one, the email says nothing about money handed over, as in 0.9.0.
 
 ### 9.2 To the super administrators
 
