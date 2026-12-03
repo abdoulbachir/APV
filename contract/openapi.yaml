@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.9.0
-  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3), email, and case administration (milestone 4).
+  version: 0.10.0
+  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3), email, case administration (milestone 4) and money out (milestone 5).
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
 
@@ -170,6 +170,8 @@ tags:
     description: A super administrator confirms, rejects, enters and corrects gifts. The rules are in contract/donation-lifecycle.md.
   - name: Team administration
     description: A super administrator manages the members shown on the About page. The rules are in contract/team-members.md.
+  - name: Money administration
+    description: Version 0.10.0. Disbursements and their private proof, transfers between cases and the general fund, their corrections. The rules are in contract/money-out.md.
   - name: Case administration
     description: Version 0.9.0. Administrators write and submit cases; the super administrator reviews and publishes them. Pictures, consent, private details, updates, featured cases and the fund text. The rules are in contract/case-administration.md.
   - name: Site
@@ -7317,6 +7319,567 @@ paths:
           $ref: '#/components/responses/IdentityInternalError'
         '503':
           $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/money:
+    get:
+      tags:
+      - Money administration
+      operationId: getCaseMoney
+      x-session-state:
+      - authenticated
+      x-permission: disbursements.record
+      summary: A case's money, for staff.
+      description: |
+        Goal, received, delivered, available, surplus, disbursements and transfers (money-out.md 6). Also open to `funds.transfer`. FUND is accepted.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/MoneyCaseCodePath'
+      responses:
+        '200':
+          description: The case's money. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaseMoney'
+              example:
+                code: HELP-031
+                goal: 120000
+                received: 132000
+                delivered: 30000
+                available: 102000
+                hasShortfall: false
+                surplus: 12000
+                disbursements:
+                - id: L9001
+                  caseCode: HELP-031
+                  amount: 30000
+                  deliveredOn: '2026-12-05'
+                  method: cash
+                  note: Fictional sample. Handed over at the school office.
+                  recordedAt: '2026-12-05T16:00:00Z'
+                  recordedBy:
+                    id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                    displayName: Sample Admin
+                  proof: null
+                  corrections: []
+                  standing: 30000
+                transfers: []
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/MoneyNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/cases/{code}/disbursements:
+    post:
+      tags:
+      - Money administration
+      operationId: recordDisbursement
+      x-session-state:
+      - authenticated
+      x-permission: disbursements.record
+      summary: Record help handed over to the beneficiary.
+      description: |
+        Takes effect when recorded (money-out.md 3.1); never on the fund; not above available. The screen shows a summary in words and sends only after a second press (money-out.md 7.1); the Idempotency-Key records it once (7.2).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/MoneyCaseCodePath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisbursementRequest'
+            example:
+              amount: 30000
+              deliveredOn: '2026-12-05'
+              method: cash
+              note: Fictional sample. Handed over at the school office.
+      responses:
+        '201':
+          description: The disbursement. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffDisbursement'
+              example:
+                id: L9001
+                caseCode: HELP-031
+                amount: 30000
+                deliveredOn: '2026-12-05'
+                method: cash
+                note: Fictional sample. Handed over at the school office.
+                recordedAt: '2026-12-05T16:00:00Z'
+                recordedBy:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                proof: null
+                corrections: []
+                standing: 30000
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/MoneyNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/MoneyConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/disbursements/{entryId}/proof:
+    get:
+      tags:
+      - Money administration
+      operationId: getDisbursementProof
+      x-session-state:
+      - authenticated
+      x-permission: disbursements.record
+      summary: The private proof of a disbursement.
+      description: |
+        Served as payment evidence is (donation-lifecycle.md 4.4). Also open to `donations.confirm`.
+      security:
+      - sessionCookie: []
+      x-binary-download: true
+      parameters:
+      - $ref: '#/components/parameters/LedgerEntryIdPath'
+      responses:
+        '200':
+          description: The picture. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/MoneyNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+    post:
+      tags:
+      - Money administration
+      operationId: uploadDisbursementProof
+      x-session-state:
+      - authenticated
+      x-permission: disbursements.record
+      summary: Attach or replace the proof.
+      description: |
+        The file as the body, JPEG or PNG within the evidence limits; re-encoded, metadata dropped (money-out.md 3.2).
+      security:
+      - sessionCookie: []
+      x-binary-upload: true
+      parameters:
+      - $ref: '#/components/parameters/LedgerEntryIdPath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: The disbursement with its proof. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffDisbursement'
+              example:
+                id: L9001
+                caseCode: HELP-031
+                amount: 30000
+                deliveredOn: '2026-12-05'
+                method: cash
+                note: Fictional sample. Handed over at the school office.
+                recordedAt: '2026-12-05T16:00:00Z'
+                recordedBy:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                proof:
+                  format: jpeg
+                  width: 1200
+                  height: 900
+                  bytes: 184213
+                  uploadedAt: '2026-12-05T16:10:00Z'
+                corrections: []
+                standing: 30000
+        '400':
+          $ref: '#/components/responses/MoneyProofRejected'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/MoneyNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/MoneyConflict'
+        '413':
+          $ref: '#/components/responses/EvidenceTooLarge'
+        '415':
+          $ref: '#/components/responses/EvidenceUnsupportedType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/CaseAdminUnavailable'
+  /admin/disbursements/{entryId}/proof/delete:
+    post:
+      tags:
+      - Money administration
+      operationId: deleteDisbursementProof
+      x-session-state:
+      - authenticated
+      x-permission: disbursements.record
+      summary: Remove the proof.
+      description: |
+        No body.
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/LedgerEntryIdPath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200':
+          description: The disbursement without a proof. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffDisbursement'
+              example:
+                id: L9001
+                caseCode: HELP-031
+                amount: 30000
+                deliveredOn: '2026-12-05'
+                method: cash
+                note: Fictional sample. Handed over at the school office.
+                recordedAt: '2026-12-05T16:00:00Z'
+                recordedBy:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                proof: null
+                corrections: []
+                standing: 30000
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/MoneyNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/disbursements/{entryId}/reversals:
+    post:
+      tags:
+      - Money administration
+      operationId: correctDisbursement
+      x-session-state:
+      - authenticated
+      x-permission: disbursements.correct
+      summary: Correct a disbursement (super administrator).
+      description: |
+        Writes one disbursement_reversal; a real event, never refused for a shortfall (money-out.md 3.3). The screen shows a summary in words and sends only after a second press (money-out.md 7.1); the Idempotency-Key records it once (7.2).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/LedgerEntryIdPath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DisbursementCorrectionRequest'
+            example:
+              amount: 10000
+              reason: money_returned
+              note: Fictional sample. The family returned what was not needed.
+      responses:
+        '200':
+          description: The disbursement with its correction. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffDisbursement'
+              example:
+                id: L9001
+                caseCode: HELP-031
+                amount: 30000
+                deliveredOn: '2026-12-05'
+                method: cash
+                note: Fictional sample. Handed over at the school office.
+                recordedAt: '2026-12-05T16:00:00Z'
+                recordedBy:
+                  id: acc_2Bc4Df6Gh8Jk1Lm3Np5Qr7
+                  displayName: Sample Admin
+                proof: null
+                corrections:
+                - id: L9004
+                  amount: 10000
+                  reason: money_returned
+                  note: Fictional sample. The family returned what was not needed.
+                  at: '2026-12-07T10:00:00Z'
+                  by:
+                    id: acc_7Yk2mQ9xT1bLw4RmN8cYp3
+                    displayName: Sample Owner
+                standing: 20000
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/MoneyNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/MoneyConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/transfers:
+    post:
+      tags:
+      - Money administration
+      operationId: recordTransfer
+      x-session-state:
+      - authenticated
+      x-permission: funds.transfer
+      summary: Move money between two cases, or a case and the fund.
+      description: |
+        Writes transfer_out and transfer_in in one transaction; the reason is public (money-out.md 5, 8). The screen shows a summary in words and sends only after a second press (money-out.md 7.1); the Idempotency-Key records it once (7.2).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/CsrfHeader'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferRequest'
+            example:
+              fromCode: HELP-031
+              toCode: FUND
+              amount: 12000
+              transferredOn: '2026-12-06'
+              reason:
+                en: 'Goal reached: the surplus goes to the general fund.'
+                fr: null
+      responses:
+        '201':
+          description: The transfer. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffTransfer'
+              example:
+                id: L9002
+                fromCode: HELP-031
+                toCode: FUND
+                amount: 12000
+                transferredOn: '2026-12-06'
+                reason:
+                  en: 'Goal reached: the surplus goes to the general fund.'
+                  fr: null
+                recordedAt: '2026-12-06T09:00:00Z'
+                recordedBy:
+                  id: acc_7Yk2mQ9xT1bLw4RmN8cYp3
+                  displayName: Sample Owner
+                reversals: []
+                standing: 12000
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/MoneyNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/MoneyConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
+  /admin/transfers/{transferId}/reversals:
+    post:
+      tags:
+      - Money administration
+      operationId: undoTransfer
+      x-session-state:
+      - authenticated
+      x-permission: funds.transfer
+      summary: Undo a transfer, in whole or in part.
+      description: |
+        Writes both reversal entries in one transaction; refused while it would leave the destination below zero (money-out.md 5). The screen shows a summary in words and sends only after a second press (money-out.md 7.1); the Idempotency-Key records it once (7.2).
+      security:
+      - sessionCookie: []
+      parameters:
+      - $ref: '#/components/parameters/TransferIdPath'
+      - $ref: '#/components/parameters/CsrfHeader'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransferUndoRequest'
+            example:
+              amount: 5000
+              reason:
+                en: 'Moved back: the case needs it after all.'
+                fr: null
+      responses:
+        '200':
+          description: The transfer with its reversal. Never cached.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffTransfer'
+              example:
+                id: L9002
+                fromCode: HELP-031
+                toCode: FUND
+                amount: 12000
+                transferredOn: '2026-12-06'
+                reason:
+                  en: 'Goal reached: the surplus goes to the general fund.'
+                  fr: null
+                recordedAt: '2026-12-06T09:00:00Z'
+                recordedBy:
+                  id: acc_7Yk2mQ9xT1bLw4RmN8cYp3
+                  displayName: Sample Owner
+                reversals:
+                - id: L9006
+                  amount: 5000
+                  reason:
+                    en: 'Moved back: the case needs it after all.'
+                    fr: null
+                  at: '2026-12-08T10:00:00Z'
+                  by:
+                    id: acc_7Yk2mQ9xT1bLw4RmN8cYp3
+                    displayName: Sample Owner
+                standing: 7000
+        '400':
+          $ref: '#/components/responses/GivingValidationError'
+        '401':
+          $ref: '#/components/responses/CaseAdminUnauthenticated'
+        '403':
+          $ref: '#/components/responses/CaseAdminForbidden'
+        '404':
+          $ref: '#/components/responses/MoneyNotFound'
+        '405':
+          $ref: '#/components/responses/IdentityMethodNotAllowed'
+        '409':
+          $ref: '#/components/responses/MoneyConflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/GivingRateLimited'
+        '500':
+          $ref: '#/components/responses/IdentityInternalError'
+        '503':
+          $ref: '#/components/responses/IdentityUnavailable'
 components:
   securitySchemes:
     sessionCookie:
@@ -7488,6 +8051,33 @@ components:
         - delivered
         - closed
       example: in_review
+    MoneyCaseCodePath:
+      name: code
+      in: path
+      required: true
+      description: A case code or FUND.
+      schema:
+        type: string
+        pattern: ^(HELP-[0-9]{3,6}|FUND)$
+      example: HELP-031
+    LedgerEntryIdPath:
+      name: entryId
+      in: path
+      required: true
+      description: The disbursement's ledger entry.
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9_-]{1,64}$
+      example: L9001
+    TransferIdPath:
+      name: transferId
+      in: path
+      required: true
+      description: The transfer, by its transfer_out entry.
+      schema:
+        type: string
+        pattern: ^[A-Za-z0-9_-]{1,64}$
+      example: L9002
   headers:
     NoStore:
       description: Always `no-store`. The response must not be kept by any cache, and has no `ETag`.
@@ -8125,6 +8715,51 @@ components:
             error:
               code: unavailable
               message: Service unavailable
+              requestId: 5f0c1c9e2b7a4d1f
+    MoneyNotFound:
+      description: |
+        `case_not_found`, `disbursement_not_found`, `transfer_not_found` or `proof_not_found`.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: case_not_found
+              message: Case not found
+              requestId: 5f0c1c9e2b7a4d1f
+    MoneyConflict:
+      description: |
+        Nothing was recorded. `money_exceeds_available`: it would leave available below zero (financial-terms.md 6). `case_state_conflict`: the case is a draft, in review, the fund for a disbursement, or a withdrawn destination. `correction_exceeds_remaining`: more than what still stands. `idempotency_key_reused`: the same key with another request.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: money_exceeds_available
+              message: Not enough money available
+              requestId: 5f0c1c9e2b7a4d1f
+    MoneyProofRejected:
+      description: |
+        `proof_invalid` when the content is not a JPEG or PNG that decodes within the evidence limits; `validation_error` for a bad path parameter.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: proof_invalid
+              message: The picture cannot be used
               requestId: 5f0c1c9e2b7a4d1f
   schemas:
     DonationId:
@@ -9294,6 +9929,11 @@ components:
         - case_photo_limit
         - case_update_not_found
         - case_update_locked
+        - money_exceeds_available
+        - disbursement_not_found
+        - transfer_not_found
+        - proof_invalid
+        - proof_not_found
     Error:
       x-audience: shared
       type: object
@@ -9731,6 +10371,14 @@ components:
             every other kind. The other end is always public, because no money can move to or
             from a draft case.
           type: [string, 'null']
+        reason:
+          description: |
+            Version 0.10.0. On a transfer kind, the public reason given by the staff, localized
+            (`money-out.md` 8). Absent on every other entry and on transfers from before 0.10.0.
+          type: string
+        reasonLanguage:
+          description: Language of `reason` as returned. Present exactly when `reason` is.
+          $ref: '#/components/schemas/Locale'
     HistoryCounts:
       x-audience: public
       type: object
@@ -9924,7 +10572,9 @@ components:
         `account.change_email` for every role (approved, EMAIL question 8). Version 0.9.0:
         `cases.manage` and `case_updates.post` for administrators and the super administrator,
         `cases.review` and `fund.manage` for the super administrator only
-        (`case-administration.md` 13).
+        (`case-administration.md` 13). Version 0.10.0: `disbursements.record` for the super
+        administrator and administrators with `can_disburse`, `funds.transfer` and
+        `disbursements.correct` for the super administrator only (`money-out.md` 11).
       type: string
       enum:
         - account.read_own
@@ -9939,6 +10589,9 @@ components:
         - case_updates.post
         - cases.review
         - fund.manage
+        - disbursements.record
+        - funds.transfer
+        - disbursements.correct
     NewPassword:
       x-audience: request
       description: |
@@ -11147,3 +11800,354 @@ components:
           $ref: '#/components/schemas/FundTextSummary'
         story:
           $ref: '#/components/schemas/FundTextStory'
+    MoneyCaseCode:
+      description: A case code or FUND (money-out.md 6).
+      type: string
+      pattern: ^(HELP-[0-9]{3,6}|FUND)$
+      x-audience: account
+    LedgerEntryId:
+      description: Identifier of a ledger entry, as the public ledger returns it.
+      type: string
+      pattern: ^[A-Za-z0-9_-]{1,64}$
+      x-audience: account
+    DisbursementMethod:
+      description: How the help was handed over (money-out.md 3.1). Staff only.
+      type: string
+      enum:
+      - cash
+      - mobile_money
+      - bank_transfer
+      - in_kind
+      - other
+      x-audience: account
+    MoneyNote:
+      description: Private. At most 500 characters; line breaks are \n only.
+      type: string
+      minLength: 1
+      maxLength: 500
+      x-audience: account
+    DisbursementCorrectionReason:
+      type: string
+      enum:
+      - recorded_in_error
+      - wrong_amount
+      - wrong_case
+      - money_returned
+      - other
+      x-audience: account
+    TransferReasonText:
+      x-audience: shared
+      description: A transfer reason in one language. Public. 10 to 300 characters, one paragraph.
+      type: string
+      minLength: 10
+      maxLength: 300
+    TransferReasons:
+      x-audience: shared
+      description: A transfer reason in one language or both; at least one is not null. Public.
+      type: object
+      additionalProperties: false
+      required:
+      - en
+      - fr
+      properties:
+        en:
+          oneOf:
+          - $ref: '#/components/schemas/TransferReasonText'
+          - type: 'null'
+        fr:
+          oneOf:
+          - $ref: '#/components/schemas/TransferReasonText'
+          - type: 'null'
+    DisbursementRequest:
+      x-audience: request
+      description: Records help handed over (money-out.md 3.1). The server adds who and when.
+      type: object
+      additionalProperties: false
+      required:
+      - amount
+      - deliveredOn
+      - method
+      - note
+      properties:
+        amount:
+          $ref: '#/components/schemas/MovementCents'
+        deliveredOn:
+          description: Not in the future in the organisation zone; not before the case was published.
+          type: string
+          format: date
+        method:
+          $ref: '#/components/schemas/DisbursementMethod'
+        note:
+          oneOf:
+          - $ref: '#/components/schemas/MoneyNote'
+          - type: 'null'
+    DisbursementCorrectionRequest:
+      x-audience: request
+      description: Corrects a disbursement (money-out.md 3.3).
+      type: object
+      additionalProperties: false
+      required:
+      - amount
+      - reason
+      - note
+      properties:
+        amount:
+          $ref: '#/components/schemas/MovementCents'
+        reason:
+          $ref: '#/components/schemas/DisbursementCorrectionReason'
+        note:
+          $ref: '#/components/schemas/MoneyNote'
+    TransferRequest:
+      x-audience: request
+      description: Moves money between two cases or a case and the fund (money-out.md 5).
+      type: object
+      additionalProperties: false
+      required:
+      - fromCode
+      - toCode
+      - amount
+      - transferredOn
+      - reason
+      properties:
+        fromCode:
+          $ref: '#/components/schemas/MoneyCaseCode'
+        toCode:
+          $ref: '#/components/schemas/MoneyCaseCode'
+        amount:
+          $ref: '#/components/schemas/MovementCents'
+        transferredOn:
+          description: Not in the future; not before either case was published.
+          type: string
+          format: date
+        reason:
+          $ref: '#/components/schemas/TransferReasons'
+    TransferUndoRequest:
+      x-audience: request
+      description: Undoes a transfer, in whole or in part (money-out.md 5).
+      type: object
+      additionalProperties: false
+      required:
+      - amount
+      - reason
+      properties:
+        amount:
+          $ref: '#/components/schemas/MovementCents'
+        reason:
+          $ref: '#/components/schemas/TransferReasons'
+    DisbursementProofInfo:
+      description: The stored proof, as the server wrote it.
+      type: object
+      additionalProperties: false
+      required:
+      - format
+      - width
+      - height
+      - bytes
+      - uploadedAt
+      properties:
+        format:
+          type: string
+          enum:
+          - jpeg
+          - png
+        width:
+          type: integer
+          minimum: 1
+        height:
+          type: integer
+          minimum: 1
+        bytes:
+          type: integer
+          minimum: 1
+        uploadedAt:
+          $ref: '#/components/schemas/Timestamp'
+      x-audience: account
+    MoneyCorrection:
+      description: A correction of a disbursement.
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - amount
+      - reason
+      - note
+      - at
+      - by
+      properties:
+        id:
+          $ref: '#/components/schemas/LedgerEntryId'
+        amount:
+          $ref: '#/components/schemas/MovementCents'
+        reason:
+          $ref: '#/components/schemas/DisbursementCorrectionReason'
+        note:
+          $ref: '#/components/schemas/MoneyNote'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        by:
+          $ref: '#/components/schemas/StaffActor'
+      x-audience: account
+    StaffDisbursement:
+      description: A disbursement as staff see it (money-out.md 4). Never public.
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - caseCode
+      - amount
+      - deliveredOn
+      - method
+      - note
+      - recordedAt
+      - recordedBy
+      - proof
+      - corrections
+      - standing
+      properties:
+        id:
+          $ref: '#/components/schemas/LedgerEntryId'
+        caseCode:
+          $ref: '#/components/schemas/MoneyCaseCode'
+        amount:
+          $ref: '#/components/schemas/MovementCents'
+        deliveredOn:
+          type: string
+          format: date
+        method:
+          oneOf:
+          - $ref: '#/components/schemas/DisbursementMethod'
+          - type: 'null'
+        note:
+          oneOf:
+          - $ref: '#/components/schemas/MoneyNote'
+          - type: 'null'
+        recordedAt:
+          $ref: '#/components/schemas/Timestamp'
+        recordedBy:
+          description: Null for a disbursement from before 0.10.0.
+          oneOf:
+          - $ref: '#/components/schemas/StaffActor'
+          - type: 'null'
+        proof:
+          oneOf:
+          - $ref: '#/components/schemas/DisbursementProofInfo'
+          - type: 'null'
+        corrections:
+          type: array
+          items:
+            $ref: '#/components/schemas/MoneyCorrection'
+        standing:
+          $ref: '#/components/schemas/Cents'
+      x-audience: account
+    TransferReversal:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - amount
+      - reason
+      - at
+      - by
+      properties:
+        id:
+          $ref: '#/components/schemas/LedgerEntryId'
+        amount:
+          $ref: '#/components/schemas/MovementCents'
+        reason:
+          oneOf:
+          - $ref: '#/components/schemas/TransferReasons'
+          - type: 'null'
+        at:
+          $ref: '#/components/schemas/Timestamp'
+        by:
+          oneOf:
+          - $ref: '#/components/schemas/StaffActor'
+          - type: 'null'
+      x-audience: account
+    StaffTransfer:
+      description: A transfer as staff see it, identified by its transfer_out entry (money-out.md 5).
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - fromCode
+      - toCode
+      - amount
+      - transferredOn
+      - reason
+      - recordedAt
+      - recordedBy
+      - reversals
+      - standing
+      properties:
+        id:
+          $ref: '#/components/schemas/LedgerEntryId'
+        fromCode:
+          $ref: '#/components/schemas/MoneyCaseCode'
+        toCode:
+          $ref: '#/components/schemas/MoneyCaseCode'
+        amount:
+          $ref: '#/components/schemas/MovementCents'
+        transferredOn:
+          type: string
+          format: date
+        reason:
+          description: Null for a transfer from before 0.10.0.
+          oneOf:
+          - $ref: '#/components/schemas/TransferReasons'
+          - type: 'null'
+        recordedAt:
+          $ref: '#/components/schemas/Timestamp'
+        recordedBy:
+          oneOf:
+          - $ref: '#/components/schemas/StaffActor'
+          - type: 'null'
+        reversals:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransferReversal'
+        standing:
+          $ref: '#/components/schemas/Cents'
+      x-audience: account
+    CaseMoney:
+      description: A case's money for staff (money-out.md 6).
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - goal
+      - received
+      - delivered
+      - available
+      - hasShortfall
+      - surplus
+      - disbursements
+      - transfers
+      properties:
+        code:
+          $ref: '#/components/schemas/MoneyCaseCode'
+        goal:
+          oneOf:
+          - $ref: '#/components/schemas/MovementCents'
+          - type: 'null'
+        received:
+          $ref: '#/components/schemas/SignedCents'
+        delivered:
+          $ref: '#/components/schemas/Cents'
+        available:
+          $ref: '#/components/schemas/SignedCents'
+        hasShortfall:
+          type: boolean
+        surplus:
+          $ref: '#/components/schemas/Cents'
+        disbursements:
+          description: Newest first.
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffDisbursement'
+        transfers:
+          description: In both directions, newest first.
+          type: array
+          items:
+            $ref: '#/components/schemas/StaffTransfer'
+      x-audience: account

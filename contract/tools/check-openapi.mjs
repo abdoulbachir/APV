@@ -19,7 +19,7 @@ const PUBLIC_TAGS = ['Site', 'Cases', 'Case history', 'Team'];
 // Non-public operations: identity (M1), the donation lifecycle (M2), managing the team of
 // the About page and the signed-in person's own data (M3), email (0.8.0). All are no-store, declare x-session-state, and may serve account and
 // credential schemas.
-const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration', 'My account', 'Email', 'Case administration'];
+const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration', 'My account', 'Email', 'Case administration', 'Money administration'];
 const SESSION_STATES = ['anonymous', 'mfa_required', 'mfa_enrollment_required', 'authenticated'];
 // Adding an operation that returns a secret means editing this list on purpose.
 const CREDENTIAL_OPERATIONS = ['getCsrfToken', 'beginMfaEnrollment', 'confirmMfaEnrollment', 'regenerateRecoveryCodes', 'reportDonation'];
@@ -286,6 +286,20 @@ function structuralRules(doc) {
     if (forbidden in (schemas.CaseWriteRequest?.properties ?? {})) bad(`CaseWriteRequest must not accept "${forbidden}"`);
   }
   if (!schemas.EmailPreferences.properties.newCaseEmails || schemas.EmailPreferences.required.includes('newCaseEmails')) bad('EmailPreferences.newCaseEmails must exist and be optional');
+
+  // Money out (version 0.10.0, money-out.md). Correcting a disbursement is the super administrator's;
+  // every operation that writes money carries an Idempotency-Key; a body never names who recorded it.
+  for (const [route, permission] of [['/admin/disbursements/{entryId}/reversals', 'disbursements.correct'], ['/admin/transfers', 'funds.transfer'], ['/admin/transfers/{transferId}/reversals', 'funds.transfer'], ['/admin/cases/{code}/disbursements', 'disbursements.record']]) {
+    const operation = doc.paths[route]?.post;
+    if (!operation) { bad(`POST ${route}: missing`); continue; }
+    if (operation['x-permission'] !== permission) bad(`${operation.operationId}: needs ${permission}`);
+    const parameters = (operation.parameters ?? []).map(deref);
+    if (!parameters.some(p => p.in === 'header' && p.name === 'Idempotency-Key' && p.required)) bad(`${operation.operationId}: a money write needs a required Idempotency-Key`);
+  }
+  for (const forbidden of ['recordedBy', 'recordedAt', 'by', 'at']) {
+    if (forbidden in (schemas.DisbursementRequest?.properties ?? {})) bad(`DisbursementRequest must not accept "${forbidden}"`);
+  }
+  if (!schemas.LedgerEntry.properties.reason || schemas.LedgerEntry.required.includes('reason')) bad('LedgerEntry.reason must exist and be optional');
 
   // The CSRF token is described consistently.
   if (schemas.CsrfToken.properties.headerName.const !== doc.components.parameters.CsrfHeader.name) bad('CsrfToken.headerName must equal the name of the CsrfHeader parameter');

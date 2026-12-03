@@ -264,3 +264,18 @@ The owner's decisions on `contract/M4A-review.md`; the rules in `contract/case-a
 | Emails | New case (opt-in, off by default, offered when finishing sign-up); collection ended and help delivered to the case's donors; three staff review emails. Announcements at most a quarter of each hour and day; a daily limit beside the hourly one. |
 | Handover picture | Taken only with the person's consent; in the "help delivered" email only with the pictures-in-emails consent. The owner keeps faces out when cash is shown. |
 | Later | Disbursements, transfers and category management in milestone 5. Before launch, the owner asks Proton for the sending address's hourly and daily limits. |
+
+## Approved on 2026-12-02: milestone 5, money out (contract 0.10.0)
+
+The owner's decisions on `contract/M5A-review.md`; the rules in `contract/money-out.md`.
+
+| Topic | Approved decision |
+|---|---|
+| Order of the remaining work | M5 money out; M6 payment-method screens and other currencies; M7 super administration (staff in the browser, categories, audit log, contact form). |
+| Disbursements | Take effect when recorded, by the super administrator or an administrator with `can_disburse` (granted by the operator command until M7); the super administrators are emailed about an administrator's disbursement. |
+| Confirmation | Nothing about money is recorded on the first press: a summary in words, a warning about a possible duplicate, then "Yes, record it"; an idempotency key records each action once. |
+| Corrections | Only the super administrator corrects a disbursement; corrections stay visible in the public ledger. |
+| Proof | Optional, private, handled like payment evidence; never public. |
+| Transfers | The super administrator's, with a public reason; surplus above a goal is shown and never moved automatically. |
+| Emails | "Help delivered" shows the amount handed over; no new donor email. |
+| French wording | Reviewed once, for everything, as the last step before production (owner, 2026-12-02). |

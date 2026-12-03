@@ -10,6 +10,7 @@ const TEAM_TAGS=new Set(["Team administration"]);
 const ACCOUNT_TAGS=new Set(["My account"]);
 const EMAIL_TAGS=new Set(["Email"]);
 const CASE_ADMIN_TAGS=new Set(["Case administration"]);
+const MONEY_TAGS=new Set(["Money administration"]);
 const PUBLIC_AUDIENCES=new Set(["public","shared"]);
 
 function generate(spec){
@@ -59,18 +60,19 @@ function generate(spec){
 
  // Identity: private schemas and operations. Shared types are imported from the public file.
  imported.clear();
- const body=[],operations=[],paths=[],donationOps=[],donationPaths=[],teamOps=[],teamPaths=[],accountOps=[],accountPaths=[],emailOps=[],emailPaths=[],caseOps=[],casePaths=[];
+ const body=[],operations=[],paths=[],donationOps=[],donationPaths=[],teamOps=[],teamPaths=[],accountOps=[],accountPaths=[],emailOps=[],emailPaths=[],caseOps=[],casePaths=[],moneyOps=[],moneyPaths=[];
  const isDonationOperation=op=>(op.tags??[]).every(tag=>DONATION_TAGS.has(tag));
  const isTeamOperation=op=>(op.tags??[]).every(tag=>TEAM_TAGS.has(tag));
  const isAccountOperation=op=>(op.tags??[]).every(tag=>ACCOUNT_TAGS.has(tag));
  const isEmailOperation=op=>(op.tags??[]).every(tag=>EMAIL_TAGS.has(tag));
  const isCaseAdminOperation=op=>(op.tags??[]).every(tag=>CASE_ADMIN_TAGS.has(tag));
+ const isMoneyOperation=op=>(op.tags??[]).every(tag=>MONEY_TAGS.has(tag));
  for(const [name,s] of Object.entries(schemas))if(!isPublicSchema(name))body.push("export type "+name+" = "+type(s,name)+";");
  for(const [route,item] of Object.entries(spec.paths)){
   for(const [method,op] of Object.entries(item)){
    if(isPublicOperation(op))continue;
    if(method!=="get"&&method!=="post")throw Error("Unsupported identity method at "+route);
-   const donation=isDonationOperation(op),team=isTeamOperation(op),own=isAccountOperation(op),mail=isEmailOperation(op),cases=isCaseAdminOperation(op);
+   const donation=isDonationOperation(op),team=isTeamOperation(op),own=isAccountOperation(op),mail=isEmailOperation(op),cases=isCaseAdminOperation(op),money=isMoneyOperation(op);
    const id=op.operationId;
    const grouped={query:[],path:[]};
    for(const param of op.parameters??[]){
@@ -89,8 +91,8 @@ function generate(spec){
    const states=op["x-session-state"];
    if(!Array.isArray(states)||!states.length)throw Error("Missing x-session-state: "+id);
    const entry="  "+id+": { method: "+quote(method.toUpperCase())+"; request: "+request+"; response: "+response+"; status: "+status+"; query: { "+grouped.query.join(" ")+" }; path: { "+grouped.path.join(" ")+" }; allowedStates: "+states.map(quote).join(" | ")+"; };";
-   (donation?donationOps:team?teamOps:own?accountOps:mail?emailOps:cases?caseOps:operations).push(entry);
-   (donation?donationPaths:team?teamPaths:own?accountPaths:mail?emailPaths:cases?casePaths:paths).push("  "+id+": "+quote(route)+",");
+   (donation?donationOps:team?teamOps:own?accountOps:mail?emailOps:cases?caseOps:money?moneyOps:operations).push(entry);
+   (donation?donationPaths:team?teamPaths:own?accountPaths:mail?emailPaths:cases?casePaths:money?moneyPaths:paths).push("  "+id+": "+quote(route)+",");
   }
  }
  const csrf=spec.components.parameters.CsrfHeader.name;
@@ -103,7 +105,8 @@ function generate(spec){
   "/** Managing the team of the About page (contract/team-members.md). Every operation needs team.manage. The public read is listTeamMembers, in public-api. */","export interface TeamOperations {",...teamOps,"}","","export const teamPaths = {",...teamPaths,"} as const;","",
   "/** The signed-in person's own gifts, claims, picture and account deletion (contract/donor-accounts.md). */","export interface AccountOperations {",...accountOps,"}","","export const accountPaths = {",...accountPaths,"} as const;","",
   "/** Email (contract/email.md, version 0.8.0): confirming a sign-up, password reset, changing the address, gift-email settings. */","export interface EmailOperations {",...emailOps,"}","","export const emailPaths = {",...emailPaths,"} as const;","",
-  "/** Case administration (contract/case-administration.md, version 0.9.0). Needs cases.manage, case_updates.post, cases.review or fund.manage as each operation says. */","export interface CaseAdminOperations {",...caseOps,"}","","export const caseAdminPaths = {",...casePaths,"} as const;",""];
+  "/** Case administration (contract/case-administration.md, version 0.9.0). Needs cases.manage, case_updates.post, cases.review or fund.manage as each operation says. */","export interface CaseAdminOperations {",...caseOps,"}","","export const caseAdminPaths = {",...casePaths,"} as const;","",
+  "/** Money out (contract/money-out.md, version 0.10.0): disbursements, their proof, transfers and corrections. */","export interface MoneyOperations {",...moneyOps,"}","","export const moneyPaths = {",...moneyPaths,"} as const;",""];
  return {publicApi:result.join("\n"),identityApi:identity.join("\n")};
 }
 
