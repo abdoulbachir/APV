@@ -9154,7 +9154,7 @@ components:
       required: [caseCode, amount, receivedOn, method, payerName, display, note]
       properties:
         currency: { description: 'When the money came in another currency than F CFA and `method` is a description; a named method''s currency must match (currencies.md 4.1), and a re-entry keeps the replaced gift''s (4.6).', $ref: '#/components/schemas/ForeignCurrency' }
-        expectedRate: { description: 'The rate the screen showed. Required for a gift in another currency, refused for one in F CFA (currencies.md 4.3); for a re-entry, the replaced gift''s rate (4.6).', $ref: '#/components/schemas/ExchangeRate' }
+        expectedRate: { description: 'The rate the screen showed. Required for a gift in another currency, refused for one in F CFA (currencies.md 4.3); for a re-entry, the replaced gift''s rate, otherwise 400 (4.6).', $ref: '#/components/schemas/ExchangeRate' }
         caseCode:
           type: string
           pattern: '^[A-Za-z]{2,8}(-[0-9]{1,6})?$'
@@ -10182,8 +10182,8 @@ components:
         currency:
           description: |
             The kept currency of every case amount: XOF from 0.11.0 (currencies.md 2). Until the
-            milestone 6 build merges, servers and mocks built before it still send USD; that build
-            changes them and the example, and narrows this to XOF alone.
+            milestone 6 builds merge, servers and mocks built before them still send USD; the builds
+            change them and the example, and a contract PR after both narrows this to XOF alone.
           type: string
           enum: [XOF, USD]
         locales:

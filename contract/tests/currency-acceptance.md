@@ -42,7 +42,7 @@ The tests the milestone 6B implementation must pass. The rules are in `../curren
 | 3.7 | A confirmation whose counted amount passes 10,000,000,000 F CFA | 400 `out_of_range` | |
 | 3.8 | Rounding: $0.01 at 600; €0.01 at 655.957; $0.01 at 650 | 6; 7 (6.55957); 7 (6.5, halves go up) | |
 | 3.9 | With the account's write counter spent: confirm on a draft case; confirm with a date after tomorrow; a manual entry naming an unknown method; one whose `currency` differs from its method's; one without `expectedRate` in USD; a refund dated after tomorrow | 400 each, never 429 (every step-7 check before the counters, CU 10) | |
-| 3.10 | Reverse the gift of 3.1 in full, set USD to 650, then re-enter it (`reentryOf`) with `expectedRate` `"600"`; again with `"650"`; again in EUR | 201, counted 49476 at 600; 409 `exchange_rate_changed`; 400 field `currency` | |
+| 3.10 | Reverse the gift of 3.1 in full and set USD to 650. Re-enter it (`reentryOf`) in EUR; then in USD with `expectedRate` `"650"`; then with `"600"`; then once more with `"600"` | 400 field `currency`; 400 field `expectedRate`, nothing recorded by either; 201, counted 49476 at 600; 409 `reentry_not_allowed` | |
 | 3.11 | Confirm a USD gift without `expectedRate`, the counter spent | 429 (needs the gift's currency, so step 8, after the counters) | |
 
 ## 4. Corrections
@@ -87,7 +87,7 @@ The tests the milestone 6B implementation must pass. The rules are in `../curren
 | 7.1 | Confirmation email of the gift of 3.1, in English and French | $82.46 / 82,46 $US, counted as 49,476 F CFA / 49 476 F CFA | M |
 | 7.2 | "Help delivered" to a donor who gave in USD | 720,000 F CFA, about $1,200 | M |
 | 7.3 | The same to a donor who gave in F CFA | 720,000 F CFA only | M |
-| 7.4 | The same to a donor who gave in USD, then later in EUR | 720,000 F CFA, about €1,098 (the latest confirmed gift's currency) | M |
+| 7.4 | The same to a donor who gave in USD, then later in EUR; then with the EUR gift fully refunded | 720,000 F CFA, about €1,098 (the latest standing gift's currency); about $1,200 | M |
 
 ## 8. Migration
 

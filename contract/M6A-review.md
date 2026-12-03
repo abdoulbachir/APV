@@ -45,9 +45,9 @@ The contract for currencies: F CFA as the kept currency, gifts in dollars and eu
 | D11 | On a database that is not disposable (I&S 10.2), the migration refuses to run while any ledger entry, any gift or any case goal exists, naming what it found. It seeds EUR at 655.957; existing methods become F CFA. | 9 | The stored numbers are re-read in a new unit; no real money has been recorded yet, and none may be re-read by accident. |
 | D12 | `GET /currencies` is public, never cached, with its own counter (600 a minute per address); the frontend reads it once per visit and shows F CFA when it fails. | 3.3 | A stale rate shows wrong amounts; every page needs it, and visitors in Niger often share an address. |
 | D13 | A rate is from 100 to 10,000 F CFA per unit; compared as numbers; written in its shortest form. | 3.1 | One cent always counts at least one franc; a missing digit is refused; the screen sends back what it read. |
-| D14 | `Site.currency` becomes XOF; it accepts USD until the milestone 6 build merges, which narrows it. | 2 | The one field the current backend cannot keep valid otherwise (backend review M1). |
-| D15 | A re-entered gift keeps the replaced gift's currency and rate. | 4.6 | It is the same payment; a rate change in between must not change what the case received. |
-| D16 | "Help delivered" adds the amount in the currency of the recipient's latest confirmed gift to the case. | 8 | One currency per email. |
+| D14 | `Site.currency` becomes XOF; it accepts USD until both milestone 6 builds merge, then a small contract PR narrows it. | 2 | The one field the current backend cannot keep valid otherwise (backend review M1). |
+| D15 | A re-entered gift keeps the replaced gift's currency and rate; its screen takes the rate from the replaced gift, and another rate is 400. | 4.6 | It is the same payment; a rate change in between must not change what the case received. |
+| D16 | "Help delivered" adds the amount in the currency of the recipient's latest confirmed gift to the case that still stands. | 8 | One currency per email. |
 
 ## Compatibility
 
@@ -82,3 +82,15 @@ The payment-method screens (M7), rates fetched from another service, a currency 
 | L6 Re-entering a gift in another currency | D15; test 3.10. |
 | L7 Several currencies in "help delivered" | D16; test 7.4. |
 | Nits | "cents" wording replaced (case administration, money out, the API conventions); `package.json` 0.11.0; audit of corrections and method currency (CU 11); development data (CU 12, test 2.7). The goal bound is under "Compatibility" for the owner. |
+
+## Backend agent's re-check (2026-12-03)
+
+All ten findings confirmed fixed; the section 10 table matches the build. Then:
+
+| Finding | Resolution |
+|---|---|
+| Test 3.10 re-entered one gift three times (DL 8.3 allows one) | The refused attempts first, then the accepted one, then 409 `reentry_not_allowed`. |
+| A re-entry's wrong rate answered `exchange_rate_changed`, which sends the screen to the current rate | 400 on `expectedRate`; the screen takes the replaced gift's rate (4.6, D15). |
+| Who narrows `Site.currency` | A small contract PR after both builds merge (D14). |
+| D16 and a fully refunded latest gift | The latest gift that still stands; test 7.4. |
+| Wording | CU 3.1, CA "it moves". |
