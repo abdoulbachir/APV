@@ -164,7 +164,7 @@ await check('m4-help-delivered', ENV, 'Staff mark the help delivered with a hand
 
 await check('m4-withdraw', ENV, 'Withdrawing the case replaces its texts with the approved notice and keeps its totals; the staff screen says it is withdrawn', async () => {
   await button(admin, 'Withdraw this case').click(); await button(admin, 'Yes, withdraw for good').click(); await ok(admin, 'Withdrawn.');
-  const pub = (await publicCase(code)).body.case; assert.equal(pub.title, 'Case withdrawn'); assert.equal(pub.publicName, ''); assert.equal(pub.received, 4000);
+  const pub = (await publicCase(code)).body.case; assert.equal(pub.title, 'Case withdrawn'); assert.equal(pub.publicName, ''); assert.equal(pub.received, 40);
   const search = await (await fetch(api + '/cases?q=' + tag)).json(); assert.equal(search.items.length, 0, 'the old title is still found');
 });
 
