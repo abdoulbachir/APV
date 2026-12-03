@@ -2,10 +2,12 @@
 // a donor reports a gift in the real frontend, a super administrator reviews it, and the public
 // record changes only at confirmation. Real browser, real backend, real PostgreSQL; nothing mocked.
 // Needs the dev backend on 8080 (log in evidence/backend-dev.log) and the preview on 4173.
+// Since contract 0.11.0 the gifts go through the F CFA method and amounts are whole F CFA (the
+// typed numbers are unchanged; the totals rise by them, no longer by cents). m6.mjs covers dollars and euros.
 import fs from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, waitHeading, waitForm, staffSignIn, sleep } from './lib.mjs';
+import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, waitHeading, waitForm, staffSignIn, sleep, fcfa, chooseFcfa } from './lib.mjs';
 const ENV = 'A: dev profile, HTTP preview', origin = 'http://127.0.0.1:4173';
 const log = fs.readFileSync(path.join(EVIDENCE, 'backend-dev.log'), 'utf8');
 const owner = log.match(/super_admin\s+(\S+)\s+password:\s+(\S+)\s+authenticator secret:\s+(\S+)/);
@@ -22,7 +24,7 @@ const before = await stats(); const fundBefore = await fund();
 let code = '', code2 = '';
 
 async function report(page, amount, name) {
-  await page.goto(origin + '/give'); await page.locator('.donation-recipient').waitFor({ timeout: 15000 });
+  await page.goto(origin + '/give'); await page.locator('.donation-recipient').waitFor({ timeout: 15000 }); await chooseFcfa(page);
   await page.locator('#amount').fill(String(amount)); await page.locator('#payerName').fill(name);
   await page.locator('.identity-panel form button[type=submit]').click();
   await page.locator('.donation-tracking').waitFor({ timeout: 15000 });
@@ -65,7 +67,7 @@ await check('m2-queue', ENV, 'The super administrator reaches the queue from the
   await row.click(); await admin.locator('.donation-facts').first().waitFor({ timeout: 15000 });
 });
 await check('m2-detail', ENV, 'The gift page shows what was reported, the private payer name, and the screenshot from the authenticated route', async () => {
-  const body = await admin.locator('.donation-admin-panel').innerText(); assert.match(body, /Joint Run Donor/); assert.match(body, /\$40/);
+  const body = await admin.locator('.donation-admin-panel').innerText(); assert.match(body, /Joint Run Donor/); assert.match(body, fcfa(40));
   const img = admin.locator('.donation-evidence-view img'); await img.waitFor({ timeout: 15000 });
   await admin.waitForFunction(() => { const i = document.querySelector('.donation-evidence-view img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 15000 });
   const response = S.log.responses.find(r => /\/admin\/donations\/[^/]+\/evidence$/.test(r.path)); assert.ok(response); assert.equal(response.status, 200);
@@ -79,25 +81,25 @@ await check('m2-confirm', ENV, 'Confirming with a typed case and amount: one POS
   await admin.locator('.donation-action button.identity-primary').first().click(); await admin.locator('.donation-ok').waitFor({ timeout: 15000 });
   assert.match(await admin.locator('.donation-state').innerText(), /Confirmed/);
   assert.equal(posts(S, t).filter(x => x.includes('/confirm')).join(), posts(S, t).filter(x => x.includes('/confirm 200')).join()); assert.equal(posts(S, t).filter(x => x.includes('/confirm')).length, 1);
-  const now = await stats(); assert.equal(now.received, before.received + 4000);
-  const f = await fund(); assert.equal(f.financials.externalDonations, fundBefore.financials.externalDonations + 4000);
-  return 'received +$40; the fund shows it';
+  const now = await stats(); assert.equal(now.received, before.received + 40);
+  const f = await fund(); assert.equal(f.financials.externalDonations, fundBefore.financials.externalDonations + 40);
+  return 'received +40 F CFA; the fund shows it';
 });
 await check('m2-status-confirmed', ENV, 'The donor\'s status page now says verified, with the amount', async () => {
   await donor.goto(origin + '/track'); await donor.locator('#code').fill(code); await donor.locator('form button[type=submit]').click();
-  await donor.locator('.donation-status').waitFor({ timeout: 15000 }); assert.match(await donor.locator('.donation-status').innerText(), /Verified on .*\$40/);
+  await donor.locator('.donation-status').waitFor({ timeout: 15000 }); const status = await donor.locator('.donation-status').innerText(); assert.match(status, /Verified on/); assert.match(status, fcfa(40));
 });
 await check('m2-refund', ENV, 'A partial refund with its required note: the net amount and the public total fall by it; an amount above what stands is refused and changes nothing', async () => {
   await admin.locator('input[name="correction"]').nth(1).check();
   await admin.locator('#refundAmount').fill('15'); await admin.locator('#refundedOn').fill(new Date().toISOString().slice(0, 10)); await admin.locator('#refundNote').fill('Joint run: donor asked for part back');
   await admin.locator('.donation-action form button.identity-primary').click(); await admin.locator('.donation-ok').waitFor({ timeout: 15000 });
-  await admin.waitForFunction(() => /\$25/.test(document.querySelector('.donation-admin-panel')?.textContent ?? ''), null, { timeout: 15000 });
-  assert.equal((await stats()).received, before.received + 2500);
+  await admin.waitForFunction(source => new RegExp(source).test(document.querySelector('.donation-admin-panel')?.textContent ?? ''), fcfa(25).source, { timeout: 15000 });
+  assert.equal((await stats()).received, before.received + 25);
   await admin.locator('input[name="correction"]').nth(0).check();
   await admin.locator('#reversalAmount').fill('30'); await admin.locator('#reversalReason').selectOption('wrong_amount'); await admin.locator('#reversalNote').fill('Joint run: more than stands');
   await admin.locator('.donation-action form button.identity-primary').click(); await admin.locator('.donation-action [role=alert]').waitFor({ timeout: 15000 });
-  assert.match(await admin.locator('.donation-action [role=alert]').innerText(), /more than the net amount of this gift/); assert.equal((await stats()).received, before.received + 2500);
-  return 'net $25 after a $15 refund; a $30 reversal refused (409)';
+  assert.match(await admin.locator('.donation-action [role=alert]').innerText(), /more than the net amount of this gift/); assert.equal((await stats()).received, before.received + 25);
+  return 'net 25 F CFA after a refund of 15; a reversal of 30 refused (409)';
 });
 await check('m2-reject-reopen', ENV, 'A second report is rejected (the donor sees the reason), then reopened; neither touches a public total', async () => {
   code2 = secret('tracking code', await report(donor, 9, 'Second Donor')); const total = (await stats()).received;
@@ -118,7 +120,7 @@ await check('m2-manual-entry', ENV, 'Manual entry records a gift confirmed at on
   await admin.locator('#methodId').selectOption('__other'); await admin.locator('#methodDescription').fill('cash, in person'); await admin.locator('#payerName').fill('Hand Giver'); await admin.locator('#note').fill('Joint run: handed over in person');
   await admin.locator('.donation-action button.identity-primary').click();
   await admin.waitForFunction(() => /Confirmed/.test(document.querySelector('.donation-state')?.textContent ?? ''), null, { timeout: 15000 });
-  assert.match(await admin.locator('.donation-state').innerText(), /entered by staff/); assert.equal((await stats()).received, total + 1200);
+  assert.match(await admin.locator('.donation-state').innerText(), /entered by staff/); assert.equal((await stats()).received, total + 12);
 });
 await check('m2-donor-cannot-review', ENV, 'An anonymous browser is sent to sign-in from the review pages, and the API answers 401 without saying whether a gift exists', async () => {
   await donor.goto(origin + '/admin/donations'); await waitHeading(donor, 'Sign in'); await waitForm(donor);

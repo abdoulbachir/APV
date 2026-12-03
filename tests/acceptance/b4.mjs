@@ -68,8 +68,9 @@ await check('10.1', ENV, 'Whole staff journey (reset credential, sign-in, second
   assert.deepEqual(findSecrets(urlText), []); assert.ok(P.log.requests.every(r => !new URL(r.url).search && (!r.referer || !/[?#]/.test(r.referer))), 'a request carried a query string');
   return `${P.log.requests.length} requests and ${P.log.navigations.length} navigations inspected against ${secrets.size} secret values`;
 });
-await check('10.3', ENV, 'Browser storage after the whole staff journey: only the language and theme preferences; nothing about the account, session or permissions', async () => {
-  assert.deepEqual(storage.local.map(e => e[0]).sort(), ['apv-locale', 'apv-theme']); assert.deepEqual(storage.session, []); assert.deepEqual(storage.idb, []); assert.equal(storage.cookie, ''); assert.deepEqual(storage.caches, []);
+await check('10.3', ENV, 'Browser storage after the whole staff journey: only the language, theme and currency preferences; nothing about the account, session or permissions', async () => {
+  // The harness presets the language, theme and currency preferences (currencies.md 6.1).
+  assert.deepEqual(storage.local.map(e => e[0]).sort(), ['apv-currency', 'apv-locale', 'apv-theme']); assert.deepEqual(storage.session, []); assert.deepEqual(storage.idb, []); assert.equal(storage.cookie, ''); assert.deepEqual(storage.caches, []);
 });
 await check('10.4', ENV, 'Console output during the whole staff journey, refusals included: no secret; no reporting request to any other origin', async () => {
   assert.deepEqual(findSecrets(P.log.console.join('\n')), []); assert.deepEqual(P.log.external, []); assert.deepEqual(P.log.pageErrors, []); return `${P.log.console.length} console lines`;

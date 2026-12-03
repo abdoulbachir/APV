@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, secrets, findSecrets, sleep, waitHeading, waitForm, fill, submit, settle, signIn, signOut, staffSignIn,
-  reachAccount, pathOf, noticeText, alertText, fieldError, loseAnswerOnce, waitMail, mailTo, mailCount, linkIn, signUpByEmail } from './lib.mjs';
+  reachAccount, pathOf, noticeText, alertText, fieldError, loseAnswerOnce, waitMail, mailTo, mailCount, linkIn, signUpByEmail, chooseFcfa } from './lib.mjs';
 
 const ENV = 'A: dev profile, HTTP preview, local mail catcher', origin = 'http://127.0.0.1:4173', DB = 'apv-m1b-accept-dev';
 const devLog = () => fs.readFileSync(path.join(EVIDENCE, 'backend-dev.log'), 'utf8');
@@ -197,7 +197,7 @@ async function outcome(payer, timeout = 120000) {
   throw new Error('no outcome for ' + payer);
 }
 async function report(page, payer, updatesEmail = null) {
-  clear(); await page.goto(origin + '/give'); await page.locator('.donation-recipient').waitFor({ timeout: 15000 });
+  clear(); await page.goto(origin + '/give'); await page.locator('.donation-recipient').waitFor({ timeout: 15000 }); await chooseFcfa(page);
   await page.locator('#amount').fill('23'); await page.locator('#payerName').fill(payer);
   if (updatesEmail) { await page.getByLabel('Email me when this gift is confirmed or changes').check(); await page.locator('#updatesEmail').fill(updatesEmail); }
   await page.locator('.identity-panel form button[type=submit]').click(); await page.locator('.donation-tracking').waitFor({ timeout: 15000 });
