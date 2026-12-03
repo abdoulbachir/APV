@@ -13,8 +13,10 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.apvgakasinay.identity.Browser;
+import org.apvgakasinay.support.Logs;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -69,7 +71,12 @@ class DatabaseLostIT extends DonationIntegration {
         }
     }
 
-    /** 503 unavailable in the contract's shape, promptly; and in the log one warning line for it, no error, no stack trace. */
+    /**
+     * 503 unavailable in the contract's shape, promptly; and in the log one warning line for it,
+     * no error, no stack trace. The pool's own record of the connection this test ended is left
+     * out of the lines (support/Logs); that it is not printed at all is checked on the level in
+     * effect, below.
+     */
     private void assertToldUnavailable(Browser.Answer answer, CapturedOutput output, int logFrom) {
         assertThat(answer.status()).as("%s %s -> %s", answer.method(), answer.path(), answer.body()).isEqualTo(503);
         assertThat(answer.code()).isEqualTo("unavailable");
@@ -77,15 +84,19 @@ class DatabaseLostIT extends DonationIntegration {
         assertThat(Integer.parseInt(answer.header("Retry-After"))).isBetween(1, 60);
 
         String requestId = answer.json().at("/error/requestId").asText();
-        List<String> lines = output.getAll().substring(logFrom).lines().toList();
+        List<String> lines = Logs.withoutCutConnections(output.getAll().substring(logFrom));
         assertThat(lines).as("no error line").noneMatch(line -> line.contains(" ERROR "));
         assertThat(lines).as("no stack trace").noneMatch(line -> line.startsWith("\tat ") || line.startsWith("Caused by: "));
         List<String> ofThisRequest = lines.stream().filter(line -> line.contains(requestId)).toList();
         assertThat(ofThisRequest).as("one line for the request").hasSize(1);
         assertThat(ofThisRequest.get(0)).contains(" WARN ").contains("Database connection lost (SQLSTATE 57P01)").contains("request " + requestId);
-        // Nothing else warns either: not the pool, not the transaction machinery. (The schema validator of these tests is not the application.)
+        // Nothing else warns either: not the transaction machinery. (The schema validator of these tests is not the application.)
         assertThat(lines.stream().filter(line -> line.contains(" WARN ") && !line.contains("UnknownKeywordFactory")).toList())
                 .as("no other warning").containsExactly(ofThisRequest.get(0));
+        // Nor the pool: the application keeps its warning, with a stack trace, off (application.yaml;
+        // the request's own line above says the same in one line). This is the level in effect, which
+        // no longer depends on the test class that ran first (support/RestoreLogLevels).
+        assertThat(LoggerFactory.getLogger("com.zaxxer.hikari.pool.ProxyConnection").isWarnEnabled()).as("the pool's warning is off").isFalse();
     }
 
     @Test
