@@ -16,16 +16,16 @@ const copy = {
     title: 'Dashboard', eyebrow: 'Staff', hello: 'Signed in as {name}.',
     gifts: 'Gifts', waiting: '{count} waiting to be verified', waitingUnknown: 'The number waiting could not be read.', review: 'Review gifts', enter: 'Record a gift by hand',
     team: 'Team', teamBody: 'The people shown on the About page.', manageTeam: 'Manage the team',
-    cases: 'Cases', casesBody: 'Write cases and follow them from review to delivery.', manageCases: 'Manage cases',
-    later: 'Coming later', methods: 'Payment methods, transfers and disbursements: set on the server until their screens exist.',
+    cases: 'Cases', casesBody: 'Write cases and follow them from review to delivery.', manageCases: 'Manage cases', fundMoney: 'The general fund’s money',
+    later: 'Coming later', methods: 'Payment methods: set on the server until their screens exist.',
     account: 'Your account', myAccount: 'My account', password: 'Change password',
   },
   fr: typeset({
     title: 'Tableau de bord', eyebrow: 'Espace équipe', hello: 'Connecté en tant que {name}.',
     gifts: 'Dons', waiting: '{count} en attente de vérification', waitingUnknown: 'Impossible d’afficher le nombre de dons en attente.', review: 'Vérifier les dons', enter: 'Saisir un don manuellement',
     team: 'Équipe', teamBody: 'Les personnes présentées sur la page À propos.', manageTeam: 'Gérer l’équipe',
-    cases: 'Cas', casesBody: 'Rédiger les cas et les suivre de la relecture à la remise de l’aide.', manageCases: 'Gérer les cas',
-    later: 'À venir', methods: 'Moyens de paiement, transferts et remises : configurés sur le serveur, en attendant des écrans dédiés.',
+    cases: 'Cas', casesBody: 'Rédiger les cas et les suivre de la relecture à la remise de l’aide.', manageCases: 'Gérer les cas', fundMoney: 'L’argent du fonds général',
+    later: 'À venir', methods: 'Moyens de paiement : configurés sur le serveur, en attendant des écrans dédiés.',
     account: 'Votre compte', myAccount: 'Mon compte', password: 'Modifier le mot de passe',
   }),
 } satisfies Record<Locale, Record<string, string>>;
@@ -54,7 +54,7 @@ export function DashboardPage() {
         <Waiting locale={locale} c={c} />
         <p className="staff-actions"><Link className="identity-primary" to="/admin/donations">{c.review}</Link><Link to="/admin/donations/new">{c.enter}</Link></p></section>}
       {account.permissions.includes('cases.manage') && <section className="staff-card"><h2>{c.cases}</h2><p>{c.casesBody}</p>
-        <p className="staff-actions"><Link className="identity-primary" to="/admin/cases">{c.manageCases}</Link></p></section>}
+        <p className="staff-actions"><Link className="identity-primary" to="/admin/cases">{c.manageCases}</Link>{account.permissions.includes('funds.transfer') && <Link to="/admin/cases/FUND/money">{c.fundMoney}</Link>}</p></section>}
       {account.permissions.includes('team.manage') && <section className="staff-card"><h2>{c.team}</h2><p>{c.teamBody}</p>
         <p className="staff-actions"><Link className="identity-primary" to="/admin/team">{c.manageTeam}</Link></p></section>}
       <section className="staff-card"><h2>{c.account}</h2>

@@ -12,6 +12,8 @@ import { RequiredNote } from '../forms/Required';
 import { caseCopy } from './copy';
 import { CaseSections } from './CaseSections';
 import { CaseTextForm, titleOf } from './CaseTextForm';
+import { MoneyLink } from './MoneyPage';
+import { moneyCopy } from './money-copy';
 import { asError, Field, fill, Problem, problemsOf, Staff, textOf, useAction, useCase } from './shared';
 import '../donations/donations.css';
 import '../team/team.css';
@@ -90,6 +92,8 @@ function OneCase({ account }: { account: Account }) {
       <p className="case-meta"><span className="case-state">{c.states[item.state]}</span>
         {' · '}{item.author ? <>{c.list.author} <bdi>{item.author.displayName}</bdi></> : c.imported}
         {item.withdrawnAt ? ` · ${fill(c.withdraw.isWithdrawn, { date: formatDate(item.withdrawnAt, locale, true) })}` : ''}</p>
+      {(account.permissions.includes('disbursements.record') || account.permissions.includes('funds.transfer')) && ['active', 'funded', 'delivered', 'closed'].includes(item.state)
+        && <MoneyLink code={item.code}>{moneyCopy(locale).open}</MoneyLink>}
       <CaseSections account={account} item={item} onChanged={setItem} reload={load} />
     </>}
   </section>;
@@ -142,6 +146,7 @@ function Fund() {
   return <section className="donation-admin-panel">
     <p className="identity-eyebrow"><Link to="/admin/cases">{c.back}</Link></p>
     <h1>{c.fund.title}</h1><p>{c.fund.intro}</p>
+    <MoneyLink code="FUND">{moneyCopy(locale).open}</MoneyLink>
     {!text ? <p>{c.loading}</p> : <form className="donation-action" onSubmit={onSubmit}><fieldset disabled={busy}>
       <legend>{c.fund.title}</legend><RequiredNote />
       {(['title', 'summary', 'story'] as const).flatMap(f => (['en', 'fr'] as const).map(l =>
