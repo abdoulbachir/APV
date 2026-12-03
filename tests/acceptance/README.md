@@ -13,6 +13,7 @@ node b1.mjs && node b2.mjs && node b3.mjs && node b4.mjs    # production rules, 
 node m2p.mjs                                                 # donations under production rules
 node a1.mjs && node a2.mjs && node a3.mjs && node m2.mjs && node m2b.mjs   # dev profile, HTTP preview; about 3 minutes
 node m3.mjs && node e1.mjs                                   # donor accounts, then email (about 10 minutes)
+node m4.mjs && node m5.mjs                                   # case administration, then money out (about 10 minutes)
 ./teardown.sh
 ```
 
