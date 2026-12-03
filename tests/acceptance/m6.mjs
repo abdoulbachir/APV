@@ -17,7 +17,7 @@ const owner = { email: o[1], password: secret('password', o[2]), secret: secret(
 const tag = crypto.randomBytes(3).toString('hex');
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
 const clear = () => { psql(DB, 'delete from auth_throttle'); psql(DB, 'delete from donation_throttle'); };
-const hurry = () => { psql(DB, "update case_email_job set due_at = date_trunc('second', now()) where handled_at is null and abandoned_at is null"); psql(DB, "update gift_email_event set due_at = created_at - interval '1 hour' where sent_at is null"); };
+const hurry = () => { psql(DB, "update case_email_job set due_at = date_trunc('second', now()) where handled_at is null and abandoned_at is null"); psql(DB, "update gift_email_event set due_at = created_at - interval '1 second' where handled_at is null"); };
 const every = []; const open = async opts => { const p = await profile(origin, opts); every.push(p); return p; };
 const json = async url => (await fetch(api + url)).json();
 const button = (page, text) => page.locator('button', { hasText: text });
@@ -28,8 +28,8 @@ const counted = (minor, rate) => Number((BigInt(minor) * units(rate) * 2n + 1000
 const converted = (xof, rate) => Number((BigInt(xof) * 20000n + units(rate)) / (2n * units(rate)));
 const rateOf = async code => (await json('/currencies')).currencies.find(c => c.code === code).xofPerUnit;
 // "$82.46" / "82,46 $US"; whole: "$500" / "500 $US"; euros: "€75" / "75 €".
-const usd = (text, fr = false) => fr ? new RegExp(text.replace('.', ',') + '\\s\\$') : new RegExp('\\$' + text.replace('.', '\\.') + '(?![\\d.])');
-const eur = (text, fr = false) => fr ? new RegExp(text.replace('.', ',') + '\\s€') : new RegExp('€' + text.replace('.', '\\.') + '(?![\\d.])');
+const usd = (text, fr = false) => fr ? new RegExp(text.replace('.', ',') + '\\s\\$') : new RegExp('\\$' + text.replace('.', '\\.') + '(?!\\d|\\.\\d)');
+const eur = (text, fr = false) => fr ? new RegExp(text.replace('.', ',') + '\\s€') : new RegExp('€' + text.replace('.', '\\.') + '(?!\\d|\\.\\d)');
 async function mailWith(address, since, needle, timeout = 150000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
@@ -171,9 +171,10 @@ await check('m6-rate-changed', ENV, 'The confirmation of a dollar gift shows a s
 await check('m6-confirm-usd', ENV, 'Confirmed at 600: one donation entry of 49,476 F CFA; the gift keeps counted 49476 and rate 600; staff, tracking page and My gifts show $82.46 "counted as 49,476 F CFA (1 $ = 600 F CFA)" (tests 3.1, 6.2)', async () => {
   const before = (await json('/cases/' + code)).financials.externalDonations;
   const t = Date.now(); await po.locator('.donation-action button.identity-primary').first().click(); await po.locator('.donation-summary').waitFor({ timeout: 15000 });
-  await po.locator('.donation-summary .identity-primary').click(); await po.locator('.donation-ok').waitFor({ timeout: 15000 });
-  const sent = PO.log.responses.filter(r => r.at >= t && /confirm$/.test(r.path)); assert.equal(sent.at(-1).status, 200);
-  assert.equal(sent.at(-1).body.counted, 49476); assert.equal(sent.at(-1).body.rate, '600');
+  const answer = po.waitForResponse(r => r.request().method() === 'POST' && /\/confirm$/.test(new URL(r.url()).pathname));
+  await po.locator('.donation-summary .identity-primary').click(); const sent = await answer; await po.locator('.donation-ok').waitFor({ timeout: 15000 });
+  assert.equal(PO.log.responses.filter(r => r.at >= t && /confirm$/.test(r.path)).length, 1); assert.equal(sent.status(), 200);
+  const confirmed = await sent.json(); assert.equal(confirmed.counted, 49476); assert.equal(confirmed.rate, '600');
   assert.equal((await json('/cases/' + code)).financials.externalDonations, before + 49476);
   const panel = await po.locator('.donation-admin-panel').innerText();
   assert.match(panel, /Counted as/); assert.match(panel, fcfa(49476)); assert.match(panel, /1 \$ = 600 F CFA/);
@@ -255,9 +256,11 @@ await check('m6-manual-eur', ENV, 'A manual entry "cash, in person" in euros: �
   await po.locator('#amount').fill('100'); await po.locator('#payerName').fill('Euro Giver ' + tag); await po.locator('#note').fill('Joint run: euros in person');
   const t = Date.now(); await po.locator('.donation-action button.identity-primary').click(); await po.locator('.donation-summary').waitFor({ timeout: 15000 });
   const said = await po.locator('.donation-summary').innerText(); assert.match(said, /655\.957/); assert.match(said, fcfa(65596));
-  await po.locator('.donation-summary .identity-primary').click(); await po.waitForURL(/\/admin\/donations\/don_/, { timeout: 15000 });
-  const made = PO.log.responses.filter(r => r.at >= t && r.method === 'POST' && r.path === '/api/admin/donations').at(-1);
-  assert.equal(made.status, 201); assert.equal(made.body.counted, 65596); assert.equal(made.body.currency, 'EUR'); assert.equal(made.body.rate, '655.957');
+  const answer = po.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/admin/donations');
+  await po.locator('.donation-summary .identity-primary').click(); const made = await answer; const body = await made.json();
+  await po.waitForURL(/\/admin\/donations\/don_/, { timeout: 15000 });
+  assert.equal(made.status(), 201); assert.equal(body.counted, 65596); assert.equal(body.currency, 'EUR'); assert.equal(body.rate, '655.957');
+  assert.equal(PO.log.requests.filter(r => r.at >= t && r.method === 'POST' && r.path === '/api/admin/donations').length, 1);
 });
 
 // ---------------------------------------------------------------- staff screens in F CFA (6.1)
