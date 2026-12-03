@@ -117,3 +117,21 @@ Marking a case delivered (M4) is a status; a disbursement is money.
 
 - **A (recommended).** One disbursement or transfer: 1 cent to 10,000,000,000 cents (FT 5). A disbursement or a transfer out never leaves `available` below zero (FT 6). Dates: not in the future, not before the case was published. "How it was delivered": cash, mobile money, bank transfer, in kind, other (a list, so it can be counted), and a note of at most 500 characters. A transfer's reason: 10 to 300 characters. Proof as payment evidence: 5 MiB, 40 million pixels.
 - B. Other numbers.
+
+## Backend review of `d416b62`, and what changed
+
+The backend agent's review (vault, "Contract 0.10.0 Backend Review (d416b62)"): two medium-high, five medium, several low findings and nits, none changing an owner decision. All are taken in `money-out.md`:
+
+| Finding | Change |
+|---|---|
+| M1 a resend refused instead of replayed | 7.2 and 11: the idempotency key is looked at right after the counters, as DL 11.2; test 3.6 |
+| M2 proofs and the wrong directory | 3.2, 13: proofs live in the evidence storage and the evidence sweep knows them |
+| M3 transfers and locks | 13: both cases locked in code order before the first entry; no operation locks a case it does not write; test 4.8 |
+| M4 older corrections | 4 and `MoneyCorrection`: reason, note and author nullable; test 7.7 |
+| M5 review flag and status | 3.1: only correction kinds flag a delivered or closed case; transfers move active and funded; disbursements never change a status; test 7.8 |
+| M6, M7 withdrawal | 3.4: notes erased, proofs deleted, no new proof, transfer reasons overwritten with the neutral notice on both sides; test 7.6 |
+| Dates | 3.1, 5: the start of the day in the organisation's zone |
+| Money format | 9.1 and test 7.1 follow the email frame ("$1,200") |
+| Staff email and withdrawal | 9.2: kept |
+| Order of checks | 11: unknown codes 404, a date before publication 400 after the state, correcting a correction 404 |
+| Nits | 7.2 replay shows the entry as it is now; 6 the fund's view not paged; 11 one declared permission is enough |

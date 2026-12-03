@@ -42,13 +42,13 @@ Additive: new operations and permissions, an optional reason on public transfer 
 | Field | Rule **[Approved, decision 8]** |
 |---|---|
 | `amount` | 1 to 10,000,000,000 cents (FT 5), and not more than the case's `available` (FT 6) |
-| `deliveredOn` | The day the help was handed over: not in the future in the organisation's zone, not before the case was published |
+| `deliveredOn` | The day the help was handed over: not in the future in the organisation's zone, not before the day the case was published. **[M5 design]** The ledger entry's instant is the start of that day in the organisation's zone, so a correction recorded the same day is never dated before it (FT 2.4). |
 | `method` | `cash`, `mobile_money`, `bank_transfer`, `in_kind`, `other` |
 | `note` | Private, optional, at most 500 characters, the text rules of CA 2.2 with line breaks |
 
 - **Which cases.** Any published case, whatever its status, a withdrawn one included: handing over help is a real event. Not a draft or a case in review (409 `case_state_conflict`), never the general fund (409 `case_state_conflict`, the fund never disburses).
 - **Who.** `disbursements.record`. The server records the account and the instant; neither can be sent.
-- **No status change.** **[Approved, decision 4]** Recording a disbursement never changes the case's status. Marking it delivered stays the action of CA 6.4.
+- **No status change.** **[Approved, decision 4]** Recording a disbursement never changes the case's status, and never raises the review flag. **[M5 design]** Only the correction kinds (a disbursement correction, a transfer reversal, a gift correction) flag a `delivered` or `closed` case for review, as FT 9 says; a transfer moves `active` ⇄ `funded` with the goal, as a gift does (FT 9). Marking it delivered stays the action of CA 6.4.
 
 ### 3.2 The proof
 
@@ -61,7 +61,8 @@ Additive: new operations and permissions, an optional reason on public transfer 
 | `POST /admin/disbursements/{entryId}/proof/delete` | Removes it. |
 
 - **Who reads and changes it:** `disbursements.record` or `donations.confirm`. Never public: no public address, no mention in a public answer, an email or a log.
-- **Kept** while the case exists; deleted when the case is withdrawn (CA 6.6), with its file through the discard list (CA 16).
+- **Stored with payment evidence** **[M5 design]**: in the evidence storage, under its own random key, and known to the evidence sweep (DL 4.3), which never mistakes a proof for an unknown file.
+- **Kept** while the case exists; deleted when the case is withdrawn (CA 6.6), its file removed by the evidence sweep. **After a withdrawal** a disbursement can still be recorded (a real event), but no proof can be added to it: 409 `case_state_conflict`.
 
 ### 3.3 Correcting
 
@@ -75,12 +76,21 @@ Additive: new operations and permissions, an optional reason on public transfer 
 
 It writes one `disbursement_reversal` correcting the disbursement, dated when recorded (FT 2.4). A reversal is a real event, never refused for a shortfall. `money_returned` is the one where money came back from the beneficiary; the others repair a record. The screen asks first: "Did money come back from the beneficiary?" (as DL 8.1 for gifts).
 
+### 3.4 Withdrawal
+
+**[M5 design]**, in the spirit of CA 6.6 (the person's content disappears, the numbers stay): withdrawing a case, in the same transaction,
+
+- erases the notes of its disbursements and of their corrections (private text about the person, like the private record), and deletes its proofs;
+- overwrites the public reason of every transfer and transfer reversal touching the case, on both sides, with the neutral notice of CA 6.6;
+- keeps every amount, date, method and ledger entry.
+
 ## 4. Disbursement data
 
 | Staff-visible field | Notes |
 |---|---|
 | Ledger entry identifier, case, amount, `deliveredOn`, `method`, `note` | The note and method are staff-only |
 | Recorded by, recorded at | The account and the instant |
+| Disbursements and corrections from before 0.10.0 | Their method, note, reason and author are null (the development data has such entries) |
 | Proof | Format, dimensions, size, upload instant, or null |
 | Corrections | Each: amount, reason, note, by, at |
 | What still stands | `amount` minus its corrections |
@@ -95,7 +105,7 @@ The public ledger shows the entry as today: kind `disbursement`, amount, date (`
 |---|---|
 | `fromCode`, `toCode` | Two different codes; either may be `FUND`. Both published. The source may be withdrawn (moving the money of a withdrawn case is allowed); the destination may not (409 `case_state_conflict`). |
 | `amount` | 1 to 10,000,000,000 cents, and not more than the source's `available` (409 `money_exceeds_available`) |
-| `transferredOn` | Not in the future; not before either case was published |
+| `transferredOn` | Not in the future; not before the day either case was published. The entries' instant is the start of that day in the organisation's zone, as for a disbursement. |
 | `reason` | **Public** **[Approved, decision 6]**: in one language at least, 10 to 300 characters each, the other falling back; the text rules of CA 2.2. The form says it is public and must name no private detail. |
 
 It writes `transfer_out` on the source and `transfer_in` on the destination, one amount, one date, in one transaction, each naming the other end (`counterpartCaseCode`). The transfer is identified by its `transfer_out` entry.
@@ -110,7 +120,7 @@ It writes `transfer_out` on the source and `transfer_in` on the destination, one
 
 - `goal`, `received`, `delivered`, `available`, `hasShortfall` as the public `CaseFinancials` (FT 3);
 - `surplus`: `received - goal` when a goal is set and `received` is above it, else 0;
-- the case's disbursements (4) and transfers in both directions with their reasons and reversals, newest first.
+- the case's disbursements (4) and transfers in both directions with their reasons and reversals, newest first. Not paged: the fund's list is the longest, and stays small at this site's scale.
 
 `CaseDetail` and `StaffCaseDetail` are unchanged.
 
@@ -128,7 +138,7 @@ This is a browser rule (section 10); the server's guard is 7.2.
 
 ### 7.2 Recording once
 
-Each of the four writing operations carries an `Idempotency-Key` (the parameter of DL 6.6), made by the screen when the summary is shown and kept for that one intended action. A double press or a resent request returns the first answer and records nothing more; the same key with another request is 409 `idempotency_key_reused`.
+Each of the four writing operations carries an `Idempotency-Key` (the parameter of DL 6.6), made by the screen when the summary is shown and kept for that one intended action. A double press or a resent request records nothing more and answers as the first did, with the entry as it stands now (its corrections included); the same key with another request is 409 `idempotency_key_reused`. The key is looked at **before** the state and money rules (11), so a resend is replayed even after the first request used up `available`.
 
 ## 8. The public ledger
 
@@ -138,11 +148,11 @@ Each of the four writing operations carries an `Idempotency-Key` (the parameter 
 
 ### 9.1 "Help delivered"
 
-**[Approved, decisions 4 and 7]** CA 12.4 gains one line: when the case has standing disbursements at the moment the job runs, the email says *"$1,200.00 was handed over to the family."* (French: *« 1 200,00 $ ont été remis à la famille. »*), the sum of what still stands of them. Without one, the email says nothing about money handed over, as in 0.9.0.
+**[Approved, decisions 4 and 7]** CA 12.4 gains one line: when the case has standing disbursements at the moment the job runs, the email says *"$1,200 was handed over to the family."* (French: *« 1 200 $US ont été remis à la famille. »*), the sum of what still stands of them, formatted as every amount in an email is (E 2.5). Without one, the email says nothing about money handed over, as in 0.9.0.
 
 ### 9.2 To the super administrators
 
-**[Approved, decision 7]** A disbursement recorded by an administrator (not a super administrator) sends each super administrator, in class 2 (E 2.3, with the staff review emails), at once: the case's code and title, the amount, `deliveredOn`, the method, who recorded it, and "See the case's money" → `{origin}/admin/cases/{code}/money`. Never the note or the proof.
+**[Approved, decision 7]** A disbursement recorded by an administrator (not a super administrator) sends each super administrator, in class 2 (E 2.3, with the staff review emails), at once: the case's code and title, the amount, `deliveredOn`, the method, who recorded it, and "See the case's money" → `{origin}/admin/cases/{code}/money`. Never the note or the proof. A withdrawal does not drop a notice still waiting: it is about staff work, and shows the case's title as it is when sent (the neutral notice after a withdrawal).
 
 No donor email for transfers or corrections. **[Approved, decision 7]**
 
@@ -167,7 +177,7 @@ They extend I&S 11 and CA 17.
 | Transfer, undo a transfer | `funds.transfer` |
 | Read a case's money | `disbursements.record` or `funds.transfer` |
 
-**[M5 design]** The order of I&S 4.3 as CA 13 applies it. Within step 8: the account's counters (429); the case, disbursement or transfer exists (404); the state allows it (409); the money rules (409 `money_exceeds_available`, `correction_exceeds_remaining`); the idempotency key (409 `idempotency_key_reused`); then, for a proof, the decoder (503) and the picture (400). Every answer is `no-store`. Each operation reads the account again in its transaction (I&S 6.3).
+**[M5 design]** The order of I&S 4.3 as CA 13 applies it. Within step 8, as DL 11.2: the account's counters (429); **the idempotency key** (a repeated key is replayed, a reused one is 409 `idempotency_key_reused`); the case, both cases of a transfer, the disbursement or the transfer exists (404 `case_not_found`, `disbursement_not_found`, `transfer_not_found`; an unknown `fromCode` or `toCode` is 404 `case_not_found`; a correction's identifier is not a disbursement, so correcting a correction is 404 `disbursement_not_found`); the state allows it (409 `case_state_conflict`); a date before the day the case was published (400, field `deliveredOn` or `transferredOn`); the money rules (409 `money_exceeds_available`, `correction_exceeds_remaining`); then, for a proof, the decoder (503) and the picture (400). Each operation declares one permission in `openapi.yaml`; the alternatives of the table are the super administrator's too, who holds them all. Every answer is `no-store`. Each operation reads the account again in its transaction (I&S 6.3).
 
 ## 12. Audit
 
@@ -188,11 +198,11 @@ Proposed. The ledger already holds every kind; the new data is staff-only.
 | Table | Content |
 |---|---|
 | `disbursement_detail` | Ledger entry (one-to-one), `delivered_on`, `method`, `note`, recorded by, recorded at |
-| `disbursement_proof` | Entry, storage key, format, dimensions, size, SHA-256, upload instant; discarded through the case picture discard list |
+| `disbursement_proof` | Entry, storage key in the evidence storage, format, dimensions, size, SHA-256, upload instant; removed by the evidence sweep (3.2) |
 | `ledger_correction_detail` | Correction entry, reason code, note, by (for disbursement corrections) |
 | `transfer_reason` | The `transfer_out` entry (and its reversals), reason in English and French |
 
-`available` checks run under a lock on the case (both cases for a transfer, in code order), in the transaction that writes the entries, so two simultaneous writes cannot both pass.
+`available` checks run under a lock on the case, in the transaction that writes the entries, so two simultaneous writes cannot both pass. **A transfer locks both cases, in code order, before its first ledger entry** (and so before the platform-total counter every entry takes), so it cannot deadlock with a gift, a disbursement or another transfer. No operation of this contract locks a case it does not write.
 
 ## 14. Threats
 

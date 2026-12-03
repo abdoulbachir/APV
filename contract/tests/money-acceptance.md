@@ -34,7 +34,8 @@ The tests the milestone 5B implementation must pass. The rules are in `../money-
 | 3.2 | A disbursing administrator corrects one | 403 (decision 2) | |
 | 3.3 | Corrections summing above the original | 409 `correction_exceeds_remaining` | |
 | 3.4 | A correction that leaves a shortfall | Recorded (a real event); `hasShortfall` true | |
-| 3.5 | Correct a correction | 404 or 409: a correction is final | |
+| 3.5 | Correct a correction | 404 `disbursement_not_found`: a correction is final | |
+| 3.6 | Resend a disbursement whose first request used up `available`, same key | The first answer replayed, never 409 `money_exceeds_available` (MO 7.2, 11) | |
 
 ## 4. Transfers
 
@@ -47,6 +48,8 @@ The tests the milestone 5B implementation must pass. The rules are in `../money-
 | 4.5 | Two transfers out of one case at the same moment that together exceed `available` | One 201, one 409 | |
 | 4.6 | Undo $50 of the transfer | Both reversal entries in one transaction; refused if it would leave the destination below zero | |
 | 4.7 | A transfer recorded before 0.10.0 (fixtures) | No `reason` property | |
+| 4.8 | Transfer from HELP-031 to FUND while a gift is confirmed for FUND and a disbursement is recorded on HELP-031, many times | No deadlock, no 500; `available` never below zero (MO 13) | |
+| 4.9 | An unknown `fromCode` | 404 `case_not_found` | |
 
 ## 5. The staff money view and surplus
 
@@ -71,8 +74,11 @@ The tests the milestone 5B implementation must pass. The rules are in `../money-
 
 | # | Test | Expected | M |
 |---|---|---|---|
-| 7.1 | Mark delivered a case with $1,200 of standing disbursements | The email says "$1,200.00 was handed over to the family." | M |
+| 7.1 | Mark delivered a case with $1,200 of standing disbursements | The email says "$1,200 was handed over to the family.", formatted as every email amount (E 2.5) | M |
 | 7.2 | Without a disbursement | No sentence about money handed over | M |
 | 7.3 | Every answer of these operations | `no-store`; the order of checks of MO 11 | |
 | 7.4 | Logs at TRACE through the whole journey | No note, no proof, no private reason text | |
+| 7.6 | Withdraw a case with disbursements (notes, proof) and a transfer with a reason | Notes erased, proof deleted, both sides' reasons overwritten with the neutral notice; amounts and entries kept; a new proof refused 409; a new disbursement accepted | |
+| 7.7 | The money view of every case of the development dataset | Valid against `CaseMoney`, including older corrections without reason, note or author | |
+| 7.8 | A disbursement on a delivered case; a disbursement correction on it | The review flag stays down; it is raised by the correction | |
 | 7.5 | Screens in English and French, both themes, phone width, keyboard only | No overflow, contrast, focus, errors tied to fields; heading order | B |

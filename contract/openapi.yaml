@@ -11963,7 +11963,7 @@ components:
           $ref: '#/components/schemas/Timestamp'
       x-audience: account
     MoneyCorrection:
-      description: A correction of a disbursement.
+      description: A correction of a disbursement. Reason, note and author are null on a correction from before 0.10.0, and the note after the case is withdrawn (money-out.md 3.4, 4).
       type: object
       additionalProperties: false
       required:
@@ -11979,13 +11979,19 @@ components:
         amount:
           $ref: '#/components/schemas/MovementCents'
         reason:
-          $ref: '#/components/schemas/DisbursementCorrectionReason'
+          oneOf:
+          - $ref: '#/components/schemas/DisbursementCorrectionReason'
+          - type: 'null'
         note:
-          $ref: '#/components/schemas/MoneyNote'
+          oneOf:
+          - $ref: '#/components/schemas/MoneyNote'
+          - type: 'null'
         at:
           $ref: '#/components/schemas/Timestamp'
         by:
-          $ref: '#/components/schemas/StaffActor'
+          oneOf:
+          - $ref: '#/components/schemas/StaffActor'
+          - type: 'null'
       x-audience: account
     StaffDisbursement:
       description: A disbursement as staff see it (money-out.md 4). Never public.
