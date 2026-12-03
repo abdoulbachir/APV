@@ -123,7 +123,7 @@ await check('m5-transfer', ENV, 'The owner moves $50 to the general fund with an
 });
 
 await check('m5-undo', ENV, 'The owner undoes $20 of it: both reversal entries appear', async () => {
-  await po.reload(); const item = po.locator('.case-updates li').filter({ hasText: tag }).first(); await item.locator('summary', { hasText: 'Undo' }).click();
+  await po.reload(); const item = po.locator('section[aria-labelledby=money-transfers] li').filter({ hasText: tag }).first(); await item.locator('summary', { hasText: 'Undo' }).click();
   const form = item.locator('form'); await form.locator('[name=amount]').fill('20'); await form.locator('[name="reason.en"]').fill('Moved back for this case ' + tag);
   await form.locator('button[type=submit]').click(); await form.locator('.money-confirm .identity-primary').click(); await form.locator('.donation-ok').waitFor({ timeout: 15000 });
   assert.ok((await ledger(code)).some(e => e.kind === 'transfer_out_reversal' && e.corrects === transferId));
