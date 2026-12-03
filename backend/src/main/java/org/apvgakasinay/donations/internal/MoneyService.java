@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import org.apvgakasinay.cases.CaseStatusService;
 import org.apvgakasinay.cases.CaseStatusService.StatusOutcome;
 import org.apvgakasinay.cases.MoneyCases;
@@ -152,8 +153,9 @@ public class MoneyService {
     public MoneyViews.StaffDisbursement recordDisbursement(String code, Disbursing request, String idempotencyKey, byte[] body, ApiCaller caller) {
         Actor actor = staff.require(caller, RECORD);
         Instant now = clock.now();
+        // Checked at step 7 already (dayNotInTheFuture); again here, where the day is recorded.
         notInTheFuture(request.deliveredOn(), "deliveredOn");
-        Optional<MoneyViews.StaffDisbursement> earlier = repeated(actor, caller, "disburse", code, code, idempotencyKey, body)
+        Optional<MoneyViews.StaffDisbursement> earlier = repeated(actor, caller, "disburse", code, () -> code, idempotencyKey, body)
                 .map(entryId -> disbursementView(entryId));
         if (earlier.isPresent()) {
             return earlier.get();
@@ -186,7 +188,7 @@ public class MoneyService {
     public MoneyViews.StaffDisbursement correctDisbursement(String entryId, Correcting request, String idempotencyKey, byte[] body, ApiCaller caller) {
         Actor actor = staff.require(caller, CORRECT);
         Instant now = clock.now();
-        Optional<MoneyViews.StaffDisbursement> earlier = repeated(actor, caller, "correct", entryId, null, idempotencyKey, body)
+        Optional<MoneyViews.StaffDisbursement> earlier = repeated(actor, caller, "correct", entryId, () -> disbursedOn(entryId), idempotencyKey, body)
                 .map(id -> disbursementView(id));
         if (earlier.isPresent()) {
             return earlier.get();
@@ -215,9 +217,10 @@ public class MoneyService {
     public MoneyViews.StaffTransfer recordTransfer(Transferring request, String idempotencyKey, byte[] body, ApiCaller caller) {
         Actor actor = staff.require(caller, TRANSFER);
         Instant now = clock.now();
+        // Checked at step 7 already (dayNotInTheFuture); again here, where the day is recorded.
         notInTheFuture(request.transferredOn(), "transferredOn");
         String codes = request.fromCode() + ">" + request.toCode();
-        Optional<MoneyViews.StaffTransfer> earlier = repeated(actor, caller, "transfer", "transfers", codes, idempotencyKey, body)
+        Optional<MoneyViews.StaffTransfer> earlier = repeated(actor, caller, "transfer", "transfers", () -> codes, idempotencyKey, body)
                 .map(id -> transferView(id));
         if (earlier.isPresent()) {
             return earlier.get();
@@ -256,7 +259,7 @@ public class MoneyService {
     public MoneyViews.StaffTransfer undoTransfer(String transferId, Undoing request, String idempotencyKey, byte[] body, ApiCaller caller) {
         Actor actor = staff.require(caller, TRANSFER);
         Instant now = clock.now();
-        Optional<MoneyViews.StaffTransfer> earlier = repeated(actor, caller, "undo", transferId, null, idempotencyKey, body)
+        Optional<MoneyViews.StaffTransfer> earlier = repeated(actor, caller, "undo", transferId, () -> transferCodes(transferId), idempotencyKey, body)
                 .map(id -> transferView(id));
         if (earlier.isPresent()) {
             return earlier.get();
@@ -300,8 +303,9 @@ public class MoneyService {
 
     /**
      * Stores a proof whose file is written already, under a shared lock on its case against a
-     * withdrawal at the same moment (MO 13). Returns the key of a proof it replaced, whose file
-     * goes once this commits; empty when there was none.
+     * withdrawal at the same moment (MO 13), and a lock on its disbursement against another upload
+     * or a removal at the same moment. Returns the key of a proof it replaced, whose file goes once
+     * this commits; empty when there was none.
      */
     Optional<String> attachProof(String entryId, String storageKey, EvidenceImages.Encoded picture, byte[] sha256, ApiCaller caller) {
         Actor actor = staff.require(caller, RECORD);
@@ -311,7 +315,8 @@ public class MoneyService {
         if (aidCase.withdrawn()) {
             throw proofRefused(disbursement, "case_state_conflict", caller, actor.id(), stateConflict());
         }
-        // Two uploads at once for one disbursement: the second waits for the first's row, then replaces it.
+        // Two uploads at once for one disbursement: the second waits here for the first to commit, then replaces its proof (MO 3.2).
+        ledger.lockDisbursement(disbursement.entryId());
         Optional<Proof> earlier = money.standingProof(disbursement.entryId());
         earlier.ifPresent(previous -> money.markGone(previous.id(), "replaced", now));
         money.insertProof(disbursement.entryId(), storageKey, picture.format(), picture.width(), picture.height(), picture.bytes().length, sha256,
@@ -333,6 +338,8 @@ public class MoneyService {
         Instant now = clock.now();
         Disbursement disbursement = money.disbursement(entryId).orElseThrow(MoneyService::disbursementNotFound);
         MoneyCase aidCase = cases.lockShared(disbursement.caseId()).orElseThrow();
+        // After an upload or a removal of the same proof at the same moment: the proof that stands then.
+        ledger.lockDisbursement(disbursement.entryId());
         Proof proof = money.standingProof(disbursement.entryId()).orElseThrow(MoneyService::proofNotFound);
         money.markGone(proof.id(), "removed", now);
         audit.changed("money.proof_removed", caller, actor.id(), DonationAudit.details().put("case", aidCase.code())
@@ -438,17 +445,28 @@ public class MoneyService {
      * The entry of an earlier request with this key, when this is the same request again (MO 7.2).
      * Looked at before the state and money rules, so a resend is answered even after the first
      * request used up {@code available} (MO 11). A key used for another request is refused, and
-     * recorded.
+     * recorded with the case code (MO 12): {@code caseCodes} is asked only then, since a correction
+     * or an undo names an entry, whose case is read for the record alone.
      */
-    private Optional<Long> repeated(Actor actor, ApiCaller caller, String action, String target, String caseCodes, String idempotencyKey,
-                                    byte[] body) {
+    private Optional<Long> repeated(Actor actor, ApiCaller caller, String action, String target, Supplier<String> caseCodes,
+                                    String idempotencyKey, byte[] body) {
         try {
             return idempotency.claim(Idempotency.staffScope(actor.id()), Idempotency.STAFF_OPERATION, idempotencyKey,
                             idempotency.requestHash("money." + action, target, body), Idempotency.STAFF_WINDOW)
                     .map(Idempotency.Earlier::donationId);
         } catch (ApiException reused) {
-            throw refused(action, caseCodes, reused.code(), caller, actor, reused);
+            throw refused(action, caseCodes.get(), reused.code(), caller, actor, reused);
         }
+    }
+
+    /** The code of a disbursement's case, for a record; none when there is no such disbursement. */
+    private String disbursedOn(String entryId) {
+        return money.disbursement(entryId).flatMap(disbursement -> cases.byId(disbursement.caseId())).map(MoneyCase::code).orElse(null);
+    }
+
+    /** A transfer's two codes, written as a transfer's record writes them; none when there is no such transfer. */
+    private String transferCodes(String transferId) {
+        return money.transfer(transferId).map(transfer -> transfer.fromCode() + ">" + transfer.toCode()).orElse(null);
     }
 
     private <T> T answered(Actor actor, String idempotencyKey, int status, long entryId, java.util.function.Supplier<T> view) {
@@ -478,7 +496,18 @@ public class MoneyService {
         return refusal;
     }
 
-    /** Step 7: a day the help was handed over or the money moved is never in the future in the organisation's zone (MO 3.1, 5). */
+    /**
+     * Step 7, called by the controller before the counters of step 8 (MO 11): a day the help was
+     * handed over or the money moved is never in the future in the organisation's zone, so such a
+     * request is answered 400 and uses up no write. The zone is a setting: it is read here in a
+     * short read of its own, which has ended before the counters are taken.
+     */
+    @Transactional(readOnly = true)
+    public void dayNotInTheFuture(LocalDate day, String field) {
+        notInTheFuture(day, field);
+    }
+
+    /** A day the help was handed over or the money moved is never in the future in the organisation's zone (MO 3.1, 5). */
     private void notInTheFuture(LocalDate day, String field) {
         if (day.isAfter(calendar.today())) {
             throw ApiException.invalid(field, "out_of_range", field + " cannot be in the future");

@@ -120,6 +120,17 @@ public class LedgerWriteService {
     }
 
     /**
+     * Locks a disbursement's entry until the transaction ends, so that what is attached to it, its
+     * proof, changes one request at a time (MO 3.2): a second upload waits for the first and then
+     * replaces its proof. The entry itself never changes. The caller holds its case's lock already,
+     * taken first as a correction takes it, so the two never wait for each other in turn.
+     */
+    public void lockDisbursement(long disbursementEntryId) {
+        repository.lockEntry(disbursementEntryId, "disbursement")
+                .orElseThrow(() -> new IllegalStateException("no disbursement entry " + disbursementEntryId));
+    }
+
+    /**
      * Writes a {@code disbursement_reversal} correcting a disbursement, on the disbursement's case,
      * dated at {@code at} (MO 3.3). The disbursement's entry is locked while what still stands of it
      * is checked: 409 {@code correction_exceeds_remaining} above that. Never refused for a shortfall.

@@ -30,8 +30,9 @@ import tools.jackson.databind.json.JsonMapper;
  * The eight money administration operations (contract/money-out.md; openapi.yaml, Money
  * administration). Each declares one permission, checked at step 6 with a fully signed-in
  * session before anything here runs (MO 11). Each method does step 7: the path parameters, the
- * headers of the operation and the body. A malformed code or identifier is a known path with a
- * bad parameter: 400, not 404.
+ * headers of the operation and the body, a date in the future included, all before the account's
+ * counters of step 8. A malformed code or identifier is a known path with a bad parameter: 400, not
+ * 404.
  */
 @RestController
 @RequestMapping("/api/admin")
@@ -79,6 +80,8 @@ class MoneyController {
         // Who recorded it and when are the server's: neither can be sent (MO 3.1).
         MoneyService.Disbursing disbursing = new MoneyService.Disbursing(body.amount("amount"), body.date("deliveredOn"),
                 body.oneOf("method", METHODS), body.caseText("note", 1, 500, true, true));
+        // Still step 7, before the counters (MO 11): a day in the future uses up no write.
+        money.dayNotInTheFuture(disbursing.deliveredOn(), "deliveredOn");
         ApiCaller caller = ApiCaller.of(request);
         return ResponseEntity.status(201).body(boundary.staffWrite(caller, () -> money.recordDisbursement(c, disbursing, key, body.bytes(), caller)));
     }
@@ -167,6 +170,8 @@ class MoneyController {
         java.time.LocalDate transferredOn = body.date("transferredOn");
         String[] reason = reason(body);
         MoneyService.Transferring transferring = new MoneyService.Transferring(from, to, amount, transferredOn, reason[0], reason[1]);
+        // Still step 7, before the counters (MO 11): a day in the future uses up no write.
+        money.dayNotInTheFuture(transferredOn, "transferredOn");
         ApiCaller caller = ApiCaller.of(request);
         return ResponseEntity.status(201).body(boundary.staffWrite(caller, () -> money.recordTransfer(transferring, key, body.bytes(), caller)));
     }
