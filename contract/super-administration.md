@@ -1,6 +1,6 @@
 # Super administration: payment methods and staff
 
-Rules behind contract 0.12.0 (milestone 7): the payment-method screens, administrators managed in the browser, and the re-check that protects both. Tags: **[Approved]** is an owner decision (M6A question 3 of 2026-12-03 and the M7A answers of 2026-12-04, `docs/decisions.md`); **[M7 design]** is a design choice of `M7A-review.md` (D1 to D16): D1 to D15 accepted by the owner on 2026-12-04, D16 added after the backend agent's review. Untagged rules carry over from the contracts they cite.
+Rules behind contract 0.12.0 (milestone 7): the payment-method screens, administrators managed in the browser, and the re-check that protects both. Tags: **[Approved]** is an owner decision (M6A question 3 of 2026-12-03 and the M7A answers of 2026-12-04, `docs/decisions.md`); **[M7 design]** is a design choice of `M7A-review.md` (D1 to D16): D1 to D15 accepted by the owner on 2026-12-04, D16 (added after the backend agent's review) accepted the same day. Untagged rules carry over from the contracts they cite.
 
 Abbreviations: DL `donation-lifecycle.md`, I&S `identity-and-security.md`, EM `email.md`, CU `currencies.md`, MO `money-out.md`.
 

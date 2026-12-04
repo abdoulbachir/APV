@@ -5,7 +5,7 @@ The contract for super administration, first part: payment methods and administr
 - Baseline: `main` at `0b9fda5` (milestone 6 and contract 0.11.2 merged).
 - Branch: `contract/m7-super-admin`.
 - Contract version: 0.12.0 (minor bump). Seventeen operations (three reads, fourteen changes) and two permissions are added; nothing accepted before changes shape.
-- Status: **proposed.** The owner's decisions of 2026-12-04 are in force. The owner accepted D1 to D15 on 2026-12-04. The backend agent reviewed 9222fc3 ("Contract 0.12.0 Backend Review (9222fc3)"); its findings are taken below, and D16 (email off) waits for the owner.
+- Status: **proposed.** The owner's decisions of 2026-12-04 are in force. The owner accepted D1 to D15 on 2026-12-04. The backend agent reviewed 9222fc3 ("Contract 0.12.0 Backend Review (9222fc3)"); its findings are taken below. The owner accepted D16 (email off) on 2026-12-04.
 
 | File | What |
 |---|---|
@@ -46,7 +46,7 @@ The contract for super administration, first part: payment methods and administr
 | D13 | No `Idempotency-Key`: after a lost answer the screen reloads and shows what is now true. A resent change is refused (a rename to the current names and the current order included); a link operation issues a new link that cancels the lost one. | 2.5 | The code cannot be reused anyway; a lost link must be replaceable. |
 | D14 | A refused re-check is audited (`reauth.refused`), not emailed. | 7 | One wrong code is a slip; repeated ones show in the audit log, readable in M8. |
 | D15 | The four operations that issue a link answer the link alone; the screen reads the list again for the account. | 4.9 | The contract's audience rule: a one-time secret is never returned beside account data (`tools/check-openapi.mjs`). |
-| D16 | **New, after the backend review (M2); waits for the owner.** When the server does not send email, the fourteen changes answer 403 `email_unavailable`; reading works; the operator commands stay the fallback and print that nothing was emailed. | 5.4 | The emails are how an unexpected change is noticed (M6A question 3). The other answer, changes applied and audited only, would remove that detection whenever email is off. |
+| D16 | **New, after the backend review (M2); accepted by the owner on 2026-12-04.** When the server does not send email, the fourteen changes answer 403 `email_unavailable`; reading works; the operator commands stay the fallback and print that nothing was emailed. | 5.4 | The emails are how an unexpected change is noticed (M6A question 3). The other answer, changes applied and audited only, would remove that detection whenever email is off. |
 
 ## Compatibility
 

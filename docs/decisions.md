@@ -319,3 +319,4 @@ The owner's answers to the M7A questions (all recommendations), with M6A questio
 | A new administrator | The super administrator enters the address; the activation link is shown once on their screen and passed on in person or by a known phone number, never emailed. |
 | Lost password or authenticator | In the browser the same way: the identity check recorded, the link shown once, never emailed. |
 | Super administrators | Stay with the operator commands; the browser manages administrators only. |
+| Email off | The browser changes are refused (403 `email_unavailable`) while the server does not send email, since their emails are how an unexpected change is noticed; reading still works and the operator commands stay the fallback (design choice D16, accepted with D1 to D15). |
