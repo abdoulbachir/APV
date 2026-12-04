@@ -4,7 +4,8 @@
 // rate note, conversions and their rounding; the super administrator's rate screen; gifts in
 // dollars, euros and F CFA from the giving form to confirmation, with the rate named and a rate
 // that changes in between; what staff, donors and visitors see; the emails. Fictional accounts.
-// Run after m5.mjs.
+// Run after m5.mjs. Pages open where they are used: a page left at once has its requests cut, which
+// WebKit reports as page errors.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -190,7 +191,8 @@ await check('m6-email-en', ENV, 'The confirmation email of that gift says $82.46
 });
 
 await check('m6-ledger-eur', ENV, 'For a visitor in euros, the gift\'s ledger entry is converted like any other (€75) and says "$82.46, counted as 49,476 F CFA" (test 5.9)', async () => {
-  const V = await open({ currency: 'EUR' }); const v = await V.open('/cases/' + code); await v.locator('.ledger-list').waitFor({ timeout: 15000 });
+  // The rates arrive after the page: the note says they were read, and the amounts are then converted.
+  const V = await open({ currency: 'EUR' }); const v = await V.open('/cases/' + code); await v.locator('.ledger-list').waitFor({ timeout: 15000 }); await v.locator('.rate-note').waitFor({ timeout: 15000 });
   const line = v.locator('.ledger-list li').filter({ hasText: '$82.46' }).first(); const text = await line.innerText();
   assert.match(text, eur(String(converted(49476, '655.957')))); assert.match(text, fcfa(49476));
   const entry = (await json(`/cases/${code}/ledger?pageSize=48`)).items.find(e => e.paid?.currency === 'USD' && e.paid?.amount === 8246);
@@ -198,7 +200,7 @@ await check('m6-ledger-eur', ENV, 'For a visitor in euros, the gift\'s ledger en
 });
 
 // ---------------------------------------------------------------- a French guest in dollars; F CFA; euros (2.4, 7.1 fr)
-const PF = await open({ locale: 'fr' }); const pf = await PF.open('/'); const french = `invite.${tag}@example.test`;
+const PF = await open({ locale: 'fr' }); const pf = await PF.open(); const french = `invite.${tag}@example.test`;
 await check('m6-email-fr', ENV, 'A French guest\'s dollar gift with an address for updates, confirmed: the email says 82,46 $US, counted as 49 476 F CFA (test 7.1, French)', async () => {
   await give(PF, pf, { code, method: byCurrency.USD.id, amount: '82,46', payer: 'Payeur USD ' + tag, email: french });
   await po.goto(origin + '/admin/donations/' + idOf('Payeur USD ' + tag)); await po.locator('#caseCode').waitFor({ timeout: 15000 });
@@ -224,7 +226,7 @@ await check('m6-give-fcfa', ENV, 'By the F CFA method the form takes no decimals
 
 const twoGifts = `two.${tag}@example.test`;
 await check('m6-give-eur', ENV, 'The same guest gives in dollars, then in euros (€100 counted 65,596 F CFA); both confirmed', async () => {
-  clear(); const PG = await open(); const g = await PG.open('/');
+  clear(); const PG = await open(); const g = await PG.open();
   await give(PG, g, { code, method: byCurrency.USD.id, amount: '10', payer: 'Two USD ' + tag, email: twoGifts });
   await give(PG, g, { code, method: byCurrency.EUR.id, amount: '100', payer: 'Two EUR ' + tag, email: twoGifts });
   for (const [payer, amount] of [['Two USD ' + tag, '10'], ['Two EUR ' + tag, '100']]) {
@@ -277,7 +279,7 @@ await check('m6-staff-fcfa', ENV, 'With the switch on dollars, the money page, t
 await check('m6-rate-note', ENV, 'The rate note appears once per page, with the rate and its date, in English and French (test 5.8)', async () => {
   const seen = [];
   for (const [locale, currency, rate] of [['en', 'USD', '600'], ['fr', 'EUR', '655,957']]) {
-    const V = await open({ locale, currency }); const v = await V.open('/');
+    const V = await open({ locale, currency }); const v = await V.open();
     for (const page of ['/', '/cases', '/cases/' + code, '/fund']) {
       await v.goto(origin + page); await v.locator('.rate-note').first().waitFor({ timeout: 15000 }); await sleep(300);
       assert.equal(await v.locator('.rate-note').count(), 1, `${locale} ${page}`); const note = await v.locator('.rate-note').innerText();
