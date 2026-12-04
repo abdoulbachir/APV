@@ -8055,7 +8055,7 @@ paths:
                 createdAt: '2026-12-05T10:00:00Z'
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/PaymentMethodConflict' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
@@ -8137,7 +8137,7 @@ paths:
       x-session-state: [authenticated]
       x-permission: payment_methods.manage
       summary: Change a method's English and French names.
-      description: Not versioned; audited with the previous and new names (super-administration.md 3.3). Needs the re-check; emailed.
+      description: Not versioned; audited with the previous and new names (super-administration.md 3.3). The current names are 409 `payment_method_state_conflict`. Needs the re-check; emailed.
       security:
         - sessionCookie: []
       parameters:
@@ -8155,7 +8155,7 @@ paths:
         '200': { $ref: '#/components/responses/AdminPaymentMethodChanged' }
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '404': { $ref: '#/components/responses/PaymentMethodNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
@@ -8173,8 +8173,9 @@ paths:
       description: |
         `methodIds` names every method exactly once, active or not, in the order wanted;
         positions become 1, 2, 3… An identifier given twice is 400. A list that is not exactly
-        the current methods is 409 `payment_method_state_conflict` and changes nothing
-        (super-administration.md 3.3). Needs the re-check; emailed.
+        the current methods, or that is the current order, is 409
+        `payment_method_state_conflict` and changes nothing (super-administration.md 3.3).
+        Needs the re-check; emailed.
       security:
         - sessionCookie: []
       parameters:
@@ -8198,7 +8199,7 @@ paths:
               example: { methods: [] }
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/PaymentMethodConflict' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
@@ -8234,7 +8235,7 @@ paths:
         '200': { $ref: '#/components/responses/AdminPaymentMethodChanged' }
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '404': { $ref: '#/components/responses/PaymentMethodNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/PaymentMethodConflict' }
@@ -8315,7 +8316,7 @@ paths:
                 createdAt: '2026-12-05T10:00:00Z'
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '404': { $ref: '#/components/responses/PaymentMethodNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/PaymentMethodConflict' }
@@ -8352,7 +8353,7 @@ paths:
         '200': { $ref: '#/components/responses/AdminPaymentMethodChanged' }
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '404': { $ref: '#/components/responses/PaymentMethodNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/PaymentMethodConflict' }
@@ -8385,7 +8386,7 @@ paths:
         '200': { $ref: '#/components/responses/AdminPaymentMethodChanged' }
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '404': { $ref: '#/components/responses/PaymentMethodNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/PaymentMethodConflict' }
@@ -8402,9 +8403,9 @@ paths:
       x-permission: staff.manage
       summary: Every staff account, super administrators first.
       description: |
-        Administrators and super administrators; never a donor (super-administration.md 4.2).
-        No secret, counter, session or client address. `pendingLink` says that an unused link
-        exists, never what it is.
+        Administrators and super administrators, then by display name, then by identifier;
+        never a donor (super-administration.md 4.2). No secret, counter, session or client
+        address. `pendingLink` says that an unused one-time link exists, never what it is.
       security:
         - sessionCookie: []
       responses:
@@ -8473,7 +8474,7 @@ paths:
         '201': { $ref: '#/components/responses/StaffLinkIssued' }
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/StaffConflict' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
@@ -8488,10 +8489,12 @@ paths:
       x-session-state: [authenticated]
       x-permission: staff.manage
       x-returns-credential: true
-      summary: A new activation link for an administrator who never set a password.
+      summary: A new activation link for an administrator who is not activated.
       description: |
-        Cancels the earlier links of the account (super-administration.md 4.5). Shown once,
-        never emailed. Any other state is 409 `staff_state_conflict`. Needs the re-check; emailed.
+        For a `not_activated` administrator, whether they never set a password or missed the
+        60 minutes to enroll. Cancels the earlier links of the account
+        (super-administration.md 4.5). Shown once, never emailed. `active` and `disabled` are
+        409 `staff_state_conflict`. Needs the re-check; emailed.
       security:
         - sessionCookie: []
       parameters:
@@ -8508,7 +8511,7 @@ paths:
         '200': { $ref: '#/components/responses/StaffLinkIssued' }
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '404': { $ref: '#/components/responses/StaffNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/StaffConflict' }
@@ -8528,7 +8531,7 @@ paths:
       description: |
         As `issue-password-reset` (identity-and-security.md 8.5): valid 30 minutes; the second
         factor is untouched. `identityCheck` says how the super administrator confirmed who is
-        asking (8.4). For an enabled, activated administrator; otherwise 409
+        asking (8.4). For an `active` administrator; `not_activated` and `disabled` are 409
         `staff_state_conflict` (super-administration.md 4.6). Needs the re-check; emailed to
         every super administrator, and a notice to the administrator.
       security:
@@ -8548,7 +8551,7 @@ paths:
         '200': { $ref: '#/components/responses/StaffLinkIssued' }
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '404': { $ref: '#/components/responses/StaffNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/StaffConflict' }
@@ -8568,8 +8571,9 @@ paths:
       description: |
         As `recover-staff-access` (identity-and-security.md 8.5), in one transaction: removes
         the second factor and every recovery code, invalidates the password, ends every session,
-        cancels every link, and answers a recovery link valid 60 minutes. `identityCheck` as for
-        a reset. A disabled administrator is 409 `staff_state_conflict`
+        cancels every one-time link and every reset or address-change link, and answers a
+        recovery link valid 60 minutes. `identityCheck` as for a reset. For an `active` or
+        `not_activated` administrator; `disabled` is 409 `staff_state_conflict`
         (super-administration.md 4.7). Needs the re-check; emailed, and a notice to the
         administrator.
       security:
@@ -8589,7 +8593,7 @@ paths:
         '200': { $ref: '#/components/responses/StaffLinkIssued' }
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '404': { $ref: '#/components/responses/StaffNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/StaffConflict' }
@@ -8626,7 +8630,7 @@ paths:
         '200': { $ref: '#/components/responses/StaffAccountChanged' }
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '404': { $ref: '#/components/responses/StaffNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/StaffConflict' }
@@ -8662,7 +8666,7 @@ paths:
         '200': { $ref: '#/components/responses/StaffAccountChanged' }
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '404': { $ref: '#/components/responses/StaffNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/StaffConflict' }
@@ -8697,7 +8701,7 @@ paths:
         '200': { $ref: '#/components/responses/StaffAccountChanged' }
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
-        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '403': { $ref: '#/components/responses/SuperAdminForbidden' }
         '404': { $ref: '#/components/responses/StaffNotFound' }
         '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
         '409': { $ref: '#/components/responses/StaffConflict' }
@@ -9513,6 +9517,26 @@ components:
               code: forbidden
               message: Not allowed
               requestId: 5f0c1c9e2b7a4d1f
+    SuperAdminForbidden:
+      description: |
+        `forbidden` when the request did not come from the site's own page, or when the account
+        lacks the operation's permission (checked before the method or account is looked at).
+        `csrf_invalid` when the CSRF header is missing or not live. `email_unavailable` when
+        this server does not send email: the changes of super-administration.md are refused
+        then, since their emails are how an unexpected change is noticed (5.4); checked after
+        the permission, before the body. Nothing was changed, checked or counted.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error:
+              code: email_unavailable
+              message: This server does not send email
+              requestId: 5f0c1c9e2b7a4d1f
     CaseAdminNotFound:
       description: |
         `case_not_found`, `case_photo_not_found` or `case_update_not_found`.
@@ -9630,7 +9654,9 @@ components:
         About the re-check of this request only, with the session unchanged:
         `invalid_credentials` when the password is wrong, `mfa_code_invalid` when the code is
         wrong, already used or expired. Nothing was changed; ask again (a new code for
-        `mfa_code_invalid`). The re-check is the last check, so every other refusal comes first.
+        `mfa_code_invalid`). The password is checked after every other check of the request
+        and the code last (super-administration.md 2.3, 6.1), so every other refusal comes
+        first and uses no code.
       headers:
         Cache-Control: { $ref: '#/components/headers/NoStore' }
       content:
@@ -9652,7 +9678,8 @@ components:
         Nothing was changed (super-administration.md 3). `payment_method_exists`: the identifier
         was already used, by a method active or not; an identifier is never reused.
         `payment_method_state_conflict`: the method is already in the state or currency asked
-        for, or the order does not name exactly the current methods; read the list again.
+        for, the names are the current ones, or the order does not name exactly the current
+        methods or is the current order; read the list again.
         `payment_method_currency_fixed`: a gift names the method, so its currency can no longer
         change. `payment_details_stale`: `replaces` is not the current version; another was
         published meanwhile. `payment_details_missing`: a method without recipient details
@@ -9696,9 +9723,10 @@ components:
         Nothing was changed (super-administration.md 4). `account_exists`: the address already
         has an account, donor or staff. `staff_operator_only`: the account is a super
         administrator's, which only the operator commands change. `staff_state_conflict`: the
-        account is not in the state the operation needs (already disabled, already enabled,
-        already that permission, already activated for a new activation link, not activated or
-        disabled for a reset, disabled for a recovery).
+        account is not in the `state` the operation needs (super-administration.md 4.2): a new
+        activation link needs `not_activated`; a reset `active`; a recovery `active` or
+        `not_activated`; disabling, enabling and the permission a change from the current
+        value.
       headers:
         Cache-Control: { $ref: '#/components/headers/NoStore' }
       content:
@@ -13487,7 +13515,9 @@ components:
       x-audience: account
       description: |
         `active`: enabled, password set, second factor enrolled. `not_activated`: enabled,
-        waiting for its password or its second factor. `disabled`: cannot sign in.
+        waiting for its password or its second factor, including one whose enrollment window
+        closed. `disabled`: cannot sign in. The state alone decides which actions apply
+        (super-administration.md 4.2).
       type: string
       enum: [active, not_activated, disabled]
     StaffLinkPurpose:
@@ -13513,7 +13543,7 @@ components:
         state: { $ref: '#/components/schemas/StaffState' }
         mfaEnrolled: { type: boolean }
         pendingLink:
-          description: That an unused one-time link exists, with its purpose and expiry; never the link itself.
+          description: That an unused, unexpired one-time credential of identity-and-security.md 8.2 exists, with its purpose and expiry; never the link itself, never an emailed link.
           oneOf:
             - type: object
               additionalProperties: false

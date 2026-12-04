@@ -123,7 +123,7 @@ The operator sees it without reading addresses: the operator command `email-stat
 
 **Site-wide pace.** At most `apv.email.max-per-hour` messages are handed to the mail server per hour (configuration, default 200, never below one), so a burst never exceeds the provider's limits. Over it, rows wait; they are not dropped. **[0.8.2]** Rows are handed over in priority order, not in the order they were queued:
 
-1. **Account security:** password reset links (5), address-change and address-proof links (7.1, 7.3) and security notices (8).
+1. **Account security:** password reset links (5), address-change and address-proof links (7.1, 7.3) and security notices (8). **[0.12.0]** The notices of `super-administration.md` 5.1 and 5.2 are in this class.
 2. **Gift emails** (6).
 3. **Sign-up emails:** the sign-up link, its resend and the "already has an account" email (4.1 to 4.3).
 3b. **[0.10.0]** The staff email about a disbursement recorded by an administrator (`money-out.md` 9.2) is in class 2, with the staff review emails.
@@ -138,7 +138,7 @@ Bounces that come back to `info@apv.life` later are read by the organisers; the 
 **[Approved, EMAIL question 1]**
 
 - `GET /auth/options` gains `emailAvailable`: true when `apv.email.enabled` is true. Absent means false, so an answer of 0.7.0 stays valid. The frontend shows "Forgot your password?" and the email settings only when it is true.
-- With email off, the operations that exist only to send email (`POST /auth/password-reset`, `/auth/verify-email/resend`, `/me/email/change`, `/me/email/verify`) answer 403 `email_unavailable` at step 6, after the token and the rate limit, before the body: nothing is recorded. Gift emails are simply not queued.
+- With email off, the operations that exist only to send email (`POST /auth/password-reset`, `/auth/verify-email/resend`, `/me/email/change`, `/me/email/verify`) answer 403 `email_unavailable` at step 6, after the token and the rate limit, before the body: nothing is recorded. Gift emails are simply not queued. **[0.12.0]** The changes of `super-administration.md` answer it too, since their emails are how an unexpected change is noticed (its 5.4).
 - **Sign-up needs email.** Since sign-up now creates nothing until the address is proved (section 4), sign-up with email off would create nothing at all. So:
   - In production, the application **refuses to start** when sign-up is open (`apv.identity.registration-open: true`) and email is not fully configured (every setting of 2.1 present, the origin HTTPS). This replaces the rule of I&S 2.2 that refused an open sign-up "while no address proof exists".
   - In any profile, sign-up with email off answers 403 `registration_closed`, and `registrationOpen` is false. That is why the `dev` and `test` profiles send to the local mail catcher by default (2.1).
@@ -467,7 +467,7 @@ This is for accounts made before 0.8.0 (4.5).
 
 They are sent whether or not the address is proved: they go to the address the account already has, about the account itself.
 
-**[0.12.0]** The notices to every super administrator about payment methods and administrators (`super-administration.md` 5.1) are sent the same way: no opt-out, whether or not the address is proved. A notice names no device, place or client address.
+**[0.12.0]** The notices to every super administrator about payment methods and administrators (`super-administration.md` 5.1) are sent the same way: no opt-out, whether or not the address is proved. They carry text that a super administrator typed (names, recipient details, an identity check, attestation notes), escaped like every value. The rule that nothing typed by a requester reaches an unproved address (2.5, 9) is about outsiders; staff are not requesters in that sense. A notice names no device, place or client address.
 
 ## 9. Rate limits and abuse
 
