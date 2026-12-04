@@ -109,5 +109,5 @@
   {"name": "rate request naming its currency", "operationId": "setExchangeRate", "patch": [{"op": "add", "path": "/currency", "value": "USD"}]},
   {"name": "expected rate written with a comma", "operationId": "confirmDonation", "patch": [{"op": "add", "path": "/expectedRate", "value": "600,5"}]},
   {"name": "manual entry in an unknown currency", "operationId": "enterDonation", "patch": [{"op": "add", "path": "/currency", "value": "GBP"}]},
-  {"name": "manual entry naming F CFA explicitly", "operationId": "enterDonation", "patch": [{"op": "add", "path": "/currency", "value": "XOF"}]}
+  {"name": "manual entry naming FCFA explicitly", "operationId": "enterDonation", "patch": [{"op": "add", "path": "/currency", "value": "XOF"}]}
 ]
