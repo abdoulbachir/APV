@@ -2,7 +2,7 @@
 // real-mode dist and the actual HTTP content policy. The API is intercepted: the public reads come
 // from the generated fictional dataset through the mock model, and the staff endpoints from a small
 // in-memory stand-in. NOT a backend acceptance test. It checks the visitor's currency (CU 6), the
-// fallback to F CFA (3.3), the staff confirmation and manual entry in another currency with the
+// fallback to FCFA (3.3), the staff confirmation and manual entry in another currency with the
 // rate named and sent (4.3), a rate that changed in between (409), a re-entry at the replaced gift's
 // rate (4.6), and the rate screen (3.2).
 import assert from 'node:assert/strict';
@@ -141,18 +141,20 @@ async function visitor(browser, locale, theme, width) {
     await s.go('/cases/HELP-106', 'h1');
     await s.page.locator('.rate-note').waitFor();
     assert.equal(await switchOf(s.page).inputValue(), t('USD', 'EUR'));
-    // HELP-106: goal 200,000 F CFA, received 100,000. At 600: $333 and $167 (166.67, halves up).
+    // HELP-106: goal 200,000 FCFA, received 100,000. At 600: $333 and $167 (166.67, halves up).
     // At 655.957: 304.9 and 152.45, so 305 € and 152 €.
     const text = await main(s.page);
     if (locale === 'en') { assert.match(text, /\$333\b/); assert.match(text, /\$167\b/); }
     else { assert.match(text, /305\s€/); assert.match(text, /152\s€/); }
     assert.equal(await s.page.locator('.rate-note').count(), 1, 'the rate note once per page');
-    assert.match(await s.page.locator('.rate-note').innerText(), t(/1 \$ = 600 F\s?CFA/, /1\s€ = 655,957 F\s?CFA/));
+    assert.match(await s.page.locator('.rate-note').innerText(), t(/1 \$ = 600 FCFA/, /1\s€ = 655,957 FCFA/));
     await s.checks();
-    // F CFA: the amounts as kept, no note, the choice kept in this browser only.
+    // FCFA: the amounts as kept, no note, the choice kept in this browser only.
     await switchOf(s.page).selectOption('XOF');
     await s.page.locator('.rate-note').waitFor({ state: 'detached' });
     assert.match(await main(s.page), digits('200000'));
+    // FCFA in one word, after the number, in both languages (CU 1, 0.11.1, test 5.12).
+    assert.match(await main(s.page), /200[\s,]000\sFCFA/); assert.doesNotMatch(await main(s.page), /F[ \u00a0\u202f]+CFA|FCFA[ \u00a0\u202f]*[\d+-]/);
     assert.equal(await s.page.evaluate(() => localStorage.getItem('apv-currency')), 'XOF');
     await s.go('/cases/HELP-106', 'h1');
     assert.equal(await switchOf(s.page).inputValue(), 'XOF');
@@ -165,14 +167,14 @@ async function visitor(browser, locale, theme, width) {
     await s.go('/give?case=HELP-106', '#amount');
     const give = s.page.locator('form').filter({ has: s.page.locator('#amount') });
     await give.locator('input[name=method][value=zelle]').check();
-    // HELP-106 still needs 100,000 F CFA: about $167 at 600, with the dollar's rate note (CU 6.2), whatever the visitor shows.
+    // HELP-106 still needs 100,000 FCFA: about $167 at 600, with the dollar's rate note (CU 6.2), whatever the visitor shows.
     assert.match(await give.locator('#amount-hint').innerText(), t(/about \$167\b/, /environ 167\s\$/));
-    assert.equal(await s.page.locator('.rate-note').count(), 1); assert.match(await s.page.locator('.rate-note').innerText(), t(/1 \$ = 600 F\s?CFA/, /1\s\$US\s=\s600\sF\s?CFA/));
+    assert.equal(await s.page.locator('.rate-note').count(), 1); assert.match(await s.page.locator('.rate-note').innerText(), t(/1 \$ = 600 FCFA/, /1\s\$US\s=\s600\sFCFA/));
     await give.locator('#amount').fill(t('25.50', '25,50'));
     await give.locator('#paidOn').fill('2026-12-01'); await give.locator('#payerName').fill('Fictional Donor');
-    // The same text with an F CFA method is refused: whole francs only.
+    // The same text with an FCFA method is refused: whole francs only.
     await give.locator('input[name=method][value=orange_money]').check();
-    // In F CFA the amount is exact: no "about", and nothing converted, so no rate note.
+    // In FCFA the amount is exact: no "about", and nothing converted, so no rate note.
     assert.match(await give.locator('#amount-hint').innerText(), digits('100000')); assert.doesNotMatch(await give.locator('#amount-hint').innerText(), /about|environ/);
     assert.equal(await s.page.locator('.rate-note').count(), 0);
     await give.locator('button[type=submit]').click(); await give.locator('#amount-error').waitFor();
@@ -187,7 +189,7 @@ async function visitor(browser, locale, theme, width) {
     assert.deepEqual(s.violations, [], 'CSP violations');
   } finally { await s.close(); }
 
-  // Rates that cannot be read: F CFA and a sentence; the next page reads them again (CU 3.3, test 5.9).
+  // Rates that cannot be read: FCFA and a sentence; the next page reads them again (CU 3.3, test 5.9).
   const down = backend(); down.fail(1);
   const f = await open(browser, { locale, theme, width, zone: 'America/Chicago', api: down });
   try {
@@ -201,7 +203,7 @@ async function visitor(browser, locale, theme, width) {
     assert.deepEqual(f.violations, [], 'CSP violations');
   } finally { await f.close(); }
 
-  // In Niamey, F CFA by default and no note (test 5.1).
+  // In Niamey, FCFA by default and no note (test 5.1).
   const n = await open(browser, { locale, theme, width, zone: 'Africa/Niamey', api: backend() });
   try {
     await n.go('/cases/HELP-106', 'h1');
@@ -247,7 +249,7 @@ async function staffScreens(browser, locale, theme, width) {
     assert.equal(sent[1].body.confirmedAmount, 8246); assert.equal(sent[1].body.caseCode, 'HELP-106'); assert.notEqual(sent[0].key, sent[1].key);
     assert.match(await main(page), digits('50301'));
 
-    // 5. A gift in F CFA: confirmed at once, without a rate.
+    // 5. A gift in FCFA: confirmed at once, without a rate.
     await s.go('/admin/donations/don_xof0000000000000001', 'h1');
     const xofForm = page.locator('form').filter({ has: page.locator('[name=confirmedAmount]') });
     await xofForm.locator('[name=caseCode]').fill('HELP-106'); await xofForm.locator('[name=receivedOn]').fill('2026-12-01');

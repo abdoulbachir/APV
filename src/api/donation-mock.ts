@@ -47,7 +47,7 @@ export const mockDonationClient: DonationClient = {
     const reference = `${group(4)}-${group(4)}`;
     const trackingCode = `${reference}-${group(4)}-${group(4)}-${group(4)}`;
     const reportedAt = new Date().toISOString();
-    // A gift is in its method's currency (CU 4.1); absent means F CFA.
+    // A gift is in its method's currency (CU 4.1); absent means FCFA.
     const currency = methods.methods.find(m => m.detailsId === body.paymentDetailsId)?.currency;
     save({
       ...(currency ? { currency } : {}), trackingCode, reference, state: 'reported', caseCode: body.caseCode.toUpperCase(),

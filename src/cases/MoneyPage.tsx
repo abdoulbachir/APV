@@ -26,13 +26,13 @@ const WEEK = 7 * 24 * 3600 * 1000;
 const ORG_ZONE = 'America/Chicago';
 
 /**
- * Whole F CFA as typed, or null when it is not an amount (currencies.md 2): digits only; spaces are
+ * Whole FCFA as typed, or null when it is not an amount (currencies.md 2): digits only; spaces are
  * ignored, any other separator is refused rather than guessed ("60.000" could be 60 or 60000).
  */
 export const francs = (text: string | null) => parseAmount(text, 'XOF');
-/** F CFA as a form holds them: "120000". */
+/** FCFA as a form holds them: "120000". */
 const typed = (value: number, locale: Locale) => typedAmount(value, 'XOF', locale);
-/** Case money, exactly, in F CFA (staff screens, CU 6.3). */
+/** Case money, exactly, in FCFA (staff screens, CU 6.3). */
 const formatMoney = (value: number, locale: Locale) => formatExact(value, 'XOF', locale);
 /** A calendar day (yyyy-mm-dd), and the day an instant falls on in the organisation's zone. */
 const day = (date: string, locale: Locale) => formatDate(date, locale, true);

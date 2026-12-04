@@ -6,14 +6,14 @@ import { typeset } from '../i18n/typography';
 const en = {
   title: 'Money', titleOf: 'Money of {code}', fund: 'the general fund', back: 'Back to the case', backFund: 'Back to the fund text', loading: 'Loading…', retry: 'Try again',
   open: 'Money: disbursements and transfers', noPermission: 'This account cannot record the money of cases.',
-  amountFormat: 'Whole F CFA, in digits: 120000. No separator.',
+  amountFormat: 'Whole FCFA, in digits: 120000. No separator.',
   totals: { goal: 'Goal', received: 'Received', delivered: 'Handed over', available: 'Available', surplus: 'Above goal', none: 'none', shortfall: 'This case has handed over more than it holds. New disbursements and transfers out wait until money comes in.' },
   confirm: { yes: 'Yes, record it', change: 'Change', sending: 'Recording…', duplicate: 'Check first: {what}', publicReason: 'The reason will be public on both ledgers.', done: 'Recorded.' },
   withdrawn: 'This case was withdrawn: a note you write is not kept, and a transfer’s reason is replaced by the neutral notice.',
   methods: { cash: 'in cash', mobile_money: 'by mobile money', bank_transfer: 'by bank transfer', in_kind: 'in kind', other: 'another way' } as Record<string, string>,
   methodLabels: { cash: 'Cash', mobile_money: 'Mobile money', bank_transfer: 'Bank transfer', in_kind: 'In kind', other: 'Other' } as Record<string, string>,
   disburse: {
-    title: 'Record help handed over', amount: 'Amount in F CFA', amountHint: 'What was handed over, not more than what is available. Whole F CFA, in digits: 120000.', date: 'Day it was handed over', method: 'How',
+    title: 'Record help handed over', amount: 'Amount in FCFA', amountHint: 'What was handed over, not more than what is available. Whole FCFA, in digits: 120000.', date: 'Day it was handed over', method: 'How',
     note: 'Private note', noteHint: 'Optional, at most 500 characters. Staff only; never on the site.', review: 'Review before recording',
     summary: 'Record {amount} handed over to {case} on {date}, {method}?',
     duplicate: 'a disbursement of {amount} was recorded on {date}.', fundNever: 'The general fund never hands money over directly: transfer it to a case first.',
@@ -25,15 +25,15 @@ const en = {
     upload: 'Attach the proof', replace: 'Replace the proof', remove: 'Remove the proof', failed: 'The proof could not be loaded.', label: 'Proof of the disbursement of {date}', added: 'Proof attached.', removed: 'Proof removed.' },
   correct: {
     title: 'Correct this disbursement', question: 'Did money come back from the beneficiary?', yes: 'Yes, money came back', no: 'No, the record is wrong',
-    reason: 'What is wrong', amount: 'Amount to correct, in F CFA', note: 'Private note', noteHint: 'Required, at most 500 characters. Why.', review: 'Review before recording',
+    reason: 'What is wrong', amount: 'Amount to correct, in FCFA', note: 'Private note', noteHint: 'Required, at most 500 characters. Why.', review: 'Review before recording',
     summary: 'Correct {amount} of the disbursement of {date} on {case}: {reason}?', open: 'Correct', super: 'Only the super administrator corrects a disbursement.',
   },
   transfer: {
-    title: 'Move money', surplus: 'Transfer the surplus', from: 'From', to: 'To', codeHint: 'A case code, or FUND for the general fund.', amount: 'Amount in F CFA', date: 'Day of the transfer',
+    title: 'Move money', surplus: 'Transfer the surplus', from: 'From', to: 'To', codeHint: 'A case code, or FUND for the general fund.', amount: 'Amount in FCFA', date: 'Day of the transfer',
     reasonEn: 'Reason, English', reasonFr: 'Reason, French', reasonHint: 'Public, on both ledgers. One language is enough; 10 to 300 characters. Name no private detail. If a case involved was withdrawn, the neutral notice replaces it.', review: 'Review before recording',
     withdrawnReason: '{codes}: withdrawn. The neutral notice will be the public reason, not what you wrote.',
     summary: 'Move {amount} from {from} to {to} on {date}?', duplicate: 'a transfer of {amount} between these two was recorded on {date}.',
-    undo: 'Undo', undoTitle: 'Undo this transfer', undoAmount: 'Amount to move back, in F CFA', undoSummary: 'Move {amount} back from {to} to {from}?',
+    undo: 'Undo', undoTitle: 'Undo this transfer', undoAmount: 'Amount to move back, in FCFA', undoSummary: 'Move {amount} back from {to} to {from}?',
   },
   errors: {
     generic: 'Something went wrong.', network_error: 'Could not reach the server. Check the connection and try again.',
@@ -44,21 +44,21 @@ const en = {
     proof_invalid: 'This file is not a JPEG or PNG the server can read.', proof_not_found: 'There is no proof.', payload_too_large: 'The file is larger than 5 MB.',
     unsupported_media_type: 'Only JPEG and PNG pictures are accepted.', forbidden: 'This account cannot do this.', rate_limited: 'Too many requests. Wait a little.',
     csrf_invalid: 'Your session changed. Nothing was sent again; check the page and try once more.', unauthenticated: 'You are signed out. Sign in again.', unavailable: 'The server is busy. Try again in a moment.',
-    amount: 'Write an amount in whole F CFA, such as 120000, without a separator.', required: 'Fill this in.', reasonNeeded: 'Write the reason in at least one language.',
+    amount: 'Write an amount in whole FCFA, such as 120000, without a separator.', required: 'Fill this in.', reasonNeeded: 'Write the reason in at least one language.',
   } as Record<string, string>,
 };
 
 const fr: typeof en = typeset({
   title: 'Argent', titleOf: 'Argent de {code}', fund: 'le fonds général', back: 'Retour au cas', backFund: 'Retour au texte du fonds', loading: 'Chargement…', retry: 'Réessayer',
   open: 'Argent : remises et transferts', noPermission: 'Ce compte ne peut pas enregistrer l’argent des cas.',
-  amountFormat: 'Des F CFA entiers, en chiffres : 120000. Sans séparateur.',
+  amountFormat: 'Des FCFA entiers, en chiffres : 120000. Sans séparateur.',
   totals: { goal: 'Objectif', received: 'Reçu', delivered: 'Remis', available: 'Disponible', surplus: 'Au-dessus de l’objectif', none: 'aucun', shortfall: 'Ce cas a remis plus qu’il ne détient. Les nouvelles remises et les transferts sortants attendent que de l’argent arrive.' },
   confirm: { yes: 'Oui, enregistrer', change: 'Modifier', sending: 'Enregistrement…', duplicate: 'Vérifiez d’abord : {what}', publicReason: 'Le motif sera public sur les deux registres.', done: 'Enregistré.' },
   withdrawn: 'Ce cas a été retiré : une note n’est pas conservée, et le motif d’un transfert est remplacé par l’avis neutre.',
   methods: { cash: 'en espèces', mobile_money: 'par mobile money', bank_transfer: 'par virement', in_kind: 'en nature', other: 'autrement' } as Record<string, string>,
   methodLabels: { cash: 'Espèces', mobile_money: 'Mobile money', bank_transfer: 'Virement', in_kind: 'En nature', other: 'Autre' } as Record<string, string>,
   disburse: {
-    title: 'Enregistrer une aide remise', amount: 'Montant en F CFA', amountHint: 'Ce qui a été remis, pas plus que le disponible. Des F CFA entiers, en chiffres : 120000.', date: 'Jour de la remise', method: 'Comment',
+    title: 'Enregistrer une aide remise', amount: 'Montant en FCFA', amountHint: 'Ce qui a été remis, pas plus que le disponible. Des FCFA entiers, en chiffres : 120000.', date: 'Jour de la remise', method: 'Comment',
     note: 'Note privée', noteHint: 'Facultative, 500 caractères au plus. Pour l’équipe seulement ; jamais sur le site.', review: 'Vérifier avant d’enregistrer',
     summary: 'Enregistrer {amount} remis à {case} le {date}, {method} ?',
     duplicate: 'une remise de {amount} a été enregistrée le {date}.', fundNever: 'Le fonds général ne remet jamais d’argent directement : transférez-le d’abord à un cas.',
@@ -70,15 +70,15 @@ const fr: typeof en = typeset({
     upload: 'Joindre le justificatif', replace: 'Remplacer le justificatif', remove: 'Retirer le justificatif', failed: 'Le justificatif n’a pas pu être chargé.', label: 'Justificatif de la remise du {date}', added: 'Justificatif joint.', removed: 'Justificatif retiré.' },
   correct: {
     title: 'Corriger cette remise', question: 'De l’argent est-il revenu du bénéficiaire ?', yes: 'Oui, de l’argent est revenu', no: 'Non, l’enregistrement est faux',
-    reason: 'Ce qui est faux', amount: 'Montant à corriger, en F CFA', note: 'Note privée', noteHint: 'Obligatoire, 500 caractères au plus. Pourquoi.', review: 'Vérifier avant d’enregistrer',
+    reason: 'Ce qui est faux', amount: 'Montant à corriger, en FCFA', note: 'Note privée', noteHint: 'Obligatoire, 500 caractères au plus. Pourquoi.', review: 'Vérifier avant d’enregistrer',
     summary: 'Corriger {amount} de la remise du {date} sur {case} : {reason} ?', open: 'Corriger', super: 'Seul le super administrateur corrige une remise.',
   },
   transfer: {
-    title: 'Transférer de l’argent', surplus: 'Transférer l’excédent', from: 'De', to: 'Vers', codeHint: 'Un code de cas, ou FUND pour le fonds général.', amount: 'Montant en F CFA', date: 'Jour du transfert',
+    title: 'Transférer de l’argent', surplus: 'Transférer l’excédent', from: 'De', to: 'Vers', codeHint: 'Un code de cas, ou FUND pour le fonds général.', amount: 'Montant en FCFA', date: 'Jour du transfert',
     reasonEn: 'Motif, anglais', reasonFr: 'Motif, français', reasonHint: 'Public, sur les deux registres. Une langue suffit ; 10 à 300 caractères. Aucun détail privé. Si l’un des cas a été retiré, l’avis neutre le remplace.', review: 'Vérifier avant d’enregistrer',
     withdrawnReason: '{codes} : retiré. L’avis neutre sera le motif public, et non ce que vous avez écrit.',
     summary: 'Transférer {amount} de {from} vers {to} le {date} ?', duplicate: 'un transfert de {amount} entre ces deux a été enregistré le {date}.',
-    undo: 'Annuler', undoTitle: 'Annuler ce transfert', undoAmount: 'Montant à renvoyer, en F CFA', undoSummary: 'Renvoyer {amount} de {to} vers {from} ?',
+    undo: 'Annuler', undoTitle: 'Annuler ce transfert', undoAmount: 'Montant à renvoyer, en FCFA', undoSummary: 'Renvoyer {amount} de {to} vers {from} ?',
   },
   errors: {
     generic: 'Une erreur est survenue.', network_error: 'Le serveur est injoignable. Vérifiez la connexion et réessayez.',
@@ -89,7 +89,7 @@ const fr: typeof en = typeset({
     proof_invalid: 'Ce fichier n’est pas un JPEG ou un PNG lisible par le serveur.', proof_not_found: 'Il n’y a pas de justificatif.', payload_too_large: 'Le fichier dépasse 5 Mo.',
     unsupported_media_type: 'Seules les images JPEG et PNG sont acceptées.', forbidden: 'Ce compte ne peut pas faire cela.', rate_limited: 'Trop de demandes. Patientez un peu.',
     csrf_invalid: 'Votre session a changé. Rien n’a été renvoyé ; vérifiez la page et réessayez.', unauthenticated: 'Vous êtes déconnecté. Reconnectez-vous.', unavailable: 'Le serveur est occupé. Réessayez dans un instant.',
-    amount: 'Écrivez un montant en F CFA entiers, comme 120000, sans séparateur.', required: 'Remplissez ce champ.', reasonNeeded: 'Écrivez le motif dans au moins une langue.',
+    amount: 'Écrivez un montant en FCFA entiers, comme 120000, sans séparateur.', required: 'Remplissez ce champ.', reasonNeeded: 'Écrivez le motif dans au moins une langue.',
   } as Record<string, string>,
 });
 

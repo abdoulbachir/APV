@@ -1,4 +1,4 @@
-// The exchange rates (contract/currencies.md 3.2): the super administrator sets how many F CFA a
+// The exchange rates (contract/currencies.md 3.2): the super administrator sets how many FCFA a
 // dollar and a euro count for. A rate takes effect at once for what visitors see and for gifts
 // confirmed afterwards; gifts already confirmed keep theirs. Nothing is sent on the first press: a
 // summary in words, a warning for a change of more than 10 %, then "Yes". Needs exchange_rates.manage.
@@ -23,27 +23,27 @@ type Foreign = 'USD' | 'EUR';
 
 const copy = {
   en: {
-    title: 'Exchange rates', intro: 'How many F CFA one dollar and one euro count for. Visitors see case amounts converted at these rates, and a gift in dollars or euros is counted at the rate of the moment it is confirmed. Gifts already confirmed keep their rate.',
+    title: 'Exchange rates', intro: 'How many FCFA one dollar and one euro count for. Visitors see case amounts converted at these rates, and a gift in dollars or euros is counted at the rate of the moment it is confirmed. Gifts already confirmed keep their rate.',
     names: { USD: 'US dollar', EUR: 'Euro' },
-    current: 'Now: {one} = {rate} F CFA, since {date}.', none: 'No rate yet: payment methods in this currency are not offered.',
-    newRate: 'New rate, in F CFA for {one}', hint: 'From 100 to 10000, with at most four decimals: 600 or 655.957.',
-    invalid: 'Write a rate from 100 to 10000 F CFA, with at most four decimals: 600 or 655.957.', same: 'This is already the rate.',
-    review: 'Review before saving', summary: 'From now on, {one} counts as {rate} F CFA. Gifts already confirmed keep their rate.',
+    current: 'Now: {one} = {rate} FCFA, since {date}.', none: 'No rate yet: payment methods in this currency are not offered.',
+    newRate: 'New rate, in FCFA for {one}', hint: 'From 100 to 10000, with at most four decimals: 600 or 655.957.',
+    invalid: 'Write a rate from 100 to 10000 FCFA, with at most four decimals: 600 or 655.957.', same: 'This is already the rate.',
+    review: 'Review before saving', summary: 'From now on, {one} counts as {rate} FCFA. Gifts already confirmed keep their rate.',
     more: 'This is {n} % more than the current rate. Check it.', less: 'This is {n} % less than the current rate. Check it.',
-    yes: 'Yes, set this rate', change: 'Change', saved: 'Saved: {one} = {rate} F CFA.', busy: 'Working…',
+    yes: 'Yes, set this rate', change: 'Change', saved: 'Saved: {one} = {rate} FCFA.', busy: 'Working…',
     unread: 'The rates could not be read. Reload the page.', noPermission: 'Only the super administrator sets the exchange rates.',
     errors: { generic: 'Something went wrong and the result is unknown. Reload the page to see the current rate.', network_error: 'Could not connect. Reload the page to see whether the rate was saved.', currency_not_found: 'This currency has no rate to set.', validation_error: 'The server refused this rate. Check it.', forbidden: 'Only the super administrator sets the exchange rates.' } as Record<string, string>,
     back: 'Dashboard',
   },
   fr: typeset({
-    title: 'Taux de change', intro: 'Combien de F CFA valent un dollar et un euro. Les visiteurs voient les montants des cas convertis à ces taux, et un don en dollars ou en euros est compté au taux du moment de sa confirmation. Les dons déjà confirmés gardent leur taux.',
+    title: 'Taux de change', intro: 'Combien de FCFA valent un dollar et un euro. Les visiteurs voient les montants des cas convertis à ces taux, et un don en dollars ou en euros est compté au taux du moment de sa confirmation. Les dons déjà confirmés gardent leur taux.',
     names: { USD: 'Dollar américain', EUR: 'Euro' },
-    current: 'Actuellement : {one} = {rate} F CFA, depuis le {date}.', none: 'Pas encore de taux : les moyens de paiement dans cette devise ne sont pas proposés.',
-    newRate: 'Nouveau taux, en F CFA pour {one}', hint: 'De 100 à 10000, avec au plus quatre décimales : 600 ou 655,957.',
-    invalid: 'Écrivez un taux de 100 à 10000 F CFA, avec au plus quatre décimales : 600 ou 655,957.', same: 'C’est déjà le taux actuel.',
-    review: 'Vérifier avant d’enregistrer', summary: 'Désormais, {one} compte pour {rate} F CFA. Les dons déjà confirmés gardent leur taux.',
+    current: 'Actuellement : {one} = {rate} FCFA, depuis le {date}.', none: 'Pas encore de taux : les moyens de paiement dans cette devise ne sont pas proposés.',
+    newRate: 'Nouveau taux, en FCFA pour {one}', hint: 'De 100 à 10000, avec au plus quatre décimales : 600 ou 655,957.',
+    invalid: 'Écrivez un taux de 100 à 10000 FCFA, avec au plus quatre décimales : 600 ou 655,957.', same: 'C’est déjà le taux actuel.',
+    review: 'Vérifier avant d’enregistrer', summary: 'Désormais, {one} compte pour {rate} FCFA. Les dons déjà confirmés gardent leur taux.',
     more: 'C’est {n} % de plus que le taux actuel. Vérifiez-le.', less: 'C’est {n} % de moins que le taux actuel. Vérifiez-le.',
-    yes: 'Oui, fixer ce taux', change: 'Modifier', saved: 'Enregistré : {one} = {rate} F CFA.', busy: 'En cours…',
+    yes: 'Oui, fixer ce taux', change: 'Modifier', saved: 'Enregistré : {one} = {rate} FCFA.', busy: 'En cours…',
     unread: 'Les taux n’ont pas pu être lus. Actualisez la page.', noPermission: 'Seul le super administrateur fixe les taux de change.',
     errors: { generic: 'Une erreur est survenue et le résultat n’a pas pu être confirmé. Actualisez la page pour voir le taux actuel.', network_error: 'Connexion impossible. Actualisez la page pour voir si le taux a été enregistré.', currency_not_found: 'Cette devise n’a pas de taux à fixer.', validation_error: 'Le serveur a refusé ce taux. Vérifiez-le.', forbidden: 'Seul le super administrateur fixe les taux de change.' },
     back: 'Tableau de bord',

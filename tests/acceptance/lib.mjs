@@ -98,7 +98,7 @@ export function findSecrets(text) { const hits = []; for (const [v, k] of secret
 /**
  * A browser profile (its own cookie jar) with full observation: every request with its headers,
  * console output, content-policy violations, requests to other origins. Like the language and the
- * theme, the shown currency is preset (F CFA, so the scripts written before milestone 6 read case
+ * theme, the shown currency is preset (FCFA, so the scripts written before milestone 6 read case
  * money as it is kept) unless `currency: null` leaves the default to the browser's settings; `zone`
  * is the browser's time zone and `languages` its language tag, such as fr-SN (currencies.md 6.1).
  */
@@ -146,14 +146,14 @@ export async function profile(origin, { locale = 'en', theme = 'light', width = 
 }
 
 // ---------------------------------------------------------------- page actions (what a person does)
-/** An amount of F CFA as either language writes it: "F CFA 25,000" or "25 000 F CFA". */
+/** An amount of FCFA as both languages write it since contract 0.11.1: after the number, one word: "25,000 FCFA", "25 000 FCFA". */
 export function fcfa(amount) {
   const digits = String(amount).replace(/\B(?=(\d{3})+(?!\d))/g, '[\\s\\u00a0\\u202f,]?');
-  return new RegExp(`F\\s?CFA\\s?${digits}(?!\\d)|(?<![\\d,])${digits}\\s?F\\s?CFA`);
+  return new RegExp(`(?<![\\d,])${digits}\\sFCFA`);
 }
-/** On the giving form, the method in F CFA (it names no currency, currencies.md 4.1): the scripts written before milestone 6 give in F CFA. */
+/** On the giving form, the method in FCFA (it names no currency, currencies.md 4.1): the scripts written before milestone 6 give in FCFA. */
 export async function chooseFcfa(page) {
-  await page.locator('label.donation-method', { has: page.locator('input[name=method]') }).filter({ has: page.locator('.donation-currency', { hasText: 'F CFA' }) }).first().locator('input[name=method]').check();
+  await page.locator('label.donation-method', { has: page.locator('input[name=method]') }).filter({ has: page.locator('.donation-currency', { hasText: 'FCFA' }) }).first().locator('input[name=method]').check();
 }
 export const heading = page => page.locator('.identity-panel h1').innerText();
 export async function waitHeading(page, text, timeout = 15000) {

@@ -16,14 +16,14 @@ const sent = (P, t, p = '/api/donations') => P.log.requests.filter(r => r.at >= 
 psql(DB, 'delete from donation_throttle'); psql(DB, 'delete from auth_throttle');
 
 const D = await profile(origin); const page = await D.context.newPage();
-// Since contract 0.11.0 the reports go through the F CFA method (a gift in dollars or euros adds a summary to its confirmation, m6.mjs).
+// Since contract 0.11.0 the reports go through the FCFA method (a gift in dollars or euros adds a summary to its confirmation, m6.mjs).
 const open = async () => { psql(DB, 'delete from donation_throttle'); await page.goto(origin + '/give'); await page.locator('.donation-recipient').waitFor({ timeout: 15000 }); await chooseFcfa(page); };
 const fillIn = async (amount, name) => { await page.locator('#amount').fill(String(amount)); await page.locator('#payerName').fill(name); };
 const submit = () => page.locator('.identity-panel form button[type=submit]').click();
 
 await open();
 await check('m2-present-give', ENV, 'Report form in English and French, light and dark, 360 and 1440 px: language, theme, no overflow, no clipped control, contrast, no untranslated text, no policy violation', async () => {
-  const r = await sweep(D, page, 'give', { allowSame: ['Zelle', 'PayPal', 'Cash App', 'Apple Cash', 'Orange Money', 'F CFA', 'euros'] }); assert.deepEqual(r.problems, []); return `8 combinations, lowest contrast ${r.minContrast}`;
+  const r = await sweep(D, page, 'give', { allowSame: ['Zelle', 'PayPal', 'Cash App', 'Apple Cash', 'Orange Money', 'FCFA', 'euros'] }); assert.deepEqual(r.problems, []); return `8 combinations, lowest contrast ${r.minContrast}`;
 });
 await check('m2-keyboard-give', ENV, 'Report form with the keyboard alone: Tab reaches every control in order with a visible focus', async () => {
   await page.locator('.donation-recipient').waitFor(); const r = await keyboard(page, 'give'); assert.deepEqual(r.problems, []); return `${r.controls} controls`;

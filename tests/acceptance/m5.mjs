@@ -3,8 +3,8 @@
 // help handed over through the two-step confirmation, attaches a private proof; the super
 // administrator is emailed, corrects it, moves money to the general fund with a public reason and
 // undoes part of it; a guest's gift and "help delivered" with the amount handed over. Fictional
-// accounts, generated pictures. Run after m4.mjs. Since contract 0.11.0 case money is whole F CFA: the typed
-// numbers are unchanged and now mean F CFA; the guest gives through the F CFA method.
+// accounts, generated pictures. Run after m4.mjs. Since contract 0.11.0 case money is whole FCFA: the typed
+// numbers are unchanged and now mean FCFA; the guest gives through the FCFA method.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -46,7 +46,7 @@ let code = '';
 for (const c of (await json('/cases?status=active&pageSize=48')).items) {
   const d = await json('/cases/' + c.code); if (d.case.kind === 'case' && d.financials.available >= 60000) { code = c.code; break; }
 }
-assert.ok(code, 'no fixture case with 60,000 F CFA available');
+assert.ok(code, 'no fixture case with 60,000 FCFA available');
 const before = (await json('/cases/' + code)).financials;
 
 // The development administrator is allowed to disburse (disposable database; the operator command does this in production).
@@ -98,7 +98,7 @@ await check('m5-proof', ENV, 'A proof attached by the administrator is shown fro
   assert.ok(!JSON.stringify(await json('/cases/' + code)).includes('proof'), 'proof in a public answer');
 });
 
-await check('m5-correct', ENV, 'An administrator is not offered "Correct"; the owner corrects 100 F CFA after saying money came back; the public ledger shows the correction', async () => {
+await check('m5-correct', ENV, 'An administrator is not offered "Correct"; the owner corrects 100 FCFA after saying money came back; the public ledger shows the correction', async () => {
   assert.equal(await pa.locator('.case-updates li').first().locator('summary', { hasText: 'Correct' }).count(), 0);
   await po.goto(`${origin}/admin/cases/${code}/money`); await po.locator('.money-totals').waitFor({ timeout: 15000 });
   const item = po.locator('.case-updates li').filter({ hasText: fcfa(300) }).first(); await item.locator('summary', { hasText: 'Correct' }).click();
@@ -111,7 +111,7 @@ await check('m5-correct', ENV, 'An administrator is not offered "Correct"; the o
 });
 
 let transferId = '';
-await check('m5-transfer', ENV, 'The owner moves 50 F CFA to the general fund with an English reason, through the confirmation; both ledgers show the movement and the public reason', async () => {
+await check('m5-transfer', ENV, 'The owner moves 50 FCFA to the general fund with an English reason, through the confirmation; both ledgers show the movement and the public reason', async () => {
   const form = po.locator('form').filter({ has: po.locator('[name=toCode]') });
   await form.locator('[name=toCode]').fill('FUND'); await form.locator('[name=amount]').fill('50'); await form.locator('[name=transferredOn]').fill(today);
   await form.locator('[name="reason.en"]').fill('Moved to the general fund for the next urgent need ' + tag);
@@ -123,7 +123,7 @@ await check('m5-transfer', ENV, 'The owner moves 50 F CFA to the general fund wi
   assert.equal(out.counterpartCaseCode, 'FUND'); transferId = out.id;
 });
 
-await check('m5-undo', ENV, 'The owner undoes 20 F CFA of it: both reversal entries appear', async () => {
+await check('m5-undo', ENV, 'The owner undoes 20 FCFA of it: both reversal entries appear', async () => {
   await po.reload(); const item = po.locator('section[aria-labelledby=money-transfers] li').filter({ hasText: tag }).first(); await item.locator('summary', { hasText: 'Undo' }).click();
   const form = item.locator('form'); await form.locator('[name=amount]').fill('20'); await form.locator('[name="reason.en"]').fill('Moved back for this case ' + tag);
   await form.locator('button[type=submit]').click(); await form.locator('.money-confirm .identity-primary').click(); await form.locator('.donation-ok').waitFor({ timeout: 15000 });

@@ -121,12 +121,12 @@ export function GivingPage() {
   if (receipt) return <ReceiptView receipt={receipt} target={target} emailed={sentEmail.current} />;
 
   const chosen = list.find(m => m.id === methodId) ?? null;
-  // A gift is in its method's currency (currencies.md 4.1): F CFA when the method names none.
+  // A gift is in its method's currency (currencies.md 4.1): FCFA when the method names none.
   const giftCurrency: CurrencyCode = chosen?.currency ?? 'XOF';
   const currencyOf = (m: Method): CurrencyCode => m.currency ?? 'XOF';
   /**
    * What the case still needs, in the chosen method's currency, as a hint (CU 6.2, 6.4): exact in
-   * F CFA; converted, "about", in another currency, and "less than $1" when it rounds to nothing.
+   * FCFA; converted, "about", in another currency, and "less than $1" when it rounds to nothing.
    */
   const needs = (() => {
     if (!goal.data || goal.data.received >= goal.data.goal) return null;

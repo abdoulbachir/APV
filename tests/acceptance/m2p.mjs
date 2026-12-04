@@ -31,7 +31,7 @@ const id = 'zl' + tag.slice(-5).replace(/[^a-z0-9]/g, 'x'); const handle = `pay-
 await check('m2p-operator', ENV, 'The operator creates a method, publishes its recipient details from a file and activates it with an eligibility attestation; each step is audited and nothing sensitive is on the command line', async () => {
   const file = path.join(ROOT, 'env', `details-${tag}.json`);
   fs.writeFileSync(file, JSON.stringify({ instructions: { en: 'Send your gift, then come back to this page to report it.', fr: 'Envoyez votre don, puis revenez sur cette page pour le déclarer.' }, recipient: [{ labels: { en: 'Send to', fr: 'Envoyer à' }, value: handle, format: 'text' }] }));
-  // Since contract 0.11.0 the command asks last for the method's currency (currencies.md 4.1): F CFA.
+  // Since contract 0.11.0 the command asks last for the method's currency (currencies.md 4.1): FCFA.
   const created = await operator('payment-method-create', [id, 'Joint Pay', 'Joint Pay', '1', 'XOF']); assert.equal(created.code, 0, created.out.slice(-300));
   const early = await operator('payment-method-activate', [id, 'Harness', '2026-11-28', 'nothing yet']); assert.notEqual(early.code, 0, 'a method without details was activated');
   const published = await operator('payment-method-publish-details', [id, file, id]); assert.equal(published.code, 0, published.out.slice(-300));

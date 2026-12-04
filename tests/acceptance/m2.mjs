@@ -2,7 +2,7 @@
 // a donor reports a gift in the real frontend, a super administrator reviews it, and the public
 // record changes only at confirmation. Real browser, real backend, real PostgreSQL; nothing mocked.
 // Needs the dev backend on 8080 (log in evidence/backend-dev.log) and the preview on 4173.
-// Since contract 0.11.0 the gifts go through the F CFA method and amounts are whole F CFA (the
+// Since contract 0.11.0 the gifts go through the FCFA method and amounts are whole FCFA (the
 // typed numbers are unchanged; the totals rise by them, no longer by cents). m6.mjs covers dollars and euros.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -83,7 +83,7 @@ await check('m2-confirm', ENV, 'Confirming with a typed case and amount: one POS
   assert.equal(posts(S, t).filter(x => x.includes('/confirm')).join(), posts(S, t).filter(x => x.includes('/confirm 200')).join()); assert.equal(posts(S, t).filter(x => x.includes('/confirm')).length, 1);
   const now = await stats(); assert.equal(now.received, before.received + 40);
   const f = await fund(); assert.equal(f.financials.externalDonations, fundBefore.financials.externalDonations + 40);
-  return 'received +40 F CFA; the fund shows it';
+  return 'received +40 FCFA; the fund shows it';
 });
 await check('m2-status-confirmed', ENV, 'The donor\'s status page now says verified, with the amount', async () => {
   await donor.goto(origin + '/track'); await donor.locator('#code').fill(code); await donor.locator('form button[type=submit]').click();
@@ -99,7 +99,7 @@ await check('m2-refund', ENV, 'A partial refund with its required note: the net 
   await admin.locator('#reversalAmount').fill('30'); await admin.locator('#reversalReason').selectOption('wrong_amount'); await admin.locator('#reversalNote').fill('Joint run: more than stands');
   await admin.locator('.donation-action form button.identity-primary').click(); await admin.locator('.donation-action [role=alert]').waitFor({ timeout: 15000 });
   assert.match(await admin.locator('.donation-action [role=alert]').innerText(), /more than the net amount of this gift/); assert.equal((await stats()).received, before.received + 25);
-  return 'net 25 F CFA after a refund of 15; a reversal of 30 refused (409)';
+  return 'net 25 FCFA after a refund of 15; a reversal of 30 refused (409)';
 });
 await check('m2-reject-reopen', ENV, 'A second report is rejected (the donor sees the reason), then reopened; neither touches a public total', async () => {
   code2 = secret('tracking code', await report(donor, 9, 'Second Donor')); const total = (await stats()).received;

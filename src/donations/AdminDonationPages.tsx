@@ -231,7 +231,7 @@ function Gift() {
 
   if (loadError) return <section className="donation-admin-panel"><Problem c={c} error={loadError} /><Link to="/admin/donations">{c.nav.queue}</Link></section>;
   if (!gift) return <section className="donation-admin-panel"><p role="status">{c.busy}</p></section>;
-  // The gift's own amounts, exactly, in its currency; what it counted for in F CFA beside them (CU 4.5).
+  // The gift's own amounts, exactly, in its currency; what it counted for in FCFA beside them (CU 4.5).
   const money = (value: number | null) => value === null ? '—' : formatExact(value, gift.currency ?? 'XOF', locale);
   const xof = (value: number) => formatExact(value, 'XOF', locale);
   const date = (value: string | null) => value ? formatDate(value, locale, true) : '—';
@@ -366,7 +366,7 @@ function RateSummary({ summary, yes, change, busy, busyText, onYes, onChange }: 
 
 function ConfirmForm({ c, gift, onDone }: FormProps) {
   const { locale } = useI18n(); const action = useAction({ expectedRate: 'confirmedAmount' }); const { busy, error, run } = action; const key = useRef(newIdempotencyKey());
-  // A gift is confirmed in its own currency; one in dollars or euros is counted in F CFA (CU 4.3).
+  // A gift is confirmed in its own currency; one in dollars or euros is counted in FCFA (CU 4.3).
   const code: CurrencyCode = gift.currency ?? 'XOF';
   const review = useRateReview<ConfirmBody>(c);
   async function ask(body: ConfirmBody) {
@@ -432,7 +432,7 @@ function ReopenForm({ c, gift, onDone }: FormProps) {
 /** The question comes first: did money go back? Two forms with different required fields (8.1). */
 function CorrectionForms({ c, gift, onDone }: FormProps) {
   const { locale } = useI18n(); const [kind, setKind] = useState<'reversal' | 'refund' | null>(null);
-  // Typed in the gift's own currency; the F CFA effect uses the gift's own rate (CU 4.4).
+  // Typed in the gift's own currency; the FCFA effect uses the gift's own rate (CU 4.4).
   const code: CurrencyCode = gift.currency ?? 'XOF';
   const amountLabel = fill(c.correct.amount, { currency: c.currencyName[code] });
   const reversal = useAction({ amount: 'reversalAmount', reason: 'reversalReason', note: 'reversalNote' });

@@ -2,7 +2,7 @@
 // amounts, formatting and the visitor's default currency. Pure functions without imports, so the
 // unit tests load this file as it is (tests/currency.test.mjs).
 //
-// Case money is whole F CFA (XOF). A gift keeps its own amount in the minor unit of its currency.
+// Case money is whole FCFA (XOF). A gift keeps its own amount in the minor unit of its currency.
 // Rates are decimal strings and never floating-point numbers: arithmetic here is on integers.
 
 export type CurrencyCode = 'XOF' | 'USD' | 'EUR';
@@ -35,7 +35,7 @@ export function sameRate(a: string | null | undefined, b: string | null | undefi
   return x !== null && x === y;
 }
 
-/** Within the bounds of CU 3.1: from 100 to 10,000 F CFA per unit, at most four decimals. */
+/** Within the bounds of CU 3.1: from 100 to 10,000 FCFA per unit, at most four decimals. */
 export function rateInBounds(rate: string): boolean {
   const r = rateUnits(rate);
   return r !== null && r >= 1000000n && r <= 100000000n;
@@ -48,14 +48,14 @@ function round(n: bigint, d: bigint): bigint {
   return negative ? -q : q;
 }
 
-/** Case money in F CFA converted into whole units of another currency (CU 6.2). Null without a rate. */
+/** Case money in FCFA converted into whole units of another currency (CU 6.2). Null without a rate. */
 export function fromXof(xof: number, rate: string | null | undefined): number | null {
   const r = rateUnits(rate);
   if (r === null || !Number.isSafeInteger(xof)) return null;
   return Number(round(BigInt(xof) * 10000n, r));
 }
 
-/** What an amount of a gift, in its currency's minor unit, counts for in F CFA at a rate (CU 4.3). */
+/** What an amount of a gift, in its currency's minor unit, counts for in FCFA at a rate (CU 4.3). */
 export function toXof(minor: number, code: CurrencyCode, rate: string | null | undefined): number | null {
   if (code === 'XOF') return minor;
   const r = rateUnits(rate);
@@ -64,7 +64,7 @@ export function toXof(minor: number, code: CurrencyCode, rate: string | null | u
 }
 
 /**
- * The F CFA a correction removes, rounded on the running total (CU 4.4): what the gift's corrections
+ * The FCFA a correction removes, rounded on the running total (CU 4.4): what the gift's corrections
  * have removed with this one, less what the earlier ones removed. `before` is the sum of the earlier
  * corrections in the gift's currency.
  */
@@ -88,10 +88,10 @@ export function rateChange(current: string, next: string): number | null {
 }
 
 /**
- * An amount as typed, in the minor unit of its currency (CU 4.2), or null. F CFA: whole francs.
+ * An amount as typed, in the minor unit of its currency (CU 4.2), or null. FCFA: whole francs.
  * Dollars and euros: a dot or a comma before at most two decimals. Spaces are ignored; any other
  * separator is refused, never guessed ("1,200" is not an amount in dollars, and "60.000" is not one
- * in F CFA). Bounds: 1 to 10,000,000,000.
+ * in FCFA). Bounds: 1 to 10,000,000,000.
  */
 export function parseAmount(text: string | null | undefined, code: CurrencyCode): number | null {
   const s = (text ?? '').replace(/[\s  ]/g, '');
@@ -115,7 +115,16 @@ export function typedAmount(minor: number, code: CurrencyCode, lang: Lang): stri
 }
 
 /** An exact amount in its currency (CU 6.3): decimals only when there are some. */
+/**
+ * FCFA is written in one word after the number, in every language (CU 1, owner, 0.11.1): the
+ * language's grouping, a no-break space, FCFA. "49,476 FCFA", "49 476 FCFA".
+ */
+function formatFcfa(amount: number, lang: Lang): string {
+  return new Intl.NumberFormat(tag(lang), { maximumFractionDigits: 0 }).format(amount) + '\u00a0FCFA';
+}
+
 export function formatExact(minor: number, code: CurrencyCode, lang: Lang): string {
+  if (code === 'XOF') return formatFcfa(minor, lang);
   const unit = minorUnit(code), whole = unit === 0 || minor % 100 === 0;
   return new Intl.NumberFormat(tag(lang), {
     style: 'currency', currency: code, minimumFractionDigits: whole ? 0 : unit, maximumFractionDigits: whole ? 0 : unit,
@@ -124,6 +133,7 @@ export function formatExact(minor: number, code: CurrencyCode, lang: Lang): stri
 
 /** Whole units of a currency, as converted amounts are shown (CU 6.2). */
 export function formatWhole(units: number, code: CurrencyCode, lang: Lang): string {
+  if (code === 'XOF') return formatFcfa(units, lang);
   return new Intl.NumberFormat(tag(lang), { style: 'currency', currency: code, maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(units);
 }
 
@@ -134,8 +144,9 @@ export function formatRate(rate: string, lang: Lang): string {
   return decimals ? grouped + (lang === 'fr' ? ',' : '.') + decimals : grouped;
 }
 
-/** The currency's symbol alone, as the language writes it: "$" or "$US", "€", "F CFA". */
+/** The currency's symbol alone, as the language writes it: "$" or "$US", "€", "FCFA". */
 export function symbolOf(code: CurrencyCode, lang: Lang): string {
+  if (code === 'XOF') return 'FCFA';
   const part = new Intl.NumberFormat(tag(lang), { style: 'currency', currency: code }).formatToParts(1).find(p => p.type === 'currency');
   return part?.value ?? code;
 }
@@ -157,7 +168,7 @@ function regionOf(languageTag: string): string | null {
 }
 
 /**
- * The time zone first, then the region the first regional language names: F CFA in the West
+ * The time zone first, then the region the first regional language names: FCFA in the West
  * African monetary union, euros in the euro area, dollars anywhere else. A language without a
  * region ("fr") says nothing about where the visitor is.
  */

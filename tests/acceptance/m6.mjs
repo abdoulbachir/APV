@@ -2,7 +2,7 @@
 // the real backend and the harness's own mail catcher; the B and M scenarios of
 // contract/tests/currency-acceptance.md. The visitor's currency from the browser's settings, the
 // rate note, conversions and their rounding; the super administrator's rate screen; gifts in
-// dollars, euros and F CFA from the giving form to confirmation, with the rate named and a rate
+// dollars, euros and FCFA from the giving form to confirmation, with the rate named and a rate
 // that changes in between; what staff, donors and visitors see; the emails. Fictional accounts.
 // Run after m5.mjs. Pages open where they are used: a page left at once has its requests cut, which
 // WebKit reports as page errors.
@@ -31,13 +31,15 @@ const rateOf = async code => (await json('/currencies')).currencies.find(c => c.
 // "$82.46" / "82,46 $US"; whole: "$500" / "500 $US"; euros: "€75" / "75 €".
 const usd = (text, fr = false) => fr ? new RegExp(text.replace('.', ',') + '\\s\\$') : new RegExp('\\$' + text.replace('.', '\\.') + '(?!\\d|\\.\\d)');
 const eur = (text, fr = false) => fr ? new RegExp(text.replace('.', ',') + '\\s€') : new RegExp('€' + text.replace('.', '\\.') + '(?!\\d|\\.\\d)');
+// FCFA in one word, after the number, everywhere (contract 0.11.1, tests 5.12 and 7.6).
+function spelled(text, where) { assert.doesNotMatch(text, /F[ \u00a0\u202f]+CFA/, `"F CFA" in the ${where}`); assert.doesNotMatch(text, /FCFA[ \u00a0\u202f]*[\d+-]/, `FCFA before a number in the ${where}`); }
 async function mailWith(address, since, needle, timeout = 150000) {
   const end = Date.now() + timeout;
   while (Date.now() < end) {
     hurry();
     for (const m of await mailTo(address)) if (Date.parse(m.Created) >= since - 1000) {
       const full = await (await fetch(`http://127.0.0.1:58025/api/v1/message/${m.ID}`)).json();
-      if (full.Text.includes(needle)) return full;
+      if (full.Text.includes(needle)) { spelled(full.Text, 'email text'); spelled(full.HTML.replace(/<[^>]*>/g, ' ').replace(/&nbsp;|&#160;/g, ' '), 'email HTML'); return full; }
     }
     await sleep(3000);
   }
@@ -77,15 +79,15 @@ for (const c of (await json('/cases?status=active&pageSize=48')).items) {
   const d = await json('/cases/' + c.code);
   if (d.case.kind === 'case' && d.case.acceptingDonations && d.case.goal && d.case.goal - d.case.received >= 3000 && d.financials.available >= 30000) { code = c.code; item = d.case; break; }
 }
-assert.ok(code, 'no fixture case still collecting with 30,000 F CFA available');
+assert.ok(code, 'no fixture case still collecting with 30,000 FCFA available');
 
 // ---------------------------------------------------------------- what visitors see (5.1 to 5.4)
-await check('m6-default-currency', ENV, 'The default from the browser\'s settings: Niamey F CFA, Paris euros, Chicago dollars; UTC with fr-SN F CFA, with de-DE euros (tests 5.1 to 5.3)', async () => {
+await check('m6-default-currency', ENV, 'The default from the browser\'s settings: Niamey FCFA, Paris euros, Chicago dollars; UTC with fr-SN FCFA, with de-DE euros (tests 5.1 to 5.3)', async () => {
   const seen = [];
   for (const [zone, languages, expected] of [['Africa/Niamey', 'en-US', 'XOF'], ['Europe/Paris', 'en-US', 'EUR'], ['America/Chicago', 'en-US', 'USD'], ['UTC', 'fr-SN', 'XOF'], ['UTC', 'de-DE', 'EUR']]) {
     const V = await open({ currency: null, zone, languages }); const v = await V.open('/cases/' + code); await v.locator('h1').waitFor({ timeout: 15000 });
     await v.waitForFunction(x => document.querySelector('header .currency-switch select')?.value === x, expected, { timeout: 15000 });
-    if (expected === 'XOF') { await sleep(500); assert.equal(await v.locator('.rate-note').count(), 0); assert.match(await v.locator('main').innerText(), fcfa(item.goal)); }
+    if (expected === 'XOF') { await sleep(500); assert.equal(await v.locator('.rate-note').count(), 0); const shown = await v.locator('main').innerText(); assert.match(shown, fcfa(item.goal)); spelled(shown, `${zone} case page`); }
     else await v.locator('.rate-note').waitFor({ timeout: 15000 });
     seen.push(`${zone}/${languages}: ${expected}`); await V.close();
   }
@@ -102,7 +104,7 @@ await check('m6-choice-kept', ENV, 'Euros chosen in a Chicago browser stay chose
   assert.match(await v.locator('main').innerText(), eur(String(converted(item.goal, '655.957'))));
 });
 
-await check('m6-conversion', ENV, 'The case goal converted at three rates set by the owner: whole dollars, halves up; the bar from F CFA (tests 5.5, 5.6)', async () => {
+await check('m6-conversion', ENV, 'The case goal converted at three rates set by the owner: whole dollars, halves up; the bar from FCFA (tests 5.5, 5.6)', async () => {
   const PO = await open(); const po = await PO.open('/sign-in'); clear(); await staffSignIn(po, owner);
   const V = await open({ currency: 'USD' }); const v = await V.open('/cases/' + code); await v.locator('h1').waitFor({ timeout: 15000 });
   const seen = [];
@@ -111,7 +113,7 @@ await check('m6-conversion', ENV, 'The case goal converted at three rates set by
     await v.reload(); await v.locator('.rate-note', { hasText: rate }).waitFor({ timeout: 15000 });
     const shown = converted(item.goal, rate); assert.match(await v.locator('.goal-label').innerText(), usd(String(shown)), `${rate}`); seen.push(`${rate}: $${shown}`);
   }
-  // The bar is drawn from F CFA, not from the rounded dollars.
+  // The bar is drawn from FCFA, not from the rounded dollars.
   const width = await v.locator('.funding-received').evaluate(e => parseFloat(e.style.width));
   assert.ok(Math.abs(width - Math.min(100, item.received / item.goal * 100)) < 0.001, `bar ${width}`);
   await setRate(po, 'USD', '600'); await PO.close();
@@ -122,9 +124,9 @@ await check('m6-conversion', ENV, 'The case goal converted at three rates set by
 const PO = await open({ currency: 'USD' }); const po = await PO.open('/sign-in'); clear(); await staffSignIn(po, owner);
 await check('m6-rate-screen', ENV, 'The owner reaches the rate screen from the dashboard; 600 → 810 says the summary in words and "35 % more", and nothing is sent before "Yes"; 650 is set, shown with its date and audited (tests 1.2, 1.6)', async () => {
   await po.goto(origin + '/admin'); await po.locator('a[href="/admin/exchange-rates"]').click();
-  const card = po.locator('.staff-card').filter({ has: po.locator('#rate-USD') }); await card.waitFor({ timeout: 15000 }); assert.match(await card.innerText(), /= 600 F CFA/);
+  const card = po.locator('.staff-card').filter({ has: po.locator('#rate-USD') }); await card.waitFor({ timeout: 15000 }); assert.match(await card.innerText(), /= 600 FCFA/);
   const t = Date.now(); await card.locator('#rate-USD').fill('810'); await card.locator('button[type=submit]').click();
-  assert.match(await card.locator('.donation-summary').innerText(), /From now on, 1 \$ counts as 810 F CFA/);
+  assert.match(await card.locator('.donation-summary').innerText(), /From now on, 1 \$ counts as 810 FCFA/);
   assert.match(await card.locator('.donation-summary [role=alert]').innerText(), /35 % more/);
   await card.locator('.donation-summary .donation-secondary').click(); assert.equal(PO.sentPosts(t).filter(r => /exchange-rates/.test(r.path)).length, 0, 'sent before "Yes"');
   const audited = () => Number(psql(DB, "select count(*) from audit_event where event_type = 'exchange_rate.set'"));
@@ -149,17 +151,17 @@ await check('m6-give-usd', ENV, 'A signed-in donor gives $82.46 by the dollar me
   assert.equal(usdGift.receipt.amount, 8246); assert.equal(usdGift.receipt.currency, 'USD');
   await pd.goto(origin + '/track'); await pd.locator('#code').fill(usdGift.tracking); await pd.locator('form button[type=submit]').click();
   await pd.locator('.donation-status').waitFor({ timeout: 15000 }); assert.match(await pd.locator('.donation-status').innerText(), usd('82.46'));
-  return `hint for ${left} F CFA left`;
+  return `hint for ${left} FCFA left`;
 });
 
-await check('m6-rate-changed', ENV, 'The confirmation of a dollar gift shows a summary naming $82.46, the rate and 49,476 F CFA; the rate changed in another tab before "Yes" gives 409 with nothing recorded and a new summary at the new rate (tests 6.3, 3.3)', async () => {
+await check('m6-rate-changed', ENV, 'The confirmation of a dollar gift shows a summary naming $82.46, the rate and 49,476 FCFA; the rate changed in another tab before "Yes" gives 409 with nothing recorded and a new summary at the new rate (tests 6.3, 3.3)', async () => {
   const before = (await json('/cases/' + code)).financials.externalDonations;
   await po.goto(origin + '/admin/donations/' + idOf('USD Payer ' + tag)); await po.locator('#caseCode').waitFor({ timeout: 15000 });
   assert.match(await po.locator('label[for=confirmedAmount]').innerText(), /US dollars/);
   await po.locator('#caseCode').fill(code); await po.locator('#confirmedAmount').fill('82.46'); await po.locator('#receivedOn').fill(today); await po.locator('#listing').selectOption('as_requested');
   const t = Date.now(); await po.locator('.donation-action button.identity-primary').first().click(); await po.locator('.donation-summary').waitFor({ timeout: 15000 });
   const said = await po.locator('.donation-summary').innerText();
-  assert.match(said, /\$82\.46/); assert.match(said, /1 \$ = 600 F CFA/); assert.match(said, fcfa(49476)); assert.equal(PO.sentPosts(t).filter(r => /confirm$/.test(r.path)).length, 0);
+  assert.match(said, /\$82\.46/); assert.match(said, /1 \$ = 600 FCFA/); assert.match(said, fcfa(49476)); assert.equal(PO.sentPosts(t).filter(r => /confirm$/.test(r.path)).length, 0);
   const other = await PO.context.newPage(); await setRate(other, 'USD', '610'); await other.close();
   await po.locator('.donation-summary .identity-primary').click(); await po.locator('.donation-summary', { hasText: '610' }).waitFor({ timeout: 15000 });
   assert.match(await po.locator('.donation-summary').innerText(), fcfa(counted(8246, '610')));
@@ -167,10 +169,10 @@ await check('m6-rate-changed', ENV, 'The confirmation of a dollar gift shows a s
   assert.equal((await json('/cases/' + code)).financials.externalDonations, before, 'recorded on a 409');
   await po.locator('.donation-summary .donation-secondary').click();
   const back = await PO.context.newPage(); await setRate(back, 'USD', '600'); await back.close();
-  return '409 exchange_rate_changed; the new summary said ' + counted(8246, '610') + ' F CFA';
+  return '409 exchange_rate_changed; the new summary said ' + counted(8246, '610') + ' FCFA';
 });
 
-await check('m6-confirm-usd', ENV, 'Confirmed at 600: one donation entry of 49,476 F CFA; the gift keeps counted 49476 and rate 600; staff, tracking page and My gifts show $82.46 "counted as 49,476 F CFA (1 $ = 600 F CFA)" (tests 3.1, 6.2)', async () => {
+await check('m6-confirm-usd', ENV, 'Confirmed at 600: one donation entry of 49,476 FCFA; the gift keeps counted 49476 and rate 600; staff, tracking page and My gifts show $82.46 "counted as 49,476 FCFA (1 $ = 600 FCFA)" (tests 3.1, 6.2)', async () => {
   const before = (await json('/cases/' + code)).financials.externalDonations;
   const t = Date.now(); await po.locator('.donation-action button.identity-primary').first().click(); await po.locator('.donation-summary').waitFor({ timeout: 15000 });
   const answer = po.waitForResponse(r => r.request().method() === 'POST' && /\/confirm$/.test(new URL(r.url()).pathname));
@@ -179,19 +181,19 @@ await check('m6-confirm-usd', ENV, 'Confirmed at 600: one donation entry of 49,4
   const confirmed = await sent.json(); assert.equal(confirmed.counted, 49476); assert.equal(confirmed.rate, '600');
   assert.equal((await json('/cases/' + code)).financials.externalDonations, before + 49476);
   const panel = await po.locator('.donation-admin-panel').innerText();
-  assert.match(panel, /Counted as/); assert.match(panel, fcfa(49476)); assert.match(panel, /1 \$ = 600 F CFA/);
+  assert.match(panel, /Counted as/); assert.match(panel, fcfa(49476)); assert.match(panel, /1 \$ = 600 FCFA/);
   await pd.goto(origin + '/track'); await pd.locator('#code').fill(usdGift.tracking); await pd.locator('form button[type=submit]').click();
   await pd.locator('.donation-status').waitFor({ timeout: 15000 }); const status = await pd.locator('.donation-status').innerText();
-  assert.match(status, usd('82.46')); assert.match(status, fcfa(49476)); assert.match(status, /1 \$ = 600 F CFA/);
+  assert.match(status, usd('82.46')); assert.match(status, fcfa(49476)); assert.match(status, /1 \$ = 600 FCFA/);
   await pd.goto(origin + '/account/gifts'); await pd.locator('.account-gift').first().waitFor({ timeout: 15000 });
   const mine = await pd.locator('.account-gift').first().innerText(); assert.match(mine, usd('82.46')); assert.match(mine, fcfa(49476));
 });
 
-await check('m6-email-en', ENV, 'The confirmation email of that gift says $82.46, counted as 49,476 F CFA (test 7.1, English)', async () => {
+await check('m6-email-en', ENV, 'The confirmation email of that gift says $82.46, counted as 49,476 FCFA (test 7.1, English)', async () => {
   const m = await mailWith(donorEmail, Date.now() - 300000, '82.46'); assert.match(m.Text, fcfa(49476)); return m.Subject;
 });
 
-await check('m6-ledger-eur', ENV, 'For a visitor in euros, the gift\'s ledger entry is converted like any other (€75) and says "$82.46, counted as 49,476 F CFA" (test 5.9)', async () => {
+await check('m6-ledger-eur', ENV, 'For a visitor in euros, the gift\'s ledger entry is converted like any other (€75) and says "$82.46, counted as 49,476 FCFA" (test 5.9)', async () => {
   // The rates arrive after the page: the note says they were read, and the amounts are then converted.
   const V = await open({ currency: 'EUR' }); const v = await V.open('/cases/' + code); await v.locator('.ledger-list').waitFor({ timeout: 15000 }); await v.locator('.rate-note').waitFor({ timeout: 15000 });
   const line = v.locator('.ledger-list li').filter({ hasText: '$82.46' }).first(); const text = await line.innerText();
@@ -200,9 +202,9 @@ await check('m6-ledger-eur', ENV, 'For a visitor in euros, the gift\'s ledger en
   assert.ok(entry, 'paid on the public entry'); assert.equal(entry.amount, 49476); return text.replace(/\s+/g, ' ');
 });
 
-// ---------------------------------------------------------------- a French guest in dollars; F CFA; euros (2.4, 7.1 fr)
+// ---------------------------------------------------------------- a French guest in dollars; FCFA; euros (2.4, 7.1 fr)
 const PF = await open({ locale: 'fr' }); const pf = await PF.open(); const french = `invite.${tag}@example.test`;
-await check('m6-email-fr', ENV, 'A French guest\'s dollar gift with an address for updates, confirmed: the email says 82,46 $US, counted as 49 476 F CFA (test 7.1, French)', async () => {
+await check('m6-email-fr', ENV, 'A French guest\'s dollar gift with an address for updates, confirmed: the email says 82,46 $US, counted as 49 476 FCFA (test 7.1, French)', async () => {
   await give(PF, pf, { code, method: byCurrency.USD.id, amount: '82,46', payer: 'Payeur USD ' + tag, email: french });
   await po.goto(origin + '/admin/donations/' + idOf('Payeur USD ' + tag)); await po.locator('#caseCode').waitFor({ timeout: 15000 });
   await po.locator('#caseCode').fill(code); await po.locator('#confirmedAmount').fill('82.46'); await po.locator('#receivedOn').fill(today); await po.locator('#listing').selectOption('as_requested');
@@ -211,13 +213,13 @@ await check('m6-email-fr', ENV, 'A French guest\'s dollar gift with an address f
 });
 
 const fcfaGuest = `fcfa.${tag}@example.test`;
-await check('m6-give-fcfa', ENV, 'By the F CFA method the form takes no decimals; 50000 is reported with no currency and shown as F CFA 50,000; confirmed at once without a summary (test 2.4)', async () => {
+await check('m6-give-fcfa', ENV, 'By the FCFA method the form takes no decimals; 50000 is reported with no currency and shown as FCFA 50,000; confirmed at once without a summary (test 2.4)', async () => {
   clear(); const PG = await open(); const g = await PG.open(`/give?case=${code}`); await g.locator('.donation-recipient').waitFor({ timeout: 15000 });
   await g.locator(`input[name=method][value="${byCurrency.XOF.id}"]`).check(); await g.locator('#amount').fill('50000.5'); await g.locator('#payerName').fill('XOF Payer ' + tag);
   const t = Date.now(); await g.locator('.identity-panel form button[type=submit]').click(); await g.locator('#amount-error').waitFor({ timeout: 15000 });
   assert.equal(PG.sentPosts(t).filter(r => r.path === '/api/donations').length, 0);
   const gift = await give(PG, g, { code, method: byCurrency.XOF.id, amount: '50000', payer: 'XOF Payer ' + tag, email: fcfaGuest });
-  assert.equal(gift.receipt.amount, 50000); assert.ok(!('currency' in gift.receipt), 'a currency on an F CFA gift');
+  assert.equal(gift.receipt.amount, 50000); assert.ok(!('currency' in gift.receipt), 'a currency on an FCFA gift');
   await po.goto(origin + '/admin/donations/' + idOf('XOF Payer ' + tag)); await po.locator('#caseCode').waitFor({ timeout: 15000 });
   assert.match(await po.locator('.donation-admin-panel').innerText(), fcfa(50000));
   await po.locator('#caseCode').fill(code); await po.locator('#confirmedAmount').fill('50000'); await po.locator('#receivedOn').fill(today); await po.locator('#listing').selectOption('as_requested');
@@ -226,7 +228,7 @@ await check('m6-give-fcfa', ENV, 'By the F CFA method the form takes no decimals
 });
 
 const twoGifts = `two.${tag}@example.test`;
-await check('m6-give-eur', ENV, 'The same guest gives in dollars, then in euros (€100 counted 65,596 F CFA); both confirmed', async () => {
+await check('m6-give-eur', ENV, 'The same guest gives in dollars, then in euros (€100 counted 65,596 FCFA); both confirmed', async () => {
   clear(); const PG = await open(); const g = await PG.open();
   await give(PG, g, { code, method: byCurrency.USD.id, amount: '10', payer: 'Two USD ' + tag, email: twoGifts });
   await give(PG, g, { code, method: byCurrency.EUR.id, amount: '100', payer: 'Two EUR ' + tag, email: twoGifts });
@@ -239,7 +241,7 @@ await check('m6-give-eur', ENV, 'The same guest gives in dollars, then in euros 
 });
 
 // ---------------------------------------------------------------- manual entry; small amounts (3.5, 5.7)
-await check('m6-manual-small', ENV, 'Manual entries of 200 and 300 F CFA to the general fund (another way, F CFA, no summary); a visitor in dollars sees "less than $1" and "$1" (test 5.7)', async () => {
+await check('m6-manual-small', ENV, 'Manual entries of 200 and 300 FCFA to the general fund (another way, FCFA, no summary); a visitor in dollars sees "less than $1" and "$1" (test 5.7)', async () => {
   for (const amount of ['200', '300']) {
     await po.goto(origin + '/admin/donations/new'); await po.locator('#caseCode').waitFor({ timeout: 15000 });
     await po.locator('#caseCode').fill('FUND'); await po.locator('#amount').fill(amount); await po.locator('#receivedOn').fill(today);
@@ -252,7 +254,7 @@ await check('m6-manual-small', ENV, 'Manual entries of 200 and 300 F CFA to the 
   assert.match(newest, /\$1\b/); assert.ok(!/less than/.test(newest), newest); assert.match(before, /less than \$1/);
 });
 
-await check('m6-manual-eur', ENV, 'A manual entry "cash, in person" in euros: €100 with a summary naming 655.957 and 65,596 F CFA; recorded with expectedRate (test 3.5)', async () => {
+await check('m6-manual-eur', ENV, 'A manual entry "cash, in person" in euros: €100 with a summary naming 655.957 and 65,596 FCFA; recorded with expectedRate (test 3.5)', async () => {
   await po.goto(origin + '/admin/donations/new'); await po.locator('#caseCode').waitFor({ timeout: 15000 });
   await po.locator('#caseCode').fill('FUND'); await po.locator('#receivedOn').fill(today);
   await po.locator('#methodId').selectOption('__other'); await po.locator('#methodDescription').fill('cash, in person'); await po.locator('#entryCurrency').selectOption('EUR');
@@ -266,12 +268,12 @@ await check('m6-manual-eur', ENV, 'A manual entry "cash, in person" in euros: �
   assert.equal(PO.log.requests.filter(r => r.at >= t && r.method === 'POST' && r.path === '/api/admin/donations').length, 1);
 });
 
-// ---------------------------------------------------------------- staff screens in F CFA (6.1)
-await check('m6-staff-fcfa', ENV, 'With the switch on dollars, the money page, the case editor and the review list keep case money in F CFA (test 6.1)', async () => {
+// ---------------------------------------------------------------- staff screens in FCFA (6.1)
+await check('m6-staff-fcfa', ENV, 'With the switch on dollars, the money page, the case editor and the review list keep case money in FCFA (test 6.1)', async () => {
   // Only once the rates are read would dollars show, if a staff page converted.
   const read = po.waitForResponse(r => new URL(r.url()).pathname === '/api/currencies' && r.status() === 200);
   await po.goto(`${origin}/admin/cases/${code}/money`); await read; await po.locator('.money-totals').waitFor({ timeout: 15000 }); await sleep(500);
-  const totals = await po.locator('.money-totals').innerText(); assert.match(totals, /F\s?CFA/); assert.ok(!/\$/.test(totals), 'dollars on the money page');
+  const totals = await po.locator('.money-totals').innerText(); assert.match(totals, /FCFA/); assert.ok(!/\$/.test(totals), 'dollars on the money page');
   await po.goto(`${origin}/admin/cases/${code}`); await po.locator('[name=goal]').waitFor({ timeout: 15000 });
   assert.equal(await po.locator('[name=goal]').inputValue(), String((await json('/cases/' + code)).case.goal));
   await po.goto(origin + '/admin/donations?status=confirmed'); await po.locator('.donation-list').waitFor({ timeout: 15000 });
@@ -293,7 +295,7 @@ await check('m6-rate-note', ENV, 'The rate note appears once per page, with the 
 });
 
 // ---------------------------------------------------------------- help delivered (7.2 to 7.4)
-await check('m6-help-delivered', ENV, '"Help delivered": the dollar donor reads the F CFA amount and about the same in dollars; the F CFA donor the F CFA amount only; the donor whose latest gift is in euros, about that in euros (tests 7.2, 7.3, 7.4)', async () => {
+await check('m6-help-delivered', ENV, '"Help delivered": the dollar donor reads the FCFA amount and about the same in dollars; the FCFA donor the FCFA amount only; the donor whose latest gift is in euros, about that in euros; "Your gifts" in each donor\'s own currencies with the FCFA in brackets, in English and French (tests 7.2 to 7.5)', async () => {
   await po.goto(`${origin}/admin/cases/${code}/money`); await po.locator('.money-totals').waitFor({ timeout: 15000 });
   const form = po.locator('form').filter({ has: po.locator('select[name=method]') });
   await form.locator('[name=amount]').fill('30000'); await form.locator('[name=deliveredOn]').fill(today); await form.locator('button[type=submit]').click();
@@ -304,24 +306,30 @@ await check('m6-help-delivered', ENV, '"Help delivered": the dollar donor reads 
   const delivered = (await json('/cases/' + code)).financials.delivered;
   const toDollar = await mailWith(donorEmail, since, 'handed over'); const toFcfa = await mailWith(fcfaGuest, since, 'handed over'); const toEuro = await mailWith(twoGifts, since, 'handed over');
   assert.match(toDollar.Text, fcfa(delivered)); assert.match(toDollar.Text, usd(converted(delivered, '600').toLocaleString('en-US')));
-  assert.match(toFcfa.Text, fcfa(delivered)); assert.ok(!/\$|€/.test(toFcfa.Text.split('\n').find(l => fcfa(delivered).test(l)) ?? ''), 'another currency for the F CFA donor');
+  assert.match(toFcfa.Text, fcfa(delivered)); assert.ok(!/\$|€/.test(toFcfa.Text.split('\n').find(l => fcfa(delivered).test(l)) ?? ''), 'another currency for the FCFA donor');
   assert.match(toEuro.Text, eur(converted(delivered, '655.957').toLocaleString('en-US')));
-  return `${delivered} F CFA delivered`;
+  // "Your gifts" (CU 8, 0.11.1): what each paid that stands, in its own currencies in the order XOF, USD, EUR, then the FCFA in brackets.
+  const yours = (m, label) => { const at = m.Text.indexOf(label); assert.ok(at >= 0, `no "${label}" in ${m.Subject}`); return m.Text.slice(at, at + 160).split('\n').slice(0, 2).join(' '); };
+  const dollar = yours(toDollar, 'Your gifts'); assert.match(dollar, /Your gifts:?\s*\$82\.46\s*\(/); assert.match(dollar, fcfa(49476));
+  const only = yours(toFcfa, 'Your gifts'); assert.match(only, new RegExp('Your gifts:?\\s*' + fcfa(50000).source + '(?!\\s*\\()'));
+  const two = yours(toEuro, 'Your gifts'); assert.match(two, /\$10(\.00)?\s+and\s+€100(\.00)?\s*\(/); assert.match(two, fcfa(counted(1000, '600') + counted(10000, '655.957')));
+  const toFrench = await mailWith(french, since, 'Vos dons'); const vos = yours(toFrench, 'Vos dons'); assert.match(vos, /82,46\s\$US\s*\(/); assert.match(vos, fcfa(49476));
+  return `${delivered} FCFA delivered; ${dollar.slice(0, 60)} | ${two.slice(0, 70)} | ${vos.slice(0, 60)}`;
 });
 
 // ---------------------------------------------------------------- rates that cannot be read (1.10)
-await check('m6-rates-unread', ENV, 'With the rates\' own counter spent, a visitor in dollars sees F CFA and a sentence, with no error; once it allows again, the next page shows dollars (test 1.10)', async () => {
+await check('m6-rates-unread', ENV, 'With the rates\' own counter spent, a visitor in dollars sees FCFA and a sentence, with no error; once it allows again, the next page shows dollars (test 1.10)', async () => {
   let refused = 0; for (let i = 0; i < 700 && refused === 0; i++) if ((await fetch(api + '/currencies')).status === 429) refused = i + 1;
   assert.ok(refused > 0, 'the counter never refused');
   const V = await open({ currency: 'USD' }); const v = await V.open('/cases/' + code);
-  await v.locator('.rate-note', { hasText: 'could not be read' }).waitFor({ timeout: 15000 }); assert.match(await v.locator('.goal-label').innerText(), /F\s?CFA/);
+  await v.locator('.rate-note', { hasText: 'could not be read' }).waitFor({ timeout: 15000 }); assert.match(await v.locator('.goal-label').innerText(), /FCFA/);
   assert.deepEqual(V.log.pageErrors, []);
   const end = Date.now() + 90000; while (Date.now() < end && (await fetch(api + '/currencies')).status === 429) await sleep(5000);
   await v.locator('header a[href="/cases"]:visible').first().click(); await v.locator('.rate-note', { hasText: '600' }).waitFor({ timeout: 15000 });
   return `refused after ${refused} reads`;
 });
 
-await check('m6-no-rate', ENV, 'With no dollar rate, a visitor in dollars sees F CFA with no note and the dollar method is not offered; the owner then sets 600 again from "no rate yet" (tests 5.10, 2.2)', async () => {
+await check('m6-no-rate', ENV, 'With no dollar rate, a visitor in dollars sees FCFA with no note and the dollar method is not offered; the owner then sets 600 again from "no rate yet" (tests 5.10, 2.2)', async () => {
   // Rates are never edited or deleted; on this disposable database the table is emptied and the euro's row put back as the migration writes it.
   psql(DB, 'truncate exchange_rate'); psql(DB, "insert into exchange_rate (currency, xof_per_unit, set_at, set_by) values ('EUR', 655.957, date_trunc('second', now()), 'migration')");
   assert.equal(await rateOf('USD'), null); assert.equal(await rateOf('EUR'), '655.957');

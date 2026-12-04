@@ -31,7 +31,7 @@ export function CaseTextForm({ item, onSaved }: { item: StaffCase | null; onSave
     event.preventDefault(); setSaved(false);
     const data = new FormData(event.currentTarget); const t = (name: string) => textOf(data, name);
     const pair = (field: 'title' | 'summary' | 'story') => ({ en: t(`${field}.en`), fr: t(`${field}.fr`) });
-    // Whole F CFA, 1 to 100,000,000 (currencies.md 2, case-administration.md 2).
+    // Whole FCFA, 1 to 100,000,000 (currencies.md 2, case-administration.md 2).
     const goalText = (t('goal') ?? '').replace(/[\s\u00a0\u202f]/g, '');
     const problemsHere: [string, string][] = [];
     if (goalText && !(/^\d{1,9}$/.test(goalText) && Number(goalText) >= 1 && Number(goalText) <= 100000000)) problemsHere.push(['goal', c.form.goalInvalid]);

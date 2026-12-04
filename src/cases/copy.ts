@@ -22,9 +22,9 @@ const en = {
     summaryEn: 'Summary, English', summaryFr: 'Summary, French', summaryHint: 'One paragraph, 20 to 200 characters. Shown on cards and in emails.',
     storyEn: 'Story, English', storyFr: 'Story, French', storyHint: '50 to 6,000 characters. Separate paragraphs with one blank line.',
     publicName: 'Public name', publicNameHint: 'The name shown on the site, 2 to 60 characters, never translated. Leave empty unless the person agreed to be named.',
-    goal: 'Goal in F CFA', goalHint: 'Optional. Whole F CFA in digits, up to 100000000.', deadline: 'Last day of the appeal', deadlineHint: 'Optional. Today or later.',
+    goal: 'Goal in FCFA', goalHint: 'Optional. Whole FCFA in digits, up to 100000000.', deadline: 'Last day of the appeal', deadlineHint: 'Optional. Today or later.',
     save: 'Save', create: 'Create the draft',
-    goalInvalid: 'Write whole F CFA in digits, such as 600000, up to 100000000.', needOneTitle: 'Write a title and a story in at least one language.',
+    goalInvalid: 'Write whole FCFA in digits, such as 600000, up to 100000000.', needOneTitle: 'Write a title and a story in at least one language.',
   },
   review: {
     title: 'Review', draft: 'This case is a draft. Submit it when it is ready for review.',
@@ -129,9 +129,9 @@ const fr: typeof en = typeset({
     summaryEn: 'Résumé, anglais', summaryFr: 'Résumé, français', summaryHint: 'Un paragraphe, 20 à 200 caractères. Affiché sur les cartes et dans les e-mails.',
     storyEn: 'Histoire, anglais', storyFr: 'Histoire, français', storyHint: '50 à 6 000 caractères. Séparez les paragraphes par une ligne vide.',
     publicName: 'Nom public', publicNameHint: 'Le nom affiché sur le site, 2 à 60 caractères, jamais traduit. Laissez vide sauf si la personne a accepté d’être nommée.',
-    goal: 'Objectif en F CFA', goalHint: 'Facultatif. Des F CFA entiers en chiffres, jusqu’à 100000000.', deadline: 'Dernier jour de l’appel', deadlineHint: 'Facultatif. Aujourd’hui ou plus tard.',
+    goal: 'Objectif en FCFA', goalHint: 'Facultatif. Des FCFA entiers en chiffres, jusqu’à 100000000.', deadline: 'Dernier jour de l’appel', deadlineHint: 'Facultatif. Aujourd’hui ou plus tard.',
     save: 'Enregistrer', create: 'Créer le brouillon',
-    goalInvalid: 'Écrivez des F CFA entiers en chiffres, comme 600000, jusqu’à 100000000.', needOneTitle: 'Écrivez un titre et une histoire dans au moins une langue.',
+    goalInvalid: 'Écrivez des FCFA entiers en chiffres, comme 600000, jusqu’à 100000000.', needOneTitle: 'Écrivez un titre et une histoire dans au moins une langue.',
   },
   review: {
     title: 'Relecture', draft: 'Ce cas est un brouillon. Soumettez-le quand il est prêt à être relu.',

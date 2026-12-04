@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  correctionXof, defaultCurrency, formatExact, formatRate, formatWhole, fromXof, parseAmount, rateChange, rateInBounds, rateMovesBeyond,
+  correctionXof, defaultCurrency, formatExact, formatRate, formatWhole, fromXof, parseAmount, rateChange, rateInBounds, rateMovesBeyond, symbolOf,
   rateUnits, sameRate, shortestRate, toXof, typedAmount,
 } from '../src/money/currency.ts';
 
@@ -81,8 +81,10 @@ test('typed amounts: whole francs, or a dot or a comma before at most two decima
 test('formats per language, with the platform formatter', () => {
   assert.equal(formatExact(8246, 'USD', 'en'), '$82.46');
   assert.equal(formatExact(10000, 'USD', 'en'), '$100');
-  assert.match(formatExact(60000, 'XOF', 'en'), /^F\s?CFA\s60,000$/);
-  assert.match(formatExact(60000, 'XOF', 'fr'), /^60\s000\sF\s?CFA$/);
+  // FCFA: one word, after the number, in both languages (CU 1, 0.11.1).
+  assert.equal(formatExact(60000, 'XOF', 'en'), '60,000\u00a0FCFA');
+  assert.match(formatExact(60000, 'XOF', 'fr'), /^60[\u202f\u00a0]000\u00a0FCFA$/);
+  assert.equal(formatWhole(-1500, 'XOF', 'en'), '-1,500\u00a0FCFA'); assert.equal(symbolOf('XOF', 'fr'), 'FCFA');
   assert.match(formatExact(8246, 'USD', 'fr'), /^82,46\s\$US$/);
   assert.equal(formatWhole(83, 'USD', 'en'), '$83');
   assert.equal(formatRate('655.957', 'fr'), '655,957');

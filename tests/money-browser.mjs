@@ -1,4 +1,4 @@
-// Browser-only frontend evidence for the money screen (contract 0.11.0: case money in whole F CFA) against the real-mode dist
+// Browser-only frontend evidence for the money screen (contract 0.11.0: case money in whole FCFA) against the real-mode dist
 // and the actual HTTP content policy. The API is intercepted by a small in-memory stand-in: NOT a
 // backend acceptance test. It checks the owner's condition (money-out.md 7): nothing is sent on the
 // first press, the summary is in words with the formatted amount, a possible duplicate is said, a
@@ -88,12 +88,12 @@ async function run(browser, locale, theme, width) {
     const summary = await page.locator('.money-summary').innerText();
     assert.equal(posts('/api/admin/cases/HELP-031/disbursements').length, 0, 'sent on the first press');
     assert.match(summary, /300/); assert.match(summary, /HELP-031 \(Amina\)/); assert.match(summary, t(/in cash/, /en espèces/));
-    // 2. A change returns to the form. Whole F CFA only: "1,200" and "250,50" are refused, not guessed; "25 050" is 25050.
+    // 2. A change returns to the form. Whole FCFA only: "1,200" and "250,50" are refused, not guessed; "25 050" is 25050.
     await disburse.locator('[name=amount]').fill('1,200'); await page.locator('.money-summary').waitFor({ state: 'detached' });
     await disburse.locator('button[type=submit]').click(); await disburse.locator('.identity-field-error').waitFor(); assert.equal(await page.locator('.money-summary').count(), 0);
     await disburse.locator('[name=amount]').fill('250,50'); await disburse.locator('button[type=submit]').click(); await disburse.locator('.identity-field-error').waitFor(); assert.equal(await page.locator('.money-summary').count(), 0);
     await disburse.locator('[name=amount]').fill('25 050'); await disburse.locator('button[type=submit]').click();
-    const said = await page.locator('.money-summary').innerText(); assert.match(said, xof('25050')); assert.match(said, /F\s?CFA/);
+    const said = await page.locator('.money-summary').innerText(); assert.match(said, xof('25050')); assert.match(said, /FCFA/);
     // 3. "Yes, record it" sends exactly one request with a key.
     await page.locator('.money-confirm .identity-primary').click(); await disburse.locator('.donation-ok', { hasText: t('Recorded.', 'Enregistré.') }).waitFor();
     const sent = posts('/api/admin/cases/HELP-031/disbursements'); assert.equal(sent.length, 1); assert.match(sent[0].key, /^[A-Za-z0-9_-]{22,64}$/);

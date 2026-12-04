@@ -1,5 +1,5 @@
 // The visitor's currency and the current rates (contract/currencies.md 3.3, 6). The rates are read
-// once per visit; when that fails, pages show F CFA and the next page opened reads them again. The
+// once per visit; when that fails, pages show FCFA and the next page opened reads them again. The
 // choice is kept in this browser only and never sent to the server.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { currencies, type CurrencyList } from '../api/currency-client';
@@ -67,13 +67,13 @@ export function useCurrency() {
   return context;
 }
 
-/** The current rate of a currency, as `GET /currencies` gives it; null for F CFA or without one. */
+/** The current rate of a currency, as `GET /currencies` gives it; null for FCFA or without one. */
 export function rateIn(list: CurrencyList | null, code: CurrencyCode): string | null {
   return list?.currencies.find(c => c.code === code)?.xofPerUnit ?? null;
 }
 
 /**
- * Amounts as the pages show them (CU 6). `of` converts case money from F CFA into the visitor's
+ * Amounts as the pages show them (CU 6). `of` converts case money from FCFA into the visitor's
  * currency, rounded to whole units; `xof` is case money exactly, for staff; `paid` is a gift's own
  * amount, exactly, in its currency.
  */
@@ -94,12 +94,12 @@ export function useMoney() {
     };
     const oneOf = (code: CurrencyCode) => `1 ${symbolOf(code, locale)}`;
     const paid = (minor: number, code?: CurrencyCode | null) => formatExact(minor, code ?? 'XOF', locale);
-    /** "counted as 49,476 F CFA (1 $ = 600 F CFA)" for a gift in another currency, once confirmed. */
+    /** "counted as 49,476 FCFA (1 $ = 600 FCFA)" for a gift in another currency, once confirmed. */
     const counted = (code: CurrencyCode | null | undefined, amount: number | null | undefined, at: string | null | undefined) =>
       code && code !== 'XOF' && amount != null
         ? (at ? fill(copy.countedAt, { amount: xof(amount), one: oneOf(code), rate: formatRate(at, locale) }) : fill(copy.counted, { amount: xof(amount) }))
         : null;
-    /** The rate note of a currency, null for F CFA or without a rate. */
+    /** The rate note of a currency, null for FCFA or without a rate. */
     const noteFor = (code: CurrencyCode) => {
       const at = code === 'XOF' ? null : rateIn(rates, code);
       if (!at) return null;
