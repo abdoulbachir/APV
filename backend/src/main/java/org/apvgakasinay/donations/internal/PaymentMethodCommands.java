@@ -49,6 +49,9 @@ public class PaymentMethodCommands implements OperatorCommandSet {
         return COMMANDS;
     }
 
+    /** Printed after a change when this server does not send email (contract/super-administration.md 5.4). */
+    static final String NOTHING_EMAILED = "Nothing was emailed: this server does not send email. Tell the other super administrators yourself.";
+
     @Override
     public int run(String command, String operator, BufferedReader in, PrintStream out) throws IOException {
         try {
@@ -88,6 +91,10 @@ public class PaymentMethodCommands implements OperatorCommandSet {
                 }
                 case "payment-method-list" -> list(out);
                 default -> throw new IllegalStateException(command);
+            }
+            if (!command.equals("payment-method-list") && !administration.emailing()) {
+                // Every change is emailed to the super administrators (contract/super-administration.md 5.1, D10), except here.
+                out.println(NOTHING_EMAILED);
             }
             return 0;
         } catch (Refused refused) {

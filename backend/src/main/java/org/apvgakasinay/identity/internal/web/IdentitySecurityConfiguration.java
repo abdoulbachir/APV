@@ -208,6 +208,10 @@ class IdentitySecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/currencies").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/api/currencies").permitAll()
                         .requestMatchers("/api/admin/exchange-rates/**").access(fullySignedIn)
+                        // Contract 0.12.0, super administration (super-administration.md 6): payment methods and staff, the
+                        // super administrator's; the permission is the operation's.
+                        .requestMatchers("/api/admin/payment-methods", "/api/admin/payment-methods/**", "/api/admin/payment-method-order",
+                                "/api/admin/staff", "/api/admin/staff/**").access(fullySignedIn)
                         // Deny by default: a path with no rule above is refused.
                         .anyRequest().denyAll())
                 .formLogin(form -> form.disable())

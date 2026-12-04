@@ -126,7 +126,10 @@ class ProductionProfileIT {
                 .containsExactly("FUND/fund/active");
         assertThat(jdbc.sql("select count(*) from ledger_entry").query(Long.class).single()).isZero();
         assertThat(jdbc.sql("select version from flyway_schema_history order by installed_rank desc limit 1").query(String.class).single())
-                .isEqualTo("15");
+                .isEqualTo("16");
+        // Super administration (migration V16): who published a version; no version, so nothing to name, on a fresh database.
+        assertThat(jdbc.sql("select count(*) from information_schema.columns where table_name = 'payment_method_details' and column_name = 'published_by_account_id'")
+                .query(Long.class).single()).isEqualTo(1);
         // Currencies (migration V15): the three, the euro's rate and nothing else; no development rate or method.
         assertThat(jdbc.sql("select code from currency order by position").query(String.class).list()).containsExactly("XOF", "USD", "EUR");
         assertThat(jdbc.sql("select currency || ' ' || xof_per_unit || ' ' || set_by from exchange_rate").query(String.class).list())

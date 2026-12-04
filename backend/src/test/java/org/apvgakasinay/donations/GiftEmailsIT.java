@@ -234,7 +234,11 @@ class GiftEmailsIT extends DonationIntegration {
         Reported plain = report("HELP-904", 5000, details());
         confirm(owner, plain, "HELP-904", 5000);
         afterTheHold();
-        assertThat(MailCatcher.count()).isZero();
+        // No gift email. The only messages are the owner's security notices of the operator's changes to zelle
+        // (contract/super-administration.md 5.1, D10).
+        assertThat(MailCatcher.all().stream().map(Mail::subject).toList())
+                .containsExactlyInAnyOrder("Payment method Zelle created", "New recipient details for Zelle", "Zelle offered to donors");
+        assertThat(MailCatcher.to(owner.email())).hasSize(3);
 
         Browser donor = donor("signed.in.giver@example.org");
         Map<String, Object> report = new java.util.LinkedHashMap<>(reportOf("HELP-904", 5000, details()));

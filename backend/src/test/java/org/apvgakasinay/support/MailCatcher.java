@@ -87,6 +87,21 @@ public final class MailCatcher {
         return mails;
     }
 
+    /** Every message in the catcher, newest first. */
+    public static List<Mail> all() {
+        JsonNode found = JSON.readTree(get("/api/v1/messages?limit=500"));
+        List<Mail> mails = new ArrayList<>();
+        for (JsonNode summary : found.path("messages")) {
+            String id = summary.path("ID").asText();
+            JsonNode message = JSON.readTree(get("/api/v1/message/" + id));
+            Mail mail = new Mail(id, message.path("To").path(0).path("Address").asText(), message.path("Subject").asText(),
+                    message.path("Text").asText(), message.path("HTML").asText(), message);
+            spelled(mail);
+            mails.add(mail);
+        }
+        return mails;
+    }
+
     private static final Pattern SPACED = Pattern.compile("F(\\s|\\u00A0|\\u202F|&nbsp;|&#160;|&#8239;)+CFA");
     private static final Pattern BEFORE =
             Pattern.compile("FCFA([ \\u00A0\\u202F]|&nbsp;|&#160;|&#8239;)*\\d");

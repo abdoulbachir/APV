@@ -35,6 +35,9 @@ public class OperatorCommands {
         this.extensions = extensions.orderedStream().toList();
     }
 
+    /** Printed after a change when this server does not send email (contract/super-administration.md 5.4). */
+    static final String NOTHING_EMAILED = "Nothing was emailed: this server does not send email. Tell the other super administrators yourself.";
+
     private static final java.util.Set<String> COMMANDS = java.util.Set.of("create-super-admin", "create-admin", "issue-password-reset",
             "recover-staff-access", "disable-account", "enable-account", "set-can-disburse", "list-staff");
 
@@ -91,6 +94,10 @@ public class OperatorCommands {
                     }
                 }
                 default -> throw new IllegalStateException(command);
+            }
+            if (!command.equals("list-staff") && !staff.emailing()) {
+                // Every staff change is emailed to the super administrators (contract/super-administration.md 5.1, D10), except here.
+                out.println(NOTHING_EMAILED);
             }
             return 0;
         } catch (StaffAdministration.Refused refused) {

@@ -137,18 +137,21 @@ class PaymentMethodsIT extends DonationIntegration {
     }
 
     @Test
-    void d1_10_everyChangeToAMethodIsAuditedWithTheOperatorAndNoNetworkRouteChangesOne() {
+    void d1_10_everyChangeToAMethodIsAuditedWithTheOperatorAndNoSessionAloneChangesOne() {
         zelle();
         paymentMethods.deactivate("zelle", "test-operator");
         for (String event : List.of("payment_method.created", "payment_method.details_published", "payment_method.activated", "payment_method.deactivated")) {
             assertThat(count("select count(*) from audit_event where event_type = '" + event
                     + "' and actor_operator = 'test-operator' and outcome = 'success' and details ->> 'method' = 'zelle'")).as(event).isEqualTo(1);
         }
-        // Milestone 2 has no network operation that changes a method or a recipient detail (2.5).
+        // Milestone 2 had no network operation that changes a method or a recipient detail (2.5). From contract 0.12.0
+        // the super administrator's screens do (super-administration.md 3), under the re-check: a session alone changes nothing.
         Staff owner = owner();
         assertError(owner.browser().post("/api/giving/methods", "{}"), 405, "method_not_allowed");
-        assertError(owner.browser().post("/api/admin/payment-methods", "{}"), 404, "not_found");
+        assertError(owner.browser().post("/api/admin/payment-methods", "{}"), 400, "validation_error");
+        assertError(owner.browser().post("/api/admin/payment-methods/zelle/deactivate", "{}"), 400, "validation_error");
         assertError(owner.browser().post("/api/giving/methods/zelle/activate", "{}"), 404, "not_found");
+        assertThat(count("select count(*) from payment_method where active")).isZero();
     }
 
     @Test

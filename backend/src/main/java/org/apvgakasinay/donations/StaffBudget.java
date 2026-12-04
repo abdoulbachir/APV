@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
  * whole site, and the counter refuses to run there.
  */
 @Component
-public class StaffBudget {
+public class StaffBudget implements org.apvgakasinay.shared.StaffWork {
 
     private final DonationThrottle throttle;
 
@@ -25,6 +25,7 @@ public class StaffBudget {
     }
 
     /** Counts one staff read of the account; 429 with Retry-After when the minute's budget is spent. */
+    @Override
     public void read(ApiCaller caller) {
         if (caller.signedIn()) {
             throttle.attempt(DonationThrottle.STAFF_READS_BY_ACCOUNT, String.valueOf(caller.accountId()));
@@ -32,6 +33,7 @@ public class StaffBudget {
     }
 
     /** Counts one staff write of the account, the same way. */
+    @Override
     public void write(ApiCaller caller) {
         if (caller.signedIn()) {
             throttle.attempt(DonationThrottle.STAFF_WRITES_BY_ACCOUNT, String.valueOf(caller.accountId()));

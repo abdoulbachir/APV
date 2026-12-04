@@ -227,8 +227,10 @@ class IdentitySecurityUnitTest {
         assertThat(Permissions.operational("super_admin", true))
                 .containsExactly("account.read_own", "account.change_password", "account.change_email", "account.picture", "donations.read_own",
                         "donations.confirm", "team.manage", "cases.manage", "case_updates.post", "cases.review", "fund.manage",
-                        "disbursements.record", "funds.transfer", "exchange_rates.manage", "disbursements.correct");
+                        "disbursements.record", "funds.transfer", "exchange_rates.manage", "disbursements.correct", "payment_methods.manage",
+                        "staff.manage");
         // Contract 0.11.0 (currencies.md 3.2): exchange_rates.manage for the owner only, in the order of the contract's list.
+        // Contract 0.12.0 (super-administration.md 1): payment_methods.manage and staff.manage for the owner only, last.
         assertThat(Permissions.operational(null, false)).isEmpty();
     }
 

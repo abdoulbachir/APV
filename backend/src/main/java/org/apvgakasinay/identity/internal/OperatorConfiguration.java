@@ -21,7 +21,10 @@ import org.springframework.context.annotation.Import;
         PictureSettings.class, PictureStore.class, PictureRows.class, PictureSweep.class, PictureCommands.class,
         // The email commands (contract/email.md 2.3, 2.4): a test message, and the outbox's state.
         org.apvgakasinay.identity.internal.email.EmailSettings.class, org.apvgakasinay.identity.internal.email.SmtpTransport.class,
-        EmailCommands.class})
+        EmailCommands.class,
+        // The emails of every staff and payment-method change to the super administrators (contract/super-administration.md 5.1, D10).
+        Keys.class, org.apvgakasinay.identity.internal.email.OutboxCipher.class, org.apvgakasinay.identity.internal.email.EmailOutbox.class,
+        SuperAdminMailService.class})
 @ComponentScan(basePackageClasses = AuditService.class)
 public class OperatorConfiguration {
 

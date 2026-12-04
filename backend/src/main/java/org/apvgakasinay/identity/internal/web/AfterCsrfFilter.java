@@ -197,6 +197,12 @@ class AfterCsrfFilter extends OncePerRequestFilter {
         if (name.isEmpty()) {
             return 0;
         }
+        // The identity module's own per-address limits serve other modules' operations too: the
+        // changes of contract/super-administration.md draw on "protected", as every operation that
+        // checks a password does (section 6, step 5).
+        if (LIMITS.containsKey(name)) {
+            return identityLimit(name, caller);
+        }
         for (AddressLimiter limiter : limiters) {
             OptionalLong wait = limiter.count(name, caller.address());
             if (wait.isPresent()) {
@@ -239,6 +245,12 @@ class AfterCsrfFilter extends OncePerRequestFilter {
                 ErrorWriter.write(request, response, 403, "forbidden", "Not allowed for this account");
                 return;
             }
+        }
+        // After the permission, before the body: nothing is checked, counted or recorded
+        // (contract/super-administration.md 5.4).
+        if (api.needsEmail() && !email.enabled()) {
+            ErrorWriter.write(request, response, 403, "email_unavailable", "This server does not send email");
+            return;
         }
         request.setAttribute(ApiCaller.ATTRIBUTE, new ApiCaller(signedIn ? account.id() : null,
                 signedIn ? identity.securityVersion() : 0, caller.address(), caller.requestId()));

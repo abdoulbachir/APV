@@ -49,6 +49,28 @@ public final class Views {
     public record PaymentMethodList(List<PaymentMethod> methods) {
     }
 
+    /**
+     * A payment method as the super administrator sees it (contract/super-administration.md 3.1).
+     * {@code currency} is always present; {@code history} is absent from the list, present in the
+     * single read and in the answers to changes.
+     */
+    public record AdminPaymentMethod(String id, Localized labels, int position, String currency, boolean currencyChangeable, boolean active,
+                                     Attestation attestation, DetailsVersion current,
+                                     @JsonInclude(JsonInclude.Include.NON_NULL) List<DetailsVersion> history, String createdAt) {
+    }
+
+    public record AdminPaymentMethodList(List<AdminPaymentMethod> methods) {
+    }
+
+    /** The eligibility attestation of the last activation (DL 2.5). */
+    public record Attestation(String checkedBy, String checkedOn, String notes) {
+    }
+
+    /** One published version of a method's recipient details; {@code publishedBy} null when the operator command published it. */
+    public record DetailsVersion(String detailsId, int revision, String publishedAt, String publishedBy, String supersededAt,
+                                 Localized instructions, List<RecipientField> recipient) {
+    }
+
     public record EvidenceUpload(String token, String expiresAt, int maxBytes, List<String> formats) {
 
         @Override

@@ -45,6 +45,9 @@ class AuditAndPrivacyIT extends DonationIntegration {
             "operation", "permission", "state",
             // Contract 0.8.0, email: whether a guest asked for gift emails, and whether a rejection was emailed (email.md 6).
             "updates_requested", "notify_donor",
+            // Contract 0.12.0, super administration (super-administration.md 7): the version a publication replaced, and the
+            // previous and new names and order of a method.
+            "replaces", "previous", "new", "previous_en", "previous_fr", "new_en", "new_fr",
             // Contract 0.11.0, currencies (currencies.md 11): a gift's currency, what it counted for and at which rate.
             "currency", "counted", "rate");
 

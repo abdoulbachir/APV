@@ -32,11 +32,12 @@ public class PaymentMethodRepository {
 
     /** {@code currency} is the one every gift by this method is paid in (contract/currencies.md 4.1). */
     public record Method(String id, String nameEn, String nameFr, int position, boolean active, Instant deactivatedAt,
-                         String eligibilityCheckedBy, LocalDate eligibilityCheckedOn, String eligibilityNotes, String currency) {
+                         String eligibilityCheckedBy, LocalDate eligibilityCheckedOn, String eligibilityNotes, String currency, Instant createdAt) {
     }
 
+    /** {@code publishedByAccountId} is the account that published it through the screens; null when the operator command did (V16). */
     public record Details(long id, String publicId, String methodId, int revision, Localized instructions,
-                          List<RecipientField> recipient, Instant publishedAt, Instant supersededAt) {
+                          List<RecipientField> recipient, Instant publishedAt, Instant supersededAt, Long publishedByAccountId) {
     }
 
     /** A details version with what its method is doing now. */
@@ -47,13 +48,13 @@ public class PaymentMethodRepository {
 
     private static final String METHOD = """
             select m.id, m.name_en, m.name_fr, m.position, m.active, m.deactivated_at,
-                   m.eligibility_checked_by, m.eligibility_checked_on, m.eligibility_notes, m.currency
+                   m.eligibility_checked_by, m.eligibility_checked_on, m.eligibility_notes, m.currency, m.created_at
               from payment_method m
             """;
 
     private static final String DETAILS = """
             select d.id as details_id, d.public_id, d.method_id, d.revision, d.instructions_en, d.instructions_fr,
-                   d.recipient::text as recipient, d.published_at, d.superseded_at
+                   d.recipient::text as recipient, d.published_at, d.superseded_at, d.published_by_account_id
               from payment_method_details d
             """;
 
@@ -68,7 +69,7 @@ public class PaymentMethodRepository {
         return new Method(rs.getString("id"), rs.getString("name_en"), rs.getString("name_fr"), rs.getInt("position"),
                 rs.getBoolean("active"), deactivated == null ? null : deactivated.toInstant(),
                 rs.getString("eligibility_checked_by"), rs.getObject("eligibility_checked_on", LocalDate.class),
-                rs.getString("eligibility_notes"), rs.getString("currency"));
+                rs.getString("eligibility_notes"), rs.getString("currency"), rs.getTimestamp("created_at").toInstant());
     }
 
     private static Details details(ResultSet rs, int row) throws SQLException {
@@ -76,7 +77,7 @@ public class PaymentMethodRepository {
         return new Details(rs.getLong("details_id"), rs.getString("public_id"), rs.getString("method_id"), rs.getInt("revision"),
                 new Localized(rs.getString("instructions_en"), rs.getString("instructions_fr")),
                 recipient(rs.getString("recipient")), rs.getTimestamp("published_at").toInstant(),
-                superseded == null ? null : superseded.toInstant());
+                superseded == null ? null : superseded.toInstant(), rs.getObject("published_by_account_id", Long.class));
     }
 
     @SuppressWarnings("unchecked")
@@ -116,9 +117,9 @@ public class PaymentMethodRepository {
     public List<ShownDetails> activeWithCurrentDetails() {
         return jdbc.sql("""
                         select m.id, m.name_en, m.name_fr, m.position, m.active, m.deactivated_at,
-                               m.eligibility_checked_by, m.eligibility_checked_on, m.eligibility_notes, m.currency,
+                               m.eligibility_checked_by, m.eligibility_checked_on, m.eligibility_notes, m.currency, m.created_at,
                                d.id as details_id, d.public_id, d.method_id, d.revision, d.instructions_en, d.instructions_fr,
-                               d.recipient::text as recipient, d.published_at, d.superseded_at
+                               d.recipient::text as recipient, d.published_at, d.superseded_at, d.published_by_account_id
                           from payment_method m
                           join payment_method_details d on d.method_id = m.id and d.superseded_at is null
                          where m.active
@@ -143,6 +144,17 @@ public class PaymentMethodRepository {
      */
     public Optional<Method> shareMethod(String id) {
         return jdbc.sql(METHOD + " where m.id = :id for share").param("id", id).query(PaymentMethodRepository::method).optional();
+    }
+
+    /**
+     * Locks every method's row, in identifier order, until the transaction ends, and returns them
+     * in display order: a creation or an order holds the whole set, so two creations get
+     * consecutive positions and an order never misses a method created meanwhile
+     * (contract/super-administration.md 6.1).
+     */
+    public List<Method> lockAllMethods() {
+        List<Method> locked = jdbc.sql(METHOD + " order by m.id for update").query(PaymentMethodRepository::method).list();
+        return locked.stream().sorted(java.util.Comparator.comparingInt(Method::position).thenComparing(Method::id)).toList();
     }
 
     /** Reads a method and locks its row until the transaction ends: one change to a method at a time. */
@@ -199,23 +211,50 @@ public class PaymentMethodRepository {
                 .param("at", Timestamp.from(at)).param("id", detailsId).update();
     }
 
-    public void insertDetails(String publicId, String methodId, int revision, Localized instructions, List<RecipientField> recipient, Instant at) {
+    /** @param publishedBy the account that published it through the screens, or null for the operator command */
+    public void insertDetails(String publicId, String methodId, int revision, Localized instructions, List<RecipientField> recipient, Instant at,
+                              Long publishedBy) {
         jdbc.sql("""
-                        insert into payment_method_details (public_id, method_id, revision, instructions_en, instructions_fr, recipient, published_at)
-                        values (:publicId, :method, :revision, :en, :fr, :recipient::jsonb, :at)
+                        insert into payment_method_details (public_id, method_id, revision, instructions_en, instructions_fr, recipient, published_at,
+                                                            published_by_account_id)
+                        values (:publicId, :method, :revision, :en, :fr, :recipient::jsonb, :at, :by)
                         """)
                 .param("publicId", publicId).param("method", methodId).param("revision", revision)
                 .param("en", instructions.en()).param("fr", instructions.fr()).param("recipient", json(recipient))
-                .param("at", Timestamp.from(at)).update();
+                .param("at", Timestamp.from(at)).param("by", publishedBy).update();
     }
 
+    public void rename(String id, String nameEn, String nameFr) {
+        jdbc.sql("update payment_method set name_en = :en, name_fr = :fr where id = :id").param("en", nameEn).param("fr", nameFr).param("id", id).update();
+    }
+
+    /** Positions 1, 2, 3… in the order given. The unique position is checked when the transaction commits. */
+    public void setPositions(List<String> ids) {
+        for (int i = 0; i < ids.size(); i++) {
+            jdbc.sql("update payment_method set position = :position where id = :id").param("position", i + 1).param("id", ids.get(i)).update();
+        }
+    }
+
+    /** True once any gift names any version of the method's details, or the method itself (contract/currencies.md 4.1). */
+    public java.util.Set<String> namedByAGift() {
+        return new java.util.HashSet<>(jdbc.sql("select distinct payment_method_id from donation where payment_method_id is not null")
+                .query(String.class).list());
+    }
+
+    /** The organization's time zone (the site module's settings), read where the server and the operator command both can. */
+    public java.time.ZoneId organizationZone() {
+        return java.time.ZoneId.of(jdbc.sql("select timezone from organization_settings").query(String.class).single());
+    }
+
+    /**
+     * Activates a method with the attestation of this activation, which replaces the previous one
+     * (contract/super-administration.md 3.6): none, in dev and test, leaves none.
+     */
     public void activate(String id, String checkedBy, LocalDate checkedOn, String notes) {
         jdbc.sql("""
                         update payment_method
                            set active = true, deactivated_at = null,
-                               eligibility_checked_by = coalesce(:by, eligibility_checked_by),
-                               eligibility_checked_on = coalesce(:on, eligibility_checked_on),
-                               eligibility_notes = coalesce(:notes, eligibility_notes)
+                               eligibility_checked_by = :by, eligibility_checked_on = :on, eligibility_notes = :notes
                          where id = :id
                         """)
                 .param("by", checkedBy).param("on", checkedOn).param("notes", notes).param("id", id).update();

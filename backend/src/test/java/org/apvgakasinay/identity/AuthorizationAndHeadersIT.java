@@ -49,6 +49,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         int cases = 0;
         int money = 0;
         int currencies = 0;
+        int superAdministration = 0;
         int own = 0;
         for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : mappings.getHandlerMethods().entrySet()) {
             boolean declaredIdentity = Arrays.stream(entry.getValue().getMethod().getAnnotations())
@@ -91,6 +92,16 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
                     team++;
                     assertThat(declared.access()).as(pattern).isEqualTo(org.apvgakasinay.shared.ApiOperation.Access.SIGNED_IN);
                     assertThat(declared.permission()).as(pattern).isEqualTo("team.manage");
+                } else if (declared != null && (pattern.startsWith("/api/admin/payment-method") || pattern.startsWith("/api/admin/staff"))) {
+                    // Contract 0.12.0 (super-administration.md 6): the super administrator's, one permission each; every change
+                    // takes the protected per-address counter and needs email.
+                    superAdministration++;
+                    boolean staffScreens = pattern.startsWith("/api/admin/staff");
+                    assertThat(declared.access()).as(pattern).isEqualTo(org.apvgakasinay.shared.ApiOperation.Access.SIGNED_IN);
+                    assertThat(declared.permission()).as(pattern).isEqualTo(staffScreens ? "staff.manage" : "payment_methods.manage");
+                    boolean change = entry.getKey().getMethodsCondition().getMethods().toString().equals("[POST]");
+                    assertThat(declared.needsEmail()).as(pattern).isEqualTo(change);
+                    assertThat(declared.limit()).as(pattern).isEqualTo(change ? "protected" : "");
                 } else if (declared != null && (pattern.equals("/api/currencies") || pattern.startsWith("/api/admin/exchange-rates/"))) {
                     // Contract 0.11.0 (currencies.md 3): the public read, and the owner setting a rate.
                     currencies++;
@@ -125,6 +136,8 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         // Eight: the proof's read and upload share one path, with two methods.
         assertThat(money).as("the eight money administration operations").isEqualTo(8);
         assertThat(currencies).as("the currencies' read and the setting of a rate").isEqualTo(2);
+        // Seventeen: three reads and fourteen changes; two reads share their path with a change.
+        assertThat(superAdministration).as("the payment-method and staff screens").isEqualTo(17);
     }
 
     @Test
@@ -147,7 +160,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         Browser.Answer ownerAccount = owner.browser().get("/api/me");
         assertValid("Account", ownerAccount);
         assertThat(ownerAccount.json().get("permissions").toString())
-                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\",\"cases.manage\",\"case_updates.post\",\"cases.review\",\"fund.manage\",\"disbursements.record\",\"funds.transfer\",\"exchange_rates.manage\",\"disbursements.correct\"]");
+                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\",\"cases.manage\",\"case_updates.post\",\"cases.review\",\"fund.manage\",\"disbursements.record\",\"funds.transfer\",\"exchange_rates.manage\",\"disbursements.correct\",\"payment_methods.manage\",\"staff.manage\"]");
         assertThat(admin.browser().get("/api/me").json().at("/mfa/required").asBoolean()).isTrue();
         assertThat(admin.browser().get("/api/me").json().at("/mfa/recoveryCodesRemaining").asInt()).isEqualTo(10);
         assertThat(owner.browser().get("/api/me").json().get("role").asText()).isEqualTo("super_admin");
