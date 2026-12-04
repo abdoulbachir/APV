@@ -90,7 +90,11 @@ function generate(spec){
    const request=media?type(media.schema,id+".request"):"null";
    const success=Object.entries(op.responses).filter(([status])=>status.startsWith("2"));
    if(success.length!==1)throw Error("Exactly one success response expected: "+id);
-   const [status,ok]=success[0],content=ok.content?.["application/json"];
+   const [status,given]=success[0];
+   // A success answer may be a shared response (components.responses), as the 0.12.0 operations use.
+   const ok=given.$ref?spec.components.responses[given.$ref.split("/").pop()]:given;
+   if(!ok)throw Error("Unresolved success response on "+id);
+   const content=ok.content?.["application/json"];
    const response=content?type(content.schema,id+".response"):"null";
    const states=op["x-session-state"];
    if(!Array.isArray(states)||!states.length)throw Error("Missing x-session-state: "+id);

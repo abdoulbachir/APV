@@ -434,20 +434,20 @@ export interface SuperAdminOperations {
   listAdminPaymentMethods: { method: "GET"; request: null; response: AdminPaymentMethodList; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
   createPaymentMethod: { method: "POST"; request: PaymentMethodCreateRequest; response: AdminPaymentMethod; status: 201; query: {  }; path: {  }; allowedStates: "authenticated"; };
   getAdminPaymentMethod: { method: "GET"; request: null; response: AdminPaymentMethod; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
-  renamePaymentMethod: { method: "POST"; request: PaymentMethodNamesRequest; response: null; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
+  renamePaymentMethod: { method: "POST"; request: PaymentMethodNamesRequest; response: AdminPaymentMethod; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
   setPaymentMethodOrder: { method: "POST"; request: PaymentMethodOrderRequest; response: AdminPaymentMethodList; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
-  setPaymentMethodCurrency: { method: "POST"; request: PaymentMethodCurrencyRequest; response: null; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
+  setPaymentMethodCurrency: { method: "POST"; request: PaymentMethodCurrencyRequest; response: AdminPaymentMethod; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
   publishPaymentDetails: { method: "POST"; request: PaymentDetailsRequest; response: AdminPaymentMethod; status: 201; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
-  activatePaymentMethod: { method: "POST"; request: PaymentMethodActivateRequest; response: null; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
-  deactivatePaymentMethod: { method: "POST"; request: ReauthOnlyRequest; response: null; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
+  activatePaymentMethod: { method: "POST"; request: PaymentMethodActivateRequest; response: AdminPaymentMethod; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
+  deactivatePaymentMethod: { method: "POST"; request: ReauthOnlyRequest; response: AdminPaymentMethod; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
   listStaff: { method: "GET"; request: null; response: StaffList; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
-  createStaffAccount: { method: "POST"; request: StaffCreateRequest; response: null; status: 201; query: {  }; path: {  }; allowedStates: "authenticated"; };
-  issueStaffActivationLink: { method: "POST"; request: ReauthOnlyRequest; response: null; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
-  issueStaffPasswordReset: { method: "POST"; request: StaffIdentityCheckRequest; response: null; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
-  recoverStaffAccess: { method: "POST"; request: StaffIdentityCheckRequest; response: null; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
-  setStaffCanDisburse: { method: "POST"; request: StaffCanDisburseRequest; response: null; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
-  disableStaffAccount: { method: "POST"; request: ReauthOnlyRequest; response: null; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
-  enableStaffAccount: { method: "POST"; request: ReauthOnlyRequest; response: null; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
+  createStaffAccount: { method: "POST"; request: StaffCreateRequest; response: StaffLink; status: 201; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  issueStaffActivationLink: { method: "POST"; request: ReauthOnlyRequest; response: StaffLink; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
+  issueStaffPasswordReset: { method: "POST"; request: StaffIdentityCheckRequest; response: StaffLink; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
+  recoverStaffAccess: { method: "POST"; request: StaffIdentityCheckRequest; response: StaffLink; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
+  setStaffCanDisburse: { method: "POST"; request: StaffCanDisburseRequest; response: StaffAccount; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
+  disableStaffAccount: { method: "POST"; request: ReauthOnlyRequest; response: StaffAccount; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
+  enableStaffAccount: { method: "POST"; request: ReauthOnlyRequest; response: StaffAccount; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
 }
 
 export const superAdminPaths = {

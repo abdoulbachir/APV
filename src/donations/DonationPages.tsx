@@ -8,6 +8,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
 import { donations, newIdempotencyKey, DonationError } from '../api/donation-client';
 import type { DonationOperations } from '../api/generated/identity-api';
+import type { Locale } from '../api/public-types';
 import { useAsync } from '../hooks/useAsync';
 import { fill, useI18n } from '../i18n/I18nContext';
 import { formatDate } from '../utils/format';
@@ -44,15 +45,16 @@ function useEmailAvailable(locale: 'en' | 'fr'): boolean {
   return available;
 }
 
-function CopyButton({ value, label, done }: { value: string; label: string; done: string }) {
+export function CopyButton({ value, label, done }: { value: string; label: string; done: string }) {
   const [copied, setCopied] = useState(false);
   return <button type="button" className="donation-copy" onClick={async () => {
     try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ }
   }}>{copied ? done : label}</button>;
 }
 
-function Recipient({ method, readAt }: { method: Method; readAt: Date | null }) {
-  const { locale } = useI18n(); const c = donationCopy(locale);
+/** Recipient details as donors see them; `lang` shows them in another language (the super administrator's preview, SA 3.5). */
+export function Recipient({ method, readAt, lang }: { method: Pick<Method, 'instructions' | 'recipient'>; readAt: Date | null; lang?: Locale }) {
+  const { locale: pageLocale } = useI18n(); const locale = lang ?? pageLocale; const c = donationCopy(locale);
   return <div className="donation-recipient">
     <p className="donation-instructions">{method.instructions[locale]}</p>
     <dl>{method.recipient.map((field, i) => <div key={i}>
