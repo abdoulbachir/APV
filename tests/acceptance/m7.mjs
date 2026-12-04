@@ -28,11 +28,12 @@ const person = (page, name) => page.locator('ul.sa-people > li').filter({ has: p
 const dayIn = (zone, offsetDays = 0) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date(Date.now() + offsetDays * 86400000));
 
 // One code per time step and account: the current step, or the next one, which the server also
-// accepts (one step either side). Every sign-in and change of this script draws from here.
-const lastStep = new Map();
+// accepts (one step either side). Every sign-in and change of this script draws from here. The
+// scripts before this one may have used the step current when it starts, never a later one.
+const lastStep = new Map(); const startStep = Math.floor(Date.now() / 30000);
 async function code(account) {
   for (;;) {
-    const now = Math.floor(Date.now() / 30000); const step = Math.max((lastStep.get(account.email) ?? 0) + 1, now);
+    const now = Math.floor(Date.now() / 30000); const step = Math.max((lastStep.get(account.email) ?? startStep) + 1, now);
     if (step <= now + 1) { lastStep.set(account.email, step); return totpAt(account.secret, step * 30); }
     await sleep(500);
   }

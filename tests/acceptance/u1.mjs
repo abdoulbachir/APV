@@ -198,13 +198,14 @@ await check('u-signin-returns', ENV, 'Signing in from the header on the giving p
   await page.locator('button.identity-primary', { hasText: /^Sign out$/ }).click(); await page.waitForFunction(() => location.pathname === '/sign-in');
 });
 const S = await profile(origin); const s = await S.context.newPage();
-await check('u-staff-dashboard', ENV, 'Staff land on the dashboard after signing in: gifts waiting, review, record by hand, team, account, and what comes later', async () => {
+await check('u-staff-dashboard', ENV, 'Staff land on the dashboard after signing in: gifts waiting, review, record by hand, team, payment methods, staff, account; nothing left "coming later" since milestone 7', async () => {
   psql(DB, 'delete from auth_throttle');
   await s.goto(origin + '/sign-in'); await signIn(s, staff.email, staff.password); await waitHeading(s, 'Verify your identity'); await waitForm(s);
 await s.locator('#code').fill(await freshTotp(staff.secret)); await s.locator('.identity-panel form button[type=submit]').click();
   await s.waitForFunction(() => location.pathname === '/admin' && !!document.querySelector('.staff-dashboard h1'), null, { timeout: 15000 });
   await s.locator('.staff-count').waitFor(); const text = await s.locator('.staff-dashboard').innerText();
-  for (const words of ['Review gifts', 'Record a gift by hand', 'Manage the team', 'Coming later']) assert.ok(text.includes(words), words);
+  for (const words of ['Review gifts', 'Record a gift by hand', 'Manage the team', 'Manage payment methods', 'Manage staff']) assert.ok(text.includes(words), words);
+  assert.ok(!text.includes('Coming later'), 'Coming later');
   const waiting = text.split('\n').find(l => /waiting/.test(l));
   // The staff pages lead back to the dashboard, not to the account page.
   await s.locator('.staff-dashboard a', { hasText: 'Manage the team' }).click(); await s.waitForFunction(() => location.pathname === '/admin/team');
