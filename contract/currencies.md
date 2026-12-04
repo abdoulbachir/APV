@@ -14,7 +14,7 @@ Abbreviations: FT `financial-terms.md`, DL `donation-lifecycle.md`, MO `money-ou
 | `USD` | US dollar | cents (2 decimals) | `$100.00` / `100,00 $US` |
 | `EUR` | Euro | cents (2 decimals) | `€91.50` / `91,50 €` |
 
-An amount in a currency is an integer in its minor unit: `60000` is 60,000 FCFA (no minor unit), `10000` is $100.00 or €100.00. Every client formats with the platform's number formatting for the page's language (`Intl.NumberFormat`). **[Owner, 0.11.1]** The currency of FCFA amounts is written **FCFA**, in one word, **after the number**, in every language: the number with the language's grouping (`Intl.NumberFormat` without a currency), a no-break space, then `FCFA` (`49,476 FCFA`, `49 476 FCFA`); never `F CFA`, never before the number. Dollars and euros are formatted by `Intl.NumberFormat` as currencies (`$82.46`, `82,46 $US`, `€100.00`, `100,00 €`).
+An amount in a currency is an integer in its minor unit: `60000` is 60,000 FCFA (no minor unit), `10000` is $100.00 or €100.00. Every client formats with the platform's number formatting for the page's language (`Intl.NumberFormat`). **[Owner, 0.11.1]** The currency of FCFA amounts is written **FCFA**, in one word, **after the number**, in every language: the number with the language's grouping (`Intl.NumberFormat` without a currency), a no-break space, then `FCFA` (`49,476 FCFA`, `49 476 FCFA`); never `F CFA`, never before the number. Dollars and euros are formatted by `Intl.NumberFormat` as currencies (`$82.46`, `82,46 $US`, `€91.50`, `91,50 €`).
 
 ## 2. The kept currency: FCFA
 
