@@ -143,6 +143,7 @@ await check('m6-give-usd', ENV, 'A signed-in donor gives $82.46 by the dollar me
   const fresh = (await json('/cases/' + code)).case; const left = fresh.goal - fresh.received;
   await pd.goto(`${origin}/give?case=${code}`); await pd.locator('.donation-recipient').waitFor({ timeout: 15000 });
   await pd.locator(`input[name=method][value="${byCurrency.USD.id}"]`).check();
+  await pd.waitForFunction(() => /\$\d/.test(document.querySelector('#amount-hint')?.textContent ?? ''), null, { timeout: 15000 });   // once the rates are read
   assert.match(await pd.locator('#amount-hint').innerText(), usd(String(Math.max(1, converted(left, '600')))));
   usdGift = await give(PD, pd, { code, method: byCurrency.USD.id, amount: '82.46', payer: 'USD Payer ' + tag });
   assert.equal(usdGift.receipt.amount, 8246); assert.equal(usdGift.receipt.currency, 'USD');
@@ -246,7 +247,7 @@ await check('m6-manual-small', ENV, 'Manual entries of 200 and 300 F CFA to the 
     await po.locator('#payerName').fill('Small Giver ' + tag); await po.locator('#note').fill('Joint run: small amount ' + amount);
     await po.locator('.donation-action button.identity-primary').click(); await po.waitForURL(/\/admin\/donations\/don_/, { timeout: 15000 });
   }
-  const V = await open({ currency: 'USD' }); const v = await V.open('/fund'); await v.locator('.ledger-list li').first().waitFor({ timeout: 15000 });
+  const V = await open({ currency: 'USD' }); const v = await V.open('/fund'); await v.locator('.ledger-list li').first().waitFor({ timeout: 15000 }); await v.locator('.rate-note').waitFor({ timeout: 15000 });
   const [newest, before] = [await v.locator('.ledger-list li').nth(0).innerText(), await v.locator('.ledger-list li').nth(1).innerText()];
   assert.match(newest, /\$1\b/); assert.ok(!/less than/.test(newest), newest); assert.match(before, /less than \$1/);
 });
@@ -267,7 +268,9 @@ await check('m6-manual-eur', ENV, 'A manual entry "cash, in person" in euros: â‚
 
 // ---------------------------------------------------------------- staff screens in F CFA (6.1)
 await check('m6-staff-fcfa', ENV, 'With the switch on dollars, the money page, the case editor and the review list keep case money in F CFA (test 6.1)', async () => {
-  await po.goto(`${origin}/admin/cases/${code}/money`); await po.locator('.money-totals').waitFor({ timeout: 15000 });
+  // Only once the rates are read would dollars show, if a staff page converted.
+  const read = po.waitForResponse(r => new URL(r.url()).pathname === '/api/currencies' && r.status() === 200);
+  await po.goto(`${origin}/admin/cases/${code}/money`); await read; await po.locator('.money-totals').waitFor({ timeout: 15000 }); await sleep(500);
   const totals = await po.locator('.money-totals').innerText(); assert.match(totals, /F\s?CFA/); assert.ok(!/\$/.test(totals), 'dollars on the money page');
   await po.goto(`${origin}/admin/cases/${code}`); await po.locator('[name=goal]').waitFor({ timeout: 15000 });
   assert.equal(await po.locator('[name=goal]').inputValue(), String((await json('/cases/' + code)).case.goal));
