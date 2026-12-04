@@ -124,9 +124,9 @@ await check('m6-conversion', ENV, 'The case goal converted at three rates set by
 const PO = await open({ currency: 'USD' }); const po = await PO.open('/sign-in'); clear(); await staffSignIn(po, owner);
 await check('m6-rate-screen', ENV, 'The owner reaches the rate screen from the dashboard; 600 → 810 says the summary in words and "35 % more", and nothing is sent before "Yes"; 650 is set, shown with its date and audited (tests 1.2, 1.6)', async () => {
   await po.goto(origin + '/admin'); await po.locator('a[href="/admin/exchange-rates"]').click();
-  const card = po.locator('.staff-card').filter({ has: po.locator('#rate-USD') }); await card.waitFor({ timeout: 15000 }); assert.match(await card.innerText(), /= 600 FCFA/);
+  const card = po.locator('.staff-card').filter({ has: po.locator('#rate-USD') }); await card.waitFor({ timeout: 15000 }); assert.match(await card.innerText(), /= 600\sFCFA/); assert.match(await card.textContent(), /1\u00a0\$ = 600\u00a0FCFA/, 'a rate keeps a no-break space before FCFA and after 1');
   const t = Date.now(); await card.locator('#rate-USD').fill('810'); await card.locator('button[type=submit]').click();
-  assert.match(await card.locator('.donation-summary').innerText(), /From now on, 1 \$ counts as 810 FCFA/);
+  assert.match(await card.locator('.donation-summary').innerText(), /From now on, 1\s\$ counts as 810\sFCFA/);
   assert.match(await card.locator('.donation-summary [role=alert]').innerText(), /35 % more/);
   await card.locator('.donation-summary .donation-secondary').click(); assert.equal(PO.sentPosts(t).filter(r => /exchange-rates/.test(r.path)).length, 0, 'sent before "Yes"');
   const audited = () => Number(psql(DB, "select count(*) from audit_event where event_type = 'exchange_rate.set'"));
@@ -161,7 +161,7 @@ await check('m6-rate-changed', ENV, 'The confirmation of a dollar gift shows a s
   await po.locator('#caseCode').fill(code); await po.locator('#confirmedAmount').fill('82.46'); await po.locator('#receivedOn').fill(today); await po.locator('#listing').selectOption('as_requested');
   const t = Date.now(); await po.locator('.donation-action button.identity-primary').first().click(); await po.locator('.donation-summary').waitFor({ timeout: 15000 });
   const said = await po.locator('.donation-summary').innerText();
-  assert.match(said, /\$82\.46/); assert.match(said, /1 \$ = 600 FCFA/); assert.match(said, fcfa(49476)); assert.equal(PO.sentPosts(t).filter(r => /confirm$/.test(r.path)).length, 0);
+  assert.match(said, /\$82\.46/); assert.match(said, /1\s\$ = 600\sFCFA/); assert.match(said, fcfa(49476)); assert.equal(PO.sentPosts(t).filter(r => /confirm$/.test(r.path)).length, 0);
   const other = await PO.context.newPage(); await setRate(other, 'USD', '610'); await other.close();
   await po.locator('.donation-summary .identity-primary').click(); await po.locator('.donation-summary', { hasText: '610' }).waitFor({ timeout: 15000 });
   assert.match(await po.locator('.donation-summary').innerText(), fcfa(counted(8246, '610')));
@@ -181,10 +181,10 @@ await check('m6-confirm-usd', ENV, 'Confirmed at 600: one donation entry of 49,4
   const confirmed = await sent.json(); assert.equal(confirmed.counted, 49476); assert.equal(confirmed.rate, '600');
   assert.equal((await json('/cases/' + code)).financials.externalDonations, before + 49476);
   const panel = await po.locator('.donation-admin-panel').innerText();
-  assert.match(panel, /Counted as/); assert.match(panel, fcfa(49476)); assert.match(panel, /1 \$ = 600 FCFA/);
+  assert.match(panel, /Counted as/); assert.match(panel, fcfa(49476)); assert.match(panel, /1\s\$ = 600\sFCFA/);
   await pd.goto(origin + '/track'); await pd.locator('#code').fill(usdGift.tracking); await pd.locator('form button[type=submit]').click();
   await pd.locator('.donation-status').waitFor({ timeout: 15000 }); const status = await pd.locator('.donation-status').innerText();
-  assert.match(status, usd('82.46')); assert.match(status, fcfa(49476)); assert.match(status, /1 \$ = 600 FCFA/);
+  assert.match(status, usd('82.46')); assert.match(status, fcfa(49476)); assert.match(status, /1\s\$ = 600\sFCFA/);
   await pd.goto(origin + '/account/gifts'); await pd.locator('.account-gift').first().waitFor({ timeout: 15000 });
   const mine = await pd.locator('.account-gift').first().innerText(); assert.match(mine, usd('82.46')); assert.match(mine, fcfa(49476));
 });

@@ -114,7 +114,6 @@ export function typedAmount(minor: number, code: CurrencyCode, lang: Lang): stri
   return lang === 'fr' ? s.replace('.', ',') : s;
 }
 
-/** An exact amount in its currency (CU 6.3): decimals only when there are some. */
 /**
  * FCFA is written in one word after the number, in every language (CU 1, owner, 0.11.1): the
  * language's grouping, a no-break space, FCFA. "49,476 FCFA", "49 476 FCFA".
@@ -123,6 +122,7 @@ function formatFcfa(amount: number, lang: Lang): string {
   return new Intl.NumberFormat(tag(lang), { maximumFractionDigits: 0 }).format(amount) + '\u00a0FCFA';
 }
 
+/** An exact amount in its currency (CU 6.3): decimals only when there are some. */
 export function formatExact(minor: number, code: CurrencyCode, lang: Lang): string {
   if (code === 'XOF') return formatFcfa(minor, lang);
   const unit = minorUnit(code), whole = unit === 0 || minor % 100 === 0;
@@ -142,6 +142,11 @@ export function formatRate(rate: string, lang: Lang): string {
   const [whole, decimals] = rate.split('.');
   const grouped = new Intl.NumberFormat(tag(lang), { maximumFractionDigits: 0 }).format(Number(whole));
   return decimals ? grouped + (lang === 'fr' ? ',' : '.') + decimals : grouped;
+}
+
+/** One unit of a currency, as a rate starts: "1 $", "1 $US", "1 €", with a no-break space. */
+export function oneUnit(code: CurrencyCode, lang: Lang): string {
+  return '1\u00a0' + symbolOf(code, lang);
 }
 
 /** The currency's symbol alone, as the language writes it: "$" or "$US", "€", "FCFA". */

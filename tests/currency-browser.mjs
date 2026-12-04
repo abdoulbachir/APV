@@ -147,7 +147,9 @@ async function visitor(browser, locale, theme, width) {
     if (locale === 'en') { assert.match(text, /\$333\b/); assert.match(text, /\$167\b/); }
     else { assert.match(text, /305\s€/); assert.match(text, /152\s€/); }
     assert.equal(await s.page.locator('.rate-note').count(), 1, 'the rate note once per page');
-    assert.match(await s.page.locator('.rate-note').innerText(), t(/1 \$ = 600 FCFA/, /1\s€ = 655,957 FCFA/));
+    assert.match(await s.page.locator('.rate-note').innerText(), t(/1\s\$ = 600\sFCFA/, /1\s€ = 655,957\sFCFA/));
+    // A rate never breaks between the number and FCFA, nor after "1" (re-check R1).
+    assert.match(await s.page.locator('.rate-note').textContent(), t(/1\u00a0\$ = 600\u00a0FCFA/, /1\u00a0€ = 655,957\u00a0FCFA/));
     await s.checks();
     // FCFA: the amounts as kept, no note, the choice kept in this browser only.
     await switchOf(s.page).selectOption('XOF');
@@ -169,7 +171,8 @@ async function visitor(browser, locale, theme, width) {
     await give.locator('input[name=method][value=zelle]').check();
     // HELP-106 still needs 100,000 FCFA: about $167 at 600, with the dollar's rate note (CU 6.2), whatever the visitor shows.
     assert.match(await give.locator('#amount-hint').innerText(), t(/about \$167\b/, /environ 167\s\$/));
-    assert.equal(await s.page.locator('.rate-note').count(), 1); assert.match(await s.page.locator('.rate-note').innerText(), t(/1 \$ = 600 FCFA/, /1\s\$US\s=\s600\sFCFA/));
+    assert.equal(await s.page.locator('.rate-note').count(), 1); assert.match(await s.page.locator('.rate-note').innerText(), t(/1\s\$ = 600\sFCFA/, /1\s\$US\s=\s600\sFCFA/));
+    assert.match(await s.page.locator('.rate-note').textContent(), t(/1\u00a0\$ = 600\u00a0FCFA/, /1\u00a0\$US = 600\u00a0FCFA/));
     await give.locator('#amount').fill(t('25.50', '25,50'));
     await give.locator('#paidOn').fill('2026-12-01'); await give.locator('#payerName').fill('Fictional Donor');
     // The same text with an FCFA method is refused: whole francs only.

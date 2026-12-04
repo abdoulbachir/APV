@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  correctionXof, defaultCurrency, formatExact, formatRate, formatWhole, fromXof, parseAmount, rateChange, rateInBounds, rateMovesBeyond, symbolOf,
+  correctionXof, defaultCurrency, formatExact, formatRate, formatWhole, fromXof, parseAmount, rateChange, rateInBounds, rateMovesBeyond, symbolOf, oneUnit,
   rateUnits, sameRate, shortestRate, toXof, typedAmount,
 } from '../src/money/currency.ts';
 
@@ -88,6 +88,8 @@ test('formats per language, with the platform formatter', () => {
   assert.match(formatExact(8246, 'USD', 'fr'), /^82,46\s\$US$/);
   assert.equal(formatWhole(83, 'USD', 'en'), '$83');
   assert.equal(formatRate('655.957', 'fr'), '655,957');
+  // A rate starts with one unit that never breaks after "1" (re-check R1).
+  assert.equal(oneUnit('USD', 'en'), '1\u00a0$'); assert.equal(oneUnit('USD', 'fr'), '1\u00a0$US'); assert.equal(oneUnit('EUR', 'fr'), '1\u00a0€');
   assert.equal(formatRate('1000', 'en'), '1,000');
 });
 

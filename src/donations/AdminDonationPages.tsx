@@ -12,7 +12,7 @@ import { Guard } from '../identity/IdentityPages';
 import { useIdentitySession } from '../identity/SessionProvider';
 import { useI18n } from '../i18n/I18nContext';
 import { formatDate } from '../utils/format';
-import { CURRENCIES, formatExact, formatRate, isCurrency, parseAmount, symbolOf, toXof, type CurrencyCode } from '../money/currency';
+import { CURRENCIES, formatExact, formatRate, isCurrency, oneUnit, parseAmount, toXof, type CurrencyCode } from '../money/currency';
 import { rateIn, useCurrency } from '../money/CurrencyContext';
 import { ErrorSummary, FieldError, invalidProps, noProblems, type FieldErrors, type Problems } from '../forms/FieldErrors';
 import { donationCopy } from './copy';
@@ -277,7 +277,7 @@ function Gift() {
 
     {gift.state === 'confirmed' && <><h2>{c.detail.money}</h2>
       <p><strong>{c.detail.net}{colon(locale)}{money(gift.netAmount)}</strong></p>
-      {gift.currency && gift.counted != null && gift.rate && <p>{fill(c.counted.at, { amount: xof(gift.counted), one: `1 ${symbolOf(gift.currency, locale)}`, rate: formatRate(gift.rate, locale) })}{gift.netCounted != null ? ' · ' + fill(c.counted.net, { amount: xof(gift.netCounted) }) : ''}</p>}
+      {gift.currency && gift.counted != null && gift.rate && <p>{fill(c.counted.at, { amount: xof(gift.counted), one: oneUnit(gift.currency, locale), rate: formatRate(gift.rate, locale) })}{gift.netCounted != null ? ' · ' + fill(c.counted.net, { amount: xof(gift.netCounted) }) : ''}</p>}
       {gift.corrections.length > 0 && <><h3>{c.detail.corrections}</h3><ul className="donation-plain">{gift.corrections.map(correction =>
         <li key={correction.ledgerEntryId}>{c.kinds[correction.kind]} · {money(correction.amount)}{correction.counted != null ? ` (−${xof(correction.counted)})` : ''} · {date(correction.at)}{correction.reason ? ` · ${(c.reasons as Record<string, string>)[correction.reason] ?? correction.reason}` : ''}</li>)}</ul></>}</>}
 
@@ -348,7 +348,7 @@ function useRateReview<B>(c: Copy) {
       rate = rateIn(list, code);
       if (!rate) { setPending(null); setProblem(c.errors.exchange_rate_missing); return; }
     }
-    setPending(make(rate, formatExact(toXof(minor, code, rate) ?? 0, 'XOF', locale), `1 ${symbolOf(code, locale)}`));
+    setPending(make(rate, formatExact(toXof(minor, code, rate) ?? 0, 'XOF', locale), oneUnit(code, locale)));
   }
   return { pending, problem, show, fail: (text: string) => { setPending(null); setProblem(text); }, clear: () => { setPending(null); setProblem(null); } };
 }

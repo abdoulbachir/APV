@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { currencies, type CurrencyList } from '../api/currency-client';
 import { fill, useI18n } from '../i18n/I18nContext';
 import { formatDate } from '../utils/format';
-import { CURRENCIES, defaultCurrency, formatExact, formatRate, formatWhole, fromXof, isCurrency, symbolOf, type CurrencyCode } from './currency';
+import { CURRENCIES, defaultCurrency, formatExact, formatRate, formatWhole, fromXof, isCurrency, oneUnit, type CurrencyCode } from './currency';
 import { moneyCopy } from './money-copy';
 
 const STORAGE_KEY = 'apv-currency';
@@ -92,7 +92,7 @@ export function useMoney() {
       if (units === 0 && amount !== 0) return fill(copy.lessThan, { amount: formatWhole(1, shown, locale) });
       return formatWhole(units, shown, locale);
     };
-    const oneOf = (code: CurrencyCode) => `1 ${symbolOf(code, locale)}`;
+    const oneOf = (code: CurrencyCode) => oneUnit(code, locale);
     const paid = (minor: number, code?: CurrencyCode | null) => formatExact(minor, code ?? 'XOF', locale);
     /** "counted as 49,476 FCFA (1 $ = 600 FCFA)" for a gift in another currency, once confirmed. */
     const counted = (code: CurrencyCode | null | undefined, amount: number | null | undefined, at: string | null | undefined) =>
