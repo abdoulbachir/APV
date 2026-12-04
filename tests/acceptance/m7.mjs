@@ -507,8 +507,9 @@ await check('m7-emails', ENV, 'One email to the owner per change, in English, no
   assert.deepEqual(mine.map(m => m.Subject).sort(), [...expected].sort());
   const full = []; for (const m of [...mine, ...(await mailTo(helper.email)).filter(x => Date.parse(x.Created) >= started - 1000)]) full.push(await mailMessage(m.ID));
   const bySubject = s => full.find(m => m.Subject === s);
-  const published = full.filter(m => m.Subject === 'New recipient details for Wave').map(m => m.Text).find(t => t.includes('+227 90 11 22 02'));
-  assert.ok(published && published.includes('+227 90 11 22 01') && published.includes('https://pay.example.test/wave'), 'the new fields beside the previous ones');
+  // Revision 2: its own new fields, then revision 1 as the previous ones (revision 3's email names revision 2 as its previous one).
+  const published = full.filter(m => m.Subject === 'New recipient details for Wave').map(m => m.Text).find(t => /^New\b[^\n]*\+227 90 11 22 02\s*$/m.test(t));
+  assert.ok(published && /^Before\b[^\n]*\+227 90 11 22 01\s*$/m.test(published) && /^New\b[^\n]*https:\/\/pay\.example\.test\/wave\s*$/m.test(published), 'the new fields beside the previous ones');
   assert.match(bySubject('Wave offered to donors').Text, /Fictional Checker[\s\S]*Fictional provider terms read/);
   assert.ok(full.filter(m => /^(Password reset|Access recovery) for/.test(m.Subject)).every(m => m.Text.includes(check6)), 'the identity check quoted');
   assert.match(bySubject('Currency of Wave changed').Text, /FCFA/);
