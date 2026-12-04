@@ -190,6 +190,6 @@ The steps of I&S 4.3 and DL 11.2 apply unchanged; this section only places the n
 
 ## 13. Not in this milestone
 
-- Payment-method screens (milestone 7, with re-checking of the password and code, and an email to every super administrator on each change).
+- Payment-method screens (milestone 7, with re-checking of the password and code, and an email to every super administrator on each change). **[0.12.0]** Now in `super-administration.md` 3.
 - Fetching rates from another service: the super administrator sets them.
 - A currency per case: there is one kept currency.

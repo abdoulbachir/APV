@@ -104,7 +104,7 @@ A donor reads the details, leaves for their payment application, pays, comes bac
 
 ### 2.5 The minimum for milestone 2, and who manages methods until milestone 5
 
-**[Approved]** Every change to payment configuration is restricted to super administrators and written to the audit log. Browser screens for it belong to milestone 7 (`payment_methods.manage`; moved from milestone 5 by the owner on 2026-12-02 and 2026-12-03).
+**[Approved]** Every change to payment configuration is restricted to super administrators and written to the audit log. Browser screens for it belong to milestone 7 (`payment_methods.manage`; moved from milestone 5 by the owner on 2026-12-02 and 2026-12-03). **[0.12.0]** The screens exist from version 0.12.0 (`super-administration.md` 3): each change re-checks the password and an authenticator code and is emailed to every super administrator. The commands below stay as the fallback.
 
 **[Approved, decision 6]** Until then, payment methods are managed with the operator command, like staff accounts (I&S 8.1): on the server, by someone who already has access to it, prompting on the terminal, never over the network.
 
