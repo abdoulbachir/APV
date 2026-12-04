@@ -168,8 +168,8 @@ const emailedLink = u => u === signUpLink.url;
 const urlHits = P.log.requests.flatMap(r => findSecrets(r.url + ' ' + (r.referer ?? ''))).concat(P.log.navigations.filter(u => !emailedLink(u)).flatMap(findSecrets)); const consoleHits = P.log.console.flatMap(findSecrets);
 fs.writeFileSync(path.join(EVIDENCE, 'a1-presentation.json'), JSON.stringify({ sweeps, keys, fieldChecks, errorChecks, storage, urlHits, consoleHits, console: P.log.console.slice(0, 60), pageErrors: P.log.pageErrors, violations: P.log.violations, external: P.log.external,
   referers: [...new Set(P.log.requests.map(r => r.referer))] }, null, 1));
-await check('10.3', ENV, 'Browser storage after the donor and staff journeys: only the language and theme preferences; no IndexedDB, no cache storage, no script-readable cookie', async () => {
-  assert.deepEqual(storage.local.map(e => e[0]).sort(), ['apv-locale', 'apv-theme']); assert.deepEqual(storage.session, []); assert.deepEqual(storage.idb, []); assert.equal(storage.cookie, ''); assert.deepEqual(storage.caches, []);
+await check('10.3', ENV, 'Browser storage after the donor and staff journeys: only the language, theme and currency preferences (the harness presets all three, currencies.md 6.1); no IndexedDB, no cache storage, no script-readable cookie', async () => {
+  assert.deepEqual(storage.local.map(e => e[0]).sort(), ['apv-currency', 'apv-locale', 'apv-theme']); assert.deepEqual(storage.session, []); assert.deepEqual(storage.idb, []); assert.equal(storage.cookie, ''); assert.deepEqual(storage.caches, []);
   assert.deepEqual(findSecrets(JSON.stringify(storage)), []);
 });
 await check('10.1', ENV, 'No password, code, secret or token in any request URL, navigation URL or Referer header of this journey', async () => { assert.deepEqual(urlHits, []); assert.ok(P.log.requests.every(r => !r.referer || !/[?#]/.test(r.referer))); return `${P.log.requests.length} requests inspected`; });

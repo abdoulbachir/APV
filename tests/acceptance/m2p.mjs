@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { assert, check, EVIDENCE, ROOT, psql, operator, provisionStaff, profile, closeBrowser, secret, findSecrets, waitHeading, sleep } from './lib.mjs';
+import { assert, check, EVIDENCE, ROOT, psql, operator, provisionStaff, profile, closeBrowser, secret, findSecrets, waitHeading, sleep, fcfa } from './lib.mjs';
 process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 const ENV = 'B: production rules, HTTPS', DB = 'apv-m1b-accept-prod', origin = 'https://localhost:8443';
 const api = async p => { const r = await fetch(origin + '/api' + p); return { status: r.status, body: await r.json().catch(() => null) }; };
@@ -31,7 +31,8 @@ const id = 'zl' + tag.slice(-5).replace(/[^a-z0-9]/g, 'x'); const handle = `pay-
 await check('m2p-operator', ENV, 'The operator creates a method, publishes its recipient details from a file and activates it with an eligibility attestation; each step is audited and nothing sensitive is on the command line', async () => {
   const file = path.join(ROOT, 'env', `details-${tag}.json`);
   fs.writeFileSync(file, JSON.stringify({ instructions: { en: 'Send your gift, then come back to this page to report it.', fr: 'Envoyez votre don, puis revenez sur cette page pour le déclarer.' }, recipient: [{ labels: { en: 'Send to', fr: 'Envoyer à' }, value: handle, format: 'text' }] }));
-  const created = await operator('payment-method-create', [id, 'Joint Pay', 'Joint Pay', '1']); assert.equal(created.code, 0, created.out.slice(-300));
+  // Since contract 0.11.0 the command asks last for the method's currency (currencies.md 4.1): FCFA.
+  const created = await operator('payment-method-create', [id, 'Joint Pay', 'Joint Pay', '1', 'XOF']); assert.equal(created.code, 0, created.out.slice(-300));
   const early = await operator('payment-method-activate', [id, 'Harness', '2026-11-28', 'nothing yet']); assert.notEqual(early.code, 0, 'a method without details was activated');
   const published = await operator('payment-method-publish-details', [id, file, id]); assert.equal(published.code, 0, published.out.slice(-300));
   const activated = await operator('payment-method-activate', [id, 'Joint run harness', new Date().toISOString().slice(0, 10), 'Fictional method for the acceptance run']); assert.equal(activated.code, 0, activated.out.slice(-300));
@@ -61,9 +62,9 @@ await check('m2p-confirm', ENV, 'A super administrator created by the operator r
   await admin.waitForFunction(() => { const i = document.querySelector('.donation-evidence-view img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 15000 });
   await admin.locator('#caseCode').fill('FUND'); await admin.locator('#confirmedAmount').fill('31'); await admin.locator('#receivedOn').fill(new Date().toISOString().slice(0, 10)); await admin.locator('#listing').selectOption('as_requested');
   await admin.locator('.donation-action button.identity-primary').first().click(); await admin.locator('.donation-ok').waitFor({ timeout: 15000 });
-  assert.equal((await stats()).received, before + 3100);
+  assert.equal((await stats()).received, before + 31);
   await donor.goto(origin + '/track'); await donor.locator('#code').fill(code); await donor.locator('form button[type=submit]').click(); await donor.locator('.donation-status').waitFor({ timeout: 15000 });
-  assert.match(await donor.locator('.donation-status').innerText(), /Verified on .*\$31/);
+  const status = await donor.locator('.donation-status').innerText(); assert.match(status, /Verified on/); assert.match(status, fcfa(31));
 });
 await check('m2p-details-changed', ENV, 'Recipient details replaced while the form is open: on submit the page reads them again, sends nothing, shows the new details and asks; "not yet" keeps the form, "already paid" sends the report once', async () => {
   const publish = async value => {

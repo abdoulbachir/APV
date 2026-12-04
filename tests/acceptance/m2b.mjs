@@ -3,7 +3,7 @@
 // Run after m2.mjs, against the same servers.
 import fs from 'node:fs';
 import path from 'node:path';
-import { reachAccount, assert, check, EVIDENCE, psql, profile, closeBrowser, secret, waitHeading, waitForm, signIn, staffSignIn, staleTokenOnce, loseAnswerOnce, sleep } from './lib.mjs';
+import { reachAccount, assert, check, EVIDENCE, psql, profile, closeBrowser, secret, waitHeading, waitForm, signIn, staffSignIn, staleTokenOnce, loseAnswerOnce, sleep, chooseFcfa } from './lib.mjs';
 import { sweep, keyboard } from './ui-checks.mjs';
 const ENV = 'A: dev profile, HTTP preview', origin = 'http://127.0.0.1:4173', DB = process.env.M2_DB ?? 'apv-m1b-accept-dev';
 const log = fs.readFileSync(path.join(EVIDENCE, 'backend-dev.log'), 'utf8');
@@ -16,13 +16,14 @@ const sent = (P, t, p = '/api/donations') => P.log.requests.filter(r => r.at >= 
 psql(DB, 'delete from donation_throttle'); psql(DB, 'delete from auth_throttle');
 
 const D = await profile(origin); const page = await D.context.newPage();
-const open = async () => { psql(DB, 'delete from donation_throttle'); await page.goto(origin + '/give'); await page.locator('.donation-recipient').waitFor({ timeout: 15000 }); };
+// Since contract 0.11.0 the reports go through the FCFA method (a gift in dollars or euros adds a summary to its confirmation, m6.mjs).
+const open = async () => { psql(DB, 'delete from donation_throttle'); await page.goto(origin + '/give'); await page.locator('.donation-recipient').waitFor({ timeout: 15000 }); await chooseFcfa(page); };
 const fillIn = async (amount, name) => { await page.locator('#amount').fill(String(amount)); await page.locator('#payerName').fill(name); };
 const submit = () => page.locator('.identity-panel form button[type=submit]').click();
 
 await open();
 await check('m2-present-give', ENV, 'Report form in English and French, light and dark, 360 and 1440 px: language, theme, no overflow, no clipped control, contrast, no untranslated text, no policy violation', async () => {
-  const r = await sweep(D, page, 'give', { allowSame: ['Zelle', 'PayPal', 'Cash App', 'Apple Cash'] }); assert.deepEqual(r.problems, []); return `8 combinations, lowest contrast ${r.minContrast}`;
+  const r = await sweep(D, page, 'give', { allowSame: ['Zelle', 'PayPal', 'Cash App', 'Apple Cash', 'Orange Money', 'FCFA', 'euros'] }); assert.deepEqual(r.problems, []); return `8 combinations, lowest contrast ${r.minContrast}`;
 });
 await check('m2-keyboard-give', ENV, 'Report form with the keyboard alone: Tab reaches every control in order with a visible focus', async () => {
   await page.locator('.donation-recipient').waitFor(); const r = await keyboard(page, 'give'); assert.deepEqual(r.problems, []); return `${r.controls} controls`;
@@ -85,7 +86,7 @@ await check('m2-admin-french-phone', ENV, 'Review queue and a gift page in Frenc
   await admin.evaluate(() => localStorage.setItem('apv-locale', 'en')); await admin.setViewportSize({ width: 1280, height: 900 });
 });
 await check('m2-provider-reference', ENV, 'One payment is counted once: a report confirmed with a provider reference, then a manual entry with the same reference and method is refused and nothing is added', async () => {
-  const method = (await (await fetch('http://127.0.0.1:8080/api/giving/methods')).json()).methods[0].id; const ref = 'JOINT-REF-' + Date.now();
+  const method = (await (await fetch('http://127.0.0.1:8080/api/giving/methods')).json()).methods.find(m => !m.currency).id; const ref = 'JOINT-REF-' + Date.now();
   await admin.goto(origin + '/admin/donations'); await admin.locator('.donation-list').waitFor({ timeout: 15000 });
   await admin.locator('.donation-list a', { hasText: 'Double Press Donor' }).click(); await admin.locator('#caseCode').waitFor({ timeout: 15000 });
   await admin.locator('#caseCode').fill('FUND'); await admin.locator('#confirmedAmount').fill('23'); await admin.locator('#receivedOn').fill(new Date().toISOString().slice(0, 10));

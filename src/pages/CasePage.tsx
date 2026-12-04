@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { RateNote, useMoney } from '../money/CurrencyContext';
+import { moneyCopy } from '../money/money-copy';
 import { Link, Navigate, useParams, useLocation, useNavigationType } from 'react-router-dom';
 import { DonorTicker } from '../components/DonorTicker';
 import { fundCopy } from './fund-copy';
@@ -14,7 +16,7 @@ import { fill, useI18n } from '../i18n/I18nContext';
 import { imageSource } from '../api/media';
 import type { CaseUpdate, PublicDonor, LedgerEntry } from '../api/public-types';
 import { useHistory } from '../hooks/useHistory';
-import { formatDate, formatMoney } from '../utils/format';
+import { formatDate } from '../utils/format';
 import { donationCopy } from '../donations/copy';
 import { colon } from '../i18n/typography';
 import { completed, statusLabel } from '../components/CompactCaseCard';
@@ -44,6 +46,7 @@ function CaseView({ code, fund }: { code: string; fund: boolean }) {
   const returnTo = typeof source === 'string' && (source === '/cases' || source.startsWith('/cases?') || source === '/completed' || source.startsWith('/completed?')) ? source : null;
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); }, [code]);
   const { t, locale } = useI18n();
+  const money = useMoney();
   const [showStickyAction, setShowStickyAction] = useState(false);
   // The floating button steps aside while the footer is in view, so it never covers it.
   const [footerInView, setFooterInView] = useState(false);
@@ -140,26 +143,26 @@ function CaseView({ code, fund }: { code: string; fund: boolean }) {
         {fund ? <div className="progress-panel" data-motion="funding">
           <h2>{t.casePage.progress}</h2>
           <div className="progress-values">
-            <div className="value-received"><div className="progress-label"><span>{f.received}</span><strong>{formatMoney(financials.externalDonations, locale)}</strong></div></div>
-            <div className="value-delivered"><div className="progress-label"><span>{f.moved}</span><strong>{formatMoney(Math.max(0, financials.transfersOut - financials.transfersIn), locale)}</strong></div></div>
+            <div className="value-received"><div className="progress-label"><span>{f.received}</span><strong>{money.of(financials.externalDonations)}</strong></div></div>
+            <div className="value-delivered"><div className="progress-label"><span>{f.moved}</span><strong>{money.of(Math.max(0, financials.transfersOut - financials.transfersIn))}</strong></div></div>
           </div>
-          <p><strong>{f.available}{colon(locale)}{formatMoney(financials.available,locale)}</strong></p>{financials.hasShortfall && <p role="status">{t.publicRead.shortfall}</p>}
-          <p className="progress-note">{f.moneyNote}</p>
+          <p><strong>{f.available}{colon(locale)}{money.of(financials.available)}</strong></p>{financials.hasShortfall && <p role="status">{t.publicRead.shortfall}</p>}
+          <p className="progress-note">{f.moneyNote}</p><RateNote />
         </div> : <div className="progress-panel" data-motion="funding">
           <h2>{t.casePage.progress}</h2>
-          <div className="goal-label"><span>{t.casePage.goal}</span><strong>{item.goal === null ? '—' : formatMoney(item.goal, locale)}</strong></div>
+          <div className="goal-label"><span>{t.casePage.goal}</span><strong>{item.goal === null ? '—' : money.of(item.goal)}</strong></div>
           <div className="progress-values">
             <div className="value-received">
-              <div className="progress-label"><span>{t.publicRead.allocated}</span><strong>{formatMoney(item.received, locale)}</strong></div>
+              <div className="progress-label"><span>{t.publicRead.allocated}</span><strong>{money.of(item.received)}</strong></div>
               {receivedPercent !== null && <><div className="funding-track" aria-hidden="true"><span className="funding-received" style={{ width: Math.min(100, receivedPercent) + '%' }} /></div><small>{formatPercent(receivedPercent)} {t.caseCard.ofGoal}</small></>}
             </div>
             <div className="value-delivered">
-              <div className="progress-label"><span>{t.casePage.delivered}</span><strong>{formatMoney(item.delivered, locale)}</strong></div>
+              <div className="progress-label"><span>{t.casePage.delivered}</span><strong>{money.of(item.delivered)}</strong></div>
               {deliveredPercent !== null && <><div className="funding-track" aria-hidden="true"><span className="funding-delivered" style={{ width: Math.min(100, deliveredPercent) + '%' }} /></div><small>{formatPercent(deliveredPercent)} {t.caseCard.ofGoal}</small></>}
             </div>
           </div>
-          <p><strong>{t.publicRead.available}{colon(locale)}{formatMoney(financials.available,locale)}</strong></p>{financials.hasShortfall && <p role="status">{t.publicRead.shortfall}</p>}
-          <p className="progress-note">{t.casePage.progressNote}</p>
+          <p><strong>{t.publicRead.available}{colon(locale)}{money.of(financials.available)}</strong></p>{financials.hasShortfall && <p role="status">{t.publicRead.shortfall}</p>}
+          <p className="progress-note">{t.casePage.progressNote}</p><RateNote />
         </div>}
       </section>
 
@@ -173,12 +176,12 @@ function CaseView({ code, fund }: { code: string; fund: boolean }) {
         <div className="donors-section">
           <div className="content-heading" data-motion="reveal" id="donors"><p className="section-number">04 /</p><h2>{t.casePage.donors}</h2></div>
           <DonorTicker items={donors.map(donor => ({ id: donor.id, name: donor.name }))} anonymous={t.casePage.anonymous} label={f.moving} pause={f.pause} play={f.play} />
-          {donors.length ? <ul className="donor-list" data-motion="reveal">{donors.map(donor => <li key={donor.id}>{donor.avatarUrl && donor.name ? <img className="donor-dot" src={imageSource(donor.avatarUrl)} alt={donor.avatarAlt ?? ''} lang={donor.avatarAltLanguage} /> : <span className="donor-dot" aria-hidden="true" />}<div><strong>{donor.name ?? t.casePage.anonymous}</strong><time dateTime={donor.date}>{formatDate(donor.date, locale)}</time></div><b>{formatMoney(donor.amount, locale)}</b></li>)}</ul> : <p className="empty-note">{t.casePage.noDonors}</p>}
+          {donors.length ? <ul className="donor-list" data-motion="reveal">{donors.map(donor => <li key={donor.id}>{donor.avatarUrl && donor.name ? <img className="donor-dot" src={imageSource(donor.avatarUrl)} alt={donor.avatarAlt ?? ''} lang={donor.avatarAltLanguage} /> : <span className="donor-dot" aria-hidden="true" />}<div><strong>{donor.name ?? t.casePage.anonymous}</strong><time dateTime={donor.date}>{formatDate(donor.date, locale)}</time></div><b>{money.of(donor.amount)}</b></li>)}</ul> : <p className="empty-note">{t.casePage.noDonors}</p>}
           {historyButton(donorHistory)}<p className="list-note">{t.casePage.donorsNote}</p>
         </div>
         <div className="ledger-section">
           <div className="content-heading" data-motion="reveal"><p className="section-number">05 /</p><div><h2>{t.casePage.ledger}</h2><p>{t.casePage.ledgerIntro}</p></div></div>
-          {ledger.length ? <ul className="ledger-list" data-motion="reveal">{ledger.map(entry => <li key={entry.id} className={`ledger-${entry.kind}`}><div><span>{ledgerLabel(entry.kind, t) ?? entry.label}</span><strong>{entry.label}</strong>{entry.counterpartCaseCode && <small>{entry.counterpartCaseCode}</small>}{entry.correctedAmount>0 && <small>{t.publicRead.corrected}: {formatMoney(entry.correctedAmount,locale)} · {t.publicRead.net}: {formatMoney(entry.netAmount,locale)}</small>}<time dateTime={entry.date}>{formatDate(entry.date, locale)}</time></div><b>{entry.allocatedDelta < 0 || entry.deliveredDelta > 0 ? '−' : '+'}{formatMoney(entry.amount, locale)}</b></li>)}</ul> : <p className="empty-note">{t.casePage.noLedger}</p>}{historyButton(ledgerHistory)}
+          {ledger.length ? <ul className="ledger-list" data-motion="reveal">{ledger.map(entry => <li key={entry.id} className={`ledger-${entry.kind}`}><div><span>{ledgerLabel(entry.kind, t) ?? entry.label}</span><strong>{entry.label}</strong>{entry.counterpartCaseCode && <small>{entry.counterpartCaseCode}</small>}{entry.paid && <small className="ledger-paid">{fill(moneyCopy(locale).paidCounted, { paid: money.paid(entry.paid.amount, entry.paid.currency), amount: money.xof(entry.amount) })}</small>}{entry.correctedAmount>0 && <small>{t.publicRead.corrected}: {money.of(entry.correctedAmount)} · {t.publicRead.net}: {money.of(entry.netAmount)}</small>}<time dateTime={entry.date}>{formatDate(entry.date, locale)}</time></div><b>{entry.allocatedDelta < 0 || entry.deliveredDelta > 0 ? '−' : '+'}{money.of(entry.amount)}</b></li>)}</ul> : <p className="empty-note">{t.casePage.noLedger}</p>}{historyButton(ledgerHistory)}
         </div>
       </section>
 

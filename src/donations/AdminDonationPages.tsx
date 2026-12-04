@@ -11,7 +11,9 @@ import { donations, newIdempotencyKey } from '../api/donation-client';
 import { Guard } from '../identity/IdentityPages';
 import { useIdentitySession } from '../identity/SessionProvider';
 import { useI18n } from '../i18n/I18nContext';
-import { formatDate, formatMoney } from '../utils/format';
+import { formatDate } from '../utils/format';
+import { CURRENCIES, formatExact, formatRate, isCurrency, oneUnit, parseAmount, toXof, type CurrencyCode } from '../money/currency';
+import { rateIn, useCurrency } from '../money/CurrencyContext';
 import { ErrorSummary, FieldError, invalidProps, noProblems, type FieldErrors, type Problems } from '../forms/FieldErrors';
 import { donationCopy } from './copy';
 import { adminCopy } from './admin-copy';
@@ -25,8 +27,8 @@ const PERMISSION = 'donations.confirm';
 const fill = (text: string, values: Record<string, string>) => text.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');
 const text = (data: FormData, name: string) => String(data.get(name) ?? '').trim();
 const optional = (data: FormData, name: string) => { const value = text(data, name); return value ? { [name]: value } : {}; };
-/** Dollars typed by the reviewer to integer cents; NaN when it is not an amount. */
-const cents = (value: string) => { const n = Number(value.replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 100) : NaN; };
+/** An amount typed by the reviewer, in the minor unit of the gift's currency (currencies.md 4.2); NaN when it is not one. */
+const minorIn = (value: string, code: CurrencyCode) => parseAmount(value, code) ?? NaN;
 
 function errorMessage(c: Copy, error: DonationAdminError): string {
   if (error.code === 'validation_error') return fill(c.errors.validation_error, { fields: error.fields.map(f => `${f.name} (${f.code})`).join(', ') || '?' });
@@ -43,6 +45,8 @@ function useAction(ids: Record<string, string> = {}) {
   const { refresh } = useIdentitySession(); const lease = useContext(TokenContext);
   const { locale } = useI18n();
   const [busy, setBusy] = useState(false); const working = useRef(false);
+  // The last refusal, for a caller that answers one code itself (exchange_rate_changed, CU 4.3).
+  const last = useRef<DonationAdminError | null>(null);
   const [error, setError] = useState<DonationAdminError | null>(null);
   const [problems, setProblems] = useState<Problems>(noProblems);
   const form = useRef<HTMLFormElement | null>(null);
@@ -63,8 +67,9 @@ function useAction(ids: Record<string, string> = {}) {
     });
     target.querySelectorAll<HTMLInputElement>('input[data-amount]').forEach(field => {
       if (!field.id || found[field.id] || !field.value.trim()) return;
-      const value = field.value.trim();
-      if (!/^\d+([.,]\d{1,2})?$/.test(value)) found[field.id] = k.amount;
+      const code = isCurrency(field.dataset.currency) ? field.dataset.currency : 'XOF';
+      const value = field.value.replace(/[\s\u00a0\u202f]/g, '');
+      if (!(code === 'XOF' ? /^\d+$/ : /^\d+([.,]\d{1,2})?$/).test(value)) found[field.id] = k.amountIn[code];
       else if (Number(value.replace(',', '.')) <= 0) found[field.id] = k.amountPositive;
     });
     if (Object.keys(found).length === 0) { setProblems(noProblems); return true; }
@@ -74,11 +79,11 @@ function useAction(ids: Record<string, string> = {}) {
   async function run<T>(work: (token: string) => Promise<T>): Promise<T | undefined> {
     // The ref stops a second press that arrives before the disabled state is drawn.
     if (busy || working.current) return undefined;
-    working.current = true; setBusy(true); setError(null); setProblems(noProblems);
+    working.current = true; setBusy(true); setError(null); setProblems(noProblems); last.current = null;
     try { if (!lease.current) throw new DonationAdminError('csrf_invalid', '', 403); return await work(await lease.current); }
     catch (caught) {
       const problem = caught instanceof DonationAdminError ? caught : new DonationAdminError('network_error', '', 0);
-      setError(problem);
+      last.current = problem; setError(problem);
       // A refusal that names fields is shown on those fields, in words, never as raw names and codes.
       const said = donationCopy(locale).fieldProblems; const fields: FieldErrors = {};
       for (const f of problem.fields) {
@@ -91,7 +96,7 @@ function useAction(ids: Record<string, string> = {}) {
       return undefined;
     } finally { working.current = false; setBusy(false); }
   }
-  return { busy, error, run, check, problems, labels: shownLabels };
+  return { busy, error, run, check, problems, labels: shownLabels, last };
 }
 
 function Lease({ children }: { children: ReactNode }) {
@@ -108,10 +113,10 @@ function Staff({ children }: { children: () => ReactNode }) {
 
 /** The problems of the form a field belongs to; each form provides its own. */
 const FieldsContext = createContext<FieldErrors>({});
-function Field({ name, label, hint, type = 'text', required = false, defaultValue, max, amount = false }: { name: string; label: string; hint?: string; type?: string; required?: boolean; defaultValue?: string; max?: string; amount?: boolean }) {
+function Field({ name, label, hint, type = 'text', required = false, defaultValue, max, amount = false, currency = 'XOF' }: { name: string; label: string; hint?: string; type?: string; required?: boolean; defaultValue?: string; max?: string; amount?: boolean; currency?: CurrencyCode }) {
   const fields = useContext(FieldsContext);
   return <div className="identity-field"><label htmlFor={name}>{label}{required && <RequiredMark />}</label>
-    <input id={name} name={name} type={type} required={required} defaultValue={defaultValue} max={max} autoComplete="off" inputMode={amount ? 'decimal' : undefined} data-amount={amount ? '' : undefined} {...invalidProps(name, fields, hint ? name + '-hint' : undefined)} />
+    <input id={name} name={name} type={type} required={required} defaultValue={defaultValue} max={max} autoComplete="off" inputMode={amount ? (currency === 'XOF' ? 'numeric' : 'decimal') : undefined} data-amount={amount ? '' : undefined} data-currency={amount ? currency : undefined} {...invalidProps(name, fields, hint ? name + '-hint' : undefined)} />
     <FieldError id={name} fields={fields} />
     {hint && <small id={name + '-hint'}>{hint}</small>}</div>;
 }
@@ -185,7 +190,7 @@ function Queue() {
     {data && data.items.length > 0 && <ul className="donation-list">{data.items.map(item => <li key={item.id}>
       <Link to={`/admin/donations/${encodeURIComponent(item.id)}`}>
         <strong>{item.reference}</strong>
-        <span>{formatMoney(item.confirmedAmount ?? item.reportedAmount ?? 0, locale)} · {item.caseCode}</span>
+        <span>{formatExact(item.confirmedAmount ?? item.reportedAmount ?? 0, item.currency ?? 'XOF', locale)}{item.counted != null ? ` (${formatExact(item.counted, 'XOF', locale)})` : ''} · {item.caseCode}</span>
         <span>{c.state[item.state]} · {formatDate(item.decidedAt ?? item.reportedAt, locale, true)}</span>
         {item.payerName && <span>{item.payerName}</span>}
         <span className="donation-flags">
@@ -226,7 +231,9 @@ function Gift() {
 
   if (loadError) return <section className="donation-admin-panel"><Problem c={c} error={loadError} /><Link to="/admin/donations">{c.nav.queue}</Link></section>;
   if (!gift) return <section className="donation-admin-panel"><p role="status">{c.busy}</p></section>;
-  const money = (value: number | null) => value === null ? '—' : formatMoney(value, locale);
+  // The gift's own amounts, exactly, in its currency; what it counted for in FCFA beside them (CU 4.5).
+  const money = (value: number | null) => value === null ? '—' : formatExact(value, gift.currency ?? 'XOF', locale);
+  const xof = (value: number) => formatExact(value, 'XOF', locale);
   const date = (value: string | null) => value ? formatDate(value, locale, true) : '—';
 
   return <section className="donation-admin-panel">
@@ -270,15 +277,16 @@ function Gift() {
 
     {gift.state === 'confirmed' && <><h2>{c.detail.money}</h2>
       <p><strong>{c.detail.net}{colon(locale)}{money(gift.netAmount)}</strong></p>
+      {gift.currency && gift.counted != null && gift.rate && <p>{fill(c.counted.at, { amount: xof(gift.counted), one: oneUnit(gift.currency, locale), rate: formatRate(gift.rate, locale) })}{gift.netCounted != null ? ' · ' + fill(c.counted.net, { amount: xof(gift.netCounted) }) : ''}</p>}
       {gift.corrections.length > 0 && <><h3>{c.detail.corrections}</h3><ul className="donation-plain">{gift.corrections.map(correction =>
-        <li key={correction.ledgerEntryId}>{c.kinds[correction.kind]} · {money(correction.amount)} · {date(correction.at)}{correction.reason ? ` · ${(c.reasons as Record<string, string>)[correction.reason] ?? correction.reason}` : ''}</li>)}</ul></>}</>}
+        <li key={correction.ledgerEntryId}>{c.kinds[correction.kind]} · {money(correction.amount)}{correction.counted != null ? ` (−${xof(correction.counted)})` : ''} · {date(correction.at)}{correction.reason ? ` · ${(c.reasons as Record<string, string>)[correction.reason] ?? correction.reason}` : ''}</li>)}</ul></>}</>}
 
     {(gift.reentryOf || gift.reenteredAs) && <p className="donation-note">
       {gift.reentryOf && <>{c.detail.reentryOf} <Link to={`/admin/donations/${encodeURIComponent(gift.reentryOf)}`}>{gift.reentryOf}</Link></>}
       {gift.reenteredAs && <> {c.detail.reenteredAs} <Link to={`/admin/donations/${encodeURIComponent(gift.reenteredAs)}`}>{gift.reenteredAs}</Link></>}</p>}
 
     {gift.possibleDuplicates.length > 0 && <><h2>{c.detail.duplicates}</h2><ul className="donation-plain">{gift.possibleDuplicates.map(other =>
-      <li key={other.id}><Link to={`/admin/donations/${encodeURIComponent(other.id)}`}>{other.reference}</Link> · {money(other.amount)} · {c.state[other.state]} · {date(other.reportedAt)}</li>)}</ul></>}
+      <li key={other.id}><Link to={`/admin/donations/${encodeURIComponent(other.id)}`}>{other.reference}</Link> · {formatExact(other.amount, other.currency ?? 'XOF', locale)} · {c.state[other.state]} · {date(other.reportedAt)}</li>)}</ul></>}
 
     {gift.state === 'reported' && <><ConfirmForm key={'c' + done} c={c} gift={gift} onDone={accept} /><RejectForm key={'r' + done} c={c} gift={gift} onDone={accept} /></>}
     {gift.state === 'rejected' && <ReopenForm c={c} gift={gift} onDone={accept} />}
@@ -320,27 +328,81 @@ function Evidence({ c, gift, onDone }: FormProps) {
   </div>;
 }
 
-function ConfirmForm({ c, gift, onDone }: FormProps) {
-  const { locale } = useI18n(); const action = useAction(); const { busy, error, run } = action; const key = useRef(newIdempotencyKey());
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!action.check(event.currentTarget)) return; const data = new FormData(event.currentTarget);
-    const next = await run(token => donationAdmin.confirm(gift.id, {
-      caseCode: text(data, 'caseCode').toUpperCase(), confirmedAmount: cents(text(data, 'confirmedAmount')), receivedOn: text(data, 'receivedOn'),
-      listing: text(data, 'listing') as 'as_requested' | 'anonymous' | 'hidden', ...optional(data, 'providerReference'), ...optional(data, 'note'),
-    }, key.current, token, locale));
-    if (next) onDone(next);
+type ConfirmBody = Parameters<typeof donationAdmin.confirm>[1];
+type EntryBody = Parameters<typeof donationAdmin.enter>[0];
+
+/**
+ * The second step for money in another currency (currencies.md 4.3): the rate now, or the replaced
+ * gift's for a re-entry (4.6), and a summary in words naming it. The request then carries that rate.
+ */
+function useRateReview<B>(c: Copy) {
+  const { locale } = useI18n(); const { reload } = useCurrency();
+  const [pending, setPending] = useState<{ body: B; summary: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function show(code: CurrencyCode, minor: number, fixed: string | null, make: (rate: string, counted: string, one: string) => { body: B; summary: string }) {
+    setProblem(null);
+    let rate = fixed;
+    if (!rate) {
+      const list = await reload();
+      if (!list) { setPending(null); setProblem(c.ratesUnread); return; }
+      rate = rateIn(list, code);
+      if (!rate) { setPending(null); setProblem(c.errors.exchange_rate_missing); return; }
+    }
+    setPending(make(rate, formatExact(toXof(minor, code, rate) ?? 0, 'XOF', locale), oneUnit(code, locale)));
   }
-  return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}><legend>{c.confirm.title}</legend><RequiredNote />
+  return { pending, problem, show, fail: (text: string) => { setPending(null); setProblem(text); }, clear: () => { setPending(null); setProblem(null); } };
+}
+
+/** The summary in words, which takes the focus, with "Yes" and "Change". */
+function RateSummary({ summary, yes, change, busy, busyText, onYes, onChange }: { summary: string; yes: string; change: string; busy: boolean; busyText: string; onYes: () => void; onChange: () => void }) {
+  const shown = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { shown.current?.focus(); }, [summary]);
+  return <div className="donation-summary">
+    <p ref={shown} tabIndex={-1}><strong>{summary}</strong></p>
+    <p className="donation-search-actions"><button type="button" className="identity-primary" disabled={busy} onClick={onYes}>{busy ? busyText : yes}</button>
+      <button type="button" className="donation-secondary" disabled={busy} onClick={onChange}>{change}</button></p>
+  </div>;
+}
+
+function ConfirmForm({ c, gift, onDone }: FormProps) {
+  const { locale } = useI18n(); const action = useAction({ expectedRate: 'confirmedAmount' }); const { busy, error, run } = action; const key = useRef(newIdempotencyKey());
+  // A gift is confirmed in its own currency; one in dollars or euros is counted in FCFA (CU 4.3).
+  const code: CurrencyCode = gift.currency ?? 'XOF';
+  const review = useRateReview<ConfirmBody>(c);
+  async function ask(body: ConfirmBody) {
+    await review.show(code, body.confirmedAmount, null, (rate, counted, one) => ({ body: { ...body, expectedRate: rate },
+      summary: fill(c.confirm.summary, { amount: formatExact(body.confirmedAmount, code, locale), case: body.caseCode, counted, one, rate: formatRate(rate, locale) }) }));
+  }
+  async function send(body: ConfirmBody) {
+    const next = await run(token => donationAdmin.confirm(gift.id, body, key.current, token, locale));
+    if (next) { review.clear(); onDone(next); return; }
+    // The rate changed between the summary and "Yes": nothing was recorded; a new summary (CU 4.3).
+    // A new summary is a new intended action, with its own key (money-out.md 7).
+    if (action.last.current?.code === 'exchange_rate_changed') { key.current = newIdempotencyKey(); const { expectedRate: _, ...rest } = body; await ask(rest); }
+  }
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (review.pending || !action.check(event.currentTarget)) return; const data = new FormData(event.currentTarget);
+    const body: ConfirmBody = {
+      caseCode: text(data, 'caseCode').toUpperCase(), confirmedAmount: minorIn(text(data, 'confirmedAmount'), code), receivedOn: text(data, 'receivedOn'),
+      listing: text(data, 'listing') as 'as_requested' | 'anonymous' | 'hidden', ...optional(data, 'providerReference'), ...optional(data, 'note'),
+    };
+    if (code === 'XOF') await send(body); else await ask(body);
+  }
+  return <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy || !!review.pending}><legend>{c.confirm.title}</legend><RequiredNote />
     <p className="donation-keep">{c.confirm.duty}</p>
     <Field name="caseCode" label={c.confirm.caseCode} hint={c.confirm.caseCodeHint} required />
-    <Field name="confirmedAmount" label={c.confirm.amount} required amount />
+    <Field name="confirmedAmount" label={fill(c.confirm.amount, { currency: c.currencyName[code] })} required amount currency={code} />
     <DayField name="receivedOn" label={c.confirm.receivedOn} />
     <Field name="providerReference" label={c.confirm.providerReference} />
     <Choice name="listing" label={c.confirm.listing} defaultValue="as_requested" options={[['as_requested', c.confirm.as_requested], ['anonymous', c.confirm.anonymous], ['hidden', c.confirm.hidden]]} />
     <Field name="note" label={c.confirm.note} hint={c.confirm.noteHint} />
     <Problem c={c} error={error} action={action} />
-    <button className="identity-primary" type="submit">{busy ? c.busy : c.confirm.submit}</button>
-  </fieldset></FieldsContext.Provider></form>;
+    {!review.pending && <button className="identity-primary" type="submit">{busy ? c.busy : code === 'XOF' ? c.confirm.submit : c.confirm.review}</button>}
+  </fieldset>
+  {review.problem && <p className="identity-error" role="alert">{review.problem}</p>}
+  {review.pending && <RateSummary summary={review.pending.summary} yes={c.confirm.yes} change={c.confirm.change} busy={busy} busyText={c.busy}
+    onYes={() => { if (review.pending) void send(review.pending.body); }} onChange={review.clear} />}
+  </FieldsContext.Provider></form>;
 }
 
 function RejectForm({ c, gift, onDone }: FormProps) {
@@ -370,17 +432,20 @@ function ReopenForm({ c, gift, onDone }: FormProps) {
 /** The question comes first: did money go back? Two forms with different required fields (8.1). */
 function CorrectionForms({ c, gift, onDone }: FormProps) {
   const { locale } = useI18n(); const [kind, setKind] = useState<'reversal' | 'refund' | null>(null);
+  // Typed in the gift's own currency; the FCFA effect uses the gift's own rate (CU 4.4).
+  const code: CurrencyCode = gift.currency ?? 'XOF';
+  const amountLabel = fill(c.correct.amount, { currency: c.currencyName[code] });
   const reversal = useAction({ amount: 'reversalAmount', reason: 'reversalReason', note: 'reversalNote' });
   const refund = useAction({ amount: 'refundAmount', note: 'refundNote', providerReference: 'refundReference' }); const key = useRef(newIdempotencyKey());
   async function onReversal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!reversal.check(event.currentTarget)) return; const data = new FormData(event.currentTarget);
-    const next = await reversal.run(token => donationAdmin.reverse(gift.id, { amount: cents(text(data, 'reversalAmount')), reason: text(data, 'reversalReason') as 'duplicate_confirmation' | 'wrong_amount' | 'wrong_case' | 'not_received' | 'other', note: text(data, 'reversalNote') }, key.current, token, locale));
+    const next = await reversal.run(token => donationAdmin.reverse(gift.id, { amount: minorIn(text(data, 'reversalAmount'), code), reason: text(data, 'reversalReason') as 'duplicate_confirmation' | 'wrong_amount' | 'wrong_case' | 'not_received' | 'other', note: text(data, 'reversalNote') }, key.current, token, locale));
     if (next) onDone(next);
   }
   async function onRefund(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!refund.check(event.currentTarget)) return; const data = new FormData(event.currentTarget);
     const reference = text(data, 'refundReference');
-    const next = await refund.run(token => donationAdmin.refund(gift.id, { amount: cents(text(data, 'refundAmount')), refundedOn: text(data, 'refundedOn'), note: text(data, 'refundNote'), ...(reference ? { providerReference: reference } : {}) }, key.current, token, locale));
+    const next = await refund.run(token => donationAdmin.refund(gift.id, { amount: minorIn(text(data, 'refundAmount'), code), refundedOn: text(data, 'refundedOn'), note: text(data, 'refundNote'), ...(reference ? { providerReference: reference } : {}) }, key.current, token, locale));
     if (next) onDone(next);
   }
   return <div className="donation-action"><h2>{c.correct.title}</h2><p>{c.correct.intro}</p><fieldset className="donation-display"><legend>{c.correct.question}</legend>
@@ -388,13 +453,13 @@ function CorrectionForms({ c, gift, onDone }: FormProps) {
       <label className="donation-method"><input type="radio" name="correction" checked={kind === 'refund'} onChange={() => { setKind('refund'); key.current = newIdempotencyKey(); }} /><span>{c.correct.refundTitle}</span></label>
     </fieldset>
     {kind === 'reversal' && <form onSubmit={onReversal} noValidate><FieldsContext.Provider value={reversal.problems.fields}><fieldset disabled={reversal.busy}><p>{c.correct.reversalBody}</p><RequiredNote />
-      <Field name="reversalAmount" label={c.correct.amount} required amount />
+      <Field name="reversalAmount" label={amountLabel} required amount currency={code} />
       <Choice name="reversalReason" label={c.correct.reason} options={[['duplicate_confirmation', c.reasons.duplicate_confirmation], ['wrong_amount', c.reasons.wrong_amount], ['wrong_case', c.reasons.wrong_case], ['not_received', c.reasons.not_received], ['other', c.reasons.other]]} />
       <Field name="reversalNote" label={c.correct.note} required />
       <Problem c={c} error={reversal.error} action={reversal} />
       <button className="identity-primary" type="submit">{reversal.busy ? c.busy : c.correct.submitReversal}</button></fieldset></FieldsContext.Provider></form>}
     {kind === 'refund' && <form onSubmit={onRefund} noValidate><FieldsContext.Provider value={refund.problems.fields}><fieldset disabled={refund.busy}><p>{c.correct.refundBody}</p><RequiredNote />
-      <Field name="refundAmount" label={c.correct.amount} required amount />
+      <Field name="refundAmount" label={amountLabel} required amount currency={code} />
       <DayField name="refundedOn" label={c.correct.refundedOn} />
       <Field name="refundReference" label={c.correct.providerReference} />
       <Field name="refundNote" label={c.correct.note} required />
@@ -424,40 +489,67 @@ const OTHER_WAY = '__other';
 
 function ManualEntry() {
   const { locale } = useI18n(); const c = adminCopy(locale); const navigate = useNavigate();
-  const action = useAction({ 'method.id': 'methodId', 'method.description': 'methodDescription', method: 'methodId', 'display.publicName': 'publicName' });
+  const action = useAction({ 'method.id': 'methodId', 'method.description': 'methodDescription', method: 'methodId', 'display.publicName': 'publicName', currency: 'entryCurrency', expectedRate: 'reentryOf' });
   const { busy, error, run } = action; const key = useRef(newIdempotencyKey());
+  const review = useRateReview<EntryBody>(c);
+  // Money that came another way names its currency; a method has its own (currencies.md 4.1).
+  const [otherCurrency, setOtherCurrency] = useState<CurrencyCode>('XOF');
   const [mode, setMode] = useState<'named' | 'anonymous' | 'hidden'>('anonymous');
   // The active methods, by name. Money that came another way is described instead.
   const [methods, setMethods] = useState<Awaited<ReturnType<typeof donations.listMethods>>['methods']>([]); const [way, setWay] = useState('');
   useEffect(() => { let alive = true; donations.listMethods(locale).then(r => { if (alive) setMethods(r.methods); }, () => undefined); return () => { alive = false; }; }, [locale]);
   useEffect(() => { document.title = c.entry.title; }, [c]);
+  const code: CurrencyCode = way === OTHER_WAY ? otherCurrency : (methods.find(m => m.id === way)?.currency ?? 'XOF');
+  async function ask(body: EntryBody) {
+    // A re-entry counts at the rate of the gift it replaces, read from its staff detail (CU 4.6).
+    let fixed: string | null = null;
+    if (body.reentryOf) {
+      try { fixed = (await donationAdmin.get(body.reentryOf, locale)).rate ?? null; } catch { review.fail(c.entry.reentryUnread); return; }
+    }
+    const template = body.reentryOf && fixed ? c.entry.reentrySummary : c.entry.summary;
+    await review.show(code, body.amount, fixed, (rate, counted, one) => ({ body: { ...body, expectedRate: rate },
+      summary: fill(template, { amount: formatExact(body.amount, code, locale), case: body.caseCode, counted, one, rate: formatRate(rate, locale) }) }));
+  }
+  async function send(body: EntryBody) {
+    const created = await run(token => donationAdmin.enter(body, key.current, token, locale));
+    if (created) { navigate(`/admin/donations/${encodeURIComponent(created.id)}`); return; }
+    // The rate changed between the summary and "Yes": nothing was recorded; a new summary (CU 4.3).
+    // A new summary is a new intended action, with its own key (money-out.md 7).
+    if (action.last.current?.code === 'exchange_rate_changed') { key.current = newIdempotencyKey(); const { expectedRate: _, ...rest } = body; await ask(rest); }
+  }
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); if (!action.check(event.currentTarget)) return; const data = new FormData(event.currentTarget);
+    event.preventDefault(); if (review.pending || !action.check(event.currentTarget)) return; const data = new FormData(event.currentTarget);
     const methodId = way === OTHER_WAY ? '' : text(data, 'methodId'); const description = way === OTHER_WAY ? text(data, 'methodDescription') : '';
-    const created = await run(token => donationAdmin.enter({
-      caseCode: text(data, 'caseCode').toUpperCase(), amount: cents(text(data, 'amount')), receivedOn: text(data, 'receivedOn'),
-      method: methodId ? { id: methodId } : { description }, payerName: text(data, 'payerName'),
+    const body: EntryBody = {
+      caseCode: text(data, 'caseCode').toUpperCase(), amount: minorIn(text(data, 'amount'), code), receivedOn: text(data, 'receivedOn'),
+      method: methodId ? { id: methodId } : { description }, ...(way === OTHER_WAY && code !== 'XOF' ? { currency: code } : {}), payerName: text(data, 'payerName'),
       display: mode === 'named' ? { mode, publicName: text(data, 'publicName') } : { mode },
       note: text(data, 'note'), ...optional(data, 'providerReference'), ...optional(data, 'reentryOf'),
-    }, key.current, token, locale));
-    if (created) navigate(`/admin/donations/${encodeURIComponent(created.id)}`);
+    };
+    if (code === 'XOF') await send(body); else await ask(body);
   }
   return <section className="donation-admin-panel">
     <p><Link to="/admin/donations">{c.nav.queue}</Link></p>
     <h1>{c.entry.title}</h1><p className="donation-keep">{c.entry.intro}</p>
-    <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy}>
+    <form className="donation-action" onSubmit={onSubmit} noValidate><FieldsContext.Provider value={action.problems.fields}><fieldset disabled={busy || !!review.pending}>
       <RequiredNote />
       <Field name="caseCode" label={c.entry.caseCode} required />
-      <Field name="amount" label={c.entry.amount} required amount />
+      <Field name="amount" label={fill(c.entry.amount, { currency: c.currencyName[code] })} required amount currency={code} />
       <DayField name="receivedOn" label={c.entry.receivedOn} />
       <div className="identity-field"><label htmlFor="methodId">{c.entry.methodId}<RequiredMark /></label>
         <select id="methodId" name="methodId" required value={way} onChange={event => setWay(event.target.value)} {...invalidProps('methodId', action.problems.fields)}>
           <option value="" disabled>—</option>
-          {methods.map(m => <option key={m.id} value={m.id}>{m.labels[locale]}</option>)}
+          {methods.map(m => <option key={m.id} value={m.id}>{m.labels[locale]} ({c.currencyName[m.currency ?? 'XOF']})</option>)}
           <option value={OTHER_WAY}>{c.entry.otherWay}</option>
         </select>
         <FieldError id="methodId" fields={action.problems.fields} /></div>
       {way === OTHER_WAY && <Field name="methodDescription" label={c.entry.methodDescription} required />}
+      {way === OTHER_WAY && <div className="identity-field"><label htmlFor="entryCurrency">{c.entry.currency}<RequiredMark /></label>
+        <select id="entryCurrency" name="entryCurrency" required value={otherCurrency} onChange={event => { if (isCurrency(event.target.value)) setOtherCurrency(event.target.value); }} {...invalidProps('entryCurrency', action.problems.fields, 'entryCurrency-hint')}>
+          {CURRENCIES.map(x => <option key={x} value={x}>{c.currencyName[x]}</option>)}
+        </select>
+        <FieldError id="entryCurrency" fields={action.problems.fields} />
+        <small id="entryCurrency-hint">{c.entry.currencyHint}</small></div>}
       <Field name="payerName" label={c.entry.payerName} required />
       <Field name="providerReference" label={c.entry.providerReference} hint={c.entry.providerReferenceHint} />
       <fieldset className="donation-display"><legend>{c.entry.display}<RequiredMark /></legend>
@@ -470,7 +562,11 @@ function ManualEntry() {
         <Field name="reentryOf" label={c.entry.reentryOf} />
       </details>
       <Problem c={c} error={error} action={action} />
-      <button className="identity-primary" type="submit">{busy ? c.busy : c.entry.submit}</button>
-    </fieldset></FieldsContext.Provider></form>
+      {!review.pending && <button className="identity-primary" type="submit">{busy ? c.busy : code === 'XOF' ? c.entry.submit : c.entry.review}</button>}
+    </fieldset>
+    {review.problem && <p className="identity-error" role="alert">{review.problem}</p>}
+    {review.pending && <RateSummary summary={review.pending.summary} yes={c.entry.yes} change={c.entry.change} busy={busy} busyText={c.busy}
+      onYes={() => { if (review.pending) void send(review.pending.body); }} onChange={review.clear} />}
+    </FieldsContext.Provider></form>
   </section>;
 }

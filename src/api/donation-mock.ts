@@ -1,6 +1,7 @@
 // In-memory mock of the giving flow, for building and browser-testing the UI without a backend.
 // It is loaded only in mock mode (VITE_API_MODE=mock) and never in a real build. It holds a couple
-// of sample payment methods and keeps reported gifts in memory so the receipt and status pages work.
+// of sample payment methods, one per currency like the development data (currencies.md 12), and keeps
+// reported gifts in memory so the receipt and status pages work.
 import { APP_CONFIG } from '../config';
 import { ApiError } from './client';
 import type { DonationClient } from './donation-client';
@@ -12,12 +13,15 @@ type Status = DonationOperations['getDonationStatus']['response'];
 
 const methods: DonationOperations['listPaymentMethods']['response'] = {
   methods: [
-    { id: 'zelle', position: 1, detailsId: 'zelle-v1', labels: { en: 'Zelle', fr: 'Zelle' },
+    { id: 'zelle', currency: 'USD', position: 1, detailsId: 'pmd_MockZelleDetails000001', labels: { en: 'Zelle', fr: 'Zelle' },
       instructions: { en: 'Send with Zelle to the number below, then report your gift here.', fr: 'Envoyez avec Zelle au numéro ci-dessous, puis déclarez votre don ici.' },
       recipient: [{ labels: { en: 'Zelle phone number', fr: 'Numéro Zelle' }, value: '+1 555 0100 (sample)', format: 'text' }] },
-    { id: 'paypal', position: 2, detailsId: 'paypal-v1', labels: { en: 'PayPal', fr: 'PayPal' },
+    { id: 'paypal', currency: 'EUR', position: 2, detailsId: 'pmd_MockPaypalDetails00001', labels: { en: 'PayPal', fr: 'PayPal' },
       instructions: { en: 'Open the PayPal link, send your gift, then report it here.', fr: 'Ouvrez le lien PayPal, envoyez votre don, puis déclarez-le ici.' },
       recipient: [{ labels: { en: 'PayPal link', fr: 'Lien PayPal' }, value: 'https://paypal.me/sample', format: 'link' }] },
+    { id: 'orange_money', position: 3, detailsId: 'pmd_MockOrangeDetails00001', labels: { en: 'Orange Money', fr: 'Orange Money' },
+      instructions: { en: 'Send with Orange Money to the number below, then report your gift here.', fr: 'Envoyez avec Orange Money au numéro ci-dessous, puis déclarez votre don ici.' },
+      recipient: [{ labels: { en: 'Orange Money number', fr: 'Numéro Orange Money' }, value: '+227 00 00 00 00 (sample)', format: 'text' }] },
   ],
 };
 
@@ -43,13 +47,15 @@ export const mockDonationClient: DonationClient = {
     const reference = `${group(4)}-${group(4)}`;
     const trackingCode = `${reference}-${group(4)}-${group(4)}-${group(4)}`;
     const reportedAt = new Date().toISOString();
+    // A gift is in its method's currency (CU 4.1); absent means FCFA.
+    const currency = methods.methods.find(m => m.detailsId === body.paymentDetailsId)?.currency;
     save({
-      trackingCode, reference, state: 'reported', caseCode: body.caseCode.toUpperCase(),
+      ...(currency ? { currency } : {}), trackingCode, reference, state: 'reported', caseCode: body.caseCode.toUpperCase(),
       reportedAmount: body.amount, reportedAt, decidedAt: null, confirmedAmount: null,
       confirmedCaseCode: null, netAmount: null, rejectionReason: null, evidenceAttached: false,
     });
     const receipt: Receipt = {
-      reference, trackingCode, state: 'reported', caseCode: body.caseCode.toUpperCase(), amount: body.amount, reportedAt,
+      ...(currency ? { currency } : {}), reference, trackingCode, state: 'reported', caseCode: body.caseCode.toUpperCase(), amount: body.amount, reportedAt,
       evidenceUpload: { token: 'mock-' + reference, expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(), maxBytes: 5242880, formats: ['image/jpeg', 'image/png'] },
     };
     return delay(receipt);

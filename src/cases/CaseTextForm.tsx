@@ -31,11 +31,12 @@ export function CaseTextForm({ item, onSaved }: { item: StaffCase | null; onSave
     event.preventDefault(); setSaved(false);
     const data = new FormData(event.currentTarget); const t = (name: string) => textOf(data, name);
     const pair = (field: 'title' | 'summary' | 'story') => ({ en: t(`${field}.en`), fr: t(`${field}.fr`) });
-    const goalText = (t('goal') ?? '').replace(/[,\s$]/g, '');
+    // Whole FCFA, 1 to 100,000,000 (currencies.md 2, case-administration.md 2).
+    const goalText = (t('goal') ?? '').replace(/[\s\u00a0\u202f]/g, '');
     const problemsHere: [string, string][] = [];
-    if (goalText && !/^\d{1,7}(\.\d{1,2})?$/.test(goalText)) problemsHere.push(['goal', c.form.goalInvalid]);
+    if (goalText && !(/^\d{1,9}$/.test(goalText) && Number(goalText) >= 1 && Number(goalText) <= 100000000)) problemsHere.push(['goal', c.form.goalInvalid]);
     const body: CaseText = { category: String(data.get('category') ?? ''), title: pair('title'), summary: pair('summary'), story: pair('story'),
-      publicName: t('publicName') ?? '', goal: goalText ? Math.round(Number(goalText) * 100) : null, deadline: t('deadline') };
+      publicName: t('publicName') ?? '', goal: goalText ? Number(goalText) : null, deadline: t('deadline') };
     if (!(body.title.en && body.story.en) && !(body.title.fr && body.story.fr)) problemsHere.push(['title.en', c.form.needOneTitle]);
     setLocal(problemsHere);
     if (problemsHere.length) { document.getElementById('case-' + problemsHere[0]![0].replace('.', '-'))?.focus(); return; }
@@ -59,7 +60,7 @@ export function CaseTextForm({ item, onSaved }: { item: StaffCase | null; onSave
       return <Field key={name} name={name} label={label} hint={hint} initial={v(field, l)} problems={problems} options={{ max, lang: l, rows: field === 'story' ? 10 : field === 'summary' ? 3 : undefined }} />;
     })}
     <Field name="publicName" label={c.form.publicName} hint={c.form.publicNameHint} initial={item?.publicName ?? ''} problems={problems} options={{ max: 60 }} />
-    <Field name="goal" label={c.form.goal} hint={c.form.goalHint} initial={item?.goal != null ? String(item.goal / 100) : ''} problems={problems} options={{ inputMode: 'decimal' }} />
+    <Field name="goal" label={c.form.goal} hint={c.form.goalHint} initial={item?.goal != null ? String(item.goal) : ''} problems={problems} options={{ inputMode: 'numeric' }} />
     <Field name="deadline" label={c.form.deadline} hint={c.form.deadlineHint} initial={item?.deadline ?? ''} problems={problems} options={{ type: 'date' }} />
     <Problem error={error} />
     <button className="identity-primary" type="submit">{busy ? c.saving : item ? c.form.save : c.form.create}</button>

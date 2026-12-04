@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, waitHeading, waitForm, fill, submit, settle, signIn, signOut, staffSignIn, reachAccount, freshTotp, signUpByEmail } from './lib.mjs';
+import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, waitHeading, waitForm, fill, submit, settle, signIn, signOut, staffSignIn, reachAccount, freshTotp, signUpByEmail, fcfa, chooseFcfa } from './lib.mjs';
 import { sweep, keyboard } from './ui-checks.mjs';
 const ENV = 'A: dev profile, HTTP preview', origin = 'http://127.0.0.1:4173', DB = 'apv-m1b-accept-dev';
 const log = fs.readFileSync(path.join(EVIDENCE, 'backend-dev.log'), 'utf8');
@@ -28,7 +28,7 @@ async function signInWith(page, email, password, stay) {
   await submit(page); await settle(page);
 }
 async function report(page, amount, payer, publicName) {
-  clear(); await page.goto(origin + '/give'); await page.locator('.donation-recipient').waitFor({ timeout: 15000 });
+  clear(); await page.goto(origin + '/give'); await page.locator('.donation-recipient').waitFor({ timeout: 15000 }); await chooseFcfa(page);
   await page.locator('#amount').fill(String(amount)); await page.locator('#payerName').fill(payer);
   if (publicName) { await page.locator('#display').check(); await page.locator('#publicName').fill(publicName); }
   await page.locator('.identity-panel form button[type=submit]').click(); await page.locator('.donation-tracking').waitFor({ timeout: 15000 });
@@ -67,7 +67,7 @@ await check('m3-my-gifts', ENV, 'A gift reported while signed in is in My gifts 
   await page.goto(origin + '/account'); await waitHeading(page, 'My account'); await page.getByRole('link', { name: 'My gifts' }).click();
   await waitHeading(page, 'My gifts'); await page.locator('.account-gift').first().waitFor({ timeout: 15000 });
   const first = await page.locator('.account-gift').first().innerText();
-  assert.match(first, /Waiting to be verified/); assert.match(first, /\$31/);
+  assert.match(first, /Waiting to be verified/); assert.match(first, fcfa(31));
   assert.ok(!first.includes('M3 Signed In Payer') && !first.includes(named.code.slice(10)), 'nothing private in the list');
   assert.ok(!first.includes('Added with its tracking code'));
   return 'listed as reported, waiting, without payer name or code';

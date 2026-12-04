@@ -4,6 +4,7 @@ import { HeaderAccountLink } from './HeaderAccountLink';
 import { SITE_NAME } from '../config';
 import { useI18n } from '../i18n/I18nContext';
 import { LanguageSwitch } from './LanguageSwitch';
+import { CurrencySwitch, useCurrency } from '../money/CurrencyContext';
 import { ThemeSwitch } from './ThemeSwitch';
 import { siteCopy } from '../pages/site-copy';
 
@@ -28,6 +29,9 @@ export function Layout() {
   const { t, locale } = useI18n();
   const { pathname, search } = useLocation();
   const site = siteCopy(locale);
+  // Rates that could not be read are read again on the next page opened (currencies.md 3.3).
+  const { retry } = useCurrency();
+  useEffect(() => { retry(); }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
   // On a phone the header is two rows: it leaves while the page is scrolled down and returns as soon
   // as it is scrolled up. The style sheet applies this at phone width only, and shows the header
   // whenever something in it has the focus. Near the top of the page it is always shown.
@@ -64,7 +68,7 @@ export function Layout() {
           <Link to="/about">{site.nav.about}</Link>
           <Link to="/contact">{site.nav.contact}</Link>
         </nav>
-        <div className="header-actions"><ThemeSwitch /><LanguageSwitch /><HeaderAccountLink /><Link className="header-give" to="/cases">{t.nav.give}<span aria-hidden="true">↗</span></Link></div>
+        <div className="header-actions"><ThemeSwitch /><LanguageSwitch /><CurrencySwitch /><HeaderAccountLink /><Link className="header-give" to="/cases">{t.nav.give}<span aria-hidden="true">↗</span></Link></div>
       </header>
       <main id="main" tabIndex={-1}><Outlet /></main>
       <footer className="site-footer">
@@ -78,6 +82,7 @@ export function Layout() {
         </div>
         <p className="tax-line">{t.footer.line}</p>
         <LanguageSwitch />
+        <CurrencySwitch />
       </footer>
     </div>
   );

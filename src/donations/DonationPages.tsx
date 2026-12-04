@@ -9,8 +9,11 @@ import { ApiError, api } from '../api/client';
 import { donations, newIdempotencyKey, DonationError } from '../api/donation-client';
 import type { DonationOperations } from '../api/generated/identity-api';
 import { useAsync } from '../hooks/useAsync';
-import { useI18n } from '../i18n/I18nContext';
-import { formatMoney, formatDate } from '../utils/format';
+import { fill, useI18n } from '../i18n/I18nContext';
+import { formatDate } from '../utils/format';
+import { formatExact, formatWhole, fromXof, type CurrencyCode } from '../money/currency';
+import { RateNote, rateIn, useCurrency, useMoney } from '../money/CurrencyContext';
+import { moneyCopy } from '../money/money-copy';
 import { LoadingState } from '../components/States';
 import { donationCopy } from './copy';
 import { siteCopy } from '../pages/site-copy';
@@ -100,11 +103,14 @@ export function GivingPage() {
   const [fresh, setFresh] = useState<{ methods: Method[]; at: Date } | null>(null);
   const [firstRead, setFirstRead] = useState<Date | null>(null);
   const [pending, setPending] = useState<Report | null>(null);
-  // Only to say that a funded case still welcomes gifts; the form does not depend on this read.
-  const funded = useAsync(async () => {
-    if (target === FUND) return false;
-    try { const item = (await api.getCase(target, locale)).case; return item.goal !== null && item.goal > 0 && item.received >= item.goal; } catch { return false; }
+  // Only to say that a funded case still welcomes gifts, and what it still needs (currencies.md
+  // 6.4); the form does not depend on this read.
+  const goal = useAsync(async () => {
+    if (target === FUND) return null;
+    try { const item = (await api.getCase(target, locale)).case; return item.goal !== null && item.goal > 0 ? { goal: item.goal, received: item.received } : null; } catch { return null; }
   }, [target, locale]);
+  const funded = { data: !!goal.data && goal.data.received >= goal.data.goal };
+  const { rates } = useCurrency();
 
   useEffect(() => { document.title = c.give.title; }, [c]);
   useEffect(() => { if (methods.data) setFirstRead(new Date()); }, [methods.data]);
@@ -115,6 +121,25 @@ export function GivingPage() {
   if (receipt) return <ReceiptView receipt={receipt} target={target} emailed={sentEmail.current} />;
 
   const chosen = list.find(m => m.id === methodId) ?? null;
+  // A gift is in its method's currency (currencies.md 4.1): FCFA when the method names none.
+  const giftCurrency: CurrencyCode = chosen?.currency ?? 'XOF';
+  const currencyOf = (m: Method): CurrencyCode => m.currency ?? 'XOF';
+  /**
+   * What the case still needs, in the chosen method's currency, as a hint (CU 6.2, 6.4): exact in
+   * FCFA; converted, "about", in another currency, and "less than $1" when it rounds to nothing.
+   */
+  const needs = (() => {
+    if (!goal.data || goal.data.received >= goal.data.goal) return null;
+    const left = goal.data.goal - goal.data.received;
+    if (giftCurrency === 'XOF') return fill(c.give.caseNeedsExact, { amount: formatExact(left, 'XOF', locale) });
+    const units = fromXof(left, rateIn(rates, giftCurrency));
+    if (units === null) return null;
+    return units === 0
+      ? fill(c.give.caseNeedsExact, { amount: fill(moneyCopy(locale).lessThan, { amount: formatWhole(1, giftCurrency, locale) }) })
+      : fill(c.give.caseNeeds, { amount: formatWhole(units, giftCurrency, locale) });
+  })();
+  /** The typed amount in the gift currency's minor unit (currencies.md 4.2). */
+  const minorOf = (text: string) => giftCurrency === 'XOF' ? Number(text) : Math.round(Number(text.replace(',', '.')) * 100);
 
   if (methods.error) return <div className="donation-wrap"><section className="identity-panel">
     <p className="identity-eyebrow">{c.give.title}</p><h1>{c.give.title}</h1>
@@ -159,11 +184,12 @@ export function GivingPage() {
     const found: FieldErrors = {}; const k = c.check;
     const textOf = (name: string) => String(data.get(name) ?? '').trim();
     if (!chosen) found.method = k.method;
-    const amountText = textOf('amount');
+    const amountText = textOf('amount').replace(/[\s\u00a0\u202f]/g, '');
     if (!amountText) found.amount = k.amountRequired;
-    else if (!/^\d+([.,]\d*)?$/.test(amountText)) found.amount = k.amountNumber;
+    else if (!/^\d+([.,]\d*)?$/.test(amountText)) found.amount = k.amountNumberIn[giftCurrency];
+    else if (giftCurrency === 'XOF' && /[.,]/.test(amountText)) found.amount = k.amountWhole;
     else if (/[.,]\d{3,}$/.test(amountText)) found.amount = k.amountCents;
-    else { const cents = Math.round(Number(amountText.replace(',', '.')) * 100); if (cents < 1) found.amount = k.amountPositive; else if (cents > 10_000_000_000) found.amount = k.amountMax; }
+    else { const minor = minorOf(amountText); if (minor < 1) found.amount = k.amountPositive; else if (minor > 10_000_000_000) found.amount = k.amountMax; }
     const paidOn = textOf('paidOn');
     if (!paidOn) found.paidOn = k.dateRequired; else if (paidOn > dayIn(zone, 1)) found.paidOn = k.dateLate; else if (paidOn < dayIn(zone, -90)) found.paidOn = k.dateEarly;
     const textRule = (id: string, min: number, max: number, required: string | null) => {
@@ -203,7 +229,7 @@ export function GivingPage() {
     if (Object.keys(checked).length) { setError(null); setProblems({ fields: checked, general: null, shown: Date.now() }); return; }
     setProblems(noProblems);
     if (!chosen) return;
-    const amount = Math.round(Number(String(data.get('amount')).trim().replace(',', '.')) * 100);
+    const amount = minorOf(String(data.get('amount')).replace(/[\s\u00a0\u202f]/g, ''));
     const body = {
       caseCode: target, amount, paymentDetailsId: chosen.detailsId,
       paidOn: String(data.get('paidOn')), payerName: String(data.get('payerName')).trim(),
@@ -240,7 +266,7 @@ export function GivingPage() {
       <fieldset className="donation-methods"><legend>{c.give.chooseMethod}<RequiredMark /></legend>
         {list.map((m, i) => <label key={m.id} className="donation-method">
           <input id={i === 0 ? 'method' : undefined} type="radio" name="method" required value={m.id} checked={methodId === m.id} onChange={() => setMethodId(m.id)} />
-          <span>{m.labels[locale]}</span>
+          <span>{m.labels[locale]} <small className="donation-currency">{c.give.currencyOf[currencyOf(m)]}</small></span>
         </label>)}
       </fieldset>
       {/* "Another way" is not a payment method: it sends no report and leads to the contact page (lifecycle 2.3). */}
@@ -248,9 +274,10 @@ export function GivingPage() {
       {chosen && <Recipient method={chosen} readAt={fresh?.at ?? firstRead} />}
 
       <div className="identity-field"><label htmlFor="amount">{c.give.amount}<RequiredMark /></label>
-        <input id="amount" name="amount" inputMode="decimal" required autoComplete="off" {...invalidProps('amount', problems.fields, 'amount-hint')} />
+        <input id="amount" name="amount" inputMode={giftCurrency === 'XOF' ? 'numeric' : 'decimal'} required autoComplete="off" {...invalidProps('amount', problems.fields, 'amount-hint')} />
         <FieldError id="amount" fields={problems.fields} />
-        <small id="amount-hint">{c.give.amountHint}</small></div>
+        <small id="amount-hint">{c.give.amountHintIn[giftCurrency]}{needs ? ' ' + needs : ''}</small>
+        {needs && giftCurrency !== 'XOF' && <RateNote code={giftCurrency} />}</div>
 
       <div className="identity-field"><label htmlFor="paidOn">{c.give.paidOn}<RequiredMark /></label>
         <input id="paidOn" name="paidOn" type="date" required defaultValue={dayIn(undefined)} min={dayIn(zone, -90)} max={dayIn(zone, 1)} {...invalidProps('paidOn', problems.fields)} />
@@ -365,15 +392,19 @@ export function StatusPage() {
 function StatusResult({ status }: { status: Status }) {
   const { locale } = useI18n(); const c = donationCopy(locale);
   const fmt = (s: string, v: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+  // The gift's own amounts, exactly, in its currency; once confirmed, what it counted for (CU 4.5).
+  const money = useMoney();
+  const paid = (minor: number) => money.paid(minor, status.currency);
+  const counted = money.counted(status.currency, status.counted, status.rate);
   return <div className="donation-status" role="status">
-    <p className="donation-reference">{fmt(c.status.reportedAmount, { amount: formatMoney(status.reportedAmount, locale) })} · {status.reference}</p>
+    <p className="donation-reference">{fmt(c.status.reportedAmount, { amount: paid(status.reportedAmount) })} · {status.reference}</p>
     {status.state === 'reported' && <p>{c.status.reported}</p>}
     {status.state === 'confirmed' && <>
-      <p>{fmt(c.status.confirmedOn, { date: status.decidedAt ? formatDate(status.decidedAt, locale, true) : '', amount: formatMoney(status.confirmedAmount ?? 0, locale) })}</p>
+      <p>{fmt(c.status.confirmedOn, { date: status.decidedAt ? formatDate(status.decidedAt, locale, true) : '', amount: paid(status.confirmedAmount ?? 0) })}{counted ? ` (${counted})` : ''}</p>
       {status.confirmedCaseCode && <p>{status.confirmedCaseCode !== status.caseCode
         ? fmt(c.status.bothCases, { reported: status.caseCode, case: status.confirmedCaseCode })
         : fmt(c.status.confirmedCase, { case: status.confirmedCaseCode })}</p>}
-      {status.netAmount !== null && status.netAmount !== status.confirmedAmount && <p>{fmt(c.status.net, { amount: formatMoney(status.netAmount, locale) })}</p>}
+      {status.netAmount !== null && status.netAmount !== status.confirmedAmount && <p>{fmt(c.status.net, { amount: paid(status.netAmount) })}</p>}
     </>}
     {status.state === 'rejected' && <>
       <p>{c.status.rejected}</p>

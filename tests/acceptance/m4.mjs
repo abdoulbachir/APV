@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { PNG } from 'pngjs';
-import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, sleep, staffSignIn, mailTo, signUpByEmail, signOut } from './lib.mjs';
+import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, sleep, staffSignIn, mailTo, signUpByEmail, signOut, fcfa, chooseFcfa } from './lib.mjs';
 
 const ENV = 'A: dev profile, HTTP preview, local mail catcher', origin = 'http://127.0.0.1:4173', api = 'http://127.0.0.1:8080/api', DB = 'apv-m1b-accept-dev';
 const devLog = fs.readFileSync(path.join(EVIDENCE, 'backend-dev.log'), 'utf8');
@@ -139,7 +139,7 @@ await check('m4-narrow', ENV, 'An administrator narrows consent (pictures taken 
 const G = `guest.${tag}@example.test`;
 await check('m4-collection-ended', ENV, 'A guest gives to the case with an address for updates; the gift is confirmed; staff end the collection; after the hold the guest gets "collection ended" with their own amount; gifts are no longer accepted', async () => {
   clear(); const PG = await open(); const g = await PG.open('/give?case=' + code);   // given to this case from its own page
-  await g.locator('.donation-recipient').waitFor({ timeout: 15000 }); await g.locator('#amount').fill('40'); await g.locator('#payerName').fill('Payer ' + tag);
+  await g.locator('.donation-recipient').waitFor({ timeout: 15000 }); await chooseFcfa(g); await g.locator('#amount').fill('40'); await g.locator('#payerName').fill('Payer ' + tag);
   await g.getByLabel('Email me when this gift is confirmed or changes').check(); await g.locator('#updatesEmail').fill(G);
   await g.locator('.identity-panel form button[type=submit]').click(); await g.locator('.donation-tracking').waitFor({ timeout: 15000 });
   secret('tracking code', (await g.locator('.donation-tracking').innerText()).trim());
@@ -150,7 +150,7 @@ await check('m4-collection-ended', ENV, 'A guest gives to the case with an addre
   await reviewer.locator('.donation-action button.identity-primary').first().click(); await reviewer.locator('.donation-ok').waitFor({ timeout: 15000 });
   await admin.reload(); await button(admin, 'End the collection').click(); const since = Date.now(); await button(admin, 'Yes, end the collection').click(); await ok(admin, 'Collection ended.');
   assert.equal((await publicCase(code)).body.case.acceptingDonations, false);
-  const m = await mailWith(G, since, code); assert.match(m.Text, /\$40/); assert.match(m.Text, /\/track/);
+  const m = await mailWith(G, since, code); assert.match(m.Text, fcfa(40)); assert.match(m.Text, /\/track/);
   return m.Subject;
 });
 
@@ -164,7 +164,7 @@ await check('m4-help-delivered', ENV, 'Staff mark the help delivered with a hand
 
 await check('m4-withdraw', ENV, 'Withdrawing the case replaces its texts with the approved notice and keeps its totals; the staff screen says it is withdrawn', async () => {
   await button(admin, 'Withdraw this case').click(); await button(admin, 'Yes, withdraw for good').click(); await ok(admin, 'Withdrawn.');
-  const pub = (await publicCase(code)).body.case; assert.equal(pub.title, 'Case withdrawn'); assert.equal(pub.publicName, ''); assert.equal(pub.received, 4000);
+  const pub = (await publicCase(code)).body.case; assert.equal(pub.title, 'Case withdrawn'); assert.equal(pub.publicName, ''); assert.equal(pub.received, 40);
   const search = await (await fetch(api + '/cases?q=' + tag)).json(); assert.equal(search.items.length, 0, 'the old title is still found');
 });
 

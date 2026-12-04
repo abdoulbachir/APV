@@ -105,7 +105,11 @@ async function run(browser, locale, theme, width) {
     await go('/admin/cases/new', '[name="title.en"]');
     await page.locator('[name="title.en"]').fill('School fees for three children');
     await page.locator('[name="story.en"]').fill('Fictional sample. A mother of three raises her children alone and needs help with school fees.');
+    // The goal is whole FCFA: "1,200.50" is refused before anything is sent; "120 050" is 120050.
     await page.locator('[name="goal"]').fill('1,200.50');
+    await page.locator('form button[type=submit]').first().click(); await page.locator('#case-goal-error').waitFor();
+    assert.equal(posts('/api/admin/cases').length, 0, 'a goal with decimals was sent');
+    await page.locator('[name="goal"]').fill('120 050');
     await page.locator('form button[type=submit]').first().click();
     await page.waitForURL(origin + '/admin/cases/HELP-016'); await page.locator('h1').waitFor();
     const created = posts('/api/admin/cases').at(-1).body;
