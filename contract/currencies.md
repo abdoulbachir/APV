@@ -24,7 +24,7 @@ A gift keeps the amount and the currency the donor actually paid (4). What it co
 
 **[M6 design] FCFA is implicit; any other currency is explicit.** In the API an amount of case money never carries a currency: it is FCFA. A gift paid in FCFA carries no currency field either. Only a gift paid in another currency says so (`currency`), with what it was counted for (`counted`) and at which rate (`rate`). The same holds in the public ledger (7).
 
-**[M6 design]** `Site.currency` (`GET /site`) is `XOF` from 0.11.0. Until the milestone 6 build merges, the schema also accepts `USD`, which the current backend and the frontend's mock still send; the builds change both, with the fixtures and the example. Once both the backend and the frontend builds have merged, a small contract PR narrows the schema to `XOF` alone.
+**[M6 design]** `Site.currency` (`GET /site`) is `XOF` from 0.11.0. From 0.11.2, after both milestone 6 builds merged, the schema allows `XOF` alone (D14).
 
 ## 3. Exchange rates
 
