@@ -26,19 +26,22 @@ class EmailFormatsTest {
         assertThat(EmailFormats.money(25000, "XOF", Language.FR)).matches("25[\\u00a0\\u202f]000.*").doesNotContain("$");
     }
 
-    /** contract/currencies.md 1: "F CFA 60,000" / "60 000 F CFA", as Intl.NumberFormat writes them, spaces included. */
+    /**
+     * contract/currencies.md 1 (0.11.1): FCFA in one word, after the number with the language's
+     * grouping and a no-break space, in every language; dollars and euros as Intl.NumberFormat writes them.
+     */
     @Test
-    void fCfaAsTheSiteFormatsIt_withASpaceBetweenTheSymbolAndTheDigits() {
-        assertThat(EmailFormats.money(60000, "XOF", Language.EN)).isEqualTo("F\u202FCFA\u00A060,000");
-        assertThat(EmailFormats.money(60000, "XOF", Language.FR)).isEqualTo("60\u202F000\u00A0F\u202FCFA");
-        assertThat(EmailFormats.money(49476, "XOF", Language.EN)).isEqualTo("F\u202FCFA\u00A049,476");
-        // A symbol of signs keeps touching the digits; one after them is untouched.
+    void fcfaAfterTheNumber_inOneWord_dollarsAndEurosAsTheSiteFormatsThem() {
+        assertThat(EmailFormats.money(60000, "XOF", Language.EN)).isEqualTo("60,000\u00A0FCFA");
+        assertThat(EmailFormats.money(60000, "XOF", Language.FR)).isEqualTo("60\u202F000\u00A0FCFA");
+        assertThat(EmailFormats.money(49476, "XOF", Language.EN)).isEqualTo("49,476\u00A0FCFA");
+        assertThat(EmailFormats.money(720000, "XOF", Language.FR)).isEqualTo("720\u202F000\u00A0FCFA");
+        assertThat(EmailFormats.money(1, "XOF", Language.EN)).isEqualTo("1\u00A0FCFA");
+        assertThat(EmailFormats.money(10_000_000_000L, "XOF", Language.EN)).isEqualTo("10,000,000,000\u00A0FCFA");
         assertThat(EmailFormats.money(8246, "USD", Language.EN)).isEqualTo("$82.46");
+        assertThat(EmailFormats.money(8246, "USD", Language.FR)).isEqualTo("82,46\u00A0$US");
         assertThat(EmailFormats.money(7500, "EUR", Language.EN)).isEqualTo("€75");
         assertThat(EmailFormats.money(7500, "EUR", Language.FR)).isEqualTo("75\u00A0€");
-        assertThat(EmailFormats.spaced("F CFA60,000", "F CFA")).isEqualTo("F CFA\u00A060,000");
-        assertThat(EmailFormats.spaced("60 000 F CFA", "F CFA")).isEqualTo("60 000 F CFA");
-        assertThat(EmailFormats.spaced("$50", "$")).isEqualTo("$50");
     }
 
     @Test

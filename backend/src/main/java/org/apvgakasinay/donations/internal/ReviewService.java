@@ -63,7 +63,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class ReviewService {
 
     static final String PERMISSION = "donations.confirm";
-    /** The bound of one movement (FT 5): what a gift counts for in F CFA never passes it (contract/currencies.md 4.3). */
+    /** The bound of one movement (FT 5): what a gift counts for in FCFA never passes it (contract/currencies.md 4.3). */
     static final long MAX_MOVEMENT = 10_000_000_000L;
     private static final Logger LOG = LoggerFactory.getLogger(ReviewService.class);
 
@@ -76,7 +76,7 @@ public class ReviewService {
     }
 
     /**
-     * {@code currency} is USD or EUR when given, null for F CFA (implicit); {@code expectedRate} the
+     * {@code currency} is USD or EUR when given, null for FCFA (implicit); {@code expectedRate} the
      * rate the screen showed, null when it sent none (contract/currencies.md 4.1, 4.3, 4.6).
      */
     public record Entry(String caseCode, long amount, LocalDate receivedOn, String providerReference, String methodId,
@@ -204,7 +204,7 @@ public class ReviewService {
                 .orElseThrow(() -> ApiException.invalid("method", "invalid_value", "method.id does not name a payment method"));
     }
 
-    /** A named method's currency, which a given {@code currency} must match; otherwise the one given, or F CFA (4.1). */
+    /** A named method's currency, which a given {@code currency} must match; otherwise the one given, or FCFA (4.1). */
     private static String entryCurrency(Entry request, Method method) {
         if (method == null) {
             return request.currency() == null ? Rates.KEPT : request.currency();
@@ -215,19 +215,19 @@ public class ReviewService {
         return method.currency();
     }
 
-    /** Required for a gift in another currency, refused for one in F CFA (4.3). */
+    /** Required for a gift in another currency, refused for one in FCFA (4.3). */
     private static void expectedRateFits(String currency, BigDecimal expectedRate) {
         if (Rates.KEPT.equals(currency) && expectedRate != null) {
-            throw ApiException.invalid("expectedRate", "invalid_value", "expectedRate is only for a gift in another currency than F CFA");
+            throw ApiException.invalid("expectedRate", "invalid_value", "expectedRate is only for a gift in another currency than FCFA");
         }
         if (!Rates.KEPT.equals(currency) && expectedRate == null) {
-            throw ApiException.invalid("expectedRate", "required", "expectedRate is required for a gift in another currency than F CFA");
+            throw ApiException.invalid("expectedRate", "required", "expectedRate is required for a gift in another currency than FCFA");
         }
     }
 
     // ------------------------------------------------------------------ decisions
 
-    /** What a gift counts for in F CFA, and the rate it was counted at (null for F CFA). */
+    /** What a gift counts for in FCFA, and the rate it was counted at (null for FCFA). */
     private record Counting(long counted, BigDecimal rate) {
 
         GiftPayment paid(String currency, long amount) {
@@ -260,7 +260,7 @@ public class ReviewService {
     private static Counting counted(long amount, BigDecimal rate, String field) {
         long counted = Rates.counted(amount, 2, rate);
         if (counted > MAX_MOVEMENT) {
-            throw ApiException.invalid(field, "out_of_range", field + " counts for more than " + MAX_MOVEMENT + " F CFA");
+            throw ApiException.invalid(field, "out_of_range", field + " counts for more than " + MAX_MOVEMENT + " FCFA");
         }
         return new Counting(counted, rate);
     }
@@ -484,8 +484,8 @@ public class ReviewService {
         if (providerReference != null && gifts.refundReferenceRecorded(gift.id(), providerReference)) {
             throw refused(gift, actor, caller, "duplicate_payment_reference", duplicateReference());
         }
-        // In F CFA a correction removes its own amount. In another currency it is typed in that currency, up
-        // to what still stands of the gift in it, and removes in F CFA the running total at the gift's own
+        // In FCFA a correction removes its own amount. In another currency it is typed in that currency, up
+        // to what still stands of the gift in it, and removes in FCFA the running total at the gift's own
         // rate less what the earlier corrections removed (contract/currencies.md 4.4).
         long removed = amount;
         GiftPayment paid = null;
@@ -513,7 +513,7 @@ public class ReviewService {
         DonationAudit.Details details = DonationAudit.details().gift(gift.publicId()).put("amount", amount).put("reason", reason)
                 .put("ledger_entry", entry.entryPublicId()).put("remaining", entry.remainingCents());
         if (gift.rate() != null) {
-            // Its amount above is in the gift's currency; the F CFA it removed and the gift's rate (contract/currencies.md 11).
+            // Its amount above is in the gift's currency; the FCFA it removed and the gift's rate (contract/currencies.md 11).
             details.put("currency", gift.currency()).put("counted", removed).put("rate", Rates.written(gift.rate()));
         }
         audit.changed(kind == CorrectionKind.REFUND ? "donation.refunded" : "donation.reversed", caller, actor.id(), details);
@@ -719,7 +719,7 @@ public class ReviewService {
                 row.evidence(), flags(row));
     }
 
-    /** The currency part of a gift's views; null for a gift in F CFA (contract/currencies.md 4.5). */
+    /** The currency part of a gift's views; null for a gift in FCFA (contract/currencies.md 4.5). */
     private static Views.Foreign foreign(Listed row) {
         Gift gift = row.gift();
         boolean confirmed = gift.confirmed();

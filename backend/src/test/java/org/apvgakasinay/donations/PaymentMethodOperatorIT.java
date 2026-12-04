@@ -82,7 +82,7 @@ class PaymentMethodOperatorIT {
         assertThat(run("payment-method-list", "")).startsWith("0\n").contains("No payment method exists");
 
         // Contract 0.11.0 (currencies.md 4.1): the command asks for the currency after the position.
-        assertThat(run("payment-method-create", "zelle\nZelle\nZelle\n1\nGBP\n")).startsWith("1\n").contains("XOF (F CFA), USD or EUR");
+        assertThat(run("payment-method-create", "zelle\nZelle\nZelle\n1\nGBP\n")).startsWith("1\n").contains("XOF (FCFA), USD or EUR");
         String created = run("payment-method-create", "zelle\nZelle\nZelle\n1\nxof\n");
         assertThat(created).startsWith("0\n").contains("Created, inactive, in XOF");
         assertThat(one("select active::text || '|' || currency from payment_method where id = 'zelle'")).isEqualTo("false|XOF");

@@ -7,15 +7,23 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
  * In the dev profile only: replaces the database content with the fixture file named by
  * {@code apv.fixtures.path} every time the application starts. With no path, nothing is loaded.
+ * It runs after the account and team seeders, as it always has, and before the payment-method
+ * seeder (order 50), which then finds the gifts of an older development database gone and gives
+ * the methods their currencies in the same start.
  */
 @Component
 @Profile("dev")
+@Order(DevFixtureLoader.ORDER)
 class DevFixtureLoader implements ApplicationRunner {
+
+    /** After the account seeder (10) and the team seeder (30); before the payment-method seeder (50). */
+    static final int ORDER = 40;
 
     private static final Logger log = LoggerFactory.getLogger(DevFixtureLoader.class);
 

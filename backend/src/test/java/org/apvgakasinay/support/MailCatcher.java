@@ -80,9 +80,28 @@ public final class MailCatcher {
             if (!to.equalsIgnoreCase(address)) {
                 continue;
             }
-            mails.add(new Mail(id, to, message.path("Subject").asText(), message.path("Text").asText(), message.path("HTML").asText(), message));
+            Mail mail = new Mail(id, to, message.path("Subject").asText(), message.path("Text").asText(), message.path("HTML").asText(), message);
+            spelled(mail);
+            mails.add(mail);
         }
         return mails;
+    }
+
+    private static final Pattern SPACED = Pattern.compile("F(\\s|\\u00A0|\\u202F|&nbsp;|&#160;|&#8239;)+CFA");
+    private static final Pattern BEFORE =
+            Pattern.compile("FCFA([ \\u00A0\\u202F]|&nbsp;|&#160;|&#8239;)*\\d");
+
+    /**
+     * Currencies 7.6 (contract/currencies.md 1, 0.11.1), on every email a test reads here: FCFA in
+     * one word, after the number, never "F CFA" and never before a number, in the subject, the
+     * text and the HTML.
+     */
+    private static void spelled(Mail mail) {
+        for (String part : List.of(mail.subject(), mail.text(), mail.html())) {
+            if (SPACED.matcher(part).find() || BEFORE.matcher(part).find()) {
+                throw new AssertionError("FCFA not written as contract/currencies.md 1 says, in the email \"" + mail.subject() + "\"");
+            }
+        }
     }
 
     /** Every message in the catcher. */

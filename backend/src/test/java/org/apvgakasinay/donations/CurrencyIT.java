@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Currencies (contract/currencies.md, "CU"; contract/tests/currency-acceptance.md): the rates, the
- * methods' currencies, counting in F CFA at confirmation and manual entry, corrections rounded on
+ * methods' currencies, counting in FCFA at confirmation and manual entry, corrections rounded on
  * the running total, the new fields and the confirmation email. Test names start with the
  * identifier of the scenario they cover, {@code cu3_1_...} for 3.1. Unless a test says otherwise,
  * USD is at 600 and EUR at 655.957, as the acceptance list assumes.
@@ -362,13 +362,13 @@ class CurrencyIT extends DonationIntegration {
         assertThat(count("select count(*) from ledger_entry where kind = 'donation' and case_id = (select id from aid_case where code = 'HELP-904')"))
                 .isEqualTo(1);
 
-        // The public ledger: amount is the F CFA effect; paid and rate say what was paid.
+        // The public ledger: amount is the FCFA effect; paid and rate say what was paid.
         JsonNode line = entry(ledger("HELP-904"), entryId);
         assertThat(line.get("amount").asLong()).isEqualTo(49_476);
         assertThat(line.get("paid").get("amount").asLong()).isEqualTo(8246);
         assertThat(line.get("paid").get("currency").asText()).isEqualTo("USD");
         assertThat(line.get("rate").asText()).isEqualTo("600");
-        // Absent on a gift in F CFA and on a disbursement (the fixture's HELP-901).
+        // Absent on a gift in FCFA and on a disbursement (the fixture's HELP-901).
         for (JsonNode other : ledger("HELP-901").get("items")) {
             assertThat(other.has("paid")).as(other.toString()).isFalse();
             assertThat(other.has("rate")).as(other.toString()).isFalse();
@@ -378,7 +378,7 @@ class CurrencyIT extends DonationIntegration {
         assertThat(status.get("counted").asLong()).isEqualTo(49_476);
         assertThat(status.get("rate").asText()).isEqualTo("600");
         assertThat(status.get("netCounted").asLong()).isEqualTo(49_476);
-        // The audit names the currency, the F CFA and the rate.
+        // The audit names the currency, the FCFA and the rate.
         assertThat(audits("donation.confirmed")).contains("\"currency\": \"USD\"").contains("\"counted\": \"49476\"").contains("\"rate\": \"600\"");
     }
 
@@ -470,7 +470,7 @@ class CurrencyIT extends DonationIntegration {
         assertThat(entered(cash("FUND", 1, "USD", "600")).get("counted").asLong()).isEqualTo(6);
         usd("650");
         assertThat(entered(cash("FUND", 1, "USD", "650")).get("counted").asLong()).isEqualTo(7);
-        // In F CFA: no currency, no rate, counted is the amount.
+        // In FCFA: no currency, no rate, counted is the amount.
         JsonNode francs = entered(cash("FUND", 5_000, null, null));
         assertThat(francs.has("currency")).isFalse();
         assertThat(ledgerAmount(francs.get("ledgerEntryId").asText())).isEqualTo(5_000);
@@ -489,7 +489,7 @@ class CurrencyIT extends DonationIntegration {
         // Named, without currency: the method's.
         entry.remove("currency");
         assertThat(entered(entry).get("counted").asLong()).isEqualTo(6_000);
-        // F CFA is never named, and nothing else is a currency (negative requests of the contract).
+        // FCFA is never named, and nothing else is a currency (negative requests of the contract).
         assertFieldError(enter(cash("FUND", 1_000, "XOF", null)), "currency", "invalid_value");
         assertFieldError(enter(cash("FUND", 1_000, "GBP", null)), "currency", "invalid_value");
     }
@@ -700,9 +700,9 @@ class CurrencyIT extends DonationIntegration {
         advance(java.time.Duration.ofMinutes(10).plusSeconds(1));
         giftEmails.handleDue();
         String english = plain(mailTo("en." + GUEST).text());
-        assertThat(english).contains("$82.46, counted as F CFA 49,476");
+        assertThat(english).contains("$82.46, counted as 49,476 FCFA");
         String french = plain(mailTo("fr." + GUEST).text());
-        assertThat(french).contains("82,46 $US, compté pour 49 476 F CFA,");
+        assertThat(french).contains("82,46 $US, compté pour 49 476 FCFA,");
     }
 
     /** Every kind of space a formatter puts in an amount, as a plain space. */

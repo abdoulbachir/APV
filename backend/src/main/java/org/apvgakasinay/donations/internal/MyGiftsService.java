@@ -169,7 +169,7 @@ public class MyGiftsService {
         rows.forEach(row -> currencies.put(row.id(), row.currency()));
         Map<Long, List<Mine.Correction>> corrections = new HashMap<>();
         for (MineCorrection correction : gifts.corrections(ids)) {
-            // What it removed in F CFA, for a gift in another currency only (contract/currencies.md 4.4).
+            // What it removed in FCFA, for a gift in another currency only (contract/currencies.md 4.4).
             Long counted = org.apvgakasinay.shared.Rates.KEPT.equals(currencies.get(correction.donationId())) ? null : correction.counted();
             corrections.computeIfAbsent(correction.donationId(), id -> new ArrayList<>())
                     .add(new Mine.Correction(counted, correction.kind(), correction.amount(), Timestamps.format(correction.at())));

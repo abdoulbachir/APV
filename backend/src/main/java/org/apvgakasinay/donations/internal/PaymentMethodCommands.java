@@ -165,13 +165,13 @@ public class PaymentMethodCommands implements OperatorCommandSet {
         return answer.trim();
     }
 
-    private static final String CURRENCY_QUESTION = "Currency the donors pay in: XOF (F CFA, mobile money), USD or EUR";
+    private static final String CURRENCY_QUESTION = "Currency the donors pay in: XOF (FCFA, mobile money), USD or EUR";
 
     /** XOF, USD or EUR, typed in any case. */
     private static String currency(String text) {
         String code = text.toUpperCase(java.util.Locale.ROOT);
         if (!Set.of("XOF", "USD", "EUR").contains(code)) {
-            throw new Refused("the currency must be XOF (F CFA), USD or EUR");
+            throw new Refused("the currency must be XOF (FCFA), USD or EUR");
         }
         return code;
     }

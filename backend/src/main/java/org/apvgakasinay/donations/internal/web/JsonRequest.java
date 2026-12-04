@@ -319,12 +319,12 @@ final class JsonRequest {
         return rate;
     }
 
-    /** A currency other than F CFA, {@code USD} or {@code EUR}; null when absent (F CFA is implicit, contract/currencies.md 2). */
+    /** A currency other than FCFA, {@code USD} or {@code EUR}; null when absent (FCFA is implicit, contract/currencies.md 2). */
     String foreignCurrency(String name) {
         return values.get(name) == null ? null : oneOf(name, java.util.Set.of("USD", "EUR"));
     }
 
-    /** An amount, 1 to 10,000,000,000: whole F CFA, or a gift's amount in the minor unit of its currency (contract/currencies.md 4.2). */
+    /** An amount, 1 to 10,000,000,000: whole FCFA, or a gift's amount in the minor unit of its currency (contract/currencies.md 4.2). */
     long amount(String name) {
         String field = prefix + name;
         Object value = values.get(name);

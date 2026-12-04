@@ -10,10 +10,12 @@ import org.apvgakasinay.support.MailCatcher;
 import org.junit.jupiter.api.Test;
 
 /**
- * Currencies 7.2 to 7.4 (contract/tests/currency-acceptance.md; contract/currencies.md 8): the
- * amount handed over in "help delivered" is in F CFA, followed, for a reader whose latest
+ * Currencies 7.2 to 7.5 (contract/tests/currency-acceptance.md; contract/currencies.md 8): the
+ * amount handed over in "help delivered" is in FCFA, followed, for a reader whose latest
  * standing gift to the case was in another currency, by about as much in that currency at the
- * current rate. USD at 600, EUR at 655.957.
+ * current rate; "Your gifts" is what stands of what the reader paid, in each currency, then the
+ * FCFA in brackets. USD at 600, EUR at 655.957. Every email read here is also checked for the
+ * spelling of FCFA (7.6, {@link MailCatcher}).
  */
 class CurrencyEmailsIT extends MoneyIntegration {
 
@@ -29,9 +31,17 @@ class CurrencyEmailsIT extends MoneyIntegration {
 
     /** A guest's gift by a method, confirmed at the method currency's rate; its identifier is returned. */
     private String gift(String code, String details, long amount, String expectedRate, String address) {
+        return gift(code, details, amount, expectedRate, address, "en");
+    }
+
+    /** The same, reported in a language: the language of the gift's emails (contract/email.md 2.5). */
+    private String gift(String code, String details, long amount, String expectedRate, String address, String language) {
+        Browser guest = browser();
+        guest.extraHeaders.put("Accept-Language", language);
+        guest.csrf();
         Map<String, Object> report = new java.util.LinkedHashMap<>(reportOf(code, amount, details));
         report.put("updatesEmail", address);
-        Reported gift = reported(post(visitor(), "/api/donations", body(report), key()));
+        Reported gift = reported(post(guest, "/api/donations", body(report), key()));
         Map<String, Object> confirmation = new java.util.LinkedHashMap<>(confirmationOf(code, amount));
         if (expectedRate != null) {
             confirmation.put("expectedRate", expectedRate);
@@ -49,11 +59,28 @@ class CurrencyEmailsIT extends MoneyIntegration {
         assertThat(delivered.status()).as(delivered.body()).isEqualTo(200);
     }
 
+    private void refunded(String giftId, long amount) {
+        Browser.Answer refund = post(theOwner().browser(), "/api/admin/donations/" + giftId + "/refunds",
+                body(map("amount", amount, "refundedOn", TODAY, "note", "The donor asked for part of it back.")), key());
+        assertThat(refund.status()).as(refund.body()).isEqualTo(200);
+    }
+
     /** The "help delivered" email to an address, its spaces made plain. */
     private String helpDelivered(String address) {
+        return mail(address, "reached the family", "est arrivée à la famille");
+    }
+
+    /** The "collection ended" email to an address, its spaces made plain. */
+    private String collectionEnded(String address) {
+        return mail(address, "collection for", "reached its goal", "collecte pour", "a atteint son objectif");
+    }
+
+    /** The one email to an address whose subject has one of these, its spaces made plain. */
+    private String mail(String address, String... subjects) {
         outboxWorker.sendDue();
         for (int attempt = 0; attempt < 50; attempt++) {
-            List<MailCatcher.Mail> found = MailCatcher.to(address).stream().filter(mail -> mail.subject().contains("reached the family")).toList();
+            List<MailCatcher.Mail> found = MailCatcher.to(address).stream()
+                    .filter(mail -> java.util.Arrays.stream(subjects).anyMatch(mail.subject()::contains)).toList();
             if (!found.isEmpty()) {
                 assertThat(found).hasSize(1);
                 return found.get(0).text().replace('\u00A0', ' ').replace('\u202F', ' ');
@@ -65,7 +92,13 @@ class CurrencyEmailsIT extends MoneyIntegration {
                 throw new IllegalStateException(interrupted);
             }
         }
-        throw new AssertionError("no help-delivered email to " + address);
+        throw new AssertionError("no email about " + String.join(" or ", subjects) + " to " + address);
+    }
+
+    /** The line of an email's text that starts with a label. */
+    private static String line(String text, String label) {
+        return text.lines().map(String::strip).filter(line -> line.startsWith(label)).findFirst()
+                .orElseThrow(() -> new AssertionError("no \"" + label + "\" in the email"));
     }
 
     @Test
@@ -73,13 +106,13 @@ class CurrencyEmailsIT extends MoneyIntegration {
         MailCatcher.clear();
         rates();
         String code = published(false);
-        // $1,200 at 600: 720,000 F CFA.
+        // $1,200 at 600: 720,000 FCFA.
         gift(code, dollars, 120_000, "600", "dollar.guest@example.org");
         gift(code, details(), 1_000, null, "franc.guest@example.org");
         delivered(code, 720_000);
         advance(Duration.ofMinutes(31));
-        assertThat(helpDelivered("dollar.guest@example.org")).contains("F CFA 720,000, about $1,200, was handed over to the family.");
-        assertThat(helpDelivered("franc.guest@example.org")).contains("F CFA 720,000 was handed over to the family.").doesNotContain("about");
+        assertThat(helpDelivered("dollar.guest@example.org")).contains("720,000 FCFA, about $1,200, was handed over to the family.");
+        assertThat(helpDelivered("franc.guest@example.org")).contains("720,000 FCFA was handed over to the family.").doesNotContain("about");
     }
 
     @Test
@@ -102,7 +135,41 @@ class CurrencyEmailsIT extends MoneyIntegration {
         assertThat(refund.status()).as(refund.body()).isEqualTo(200);
         delivered(refunded, 720_000);
         advance(Duration.ofMinutes(31));
-        assertThat(helpDelivered("both.guest@example.org")).contains("F CFA 720,000, about €1,098, was handed over to the family.");
-        assertThat(helpDelivered("refunded.guest@example.org")).contains("F CFA 720,000, about $1,200, was handed over to the family.");
+        assertThat(helpDelivered("both.guest@example.org")).contains("720,000 FCFA, about €1,098, was handed over to the family.");
+        assertThat(helpDelivered("refunded.guest@example.org")).contains("720,000 FCFA, about $1,200, was handed over to the family.");
+    }
+
+    /**
+     * 7.5, in English and French, in "collection ended" and "help delivered": $82.46 at 600 less $20
+     * refunded is $62.46, counting 49,476 - 12,000 = 37,476 FCFA; with 50,000 FCFA beside it,
+     * 87,476 FCFA; FCFA alone has no brackets.
+     */
+    @Test
+    void cu7_5_yourGifts_inEachCurrencyPaid_thenTheFcfaInBrackets() {
+        MailCatcher.clear();
+        rates();
+        String code = published(false);
+        for (String language : List.of("en", "fr")) {
+            refunded(gift(code, dollars, 8_246, "600", "dollar." + language + "@example.org", language), 2_000);
+            refunded(gift(code, dollars, 8_246, "600", "both." + language + "@example.org", language), 2_000);
+            gift(code, details(), 50_000, null, "both." + language + "@example.org", language);
+            gift(code, details(), 50_000, null, "franc." + language + "@example.org", language);
+        }
+        Browser.Answer ended = postEmpty(theOwner(), "/api/admin/cases/" + code + "/end-collection");
+        assertThat(ended.status()).as(ended.body()).isEqualTo(200);
+        advance(Duration.ofMinutes(31));
+        assertYourGifts(this::collectionEnded);
+        delivered(code, 100_000);
+        advance(Duration.ofMinutes(31));
+        assertYourGifts(this::helpDelivered);
+    }
+
+    private void assertYourGifts(java.util.function.Function<String, String> email) {
+        assertThat(line(email.apply("dollar.en@example.org"), "Your gifts")).isEqualTo("Your gifts: $62.46 (37,476 FCFA)");
+        assertThat(line(email.apply("both.en@example.org"), "Your gifts")).isEqualTo("Your gifts: 50,000 FCFA and $62.46 (87,476 FCFA)");
+        assertThat(line(email.apply("franc.en@example.org"), "Your gifts")).isEqualTo("Your gifts: 50,000 FCFA");
+        assertThat(line(email.apply("dollar.fr@example.org"), "Vos dons")).isEqualTo("Vos dons : 62,46 $US (37 476 FCFA)");
+        assertThat(line(email.apply("both.fr@example.org"), "Vos dons")).isEqualTo("Vos dons : 50 000 FCFA et 62,46 $US (87 476 FCFA)");
+        assertThat(line(email.apply("franc.fr@example.org"), "Vos dons")).isEqualTo("Vos dons : 50 000 FCFA");
     }
 }

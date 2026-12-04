@@ -27,11 +27,17 @@ public final class EmailFormats {
         return language == Language.FR ? Locale.FRANCE : Locale.US;
     }
 
+    /** The kept currency, written after the number (contract/currencies.md 1). */
+    private static final String XOF = "XOF";
+
     /**
-     * @param minorUnits the amount in the currency's smallest unit (cents for dollars and euros, whole francs for F CFA)
+     * @param minorUnits the amount in the currency's smallest unit (cents for dollars and euros, whole francs for FCFA)
      * @param currency   the ISO 4217 code of the gift's currency
      */
     public static String money(long minorUnits, String currency, Language language) {
+        if (XOF.equals(currency)) {
+            return fcfa(minorUnits, language);
+        }
         Currency unit = Currency.getInstance(currency);
         int digits = Math.max(0, unit.getDefaultFractionDigits());
         BigDecimal value = BigDecimal.valueOf(minorUnits, digits);
@@ -40,22 +46,16 @@ public final class EmailFormats {
         boolean whole = value.stripTrailingZeros().scale() <= 0;
         format.setMinimumFractionDigits(whole ? 0 : digits);
         format.setMaximumFractionDigits(whole ? 0 : digits);
-        return spaced(format.format(value), unit.getSymbol(locale(language)));
+        return format.format(value);
     }
 
     /**
-     * The space a browser puts between a symbol made of letters and the digits that follow it
-     * ({@code F CFA 60,000}, CLDR currency spacing), which Java's formatter leaves out
-     * ({@code F CFA60,000}): emails show money as the site does (contract/currencies.md 1).
+     * Whole FCFA as contract/currencies.md 1 writes them, in every language: the number with the
+     * language's grouping (as {@code Intl.NumberFormat} without a currency), a no-break space,
+     * then FCFA in one word: {@code 49,476 FCFA}, {@code 49 476 FCFA}.
      */
-    static String spaced(String formatted, String symbol) {
-        int at = formatted.indexOf(symbol);
-        int after = at + symbol.length();
-        if (at >= 0 && !symbol.isEmpty() && Character.isLetter(symbol.charAt(symbol.length() - 1))
-                && after < formatted.length() && Character.isDigit(formatted.charAt(after))) {
-            return formatted.substring(0, after) + '\u00A0' + formatted.substring(after);
-        }
-        return formatted;
+    private static String fcfa(long francs, Language language) {
+        return NumberFormat.getIntegerInstance(locale(language)).format(francs) + "\u00A0FCFA";
     }
 
     /** A calendar day in the message's language: "December 1, 2026", "1 décembre 2026". */

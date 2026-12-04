@@ -35,11 +35,12 @@ public interface CaseMail {
     /**
      * A donor of the case (12.4.1): an account, or a guest's address given with a gift. The guest's
      * gift is the one the opt-out link of the email names. One standing gift: {@code ownCents} is
-     * what still stands of it in F CFA; {@code currency} the gift's own, and {@code confirmedAt}
-     * when it was confirmed, so that a donor's latest gift gives the currency of their "help
-     * delivered" email (contract/currencies.md 8).
+     * what still stands of it in FCFA; {@code currency} the gift's own and {@code paidMinor} what
+     * still stands of what was paid, in that currency's minor unit ("Your gifts"); {@code
+     * confirmedAt} when it was confirmed, so that a donor's latest gift gives the currency of their
+     * "help delivered" email (contract/currencies.md 8).
      */
-    record Donor(Long accountId, String guestAddress, String guestLanguage, Long guestGiftId, long ownCents, String currency,
+    record Donor(Long accountId, String guestAddress, String guestLanguage, Long guestGiftId, long ownCents, String currency, long paidMinor,
                  java.time.Instant confirmedAt) {
 
         @Override
@@ -66,9 +67,9 @@ public interface CaseMail {
     int queueHelpDelivered(CaseCard card, String handoverEn, String handoverFr, Picture picture, List<Donor> donors, long deliveredCents);
 
     /**
-     * The same, with the current rates (currency code to F CFA per unit): the amount handed over,
-     * in F CFA, is followed by its value in the currency of the recipient's latest standing gift
-     * when that is not F CFA (contract/currencies.md 8).
+     * The same, with the current rates (currency code to FCFA per unit): the amount handed over,
+     * in FCFA, is followed by its value in the currency of the recipient's latest standing gift
+     * when that is not FCFA (contract/currencies.md 8).
      */
     int queueHelpDelivered(CaseCard card, String handoverEn, String handoverFr, Picture picture, List<Donor> donors, long deliveredCents,
                            java.util.Map<String, java.math.BigDecimal> rates);

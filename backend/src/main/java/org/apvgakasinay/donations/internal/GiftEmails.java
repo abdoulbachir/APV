@@ -32,7 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>An amount in a gift email is always one the super administrator confirmed or recorded,
  * never the amount a reporter typed (2.5). It is in the gift's own currency; a confirmed gift in
- * another currency than F CFA adds what it counted for in F CFA (contract/currencies.md 8).
+ * another currency than FCFA adds what it counted for in FCFA (contract/currencies.md 8).
  */
 @Component
 public class GiftEmails {
@@ -185,7 +185,7 @@ public class GiftEmails {
                 Timestamp decided = (Timestamp) gift.get("decided_at");
                 LocalDate decidedOn = decided == null ? day : LocalDate.ofInstant(decided.toInstant(), ZoneId.of(site.site().timezone()));
                 String currency = (String) gift.get("currency");
-                // What a gift in another currency counted for, in F CFA (contract/currencies.md 8).
+                // What a gift in another currency counted for, in FCFA (contract/currencies.md 8).
                 Long counted = org.apvgakasinay.shared.Rates.KEPT.equals(currency) ? null : ((Number) gift.get("counted_xof")).longValue();
                 return gift(event, GiftMail.Kind.CONFIRMED, reference, code, ((Number) gift.get("confirmed_amount_cents")).longValue(), null, null,
                         null, decidedOn, currency, counted);

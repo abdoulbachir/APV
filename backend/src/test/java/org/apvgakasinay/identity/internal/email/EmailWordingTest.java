@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.apvgakasinay.identity.CaseMail;
 import org.apvgakasinay.identity.GiftMail;
 import org.apvgakasinay.shared.Language;
@@ -250,38 +251,137 @@ class EmailWordingTest {
             sameWords(message, text, html);
         }
     }
-    /** contract/currencies.md 8: a confirmed gift in another currency adds what it counted for in F CFA. */
+    /** contract/currencies.md 8: a confirmed gift in another currency adds what it counted for in FCFA. */
     @Test
     void cu7_1_aConfirmedGiftInDollars_saysWhatItCountedFor() {
         GiftMail.Gift dollars = new GiftMail.Gift(1, GiftMail.Kind.CONFIRMED, "7K4M-2QXD", "HELP-904", "School fees for Amina",
                 "Frais de scolarité pour Amina", 8246, null, null, "USD", null, LocalDate.of(2026, 12, 1), null, 49476L);
-        String english = text(WORDING.gift(dollars, Language.EN, recipient(true))).replace('\u00A0', ' ').replace('\u202F', ' ');
-        assertThat(english).contains("We have confirmed your donation of $82.46, counted as F CFA 49,476. ")
-                .contains("Amount: $82.46").contains("Counted as: F CFA 49,476");
-        String french = text(WORDING.gift(dollars, Language.FR, recipient(true))).replace('\u00A0', ' ').replace('\u202F', ' ');
-        assertThat(french).contains("Votre don de 82,46 $US, compté pour 49 476 F CFA, a été confirmé")
-                .contains("Compté pour : 49 476 F CFA");
-        // A gift in F CFA says nothing more.
+        String english = plain(text(WORDING.gift(dollars, Language.EN, recipient(true))));
+        assertThat(english).contains("We have confirmed your donation of $82.46, counted as 49,476 FCFA. ")
+                .contains("Amount: $82.46").contains("Counted as: 49,476 FCFA");
+        String french = plain(text(WORDING.gift(dollars, Language.FR, recipient(true))));
+        assertThat(french).contains("Votre don de 82,46 $US, compté pour 49 476 FCFA, a été confirmé")
+                .contains("Compté pour : 49 476 FCFA");
+        // A gift in FCFA says nothing more.
         GiftMail.Gift francs = new GiftMail.Gift(1, GiftMail.Kind.CONFIRMED, "7K4M-2QXD", "HELP-904", "School fees for Amina",
                 "Frais de scolarité pour Amina", 50000, null, null, "XOF", null, LocalDate.of(2026, 12, 1));
         assertThat(text(WORDING.gift(francs, Language.EN, recipient(true)))).doesNotContain("counted as").doesNotContain("Counted as");
     }
 
-    /** contract/currencies.md 8: "help delivered" in F CFA, about as much in the reader's currency when it is another. */
+    /** contract/currencies.md 8: "help delivered" in FCFA, about as much in the reader's currency when it is another. */
     @Test
-    void cu7_2_cu7_3_theAmountHandedOver_isInFCfa_andAboutAsMuchInTheReadersCurrency() {
+    void cu7_2_cu7_3_theAmountHandedOver_isInFcfa_andAboutAsMuchInTheReadersCurrency() {
         CaseWording wording = new CaseWording(ORIGIN);
-        CaseMail.CaseCard card = new CaseMail.CaseCard(1L, "HELP-904", "School fees for Amina", "Frais de scolarité pour Amina", "Fees.", "Frais.",
+        CaseMail.CaseCard card = card();
+        CaseWording.Gifts dollar = new CaseWording.Gifts(49476, Map.of("USD", 8246L));
+        String dollars = plain(text(wording.helpDelivered(Language.EN, "Sample Person", card, dollar, null, null, null,
+                new CaseWording.Footer(true, null), 720000, new CaseWording.About("USD", 1200))));
+        assertThat(dollars).contains("720,000 FCFA, about $1,200, was handed over to the family.");
+        String euros = plain(text(wording.helpDelivered(Language.FR, "Sample Person", card, new CaseWording.Gifts(65596, Map.of("EUR", 10000L)), null,
+                null, null, new CaseWording.Footer(true, null), 720000, new CaseWording.About("EUR", 1098))));
+        assertThat(euros).contains("720 000 FCFA, soit environ 1 098 €, ont été remis à la famille.");
+        String francs = plain(text(wording.helpDelivered(Language.EN, "Sample Person", card, CaseWording.Gifts.fcfa(50000), null, null, null,
+                new CaseWording.Footer(true, null), 720000, null)));
+        assertThat(francs).contains("720,000 FCFA was handed over to the family.").doesNotContain("about");
+    }
+
+    /**
+     * Currencies 7.5 (contract/currencies.md 8, 0.11.1): "Your gifts" in "help delivered" and
+     * "collection ended" is what stands of what the recipient paid, in each currency, in the order
+     * XOF, USD, EUR, then the FCFA it counts for in brackets; FCFA alone has no brackets.
+     */
+    @Test
+    void cu7_5_yourGifts_inEachCurrencyPaid_thenTheFcfaInBrackets() {
+        CaseWording wording = new CaseWording(ORIGIN);
+        // $82.46 at 600 less $20 refunded: $62.46, counting 49,476 - 12,000 = 37,476 FCFA.
+        CaseWording.Gifts dollars = new CaseWording.Gifts(37476, Map.of("USD", 6246L));
+        CaseWording.Gifts both = new CaseWording.Gifts(87476, Map.of("USD", 6246L, "XOF", 50000L));
+        CaseWording.Gifts francs = CaseWording.Gifts.fcfa(50000);
+        for (boolean ended : new boolean[] {true, false}) {
+            for (Language language : Language.values()) {
+                boolean fr = language == Language.FR;
+                String label = fr ? "Vos dons : " : "Your gifts: ";
+                assertThat(line(yourGiftsEmail(wording, ended, language, dollars), label))
+                        .isEqualTo(label + (fr ? "62,46 $US (37 476 FCFA)" : "$62.46 (37,476 FCFA)"));
+                assertThat(line(yourGiftsEmail(wording, ended, language, both), label))
+                        .isEqualTo(label + (fr ? "50 000 FCFA et 62,46 $US (87 476 FCFA)" : "50,000 FCFA and $62.46 (87,476 FCFA)"));
+                assertThat(line(yourGiftsEmail(wording, ended, language, francs), label)).isEqualTo(label + (fr ? "50 000 FCFA" : "50,000 FCFA"));
+            }
+        }
+        // All three currencies, in the order of section 1, whatever the order given; a currency where nothing stands is left out.
+        CaseWording.Gifts three = new CaseWording.Gifts(152_072, Map.of("EUR", 10000L, "USD", 6246L, "XOF", 50000L));
+        assertThat(plain(CaseWording.yourGifts(three, Language.EN))).isEqualTo("50,000 FCFA, $62.46 and €100 (152,072 FCFA)");
+        assertThat(plain(CaseWording.yourGifts(three, Language.FR))).isEqualTo("50 000 FCFA, 62,46 $US et 100 € (152 072 FCFA)");
+        CaseWording.Gifts euros = new CaseWording.Gifts(65596, Map.of("EUR", 10000L, "USD", 0L));
+        assertThat(plain(CaseWording.yourGifts(euros, Language.EN))).isEqualTo("€100 (65,596 FCFA)");
+    }
+
+    private static EmailMessage yourGiftsEmail(CaseWording wording, boolean ended, Language language, CaseWording.Gifts own) {
+        return ended ? wording.collectionEnded(language, "Sample Person", card(), false, own, new CaseWording.Footer(true, null))
+                : wording.helpDelivered(language, "Sample Person", card(), own, null, null, null, new CaseWording.Footer(true, null), 720000, null);
+    }
+
+    /**
+     * Currencies 7.6 (contract/currencies.md 1, 0.11.1): every amount of every email with one, in
+     * English and French, subject, text and HTML: FCFA in one word, after the number, never
+     * "F CFA"; dollars and euros as before.
+     */
+    @Test
+    void cu7_6_everyAmountInEveryEmail_writesFcfaInOneWordAfterTheNumber() {
+        CaseWording wording = new CaseWording(ORIGIN);
+        CaseMail.CaseCard card = card();
+        CaseWording.Gifts both = new CaseWording.Gifts(87476, Map.of("USD", 6246L, "XOF", 50000L));
+        LocalDate day = LocalDate.of(2026, 12, 1);
+        for (Language language : Language.values()) {
+            List<EmailMessage> all = new ArrayList<>();
+            for (GiftMail.Kind kind : GiftMail.Kind.values()) {
+                for (String code : List.of("HELP-904", "FUND")) {
+                    boolean correction = kind == GiftMail.Kind.REFUNDED || kind == GiftMail.Kind.REVERSED;
+                    all.add(WORDING.gift(new GiftMail.Gift(1, kind, "7K4M-2QXD", code, "School fees", "Frais", 50000, correction ? 20000L : null,
+                            correction ? 30000L : null, "XOF", kind == GiftMail.Kind.REJECTED ? "not_received" : null, day), language, recipient(true)));
+                }
+            }
+            all.add(WORDING.gift(new GiftMail.Gift(1, GiftMail.Kind.CONFIRMED, "7K4M-2QXD", "HELP-904", "School fees", "Frais", 8246, null, null,
+                    "USD", null, day, null, 49476L), language, recipient(false)));
+            all.add(wording.newCase(language, "Sample Person", card, null));
+            for (boolean reached : new boolean[] {true, false}) {
+                all.add(wording.collectionEnded(language, "Sample Person", card, reached, both, new CaseWording.Footer(true, null)));
+            }
+            all.add(wording.helpDelivered(language, "Sample Person", card, both, null, null, null, new CaseWording.Footer(true, null), 720000,
+                    new CaseWording.About("USD", 1200)));
+            all.add(wording.disbursementRecorded(language, new CaseMail.DisbursementNotice(1L, "HELP-904", "School fees", "Frais", 1L, 720000L, day,
+                    "cash", "Sample Admin")));
+            for (EmailMessage message : all) {
+                String what = message.subject();
+                for (String part : List.of(message.subject(), text(message), EmailLayout.html(message, ORIGIN, REPLY_TO))) {
+                    assertThat(part).as(what).doesNotContainPattern("F(\\s|\\u00A0|\\u202F|&nbsp;|&#160;|&#8239;)+CFA")
+                            .doesNotContainPattern("FCFA[ \\u00A0\\u202F]*\\d").doesNotContainPattern("FCFA(&nbsp;|&#160;|&#8239;)+\\d");
+                }
+                if (!plain(text(message)).contains("FCFA")) {
+                    continue;
+                }
+                // Each FCFA follows a number and a no-break space.
+                assertThat(text(message)).as(what).containsPattern("\\d\\u00A0FCFA");
+                assertThat(text(message).replaceAll("\\d\\u00A0FCFA", "")).as(what).doesNotContain("FCFA");
+            }
+            assertThat(all.stream().filter(message -> text(message).contains("FCFA")).count()).isGreaterThanOrEqualTo(10);
+        }
+    }
+
+    private static CaseMail.CaseCard card() {
+        return new CaseMail.CaseCard(1L, "HELP-904", "School fees for Amina", "Frais de scolarité pour Amina", "Fees.", "Frais.",
                 "Education", "Éducation", 720000L, null, 720000L, 3);
-        String dollars = text(wording.helpDelivered(Language.EN, "Sample Person", card, 49476, null, null, null, new CaseWording.Footer(true, null), 720000,
-                new CaseWording.About("USD", 1200))).replace('\u00A0', ' ').replace('\u202F', ' ');
-        assertThat(dollars).contains("F CFA 720,000, about $1,200, was handed over to the family.");
-        String euros = text(wording.helpDelivered(Language.FR, "Sample Person", card, 49476, null, null, null, new CaseWording.Footer(true, null), 720000,
-                new CaseWording.About("EUR", 1098))).replace('\u00A0', ' ').replace('\u202F', ' ');
-        assertThat(euros).contains("720 000 F CFA, soit environ 1 098 €, ont été remis à la famille.");
-        String francs = text(wording.helpDelivered(Language.EN, "Sample Person", card, 49476, null, null, null, new CaseWording.Footer(true, null), 720000,
-                null)).replace('\u00A0', ' ').replace('\u202F', ' ');
-        assertThat(francs).contains("F CFA 720,000 was handed over to the family.").doesNotContain("about");
+    }
+
+    /** The line of a text that starts with a label, its spaces made plain. */
+    private static String line(EmailMessage message, String label) {
+        return plain(text(message)).lines().map(String::strip).filter(text -> text.startsWith(label)).findFirst()
+                .orElseThrow(() -> new AssertionError("no \"" + label + "\" in " + message.subject()));
+    }
+
+    /** Every kind of space a formatter puts in an amount, as a plain space. */
+    private static String plain(String text) {
+        return text.replace('\u00A0', ' ').replace('\u202F', ' ');
     }
 
     /** The plain-text part of a message. */

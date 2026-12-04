@@ -42,7 +42,7 @@ public class LedgerWriteService {
 
     /**
      * The same, for a gift that may be in another currency (contract/currencies.md 4.3, 7): the
-     * entry is written for {@code amountCents}, the F CFA it counts for, and {@code paid}, when not
+     * entry is written for {@code amountCents}, the FCFA it counts for, and {@code paid}, when not
      * null, records what it was in its own currency and at which rate, with the entry.
      */
     public RecordedDonation recordDonation(long caseId, long amountCents, Instant at, DonorListing listing, GiftPayment paid) {
@@ -73,7 +73,7 @@ public class LedgerWriteService {
     }
 
     /**
-     * The same, for a gift that may be in another currency: {@code amountCents} is the F CFA the
+     * The same, for a gift that may be in another currency: {@code amountCents} is the FCFA the
      * correction removes (contract/currencies.md 4.4), and {@code paid}, when not null, what it
      * was in the gift's currency, at the gift's rate.
      */

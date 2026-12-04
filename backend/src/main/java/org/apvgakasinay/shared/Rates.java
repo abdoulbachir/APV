@@ -6,9 +6,9 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * Exchange rates and counting in F CFA (contract/currencies.md 3.1, 4.3, 4.4). A rate is how
- * many F CFA one unit of a currency counts for, an exact decimal: never a floating-point number.
- * Every amount is an integer of its currency's minor unit; F CFA has none.
+ * Exchange rates and counting in FCFA (contract/currencies.md 3.1, 4.3, 4.4). A rate is how
+ * many FCFA one unit of a currency counts for, an exact decimal: never a floating-point number.
+ * Every amount is an integer of its currency's minor unit; FCFA has none.
  */
 public final class Rates {
 
@@ -24,7 +24,7 @@ public final class Rates {
     private Rates() {
     }
 
-    /** The minor unit of one of the three currencies: none for F CFA, cents for the other two (CU 1). */
+    /** The minor unit of one of the three currencies: none for FCFA, cents for the other two (CU 1). */
     public static int minorUnit(String currency) {
         return KEPT.equals(currency) ? 0 : 2;
     }
@@ -57,7 +57,7 @@ public final class Rates {
     }
 
     /**
-     * What an amount of a currency counts for in F CFA: {@code minor ÷ 10^minorUnit × rate},
+     * What an amount of a currency counts for in FCFA: {@code minor ÷ 10^minorUnit × rate},
      * rounded to the nearest whole franc, halves up (CU 4.3). $82.46 at 600 counts 49,476.
      */
     public static long counted(long minor, int minorUnit, BigDecimal rate) {
@@ -65,19 +65,19 @@ public final class Rates {
     }
 
     /**
-     * What a correction removes in F CFA (CU 4.4): the running total rounded, less what the
+     * What a correction removes in FCFA (CU 4.4): the running total rounded, less what the
      * earlier corrections removed. With the bounds of 3.1 this is at least 1, and over all the
      * corrections of a gift it never exceeds what the gift counted for.
      *
      * @param correctedBefore the gift's corrections before this one, in its own currency
-     * @param removedBefore   what they removed in F CFA
+     * @param removedBefore   what they removed in FCFA
      * @param amount          this correction, in the gift's currency
      */
     public static long removed(long correctedBefore, long removedBefore, long amount, int minorUnit, BigDecimal rate) {
         return counted(correctedBefore + amount, minorUnit, rate) - removedBefore;
     }
 
-    /** An amount of F CFA in whole units of another currency, rounded halves up: what "about $1,200" says (CU 6.2, 8). */
+    /** An amount of FCFA in whole units of another currency, rounded halves up: what "about $1,200" says (CU 6.2, 8). */
     public static long converted(long xof, BigDecimal rate) {
         return BigDecimal.valueOf(xof).divide(rate, 0, RoundingMode.HALF_UP).longValueExact();
     }

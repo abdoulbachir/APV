@@ -2,6 +2,8 @@ package org.apvgakasinay.identity.internal.email;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import org.apvgakasinay.identity.CaseMail;
 import org.apvgakasinay.identity.internal.email.EmailMessage.Action;
 import org.apvgakasinay.identity.internal.email.EmailMessage.Mark;
@@ -19,11 +21,35 @@ import org.apvgakasinay.shared.Language;
  */
 public final class CaseWording {
 
-    /** Case money is kept in F CFA (contract/currencies.md 2). */
+    /** Case money is kept in FCFA (contract/currencies.md 2). */
     static final String CURRENCY = "XOF";
+
+    /** The order of the currencies in "Your gifts": that of contract/currencies.md 1. */
+    private static final List<String> ORDER = List.of("XOF", "USD", "EUR");
 
     /** Case money in another currency, converted at the current rate and rounded to whole units: "about $1,200" (contract/currencies.md 8). */
     public record About(String currency, long units) {
+    }
+
+    /**
+     * A recipient's own gifts to the case, as "Your gifts" shows them (contract/currencies.md 8):
+     * what still stands of what they paid, by currency, in its minor unit, and the FCFA it counts for.
+     */
+    public record Gifts(long countedXof, Map<String, Long> paid) {
+
+        public Gifts {
+            paid = Map.copyOf(paid);
+        }
+
+        /** Gifts in FCFA only. */
+        public static Gifts fcfa(long francs) {
+            return new Gifts(francs, Map.of(CURRENCY, francs));
+        }
+
+        @Override
+        public String toString() {
+            return "Gifts[not shown]";
+        }
     }
 
     private final String origin;
@@ -52,6 +78,38 @@ public final class CaseWording {
 
     private static String money(long cents, Language language) {
         return EmailFormats.money(cents, CURRENCY, language);
+    }
+
+    /**
+     * "Your gifts" (contract/currencies.md 8): each currency the recipient paid in, exactly, where
+     * something still stands, in the order XOF, USD, EUR, joined by "and" / "et", then the FCFA it
+     * counts for in brackets: "50,000 FCFA and $62.46 (87,476 FCFA)". FCFA alone needs no brackets.
+     */
+    static String yourGifts(Gifts gifts, Language language) {
+        Map<String, Long> rest = new TreeMap<>(gifts.paid());
+        List<String> currencies = new ArrayList<>();
+        for (String currency : ORDER) {
+            if (rest.remove(currency) != null) {
+                currencies.add(currency);
+            }
+        }
+        currencies.addAll(rest.keySet());
+        List<String> amounts = new ArrayList<>();
+        boolean another = false;
+        for (String currency : currencies) {
+            long paid = gifts.paid().get(currency);
+            if (paid > 0) {
+                amounts.add(EmailFormats.money(paid, currency, language));
+                another |= !CURRENCY.equals(currency);
+            }
+        }
+        if (amounts.isEmpty()) {
+            return money(gifts.countedXof(), language);
+        }
+        String and = pick(language, " and ", " et ");
+        String joined = amounts.size() == 1 ? amounts.get(0)
+                : String.join(", ", amounts.subList(0, amounts.size() - 1)) + and + amounts.get(amounts.size() - 1);
+        return another ? joined + " (" + money(gifts.countedXof(), language) + ")" : joined;
     }
 
     /** "Hello {name}," or "Hello," when there is no name to use (a guest). */
@@ -143,7 +201,7 @@ public final class CaseWording {
         return pick(language, "You receive this email because you gave to this case.", "Vous recevez ce message car vous avez donné pour ce cas.");
     }
 
-    public EmailMessage collectionEnded(Language language, String name, CaseMail.CaseCard card, boolean goalReached, long ownCents, Footer footer) {
+    public EmailMessage collectionEnded(Language language, String name, CaseMail.CaseCard card, boolean goalReached, Gifts own, Footer footer) {
         String title = localized(language, card.titleEn(), card.titleFr());
         String received = money(card.receivedCents(), language);
         List<Row> panel = new ArrayList<>();
@@ -157,7 +215,7 @@ public final class CaseWording {
             panel.add(new Row(pick(language, "Raised", "Collecté"), received, true));
         }
         panel.add(new Row(pick(language, "Gifts received", "Dons reçus"), String.valueOf(card.confirmedGifts()), false));
-        panel.add(new Row(pick(language, "Your gifts", "Vos dons"), money(ownCents, language), false));
+        panel.add(new Row(pick(language, "Your gifts", "Vos dons"), yourGifts(own, language), false));
         String heading;
         String subject;
         String message;
@@ -185,24 +243,19 @@ public final class CaseWording {
                 safety(language), footerLink(language, footer), null, null, whyDonor(language), null);
     }
 
-    public EmailMessage helpDelivered(Language language, String name, CaseMail.CaseCard card, long ownCents, String handoverEn, String handoverFr,
-                                      CaseMail.Picture picture, Footer footer, long deliveredCents) {
-        return helpDelivered(language, name, card, ownCents, handoverEn, handoverFr, picture, footer, deliveredCents, null);
-    }
-
-    public EmailMessage helpDelivered(Language language, String name, CaseMail.CaseCard card, long ownCents, String handoverEn, String handoverFr,
+    public EmailMessage helpDelivered(Language language, String name, CaseMail.CaseCard card, Gifts own, String handoverEn, String handoverFr,
                                       CaseMail.Picture picture, Footer footer, long deliveredCents, About about) {
         String title = localized(language, card.titleEn(), card.titleFr());
         List<Row> panel = new ArrayList<>();
         panel.add(caseRow(language, card));
         panel.add(new Row(pick(language, "Raised", "Collecté"), money(card.receivedCents(), language), true));
-        panel.add(new Row(pick(language, "Your gifts", "Vos dons"), money(ownCents, language), false));
+        panel.add(new Row(pick(language, "Your gifts", "Vos dons"), yourGifts(own, language), false));
         List<String> paragraphs = new ArrayList<>();
         paragraphs.add(thanks(language, name) + " " + pick(language, "The help for a case you supported has been handed over to the family.",
                 "L'aide pour un cas que vous avez soutenu a été remise à la famille."));
         if (deliveredCents > 0) {
             // What still stands of the case's disbursements when the job runs (contract/money-out.md 9.1).
-            // In F CFA, then about as much in the currency of the reader's latest standing gift (contract/currencies.md 8).
+            // In FCFA, then about as much in the currency of the reader's latest standing gift (contract/currencies.md 8).
             String delivered = money(deliveredCents, language);
             if (about != null) {
                 String converted = EmailFormats.money(Math.multiplyExact(about.units(), 100L), about.currency(), language);

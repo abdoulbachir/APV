@@ -76,7 +76,7 @@ public abstract class DonationIntegration extends IdentityIntegration {
                 List.of(new RecipientField(new Localized("Send to", "Envoyer à"), sendTo, "text")));
     }
 
-    /** Creates an active method in F CFA with one details version and returns the identifier of that version. */
+    /** Creates an active method in FCFA with one details version and returns the identifier of that version. */
     protected String method(String id, int position) {
         return method(id, position, "XOF");
     }

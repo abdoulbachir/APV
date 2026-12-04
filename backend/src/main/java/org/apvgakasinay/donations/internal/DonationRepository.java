@@ -40,7 +40,7 @@ class DonationRepository {
             return state.equals("confirmed");
         }
 
-        /** True for a gift in another currency than F CFA (contract/currencies.md 4). */
+        /** True for a gift in another currency than FCFA (contract/currencies.md 4). */
         boolean foreign() {
             return !currency.equals(org.apvgakasinay.shared.Rates.KEPT);
         }
@@ -59,12 +59,12 @@ class DonationRepository {
                    String currency, Long counted, java.math.BigDecimal rate, Long netCounted) {
     }
 
-    /** One row of the review list. {@code netAmount} is in the gift's currency; {@code netCounted} in F CFA (contract/currencies.md 4.5). */
+    /** One row of the review list. {@code netAmount} is in the gift's currency; {@code netCounted} in FCFA (contract/currencies.md 4.5). */
     record Listed(Gift gift, Long netAmount, String evidence, boolean supersededDetails, boolean possibleDuplicate, boolean shortfall,
                   boolean reentered, Long netCounted) {
     }
 
-    /** {@code amount} is in the gift's currency, {@code counted} the F CFA it removed. */
+    /** {@code amount} is in the gift's currency, {@code counted} the FCFA it removed. */
     record CorrectionRow(String ledgerPublicId, String kind, long amount, Instant at, String reason, String providerReference, long counted) {
     }
 
@@ -453,7 +453,7 @@ class DonationRepository {
                 .param("note", note).param("actor", actorId).param("now", Timestamp.from(now)).update();
     }
 
-    /** What a gift's corrections removed so far: in its own currency, and in F CFA (contract/currencies.md 4.4). */
+    /** What a gift's corrections removed so far: in its own currency, and in FCFA (contract/currencies.md 4.4). */
     record Corrected(long amount, long counted) {
     }
 

@@ -23,7 +23,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 class CurrencyRepository {
 
-    /** One currency with its current rate; {@code rate} and {@code setAt} are null for F CFA and for a currency with no rate yet. */
+    /** One currency with its current rate; {@code rate} and {@code setAt} are null for FCFA and for a currency with no rate yet. */
     record Current(String code, int minorUnit, BigDecimal rate, Instant setAt) {
     }
 

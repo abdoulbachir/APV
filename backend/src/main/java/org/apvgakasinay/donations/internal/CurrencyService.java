@@ -44,7 +44,7 @@ public class CurrencyService {
 
     /**
      * Sets the rate of USD or EUR from now on (3.2). The account was counted before this
-     * transaction started; F CFA, which has no rate, and any other code are 404 after that.
+     * transaction started; FCFA, which has no rate, and any other code are 404 after that.
      */
     public Views.Currency set(String code, BigDecimal rate, ApiCaller caller) {
         Actor actor = staff.require(caller, PERMISSION);

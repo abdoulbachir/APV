@@ -66,7 +66,7 @@ public class PaymentMethodAdministration {
 
     private static final java.util.Set<String> CURRENCIES = java.util.Set.of("XOF", "USD", "EUR");
 
-    /** Creates a method in F CFA, inactive. */
+    /** Creates a method in FCFA, inactive. */
     public void create(String id, String nameEn, String nameFr, int position, String operator) {
         create(id, nameEn, nameFr, position, "XOF", operator);
     }
@@ -113,7 +113,7 @@ public class PaymentMethodAdministration {
 
     private static void currency(String currency) {
         if (currency == null || !CURRENCIES.contains(currency)) {
-            throw new Refused("the currency must be XOF (F CFA), USD or EUR");
+            throw new Refused("the currency must be XOF (FCFA), USD or EUR");
         }
     }
 

@@ -109,7 +109,7 @@ class ReviewController {
         GivingController.Display display = GivingController.display(body);
         String note = body.text("note", 1, 500, true, true);
         String reentryOf = body.matching("reentryOf", JsonRequest.DONATION_ID, false);
-        // F CFA is implicit: only USD or EUR is named (contract/currencies.md 2, 4.1).
+        // FCFA is implicit: only USD or EUR is named (contract/currencies.md 2, 4.1).
         String currency = body.foreignCurrency("currency");
         java.math.BigDecimal expectedRate = body.rate("expectedRate", false);
         ReviewService.Entry entry = new ReviewService.Entry(caseCode, amount, receivedOn, providerReference, methodId, methodDescription,

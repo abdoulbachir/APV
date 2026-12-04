@@ -18,7 +18,7 @@ public final class Views {
     private Views() {
     }
 
-    /** {@code currency} is absent for a method in F CFA (contract/currencies.md 4.1). */
+    /** {@code currency} is absent for a method in FCFA (contract/currencies.md 4.1). */
     public record PaymentMethod(@JsonInclude(JsonInclude.Include.NON_NULL) String currency, String id, Localized labels, int position,
                                 String detailsId, Localized instructions, List<RecipientField> recipient) {
     }
@@ -34,12 +34,12 @@ public final class Views {
     /**
      * What a gift in another currency adds to its views (contract/currencies.md 4.5): its currency,
      * and once confirmed what it counted for, at which rate, and what of that still stands. A gift
-     * in F CFA has none of these: its views carry this as null, and it is then left out entirely.
+     * in FCFA has none of these: its views carry this as null, and it is then left out entirely.
      * Before confirmation the three amounts are present and null.
      */
     public record Foreign(String currency, Long counted, String rate, Long netCounted) {
 
-        /** The part of a gift's views about its currency; null for a gift in F CFA. */
+        /** The part of a gift's views about its currency; null for a gift in FCFA. */
         static Foreign of(String currency, Long counted, java.math.BigDecimal rate, Long netCounted) {
             return currency == null || currency.equals(org.apvgakasinay.shared.Rates.KEPT) ? null
                     : new Foreign(currency, counted, org.apvgakasinay.shared.Rates.written(rate), netCounted);
@@ -57,7 +57,7 @@ public final class Views {
         }
     }
 
-    /** {@code currency} is absent for a gift in F CFA (contract/currencies.md 4.1). */
+    /** {@code currency} is absent for a gift in FCFA (contract/currencies.md 4.1). */
     public record Receipt(@JsonInclude(JsonInclude.Include.NON_NULL) String currency, String reference, String trackingCode, String state,
                           String caseCode, long amount, String reportedAt, EvidenceUpload evidenceUpload) {
 
@@ -93,7 +93,7 @@ public final class Views {
         }
     }
 
-    /** {@code counted} is the F CFA it removed, present only for a gift in another currency (contract/currencies.md 4.4). */
+    /** {@code counted} is the FCFA it removed, present only for a gift in another currency (contract/currencies.md 4.4). */
     public record Correction(@JsonInclude(JsonInclude.Include.NON_NULL) Long counted, String ledgerEntryId, String kind, long amount, String at,
                              String reason, String providerReference) {
     }

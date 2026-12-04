@@ -72,7 +72,7 @@ public final class Wording {
     /** Section 6.5: approved wording. */
     EmailMessage confirmed(GiftMail.Gift gift, Language language, Recipient recipient) {
         String amount = EmailFormats.money(gift.amountMinor(), gift.currency(), language);
-        // A gift in another currency adds what it counted for in F CFA (contract/currencies.md 8).
+        // A gift in another currency adds what it counted for in FCFA (contract/currencies.md 8).
         String counted = gift.countedXof() == null ? null : EmailFormats.money(gift.countedXof(), "XOF", language);
         String givenEn = counted == null ? amount : amount + ", counted as " + counted;
         String givenFr = counted == null ? amount : amount + ", compté pour " + counted + ",";

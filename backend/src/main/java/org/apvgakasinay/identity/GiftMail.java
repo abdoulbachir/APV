@@ -42,7 +42,7 @@ public interface GiftMail {
      * @param rejectionReason {@code not_received}, {@code duplicate} or {@code other}, for a rejection
      * @param day            the day of the event, in the organisation's time zone
      * @param caseId         the case the gift is to, recorded on the outbox row so a withdrawal finds it (CA 12.9, 3b); null for the fund
-     * @param countedXof     for the confirmation of a gift in another currency: what it counted for in F CFA
+     * @param countedXof     for the confirmation of a gift in another currency: what it counted for in FCFA
      *                       (contract/currencies.md 8); otherwise null
      */
     record Gift(long giftId, Kind kind, String reference, String caseCode, String titleEn, String titleFr, long amountMinor,

@@ -20,15 +20,20 @@ import org.springframework.stereotype.Component;
  * Nothing here exists outside the dev profile or runs on a database that is not marked
  * disposable. It creates the three when no method exists; a development database seeded before
  * 0.11.0 has its two methods given their currencies (while no gift names them, as the operator
- * command would) and the third added. A USD rate already set is kept.
+ * command would) and the third added. A USD rate already set is kept. It runs after the fixture
+ * loader (order 40), whose import removes the gifts, so that an older development database is
+ * brought up to date in one start.
  *
  * <p>Real methods and their real recipient details are never in the repository: they are
  * entered on the server with the operator command (contract/donation-lifecycle.md, 2.5).
  */
 @Component
 @Profile("dev")
-@Order(20)
+@Order(DevPaymentMethodSeeder.ORDER)
 class DevPaymentMethodSeeder implements ApplicationRunner {
+
+    /** After the fixture loader (40). */
+    static final int ORDER = 50;
 
     private static final String OPERATOR = "development-seed";
     /** The development rate of the dollar (contract/currencies.md 12). */
@@ -73,9 +78,9 @@ class DevPaymentMethodSeeder implements ApplicationRunner {
             seed("zelle", "Zelle", "Zelle", 1, "USD", zelle);
             seed("paypal", "PayPal", "PayPal", 2, "EUR", paypal);
             seed("orange_money", "Orange Money", "Orange Money", 3, "XOF", orangeMoney);
-            System.out.println("DEVELOPMENT PAYMENT METHODS (fictional): zelle (USD), paypal (EUR), orange_money (F CFA)");
+            System.out.println("DEVELOPMENT PAYMENT METHODS (fictional): zelle (USD), paypal (EUR), orange_money (FCFA)");
         } else if (existing.stream().anyMatch(method -> method.id().equals("zelle") || method.id().equals("paypal"))) {
-            // A development database seeded before 0.11.0: its methods became F CFA methods (migration V15).
+            // A development database seeded before 0.11.0: its methods became FCFA methods (migration V15).
             currency("zelle", "USD");
             currency("paypal", "EUR");
             if (existing.stream().noneMatch(method -> method.id().equals("orange_money"))) {
@@ -85,7 +90,7 @@ class DevPaymentMethodSeeder implements ApplicationRunner {
         }
         if (currencies.current("USD").map(CurrencyRepository.Current::rate).isEmpty()) {
             currencies.insertRate("USD", USD_RATE, clock.now(), null, OPERATOR);
-            System.out.println("DEVELOPMENT EXCHANGE RATE (fictional): 1 USD = 600 F CFA");
+            System.out.println("DEVELOPMENT EXCHANGE RATE (fictional): 1 USD = 600 FCFA");
         }
     }
 

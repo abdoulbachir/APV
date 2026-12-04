@@ -25,7 +25,7 @@ public final class Mine {
     }
 
     /** {@code MyDonationCorrection}. */
-    /** {@code counted} is the F CFA it removed, present only for a gift in another currency (contract/currencies.md 4.4). */
+    /** {@code counted} is the FCFA it removed, present only for a gift in another currency (contract/currencies.md 4.4). */
     public record Correction(@JsonInclude(JsonInclude.Include.NON_NULL) Long counted, String kind, long amount, String at) {
     }
 

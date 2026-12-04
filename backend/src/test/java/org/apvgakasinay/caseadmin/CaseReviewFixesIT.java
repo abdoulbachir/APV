@@ -90,7 +90,7 @@ class CaseReviewFixesIT extends CaseAdminIntegration {
 
     @Test
     void f1_anEarlierEndingsEmail_isNeverSentAfterTheCollectionEndsAgain() {
-        // The reviewer's reproduction: goal 120,000 F CFA, the collection ends short, its emails are held, then the case is
+        // The reviewer's reproduction: goal 120,000 FCFA, the collection ends short, its emails are held, then the case is
         // delivered, reopened, a new donor gives, and the collection ends again with the goal reached.
         String code = published(false);
         guestGift(code, 60000, "first.donor@example.org");
