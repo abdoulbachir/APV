@@ -15,6 +15,7 @@ node a1.mjs && node a2.mjs && node a3.mjs && node m2.mjs && node m2b.mjs   # dev
 node m3.mjs && node e1.mjs                                   # donor accounts, then email (about 10 minutes)
 node m4.mjs && node m5.mjs                                   # case administration, then money out (about 10 minutes)
 node m6.mjs                                                  # currencies (about 10 minutes, one of them waiting for a counter)
+node m7.mjs                                                  # super administration, last: it reorders the methods (about 15 minutes, most of it waiting for new codes)
 ./teardown.sh
 ```
 
@@ -48,6 +49,7 @@ Run the scripts in that order and one at a time: `b2` to `b4` continue with the 
 | `t1p.mjs` | B | Team of the About page under production rules. Run after `b1.mjs`. |
 | `t1.mjs` | A | Team of the About page, About and Contact pages, "Another way" on the giving page. |
 | `e1.mjs` | A | Email (contract 0.8.0, 0.8.1): the sign-up message itself, a used and a replaced link, an address that already has an account, a lost answer on the finishing page, reset by email (and for staff), changing and proving the address, gift emails to a guest and an account, opting out, a silent rejection, and every link token searched for in addresses, referrers, storage, consoles and the backend log. The 10-minute gift hold is shortened with SQL in the harness's database. Run after `m3.mjs`. |
+| `m7.mjs` | A, B | Super administration (contract 0.12.0): the re-check and its refusals, a method from creation to deactivation through the screens, a stale publication from a second session, an administrator from added to recovered, lost answers, one email per change, links searched for where they must not be; the email-off server offers no change. Run last. |
 | `u1.mjs` | A | The owner's second manual round: pages open at the top, every form problem shown at once, the fund page and its entries, recent supporters (fund, cases, home), sign-in destination and staff dashboard, review search by reference, a hidden private screen kept. Run after `m2b.mjs`. |
 
 Any script runs in Firefox or WebKit with `APV_BROWSER=firefox` or `APV_BROWSER=webkit` (Chromium by default). WebKit on Linux needs `libwoff1` and `libavif16`.
