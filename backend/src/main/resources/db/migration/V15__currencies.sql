@@ -1,9 +1,9 @@
 -- APV-GAKASINAY, contract 0.11.0: currencies (contract/currencies.md, "CU").
 --
--- Case money is kept in whole F CFA (XOF) from now on (CU 2). No stored number changes: the
--- unit of every amount column of the ledger, the cases and the gifts is read in F CFA from
+-- Case money is kept in whole FCFA (XOF) from now on (CU 2). No stored number changes: the
+-- unit of every amount column of the ledger, the cases and the gifts is read in FCFA from
 -- here. A gift paid in another currency keeps its own amount and currency, and what it was
--- counted for in F CFA at which rate (CU 4.3).
+-- counted for in FCFA at which rate (CU 4.3).
 
 -- ---------------------------------------------------------------------------------------
 -- A. On a real database, nothing may already hold an amount in the old unit (CU 9).
@@ -37,7 +37,7 @@ begin
     end if;
     if cardinality(found) > 0 then
         raise exception 'V15 (currencies) refuses to run: this database is not disposable and holds amounts in US cents: %. '
-                        'They would be read as F CFA (contract/currencies.md 9). Nothing was changed.', array_to_string(found, '; ')
+                        'They would be read as FCFA (contract/currencies.md 9). Nothing was changed.', array_to_string(found, '; ')
             using errcode = 'restrict_violation';
     end if;
 end $$;
@@ -85,7 +85,7 @@ create table exchange_rate (
 
 create index exchange_rate_by_currency on exchange_rate (currency, set_at desc, id desc);
 
-comment on table exchange_rate is 'How many F CFA one unit of a currency counts for, from set_at until the next row of the same currency (CU 3.1, 3.2). Never edited or deleted.';
+comment on table exchange_rate is 'How many FCFA one unit of a currency counts for, from set_at until the next row of the same currency (CU 3.1, 3.2). Never edited or deleted.';
 
 create function exchange_rate_is_append_only() returns trigger language plpgsql as $$
 begin
@@ -101,7 +101,7 @@ create trigger exchange_rate_no_truncate before truncate on exchange_rate
 insert into exchange_rate (currency, xof_per_unit, set_at, set_by) values ('EUR', 655.957, date_trunc('second', now()), 'migration');
 
 -- ---------------------------------------------------------------------------------------
--- D. A payment method's currency (CU 4.1). The methods that exist become F CFA methods.
+-- D. A payment method's currency (CU 4.1). The methods that exist become FCFA methods.
 -- It changes only while no gift names the method, so a gift's currency never changes.
 -- ---------------------------------------------------------------------------------------
 
@@ -120,7 +120,7 @@ create trigger payment_method_currency_kept before update of currency on payment
 
 -- ---------------------------------------------------------------------------------------
 -- E. A gift's currency, and what it counted for (CU 4). The amounts already on a gift are in
--- its currency's minor unit. counted_xof is the F CFA its ledger entry was written for, set
+-- its currency's minor unit. counted_xof is the FCFA its ledger entry was written for, set
 -- once at confirmation; rate is the rate used, for a gift in another currency only.
 -- ---------------------------------------------------------------------------------------
 
@@ -129,7 +129,7 @@ alter table donation
     add column counted_xof  bigint check (counted_xof between 1 and 10000000000),
     add column rate         numeric(11, 4) check (rate between 100 and 10000);
 
--- A gift confirmed before this migration (a disposable database only, see A) was in F CFA.
+-- A gift confirmed before this migration (a disposable database only, see A) was in FCFA.
 update donation set counted_xof = confirmed_amount_cents where state = 'confirmed';
 
 alter table donation
@@ -168,13 +168,13 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------------------
--- F. What a correction removed in F CFA (CU 4.4). amount_cents is in the gift's currency;
+-- F. What a correction removed in FCFA (CU 4.4). amount_cents is in the gift's currency;
 -- counted_xof is the amount of its ledger entry, rounded on the running total.
 -- ---------------------------------------------------------------------------------------
 
 alter table donation_correction add column counted_xof bigint check (counted_xof between 1 and 10000000000);
 
--- A correction from before (a disposable database only) was of a gift in F CFA. The guard
+-- A correction from before (a disposable database only) was of a gift in FCFA. The guard
 -- refuses any update of a correction, so it stands aside for this one statement.
 alter table donation_correction disable trigger donation_correction_guard;
 update donation_correction set counted_xof = amount_cents;
@@ -183,7 +183,7 @@ alter table donation_correction enable trigger donation_correction_guard;
 alter table donation_correction alter column counted_xof set not null;
 
 comment on column donation_correction.amount_cents is 'The correction in the minor unit of the gift''s currency (CU 4.4).';
-comment on column donation_correction.counted_xof is 'The F CFA it removed: the amount of its ledger entry (CU 4.4).';
+comment on column donation_correction.counted_xof is 'The FCFA it removed: the amount of its ledger entry (CU 4.4).';
 
 create or replace function donation_correction_is_guarded() returns trigger language plpgsql as $$
 begin
@@ -212,7 +212,7 @@ create table ledger_entry_payment (
     rate             numeric(11, 4) not null check (rate between 100 and 10000)
 );
 
-comment on table ledger_entry_payment is 'Public. For a donation, donation_reversal or refund entry of a gift in another currency: the movement in that currency and the gift''s rate (CU 7). The entry''s own amount is the F CFA effect.';
+comment on table ledger_entry_payment is 'Public. For a donation, donation_reversal or refund entry of a gift in another currency: the movement in that currency and the gift''s rate (CU 7). The entry''s own amount is the FCFA effect.';
 
 create function ledger_entry_payment_kind() returns trigger language plpgsql as $$
 begin

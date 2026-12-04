@@ -151,7 +151,7 @@ class CurrencyMigrationIT {
         execute(flyway, rows);
         assertThatThrownBy(() -> migrate(flyway)).isInstanceOf(FlywayException.class)
                 .hasMessageContaining("V15 (currencies) refuses to run: this database is not disposable and holds amounts in US cents: " + found
-                        + ". They would be read as F CFA (contract/currencies.md 9). Nothing was changed.");
+                        + ". They would be read as FCFA (contract/currencies.md 9). Nothing was changed.");
         // Nothing was changed: still at V14, no currency table.
         assertThat(query(flyway, "select max(version::int)::text from flyway_schema_history where success")).containsExactly("14");
         assertThat(query(flyway, "select count(*)::text from pg_catalog.pg_tables where tablename = 'currency'")).containsExactly("0");
