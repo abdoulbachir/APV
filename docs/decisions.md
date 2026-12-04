@@ -307,3 +307,15 @@ The owner's decisions after the independent review of milestone 6 (finding F3); 
 |---|---|
 | Spelling | The currency is written FCFA, in one word, after the number, in every language: `49,476 FCFA`, `49 476 FCFA`. |
 | "Your gifts" in case emails | What the recipient paid that still stands, in each currency they paid in, then the FCFA it counts for in brackets: "$62.46 (37,476 FCFA)". |
+
+## Approved on 2026-12-04: milestone 7, super administration (contract 0.12.0)
+
+The owner's answers to the M7A questions (all recommendations), with M6A question 3 of 2026-12-03; the rules in `contract/super-administration.md`, the design choices in `contract/M7A-review.md`.
+
+| Topic | Approved decision |
+|---|---|
+| Split | M7: payment methods and staff in the browser. M8: categories, the audit log, the contact form. |
+| Protection | Every change to payment methods or staff re-checks the password and a fresh authenticator code, once per change, no time window; deactivating and disabling included; reading needs none. Each change is emailed to every super administrator, audited, and takes effect at once. |
+| A new administrator | The super administrator enters the address; the activation link is shown once on their screen and passed on in person or by a known phone number, never emailed. |
+| Lost password or authenticator | In the browser the same way: the identity check recorded, the link shown once, never emailed. |
+| Super administrators | Stay with the operator commands; the browser manages administrators only. |

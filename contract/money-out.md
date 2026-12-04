@@ -21,7 +21,7 @@ Additive: new operations and permissions, an optional reason on public transfer 
 | Public | A transfer's reason on the ledger | 8 |
 | Emails | The amount handed over in "help delivered"; a staff email per disbursement | 9 |
 
-**Not in this version:** payment-method screens and other currencies (milestone 6); staff in the browser, categories, the audit log, the contact form (milestone 7). **[Approved, decision 0]** Until milestone 7, `can_disburse` is granted with the operator command `set-can-disburse` (I&S 8.1).
+**Not in this version:** payment-method screens and other currencies (milestone 6); staff in the browser, categories, the audit log, the contact form (milestone 7). **[Approved, decision 0]** Until milestone 7, `can_disburse` is granted with the operator command `set-can-disburse` (I&S 8.1). **[0.12.0]** From version 0.12.0 the super administrator also sets `can_disburse` in the browser (`super-administration.md` 4.8).
 
 ## 2. What is already decided
 

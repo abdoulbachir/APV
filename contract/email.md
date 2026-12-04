@@ -462,9 +462,12 @@ This is for accounts made before 0.8.0 (4.5).
 | Password changed by the person (`POST /auth/change-password`) | The password was changed; if not you, reset it |
 | Password set with a reset link | As above |
 | Address changed | To the old address (7.2) |
+| **[0.12.0]** An administrator's disbursement permission changed, their account enabled again, a reset or recovery link issued for them | As `super-administration.md` 5.2 |
 | Account deleted (DA 5) | The account was deleted, with what remains (DA 5); sent to the address it had. Its queued copy is the one exception to "the address is erased at deletion": the outbox holds it encrypted until it is sent, at most 72 hours. |
 
-They are sent whether or not the address is proved: they go to the address the account already has, about the account itself. A notice names no device, place or client address.
+They are sent whether or not the address is proved: they go to the address the account already has, about the account itself.
+
+**[0.12.0]** The notices to every super administrator about payment methods and administrators (`super-administration.md` 5.1) are sent the same way: no opt-out, whether or not the address is proved. A notice names no device, place or client address.
 
 ## 9. Rate limits and abuse
 

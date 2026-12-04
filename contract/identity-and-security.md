@@ -50,12 +50,12 @@ An account is never required to give or to report a gift. **[Approved]**
 | `disbursements.correct` (correct a disbursement) | No | No | No | No | Yes | **[0.10.0]** Contract 0.10.0 (`money-out.md` 3.3) |
 | `donations.confirm` (confirm and reject) | No | No | No | No | Yes | Financial administration |
 | `funds.transfer` | No | No | No | No | Yes | **[0.10.0]** Contract 0.10.0 (`money-out.md` 5) |
-| `payment_methods.manage` | No | No | No | No | Yes | Financial administration (screens: milestone 7) |
+| `payment_methods.manage` | No | No | No | No | Yes | **[0.12.0]** Contract 0.12.0 (`super-administration.md` 3) |
 | `exchange_rates.manage` (set the rates of `currencies.md` 3) | No | No | No | No | Yes | **[0.11.0]** Contract 0.11.0 (`currencies.md`) |
 | `team.manage` (the members shown on the About page) | No | No | No | No | Yes | Contract 0.5.0 (`team-members.md`) |
 | `cases.review` (approve and publish, send back, change what the public sees of a published case) | No | No | No | No | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 5) |
 | `fund.manage` (the general fund's title, summary and story) | No | No | No | No | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 11) |
-| `staff.manage` | No | No | No | No | Yes | Super administration (M5) |
+| `staff.manage` | No | No | No | No | Yes | **[0.12.0]** Contract 0.12.0 (`super-administration.md` 4): administrators only; super administrators stay with the operator commands |
 | `contact_messages.read` | No | No | No | No | Yes | Super administration |
 | `audit.read` | No | No | No | No | Yes | Super administration |
 
@@ -423,6 +423,7 @@ Not only sign-in. Each place a password, code or credential is checked draws on 
 | `POST /auth/change-password` | Current password | The account's password counter; client address |
 | **[0.7.0]** `POST /me/delete` | Current password | The account's password counter; client address, shared with change-password |
 | **[0.7.0]** `POST /me/donations/claim` | Tracking code | The counters of status lookups (`donation-lifecycle.md` 12.2), shared; claims with a wrong code per account |
+| **[0.12.0]** Every change of `super-administration.md` (the re-check, its section 2) | Current password and authenticator code | The same counters as the next row |
 | `POST /auth/mfa/recovery-codes` | Current password and authenticator code | The account's password counter and second-factor counter; client address |
 | `POST /auth/mfa/verify` | Authenticator or recovery code | The pending sign-in (5 tries); the account's second-factor counter |
 | `POST /auth/mfa/confirm` | Authenticator code | The pending sign-in (5 tries); the account's second-factor counter |
@@ -460,7 +461,7 @@ Not only sign-in. Each place a password, code or credential is checked draws on 
 
 ## 8. Operator procedures
 
-Staff provisioning and recovery policies are **[Approved, owner decisions 4 and 5]**; implementation details are **[M1A design]**. Browser-based staff management belongs to milestone 5. Until then, staff accounts are managed by an operator command run on the server by someone who already has access to it.
+Staff provisioning and recovery policies are **[Approved, owner decisions 4 and 5]**; implementation details are **[M1A design]**. Browser-based staff management belongs to milestone 5. Until then, staff accounts are managed by an operator command run on the server by someone who already has access to it. **[0.12.0]** From version 0.12.0 the super administrator also adds and manages administrators in the browser, behind a re-check of the password and code (`super-administration.md` 4); super administrators stay with the operator commands below.
 
 ### 8.1 The operator command
 
@@ -664,6 +665,7 @@ Deliberate choices:
 | Request refused as `already_signed_in`, or a state conflict | Account, operation |
 | Account created, enabled, disabled | Account, operator |
 | Role or `can_disburse` changed | Account, old and new value, operator |
+| **[0.12.0]** Administrators changed in the browser; a refused re-check | As `super-administration.md` 7, with the account as actor |
 | Session ended by the security-version check | Account, reason |
 | Refused change that would leave no usable super administrator | Account, operator |
 | Site bootstrapped (first usable super administrator) | Account |

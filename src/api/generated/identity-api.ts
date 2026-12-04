@@ -1,8 +1,8 @@
-// Generated from contract/openapi.yaml (v0.11.2). Do not edit.
+// Generated from contract/openapi.yaml (v0.12.0). Do not edit.
 // Run: cd contract && npm run generate:types
 // Private to the signed-in account. Never use these types in a public page's data.
 
-import type { CasePictureAlt, CasePictureAltBoth, CaseStories, CaseSummaries, CaseTitles, CaseUpdateText, CaseUpdateTexts, Currency, CurrencyList, DonationAmount, DonationReference, DonationState, ExchangeRate, ForeignCurrency, FundTextStory, FundTextSummary, FundTextTitle, GiftTotal, Locale, MediaPath, MovementXof, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentMethodId, PaymentMethodList, PictureDescription, RecipientField, SignedXof, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages, TransferReasons, Xof } from './public-api';
+import type { CasePictureAlt, CasePictureAltBoth, CaseStories, CaseSummaries, CaseTitles, CaseUpdateText, CaseUpdateTexts, Currency, CurrencyCode, CurrencyList, DonationAmount, DonationReference, DonationState, ExchangeRate, ForeignCurrency, FundTextStory, FundTextSummary, FundTextTitle, GiftTotal, Locale, LocalizedText, MediaPath, MovementXof, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentInstructions, PaymentMethodId, PaymentMethodList, PaymentMethodNames, PictureDescription, RecipientField, RecipientLabel, SignedXof, StaffLinkPurpose, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages, TransferReasons, Xof } from './public-api';
 
 export type DonationId = string;
 export type PayerName = string;
@@ -52,7 +52,7 @@ export type AccountId = string;
 export type EmailAddress = string;
 export type DisplayName = string;
 export type Role = "donor" | "admin" | "super_admin";
-export type Permission = "account.read_own" | "account.change_password" | "account.change_email" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage" | "cases.manage" | "case_updates.post" | "cases.review" | "fund.manage" | "disbursements.record" | "funds.transfer" | "exchange_rates.manage" | "disbursements.correct";
+export type Permission = "account.read_own" | "account.change_password" | "account.change_email" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage" | "cases.manage" | "case_updates.post" | "cases.review" | "fund.manage" | "disbursements.record" | "funds.transfer" | "exchange_rates.manage" | "disbursements.correct" | "payment_methods.manage" | "staff.manage";
 export type NewPassword = string;
 export type ExistingPassword = string;
 export type TotpCode = string;
@@ -130,6 +130,27 @@ export type StaffDisbursement = { "id": LedgerEntryId; "caseCode": MoneyCaseCode
 export type TransferReversal = { "id": LedgerEntryId; "amount": MovementXof; "reason": TransferReasons | null; "at": Timestamp; "by": StaffActor | null; };
 export type StaffTransfer = { "id": LedgerEntryId; "fromCode": MoneyCaseCode; "toCode": MoneyCaseCode; "amount": MovementXof; "transferredOn": string; "reason": TransferReasons | null; "recordedAt": Timestamp; "recordedBy": StaffActor | null; "reversals": Array<TransferReversal>; "standing": Xof; };
 export type CaseMoney = { "code": MoneyCaseCode; "goal": MovementXof | null; "received": SignedXof; "delivered": Xof; "available": SignedXof; "hasShortfall": boolean; "surplus": Xof; "disbursements": Array<StaffDisbursement>; "transfers": Array<StaffTransfer>; };
+export type ReauthRequest = { "currentPassword": ExistingPassword; "code": TotpCode; };
+export type ReauthOnlyRequest = { "reauth": ReauthRequest; };
+export type EligibilityAttestation = { "checkedBy": string; "checkedOn": string; "notes": string; };
+export type EligibilityAttestationRequest = { "checkedBy": string; "checkedOn": string; "notes": string; };
+export type PaymentDetailsVersion = { "detailsId": PaymentDetailsId; "revision": number; "publishedAt": Timestamp; "publishedBy": string | null; "supersededAt": Timestamp | null; "instructions": LocalizedText; "recipient": Array<RecipientField>; };
+export type AdminPaymentMethod = { "id": PaymentMethodId; "labels": LocalizedText; "position": number; "currency": CurrencyCode; "currencyChangeable": boolean; "active": boolean; "attestation": EligibilityAttestation | null; "current": PaymentDetailsVersion | null; "history"?: Array<PaymentDetailsVersion>; "createdAt": Timestamp; };
+export type AdminPaymentMethodList = { "methods": Array<AdminPaymentMethod>; };
+export type PaymentMethodCreateRequest = { "id": PaymentMethodId; "labels": PaymentMethodNames; "currency": CurrencyCode; "reauth": ReauthRequest; };
+export type PaymentMethodNamesRequest = { "labels": PaymentMethodNames; "reauth": ReauthRequest; };
+export type PaymentMethodOrderRequest = { "methodIds": Array<PaymentMethodId>; "reauth": ReauthRequest; };
+export type PaymentMethodCurrencyRequest = { "currency": CurrencyCode; "reauth": ReauthRequest; };
+export type RecipientFieldRequest = { "labels": RecipientLabel; "value": string; "format": "text" | "link"; };
+export type PaymentDetailsRequest = { "replaces": PaymentDetailsId | null; "instructions": PaymentInstructions; "recipient": Array<RecipientFieldRequest>; "reauth": ReauthRequest; };
+export type PaymentMethodActivateRequest = { "attestation"?: EligibilityAttestationRequest; "reauth": ReauthRequest; };
+export type StaffState = "active" | "not_activated" | "disabled";
+export type StaffAccount = { "id": AccountId; "email": EmailAddress; "displayName": DisplayName; "role": "admin" | "super_admin"; "canDisburse": boolean; "state": StaffState; "mfaEnrolled": boolean; "pendingLink": { "purpose": StaffLinkPurpose; "expiresAt": Timestamp; } | null; "createdAt": Timestamp; };
+export type StaffList = { "accounts": Array<StaffAccount>; };
+export type StaffCreateRequest = { "email": EmailAddress; "displayName": DisplayName; "canDisburse": boolean; "locale": Locale; "reauth": ReauthRequest; };
+export type StaffIdentityCheckRequest = { "identityCheck": string; "reauth": ReauthRequest; };
+export type StaffCanDisburseRequest = { "canDisburse": boolean; "reauth": ReauthRequest; };
+export type StaffLink = { "purpose": StaffLinkPurpose; "link": string; "expiresAt": Timestamp; };
 
 /** Send this header, with the token from getCsrfToken, on methods other than GET, HEAD and OPTIONS. */
 export const csrfHeaderName = "X-CSRF-TOKEN" as const;
@@ -406,4 +427,45 @@ export interface CurrencyOperations {
 export const currencyPaths = {
   listCurrencies: "/currencies",
   setExchangeRate: "/admin/exchange-rates/{currency}",
+} as const;
+
+/** Super administration (contract/super-administration.md, version 0.12.0): payment methods and administrators. Needs payment_methods.manage or staff.manage; every change carries the re-check. */
+export interface SuperAdminOperations {
+  listAdminPaymentMethods: { method: "GET"; request: null; response: AdminPaymentMethodList; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  createPaymentMethod: { method: "POST"; request: PaymentMethodCreateRequest; response: AdminPaymentMethod; status: 201; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  getAdminPaymentMethod: { method: "GET"; request: null; response: AdminPaymentMethod; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
+  renamePaymentMethod: { method: "POST"; request: PaymentMethodNamesRequest; response: null; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
+  setPaymentMethodOrder: { method: "POST"; request: PaymentMethodOrderRequest; response: AdminPaymentMethodList; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  setPaymentMethodCurrency: { method: "POST"; request: PaymentMethodCurrencyRequest; response: null; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
+  publishPaymentDetails: { method: "POST"; request: PaymentDetailsRequest; response: AdminPaymentMethod; status: 201; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
+  activatePaymentMethod: { method: "POST"; request: PaymentMethodActivateRequest; response: null; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
+  deactivatePaymentMethod: { method: "POST"; request: ReauthOnlyRequest; response: null; status: 200; query: {  }; path: { "methodId": PaymentMethodId; }; allowedStates: "authenticated"; };
+  listStaff: { method: "GET"; request: null; response: StaffList; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  createStaffAccount: { method: "POST"; request: StaffCreateRequest; response: null; status: 201; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  issueStaffActivationLink: { method: "POST"; request: ReauthOnlyRequest; response: null; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
+  issueStaffPasswordReset: { method: "POST"; request: StaffIdentityCheckRequest; response: null; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
+  recoverStaffAccess: { method: "POST"; request: StaffIdentityCheckRequest; response: null; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
+  setStaffCanDisburse: { method: "POST"; request: StaffCanDisburseRequest; response: null; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
+  disableStaffAccount: { method: "POST"; request: ReauthOnlyRequest; response: null; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
+  enableStaffAccount: { method: "POST"; request: ReauthOnlyRequest; response: null; status: 200; query: {  }; path: { "accountId": AccountId; }; allowedStates: "authenticated"; };
+}
+
+export const superAdminPaths = {
+  listAdminPaymentMethods: "/admin/payment-methods",
+  createPaymentMethod: "/admin/payment-methods",
+  getAdminPaymentMethod: "/admin/payment-methods/{methodId}",
+  renamePaymentMethod: "/admin/payment-methods/{methodId}",
+  setPaymentMethodOrder: "/admin/payment-method-order",
+  setPaymentMethodCurrency: "/admin/payment-methods/{methodId}/currency",
+  publishPaymentDetails: "/admin/payment-methods/{methodId}/details",
+  activatePaymentMethod: "/admin/payment-methods/{methodId}/activate",
+  deactivatePaymentMethod: "/admin/payment-methods/{methodId}/deactivate",
+  listStaff: "/admin/staff",
+  createStaffAccount: "/admin/staff",
+  issueStaffActivationLink: "/admin/staff/{accountId}/activation",
+  issueStaffPasswordReset: "/admin/staff/{accountId}/password-reset",
+  recoverStaffAccess: "/admin/staff/{accountId}/recovery",
+  setStaffCanDisburse: "/admin/staff/{accountId}/can-disburse",
+  disableStaffAccount: "/admin/staff/{accountId}/disable",
+  enableStaffAccount: "/admin/staff/{accountId}/enable",
 } as const;

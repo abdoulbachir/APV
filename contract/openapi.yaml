@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.11.2
-  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3), email, case administration (milestone 4), money out (milestone 5) and currencies (milestone 6).
+  version: 0.12.0
+  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3), email, case administration (milestone 4), money out (milestone 5), currencies (milestone 6) and payment methods and staff in the browser (milestone 7).
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
 
@@ -176,6 +176,10 @@ tags:
     description: Version 0.10.0. Disbursements and their private proof, transfers between cases and the general fund, their corrections. The rules are in contract/money-out.md.
   - name: Currencies
     description: Version 0.11.2. The three currencies and their rates; the super administrator sets the rates. The rules are in contract/currencies.md.
+  - name: Payment-method administration
+    description: Version 0.12.0. The super administrator creates payment methods, publishes their recipient details, activates and deactivates them. Every change needs the re-check and is emailed to every super administrator. The rules are in contract/super-administration.md.
+  - name: Staff administration
+    description: Version 0.12.0. The super administrator adds administrators and manages their access; one-time links are shown once, never emailed. Super administrators stay with the operator commands. The rules are in contract/super-administration.md.
   - name: Case administration
     description: Version 0.9.0. Administrators write and submit cases; the super administrator reviews and publishes them. Pictures, consent, private details, updates, featured cases and the fund text. The rules are in contract/case-administration.md.
   - name: Site
@@ -7959,6 +7963,749 @@ paths:
         '429': { $ref: '#/components/responses/GivingRateLimited' }
         '500': { $ref: '#/components/responses/IdentityInternalError' }
         '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/payment-methods:
+    get:
+      tags: [Payment-method administration]
+      operationId: listAdminPaymentMethods
+      x-session-state: [authenticated]
+      x-permission: payment_methods.manage
+      summary: Every payment method, active or not, with its current recipient details.
+      description: |
+        In display order (`position`, then `id`). No history; read one method for it
+        (super-administration.md 3.1).
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Every method. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPaymentMethodList' }
+              example:
+                methods:
+                  - id: zelle
+                    labels: { en: Zelle, fr: Zelle }
+                    position: 1
+                    currency: USD
+                    currencyChangeable: false
+                    active: true
+                    attestation: { checkedBy: Sample Organiser, checkedOn: '2026-11-20', notes: Zelle terms read for donations to a personal account in the United States. }
+                    current:
+                      detailsId: pmd_Hq3Zr8Kd5Wm2Xt7Lp9Vb4N
+                      revision: 1
+                      publishedAt: '2026-11-20T15:00:00Z'
+                      publishedBy: null
+                      supersededAt: null
+                      instructions:
+                        en: Send your gift with Zelle from your bank's application, then come back to this page to report it.
+                        fr: Envoyez votre don avec Zelle depuis l’application de votre banque, puis revenez sur cette page pour le déclarer.
+                      recipient:
+                        - { labels: { en: Send to, fr: Envoyer à }, value: gifts@apv-gakasinay.example, format: text }
+                    createdAt: '2026-11-20T14:00:00Z'
+        '401': { $ref: '#/components/responses/CaseAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+    post:
+      tags: [Payment-method administration]
+      operationId: createPaymentMethod
+      x-session-state: [authenticated]
+      x-permission: payment_methods.manage
+      summary: Create a payment method, inactive, last in the order.
+      description: |
+        Without recipient details: publish them next, then activate (super-administration.md
+        3.2). An identifier that was ever used is 409 `payment_method_exists`. Needs the
+        re-check (section 2); emailed to every super administrator (5.1).
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentMethodCreateRequest' }
+            example:
+              id: orange_money
+              labels: { en: Orange Money, fr: Orange Money }
+              currency: XOF
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '201':
+          description: The new method, as the single read gives it. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPaymentMethod' }
+              example:
+                id: orange_money
+                labels: { en: Orange Money, fr: Orange Money }
+                position: 3
+                currency: XOF
+                currencyChangeable: true
+                active: false
+                attestation: null
+                current: null
+                history: []
+                createdAt: '2026-12-05T10:00:00Z'
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/PaymentMethodConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/payment-methods/{methodId}:
+    get:
+      tags: [Payment-method administration]
+      operationId: getAdminPaymentMethod
+      x-session-state: [authenticated]
+      x-permission: payment_methods.manage
+      summary: One payment method with the history of its recipient details.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PaymentMethodIdPath'
+      responses:
+        '200':
+          description: The method, `history` included, newest version first. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPaymentMethod' }
+              example:
+                id: paypal
+                labels: { en: PayPal, fr: PayPal }
+                position: 2
+                currency: EUR
+                currencyChangeable: false
+                active: true
+                attestation: { checkedBy: Sample Organiser, checkedOn: '2026-11-20', notes: PayPal terms read for donations to this account. }
+                current:
+                  detailsId: pmd_Wm2Xt7Lp9Vb4NHq3Zr8Kd5
+                  revision: 2
+                  publishedAt: '2026-12-01T09:00:00Z'
+                  publishedBy: Sample Organiser
+                  supersededAt: null
+                  instructions:
+                    en: Open the link, send your gift, then come back to this page to report it.
+                    fr: Ouvrez le lien, envoyez votre don, puis revenez sur cette page pour le déclarer.
+                  recipient:
+                    - { labels: { en: Payment page, fr: Page de paiement }, value: 'https://paypal.example/sample-recipient', format: link }
+                history:
+                  - detailsId: pmd_Wm2Xt7Lp9Vb4NHq3Zr8Kd5
+                    revision: 2
+                    publishedAt: '2026-12-01T09:00:00Z'
+                    publishedBy: Sample Organiser
+                    supersededAt: null
+                    instructions:
+                      en: Open the link, send your gift, then come back to this page to report it.
+                      fr: Ouvrez le lien, envoyez votre don, puis revenez sur cette page pour le déclarer.
+                    recipient:
+                      - { labels: { en: Payment page, fr: Page de paiement }, value: 'https://paypal.example/sample-recipient', format: link }
+                  - detailsId: pmd_Kd5Wm2Xt7Lp9Vb4NHq3Zr8
+                    revision: 1
+                    publishedAt: '2026-11-20T15:00:00Z'
+                    publishedBy: null
+                    supersededAt: '2026-12-01T09:00:00Z'
+                    instructions:
+                      en: Open the link, send your gift, then come back to this page to report it.
+                      fr: Ouvrez le lien, envoyez votre don, puis revenez sur cette page pour le déclarer.
+                    recipient:
+                      - { labels: { en: Payment page, fr: Page de paiement }, value: 'https://paypal.example/old-recipient', format: link }
+                createdAt: '2026-11-20T14:00:00Z'
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/CaseAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '404': { $ref: '#/components/responses/PaymentMethodNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+    post:
+      tags: [Payment-method administration]
+      operationId: renamePaymentMethod
+      x-session-state: [authenticated]
+      x-permission: payment_methods.manage
+      summary: Change a method's English and French names.
+      description: Not versioned; audited with the previous and new names (super-administration.md 3.3). Needs the re-check; emailed.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PaymentMethodIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentMethodNamesRequest' }
+            example:
+              labels: { en: Zelle (US banks), fr: Zelle (banques américaines) }
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminPaymentMethodChanged' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '404': { $ref: '#/components/responses/PaymentMethodNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/payment-method-order:
+    post:
+      tags: [Payment-method administration]
+      operationId: setPaymentMethodOrder
+      x-session-state: [authenticated]
+      x-permission: payment_methods.manage
+      summary: Set the display order of all methods.
+      description: |
+        `methodIds` names every method exactly once, active or not, in the order wanted;
+        positions become 1, 2, 3… An identifier given twice is 400. A list that is not exactly
+        the current methods is 409 `payment_method_state_conflict` and changes nothing
+        (super-administration.md 3.3). Needs the re-check; emailed.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentMethodOrderRequest' }
+            example:
+              methodIds: [orange_money, zelle, paypal]
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '200':
+          description: Every method, in the new order. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPaymentMethodList' }
+              example: { methods: [] }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/PaymentMethodConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/payment-methods/{methodId}/currency:
+    post:
+      tags: [Payment-method administration]
+      operationId: setPaymentMethodCurrency
+      x-session-state: [authenticated]
+      x-permission: payment_methods.manage
+      summary: Change the currency donors pay in, while no gift names the method.
+      description: |
+        As the operator command `payment-method-currency` (currencies.md 4.1). A method a gift
+        names is 409 `payment_method_currency_fixed`; its current currency is 409
+        `payment_method_state_conflict` (super-administration.md 3.4). Needs the re-check; emailed.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PaymentMethodIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentMethodCurrencyRequest' }
+            example:
+              currency: EUR
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminPaymentMethodChanged' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '404': { $ref: '#/components/responses/PaymentMethodNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/PaymentMethodConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/payment-methods/{methodId}/details:
+    post:
+      tags: [Payment-method administration]
+      operationId: publishPaymentDetails
+      x-session-state: [authenticated]
+      x-permission: payment_methods.manage
+      summary: Publish a new version of a method's recipient details, effective at once.
+      description: |
+        `replaces` names the current version (null when there is none); if another version was
+        published meanwhile, 409 `payment_details_stale` and nothing is published. The previous
+        version is superseded at the same instant; reports naming it keep the 24 hours of
+        donation-lifecycle.md 2.4 (super-administration.md 3.5). Needs the re-check; emailed to
+        every super administrator with the new details in full.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PaymentMethodIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentDetailsRequest' }
+            example:
+              replaces: pmd_Wm2Xt7Lp9Vb4NHq3Zr8Kd5
+              instructions:
+                en: Open the link, send your gift, then come back to this page to report it.
+                fr: Ouvrez le lien, envoyez votre don, puis revenez sur cette page pour le déclarer.
+              recipient:
+                - { labels: { en: Payment page, fr: Page de paiement }, value: 'https://paypal.example/sample-recipient', format: link }
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '201':
+          description: The method with its new current version and its history. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminPaymentMethod' }
+              example:
+                id: orange_money
+                labels: { en: Orange Money, fr: Orange Money }
+                position: 3
+                currency: XOF
+                currencyChangeable: true
+                active: false
+                attestation: null
+                current:
+                  detailsId: pmd_Lp9Vb4NHq3Zr8Kd5Wm2Xt7
+                  revision: 1
+                  publishedAt: '2026-12-05T10:05:00Z'
+                  publishedBy: Sample Organiser
+                  supersededAt: null
+                  instructions:
+                    en: Send your gift with Orange Money to this number, then come back to this page to report it.
+                    fr: Envoyez votre don avec Orange Money à ce numéro, puis revenez sur cette page pour le déclarer.
+                  recipient:
+                    - { labels: { en: Number, fr: Numéro }, value: '+227 90 00 00 00', format: text }
+                history:
+                  - detailsId: pmd_Lp9Vb4NHq3Zr8Kd5Wm2Xt7
+                    revision: 1
+                    publishedAt: '2026-12-05T10:05:00Z'
+                    publishedBy: Sample Organiser
+                    supersededAt: null
+                    instructions:
+                      en: Send your gift with Orange Money to this number, then come back to this page to report it.
+                      fr: Envoyez votre don avec Orange Money à ce numéro, puis revenez sur cette page pour le déclarer.
+                    recipient:
+                      - { labels: { en: Number, fr: Numéro }, value: '+227 90 00 00 00', format: text }
+                createdAt: '2026-12-05T10:00:00Z'
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '404': { $ref: '#/components/responses/PaymentMethodNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/PaymentMethodConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/payment-methods/{methodId}/activate:
+    post:
+      tags: [Payment-method administration]
+      operationId: activatePaymentMethod
+      x-session-state: [authenticated]
+      x-permission: payment_methods.manage
+      summary: Offer a method to donors.
+      description: |
+        Needs a details version (409 `payment_details_missing`). Outside the `dev` and `test`
+        profiles `attestation` is required at every activation (donation-lifecycle.md 2.5,
+        super-administration.md 3.6). Needs the re-check; emailed.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PaymentMethodIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentMethodActivateRequest' }
+            example:
+              attestation: { checkedBy: Sample Organiser, checkedOn: '2026-12-05', notes: Orange Money Niger terms read; a personal account may receive these gifts. }
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminPaymentMethodChanged' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '404': { $ref: '#/components/responses/PaymentMethodNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/PaymentMethodConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/payment-methods/{methodId}/deactivate:
+    post:
+      tags: [Payment-method administration]
+      operationId: deactivatePaymentMethod
+      x-session-state: [authenticated]
+      x-permission: payment_methods.manage
+      summary: Stop offering a method to donors, at once.
+      description: Gifts already reported keep their reference (super-administration.md 3.6). Needs the re-check; emailed.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/PaymentMethodIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReauthOnlyRequest' }
+            example:
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '200': { $ref: '#/components/responses/AdminPaymentMethodChanged' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '404': { $ref: '#/components/responses/PaymentMethodNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/PaymentMethodConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/staff:
+    get:
+      tags: [Staff administration]
+      operationId: listStaff
+      x-session-state: [authenticated]
+      x-permission: staff.manage
+      summary: Every staff account, super administrators first.
+      description: |
+        Administrators and super administrators; never a donor (super-administration.md 4.2).
+        No secret, counter, session or client address. `pendingLink` says that an unused link
+        exists, never what it is.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: The staff. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffList' }
+              example:
+                accounts:
+                  - id: acc_Q7v2Lm9Xc4Rt8Bn1Kd6Wz3
+                    email: owner@apv-gakasinay.example
+                    displayName: Sample Organiser
+                    role: super_admin
+                    canDisburse: false
+                    state: active
+                    mfaEnrolled: true
+                    pendingLink: null
+                    createdAt: '2026-11-20T12:00:00Z'
+                  - id: acc_X3p8Nf2Ks7Wd5Lm1Bv9Rt4
+                    email: helper@apv-gakasinay.example
+                    displayName: Sample Helper
+                    role: admin
+                    canDisburse: true
+                    state: not_activated
+                    mfaEnrolled: false
+                    pendingLink: { purpose: activation, expiresAt: '2026-12-05T11:00:00Z' }
+                    createdAt: '2026-12-05T10:00:00Z'
+        '401': { $ref: '#/components/responses/CaseAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+    post:
+      tags: [Staff administration]
+      operationId: createStaffAccount
+      x-session-state: [authenticated]
+      x-permission: staff.manage
+      x-returns-credential: true
+      summary: Add an administrator and show their activation link once.
+      description: |
+        Creates an administrator, enabled, not activated; the role is always `admin`
+        (super-administration.md 4.4). The answer is the activation link, valid 60 minutes,
+        shown once to the super administrator and never emailed (4.3); read the list again for
+        the account. An address that already has an account is 409 `account_exists`. Needs the
+        re-check; emailed to every super administrator.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffCreateRequest' }
+            example:
+              email: helper@apv-gakasinay.example
+              displayName: Sample Helper
+              canDisburse: true
+              locale: fr
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '201': { $ref: '#/components/responses/StaffLinkIssued' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/staff/{accountId}/activation:
+    post:
+      tags: [Staff administration]
+      operationId: issueStaffActivationLink
+      x-session-state: [authenticated]
+      x-permission: staff.manage
+      x-returns-credential: true
+      summary: A new activation link for an administrator who never set a password.
+      description: |
+        Cancels the earlier links of the account (super-administration.md 4.5). Shown once,
+        never emailed. Any other state is 409 `staff_state_conflict`. Needs the re-check; emailed.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/StaffAccountIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReauthOnlyRequest' }
+            example:
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '200': { $ref: '#/components/responses/StaffLinkIssued' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '404': { $ref: '#/components/responses/StaffNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/staff/{accountId}/password-reset:
+    post:
+      tags: [Staff administration]
+      operationId: issueStaffPasswordReset
+      x-session-state: [authenticated]
+      x-permission: staff.manage
+      x-returns-credential: true
+      summary: A password reset link for an administrator, shown once.
+      description: |
+        As `issue-password-reset` (identity-and-security.md 8.5): valid 30 minutes; the second
+        factor is untouched. `identityCheck` says how the super administrator confirmed who is
+        asking (8.4). For an enabled, activated administrator; otherwise 409
+        `staff_state_conflict` (super-administration.md 4.6). Needs the re-check; emailed to
+        every super administrator, and a notice to the administrator.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/StaffAccountIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffIdentityCheckRequest' }
+            example:
+              identityCheck: Called the number I already had for her; she confirmed she asked.
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '200': { $ref: '#/components/responses/StaffLinkIssued' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '404': { $ref: '#/components/responses/StaffNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/staff/{accountId}/recovery:
+    post:
+      tags: [Staff administration]
+      operationId: recoverStaffAccess
+      x-session-state: [authenticated]
+      x-permission: staff.manage
+      x-returns-credential: true
+      summary: Recover an administrator who lost their authenticator; the link is shown once.
+      description: |
+        As `recover-staff-access` (identity-and-security.md 8.5), in one transaction: removes
+        the second factor and every recovery code, invalidates the password, ends every session,
+        cancels every link, and answers a recovery link valid 60 minutes. `identityCheck` as for
+        a reset. A disabled administrator is 409 `staff_state_conflict`
+        (super-administration.md 4.7). Needs the re-check; emailed, and a notice to the
+        administrator.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/StaffAccountIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffIdentityCheckRequest' }
+            example:
+              identityCheck: In person at the office; he showed the phone he lost access on was reset.
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '200': { $ref: '#/components/responses/StaffLinkIssued' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '404': { $ref: '#/components/responses/StaffNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/staff/{accountId}/can-disburse:
+    post:
+      tags: [Staff administration]
+      operationId: setStaffCanDisburse
+      x-session-state: [authenticated]
+      x-permission: staff.manage
+      summary: Allow or stop an administrator recording help handed over.
+      description: |
+        As `set-can-disburse`: ends the administrator's sessions. The current value is 409
+        `staff_state_conflict` (super-administration.md 4.8). Needs the re-check; emailed, and a
+        notice to the administrator.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/StaffAccountIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StaffCanDisburseRequest' }
+            example:
+              canDisburse: false
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '200': { $ref: '#/components/responses/StaffAccountChanged' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '404': { $ref: '#/components/responses/StaffNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/staff/{accountId}/disable:
+    post:
+      tags: [Staff administration]
+      operationId: disableStaffAccount
+      x-session-state: [authenticated]
+      x-permission: staff.manage
+      summary: Disable an administrator at once.
+      description: |
+        Ends their sessions and stops every link of the account (email.md 3). Already disabled
+        is 409 `staff_state_conflict` (super-administration.md 4.8). Needs the re-check; emailed
+        to every super administrator.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/StaffAccountIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReauthOnlyRequest' }
+            example:
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '200': { $ref: '#/components/responses/StaffAccountChanged' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '404': { $ref: '#/components/responses/StaffNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/staff/{accountId}/enable:
+    post:
+      tags: [Staff administration]
+      operationId: enableStaffAccount
+      x-session-state: [authenticated]
+      x-permission: staff.manage
+      summary: Enable an administrator again.
+      description: |
+        Already enabled is 409 `staff_state_conflict` (super-administration.md 4.8). Needs the
+        re-check; emailed, and a notice to the administrator.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/StaffAccountIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReauthOnlyRequest' }
+            example:
+              reauth: { currentPassword: correct horse battery staple 42, code: '492039' }
+      responses:
+        '200': { $ref: '#/components/responses/StaffAccountChanged' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/ReauthUnauthenticated' }
+        '403': { $ref: '#/components/responses/CaseAdminForbidden' }
+        '404': { $ref: '#/components/responses/StaffNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/StaffConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
 components:
   securitySchemes:
     sessionCookie:
@@ -8157,6 +8904,20 @@ components:
         type: string
         pattern: ^[A-Za-z0-9_-]{1,64}$
       example: L9002
+    PaymentMethodIdPath:
+      name: methodId
+      in: path
+      required: true
+      description: Identifier of a payment method, as the list returns it.
+      schema: { $ref: '#/components/schemas/PaymentMethodId' }
+      example: zelle
+    StaffAccountIdPath:
+      name: accountId
+      in: path
+      required: true
+      description: Identifier of a staff account, as the staff list returns it. A donor's is answered as an unknown one.
+      schema: { $ref: '#/components/schemas/AccountId' }
+      example: acc_X3p8Nf2Ks7Wd5Lm1Bv9Rt4
   headers:
     NoStore:
       description: Always `no-store`. The response must not be kept by any cache, and has no `ETag`.
@@ -8859,6 +9620,124 @@ components:
               code: proof_invalid
               message: The picture cannot be used
               requestId: 5f0c1c9e2b7a4d1f
+    ReauthUnauthenticated:
+      description: |
+        Two kinds of 401, told apart by the code (super-administration.md 2.3).
+
+        About the session: `unauthenticated`, `mfa_required` or `mfa_enrollment_required`.
+        Nothing was changed.
+
+        About the re-check of this request only, with the session unchanged:
+        `invalid_credentials` when the password is wrong, `mfa_code_invalid` when the code is
+        wrong, already used or expired. Nothing was changed; ask again (a new code for
+        `mfa_code_invalid`). The re-check is the last check, so every other refusal comes first.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: mfa_code_invalid, message: The authenticator code is not valid, requestId: 5f0c1c9e2b7a4d1f }
+    PaymentMethodNotFound:
+      description: '`payment_method_not_found`: no method has this identifier.'
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: payment_method_not_found, message: Payment method not found, requestId: 5f0c1c9e2b7a4d1f }
+    PaymentMethodConflict:
+      description: |
+        Nothing was changed (super-administration.md 3). `payment_method_exists`: the identifier
+        was already used, by a method active or not; an identifier is never reused.
+        `payment_method_state_conflict`: the method is already in the state or currency asked
+        for, or the order does not name exactly the current methods; read the list again.
+        `payment_method_currency_fixed`: a gift names the method, so its currency can no longer
+        change. `payment_details_stale`: `replaces` is not the current version; another was
+        published meanwhile. `payment_details_missing`: a method without recipient details
+        cannot be activated.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: payment_details_stale, message: Other recipient details were published meanwhile, requestId: 5f0c1c9e2b7a4d1f }
+    AdminPaymentMethodChanged:
+      description: The method after the change, as the single read gives it, history included. Never cached.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AdminPaymentMethod' }
+          example:
+            id: orange_money
+            labels: { en: Orange Money, fr: Orange Money }
+            position: 3
+            currency: XOF
+            currencyChangeable: true
+            active: false
+            attestation: null
+            current: null
+            history: []
+            createdAt: '2026-12-05T10:00:00Z'
+    StaffNotFound:
+      description: '`staff_not_found`: no staff account has this identifier. A donor account is answered the same way.'
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: staff_not_found, message: Staff account not found, requestId: 5f0c1c9e2b7a4d1f }
+    StaffConflict:
+      description: |
+        Nothing was changed (super-administration.md 4). `account_exists`: the address already
+        has an account, donor or staff. `staff_operator_only`: the account is a super
+        administrator's, which only the operator commands change. `staff_state_conflict`: the
+        account is not in the state the operation needs (already disabled, already enabled,
+        already that permission, already activated for a new activation link, not activated or
+        disabled for a reset, disabled for a recovery).
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: staff_state_conflict, message: The account is not in the required state, requestId: 5f0c1c9e2b7a4d1f }
+    StaffAccountChanged:
+      description: The account after the change, as the staff list shows it. Never cached.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/StaffAccount' }
+          example:
+            id: acc_X3p8Nf2Ks7Wd5Lm1Bv9Rt4
+            email: helper@apv-gakasinay.example
+            displayName: Sample Helper
+            role: admin
+            canDisburse: false
+            state: active
+            mfaEnrolled: true
+            pendingLink: null
+            createdAt: '2026-12-05T10:00:00Z'
+    StaffLinkIssued:
+      description: |
+        The one-time link, shown once to the super administrator, to pass on in person or
+        through a way of reaching the person they already had (super-administration.md 4.3).
+        Never emailed, never cached, never returned again: the staff list only says that it
+        exists. Read the list again for the account.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/StaffLink' }
+          example:
+            purpose: activation
+            link: 'https://apv-gakasinay.example/auth/set-password#Xk2b9QmTz4Lw7Rv1Np5Hc8Jd3Fs6Gy0Ae2Ui9Ko4Bt7'
+            expiresAt: '2026-12-05T11:00:00Z'
   schemas:
     DonationId:
       x-audience: account
@@ -10137,6 +11016,16 @@ components:
         - transfer_not_found
         - proof_invalid
         - proof_not_found
+        - payment_method_not_found
+        - payment_method_exists
+        - payment_method_state_conflict
+        - payment_method_currency_fixed
+        - payment_details_stale
+        - payment_details_missing
+        - staff_not_found
+        - staff_state_conflict
+        - staff_operator_only
+        - account_exists
     Error:
       x-audience: shared
       type: object
@@ -10785,6 +11674,8 @@ components:
         administrator and administrators with `can_disburse`, `funds.transfer` and
         `disbursements.correct` for the super administrator only (`money-out.md` 11). Version
         0.11.0: `exchange_rates.manage` for the super administrator only (`currencies.md` 10).
+        Version 0.12.0: `payment_methods.manage` and `staff.manage` for the super administrator
+        only (`super-administration.md` 6).
       type: string
       enum:
         - account.read_own
@@ -10803,6 +11694,8 @@ components:
         - funds.transfer
         - exchange_rates.manage
         - disbursements.correct
+        - payment_methods.manage
+        - staff.manage
     NewPassword:
       x-audience: request
       description: |
@@ -12368,3 +13261,325 @@ components:
           items:
             $ref: '#/components/schemas/StaffTransfer'
       x-audience: account
+    ReauthRequest:
+      x-audience: request
+      description: |
+        The re-check every change of super-administration.md asks for (section 2): the
+        account's current password and a fresh code from its authenticator application. Not a
+        recovery code. Each code works once, so the next change needs the next code.
+      type: object
+      additionalProperties: false
+      required: [currentPassword, code]
+      properties:
+        currentPassword: { $ref: '#/components/schemas/ExistingPassword' }
+        code: { $ref: '#/components/schemas/TotpCode' }
+    ReauthOnlyRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [reauth]
+      properties:
+        reauth: { $ref: '#/components/schemas/ReauthRequest' }
+    PaymentMethodName:
+      x-audience: shared
+      description: A method's name in one language. 1 to 40 characters, no white space at either end, no control character.
+      type: string
+      minLength: 1
+      maxLength: 40
+    PaymentMethodNames:
+      x-audience: shared
+      type: object
+      additionalProperties: false
+      required: [en, fr]
+      properties:
+        en: { $ref: '#/components/schemas/PaymentMethodName' }
+        fr: { $ref: '#/components/schemas/PaymentMethodName' }
+    EligibilityAttestation:
+      x-audience: account
+      description: |
+        Who checked the provider's eligibility rules, geographic limits and terms, on which day,
+        and what was checked (donation-lifecycle.md 2.5). An attestation by a person, not proof.
+      type: object
+      additionalProperties: false
+      required: [checkedBy, checkedOn, notes]
+      properties:
+        checkedBy: { type: string, minLength: 1, maxLength: 120 }
+        checkedOn:
+          description: A calendar day, not after today in the organization's time zone.
+          type: string
+          format: date
+        notes: { type: string, minLength: 1, maxLength: 1000 }
+    EligibilityAttestationRequest:
+      x-audience: request
+      description: The attestation sent with an activation; as `EligibilityAttestation`, no white space at either end of a text.
+      type: object
+      additionalProperties: false
+      required: [checkedBy, checkedOn, notes]
+      properties:
+        checkedBy: { type: string, minLength: 1, maxLength: 120 }
+        checkedOn:
+          description: A calendar day, not after today in the organization's time zone.
+          type: string
+          format: date
+        notes: { type: string, minLength: 1, maxLength: 1000 }
+    PaymentDetailsVersion:
+      x-audience: account
+      description: One published version of a method's recipient details. Never edited (donation-lifecycle.md 2.1).
+      type: object
+      additionalProperties: false
+      required: [detailsId, revision, publishedAt, publishedBy, supersededAt, instructions, recipient]
+      properties:
+        detailsId: { $ref: '#/components/schemas/PaymentDetailsId' }
+        revision: { type: integer, minimum: 1, description: '1 for the first version of the method, then 2, 3…' }
+        publishedAt: { $ref: '#/components/schemas/Timestamp' }
+        publishedBy:
+          description: Display name of the account that published it; null when the operator command did.
+          type: [string, 'null']
+        supersededAt:
+          description: When a newer version replaced it; null for the current one.
+          oneOf:
+            - { $ref: '#/components/schemas/Timestamp' }
+            - { type: 'null' }
+        instructions: { $ref: '#/components/schemas/LocalizedText' }
+        recipient:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items: { $ref: '#/components/schemas/RecipientField' }
+    AdminPaymentMethod:
+      x-audience: account
+      description: A payment method as the super administrator sees it (super-administration.md 3.1).
+      type: object
+      additionalProperties: false
+      required: [id, labels, position, currency, currencyChangeable, active, attestation, current, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/PaymentMethodId' }
+        labels: { $ref: '#/components/schemas/LocalizedText' }
+        position: { type: integer, minimum: 1 }
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        currencyChangeable:
+          description: True while no gift names the method (currencies.md 4.1).
+          type: boolean
+        active: { type: boolean }
+        attestation:
+          description: The attestation of the last activation, or null.
+          oneOf:
+            - { $ref: '#/components/schemas/EligibilityAttestation' }
+            - { type: 'null' }
+        current:
+          description: The current details version, or null before the first is published.
+          oneOf:
+            - { $ref: '#/components/schemas/PaymentDetailsVersion' }
+            - { type: 'null' }
+        history:
+          description: Every details version, newest first. Present in the single read and in the answers to changes; absent from the list.
+          type: array
+          items: { $ref: '#/components/schemas/PaymentDetailsVersion' }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+    AdminPaymentMethodList:
+      x-audience: account
+      type: object
+      additionalProperties: false
+      required: [methods]
+      properties:
+        methods:
+          type: array
+          items: { $ref: '#/components/schemas/AdminPaymentMethod' }
+    PaymentMethodCreateRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [id, labels, currency, reauth]
+      properties:
+        id: { $ref: '#/components/schemas/PaymentMethodId' }
+        labels: { $ref: '#/components/schemas/PaymentMethodNames' }
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        reauth: { $ref: '#/components/schemas/ReauthRequest' }
+    PaymentMethodNamesRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [labels, reauth]
+      properties:
+        labels: { $ref: '#/components/schemas/PaymentMethodNames' }
+        reauth: { $ref: '#/components/schemas/ReauthRequest' }
+    PaymentMethodOrderRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [methodIds, reauth]
+      properties:
+        methodIds:
+          description: Every method exactly once, in the order wanted. An identifier given twice is 400 `invalid_value`.
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/PaymentMethodId' }
+        reauth: { $ref: '#/components/schemas/ReauthRequest' }
+    PaymentMethodCurrencyRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [currency, reauth]
+      properties:
+        currency: { $ref: '#/components/schemas/CurrencyCode' }
+        reauth: { $ref: '#/components/schemas/ReauthRequest' }
+    PaymentInstructions:
+      x-audience: shared
+      description: Instructions in both languages, 1 to 2,000 characters each, no white space at either end.
+      type: object
+      additionalProperties: false
+      required: [en, fr]
+      properties:
+        en: { type: string, minLength: 1, maxLength: 2000 }
+        fr: { type: string, minLength: 1, maxLength: 2000 }
+    RecipientLabel:
+      x-audience: shared
+      description: A recipient field's label in both languages, 1 to 60 characters each, no white space at either end.
+      type: object
+      additionalProperties: false
+      required: [en, fr]
+      properties:
+        en: { type: string, minLength: 1, maxLength: 60 }
+        fr: { type: string, minLength: 1, maxLength: 60 }
+    RecipientFieldRequest:
+      x-audience: request
+      description: |
+        One recipient field to publish (donation-lifecycle.md 2.1). A `link` value is an https
+        address without a user name or password, at most 200 characters. No value has white
+        space at either end or a control character.
+      type: object
+      additionalProperties: false
+      required: [labels, value, format]
+      properties:
+        labels: { $ref: '#/components/schemas/RecipientLabel' }
+        value: { type: string, minLength: 1, maxLength: 200 }
+        format: { type: string, enum: [text, link] }
+    PaymentDetailsRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [replaces, instructions, recipient, reauth]
+      properties:
+        replaces:
+          description: The current version's `detailsId`, or null when the method has none (super-administration.md 3.5).
+          oneOf:
+            - { $ref: '#/components/schemas/PaymentDetailsId' }
+            - { type: 'null' }
+        instructions: { $ref: '#/components/schemas/PaymentInstructions' }
+        recipient:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items: { $ref: '#/components/schemas/RecipientFieldRequest' }
+        reauth: { $ref: '#/components/schemas/ReauthRequest' }
+    PaymentMethodActivateRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [reauth]
+      properties:
+        attestation:
+          description: Required outside the `dev` and `test` profiles, at every activation (super-administration.md 3.6).
+          $ref: '#/components/schemas/EligibilityAttestationRequest'
+        reauth: { $ref: '#/components/schemas/ReauthRequest' }
+    StaffState:
+      x-audience: account
+      description: |
+        `active`: enabled, password set, second factor enrolled. `not_activated`: enabled,
+        waiting for its password or its second factor. `disabled`: cannot sign in.
+      type: string
+      enum: [active, not_activated, disabled]
+    StaffLinkPurpose:
+      x-audience: shared
+      type: string
+      enum: [activation, password_reset, staff_recovery]
+    StaffAccount:
+      x-audience: account
+      description: A staff account as the super administrator sees it (super-administration.md 4.2). No secret, counter, session or client address.
+      type: object
+      additionalProperties: false
+      required: [id, email, displayName, role, canDisburse, state, mfaEnrolled, pendingLink, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/AccountId' }
+        email: { $ref: '#/components/schemas/EmailAddress' }
+        displayName: { $ref: '#/components/schemas/DisplayName' }
+        role:
+          type: string
+          enum: [admin, super_admin]
+        canDisburse:
+          description: Always false for a super administrator, who can record disbursements by role.
+          type: boolean
+        state: { $ref: '#/components/schemas/StaffState' }
+        mfaEnrolled: { type: boolean }
+        pendingLink:
+          description: That an unused one-time link exists, with its purpose and expiry; never the link itself.
+          oneOf:
+            - type: object
+              additionalProperties: false
+              required: [purpose, expiresAt]
+              properties:
+                purpose: { $ref: '#/components/schemas/StaffLinkPurpose' }
+                expiresAt: { $ref: '#/components/schemas/Timestamp' }
+            - { type: 'null' }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+    StaffList:
+      x-audience: account
+      type: object
+      additionalProperties: false
+      required: [accounts]
+      properties:
+        accounts:
+          type: array
+          items: { $ref: '#/components/schemas/StaffAccount' }
+    StaffCreateRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [email, displayName, canDisburse, locale, reauth]
+      properties:
+        email: { $ref: '#/components/schemas/EmailAddress' }
+        displayName: { $ref: '#/components/schemas/DisplayName' }
+        canDisburse: { type: boolean }
+        locale:
+          description: The language of their emails until they first sign in (email.md 2.5).
+          $ref: '#/components/schemas/Locale'
+        reauth: { $ref: '#/components/schemas/ReauthRequest' }
+    StaffIdentityCheckRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [identityCheck, reauth]
+      properties:
+        identityCheck:
+          description: |
+            How the super administrator confirmed who is asking, through a way of reaching them
+            they already had (identity-and-security.md 8.4). Written to the audit log and quoted
+            in the super administrators' email.
+          type: string
+          minLength: 1
+          maxLength: 200
+        reauth: { $ref: '#/components/schemas/ReauthRequest' }
+    StaffCanDisburseRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [canDisburse, reauth]
+      properties:
+        canDisburse: { type: boolean }
+        reauth: { $ref: '#/components/schemas/ReauthRequest' }
+    StaffLink:
+      x-audience: credential
+      description: |
+        A one-time credential as a link to the set-password page, shown once (super-administration.md
+        4.3). 60 minutes for activation and recovery, 30 for a reset; works once.
+      type: object
+      additionalProperties: false
+      required: [purpose, link, expiresAt]
+      properties:
+        purpose: { $ref: '#/components/schemas/StaffLinkPurpose' }
+        link:
+          description: '`{public-origin}/auth/set-password#{credential}`. The credential is in the fragment only.'
+          type: string
+          pattern: '^https?://[^#]+/auth/set-password#[A-Za-z0-9_-]{43}$'
+        expiresAt: { $ref: '#/components/schemas/Timestamp' }
