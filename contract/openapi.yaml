@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.11.1
+  version: 0.11.2
   summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3), email, case administration (milestone 4), money out (milestone 5) and currencies (milestone 6).
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
@@ -175,7 +175,7 @@ tags:
   - name: Money administration
     description: Version 0.10.0. Disbursements and their private proof, transfers between cases and the general fund, their corrections. The rules are in contract/money-out.md.
   - name: Currencies
-    description: Version 0.11.1. The three currencies and their rates; the super administrator sets the rates. The rules are in contract/currencies.md.
+    description: Version 0.11.2. The three currencies and their rates; the super administrator sets the rates. The rules are in contract/currencies.md.
   - name: Case administration
     description: Version 0.9.0. Administrators write and submit cases; the super administrator reviews and publishes them. Pictures, consent, private details, updates, featured cases and the fund text. The rules are in contract/case-administration.md.
   - name: Site
@@ -10181,11 +10181,9 @@ components:
           type: string
         currency:
           description: |
-            The kept currency of every case amount: XOF from 0.11.0 (currencies.md 2). Until the
-            milestone 6 builds merge, servers and mocks built before them still send USD; the builds
-            change them and the example, and a contract PR after both narrows this to XOF alone.
+            The kept currency of every case amount: always XOF (currencies.md 2).
           type: string
-          enum: [XOF, USD]
+          enum: [XOF]
         locales:
           type: array
           items: { $ref: '#/components/schemas/Locale' }

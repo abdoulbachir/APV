@@ -17,7 +17,7 @@ const owner = { id: 'acc_abcdefghijklmnopqrstuv', email: 'owner@example.invalid'
   permissions: ['account.read_own', 'account.change_password', 'account.change_email', 'account.picture', 'donations.read_own', 'donations.confirm', 'team.manage', 'cases.manage', 'case_updates.post', 'cases.review', 'fund.manage'],
   mfa: { required: true, enrolled: true, recoveryCodesRemaining: 10 }, locale: 'en', createdAt: '2026-11-25T00:00:00Z', session: { idleExpiresAt: '2099-11-25T02:00:00Z', absoluteExpiresAt: '2099-11-26T00:00:00Z' } };
 const actor = { id: owner.id, displayName: owner.displayName };
-const site = { name: 'APV-GAKASINAY', currency: 'USD', timezone: 'America/Chicago', categories: [{ id: 'education', labels: { en: 'Education', fr: 'Éducation' }, position: 1, active: true }, { id: 'housing', labels: { en: 'Housing', fr: 'Logement' }, position: 2, active: true }] };
+const site = { name: 'APV-GAKASINAY', currency: 'XOF', timezone: 'America/Chicago', categories: [{ id: 'education', labels: { en: 'Education', fr: 'Éducation' }, position: 1, active: true }, { id: 'housing', labels: { en: 'Housing', fr: 'Logement' }, position: 2, active: true }] };
 const errors = []; let loads = 0;
 
 function backend() {
