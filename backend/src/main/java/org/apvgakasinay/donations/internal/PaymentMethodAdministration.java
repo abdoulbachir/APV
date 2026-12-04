@@ -59,16 +59,23 @@ public class PaymentMethodAdministration {
 
     /**
      * Who changes a method (SA 7): an account through the screens, with the request it came with,
-     * or the operating-system user who ran the operator command.
+     * or the operating-system user who ran the operator command. Their changes are announced to the
+     * super administrators (SA 5.1); the development data's set-up is recorded the same way but
+     * announced to nobody, as it is no one's change.
      */
-    public record Actor(Long accountId, String displayName, String operator, String address, String requestId) {
+    public record Actor(Long accountId, String displayName, String operator, String address, String requestId, boolean announced) {
 
         public static Actor operator(String name) {
-            return new Actor(null, null, name, null, null);
+            return new Actor(null, null, name, null, null, true);
         }
 
         public static Actor account(long accountId, String displayName, String address, String requestId) {
-            return new Actor(accountId, displayName, null, address, requestId);
+            return new Actor(accountId, displayName, null, address, requestId, true);
+        }
+
+        /** The development data (DevPaymentMethodSeeder): audited under its own name, never emailed. */
+        static Actor developmentData(String name) {
+            return new Actor(null, null, name, null, null, false);
         }
 
         /** As the emails name them: the display name, or null for the operator command. */
@@ -195,6 +202,39 @@ public class PaymentMethodAdministration {
         deactivated(Actor.operator(operator), method);
     }
 
+    // ------------------------------------------------------------------ the development data
+
+    /**
+     * Development only (DevPaymentMethodSeeder): a method created, given its details and activated
+     * without an attestation, in one transaction. Audited under the seed's name like an operator
+     * change, but not emailed: the set-up of the development data at each start is not an
+     * operator's action, and SA 5.1 announces the changes of people (M7 joint run, N1).
+     */
+    void seedMethod(String id, String nameEn, String nameFr, int position, String currency, Definition definition, String seed) {
+        if (!settings.development()) {
+            throw new IllegalStateException("the development payment methods exist only in development");
+        }
+        validate(definition);
+        Actor actor = Actor.developmentData(seed);
+        if (!created(actor, id, nameEn, nameFr, position, currency)) {
+            throw new Refused("a method with that identifier already exists; an identifier is never reused");
+        }
+        published(actor, methods.lockMethod(id).orElseThrow(), definition);
+        activated(actor, methods.lockMethod(id).orElseThrow(), null);
+    }
+
+    /** Development only: a method of an older development database given its currency, audited, not emailed. */
+    void seedCurrency(String methodId, String currency, String seed) {
+        if (!settings.development()) {
+            throw new IllegalStateException("the development payment methods exist only in development");
+        }
+        currency(currency);
+        Method method = methods.lockMethod(methodId).orElseThrow(() -> new Refused("there is no payment method " + methodId));
+        if (!method.currency().equals(currency) && !methods.namedByAGift(method.id())) {
+            currencySet(Actor.developmentData(seed), method, currency);
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<Method> list() {
         return methods.methods();
@@ -238,7 +278,9 @@ public class PaymentMethodAdministration {
             return false;
         }
         audit.recordWithin(actor.event("payment_method.created", Map.of("method", id, "position", String.valueOf(position), "currency", currency)));
-        mail.methodCreated(actor.who(), new SuperAdminMail.Method(id, nameEn, nameFr), currency);
+        if (actor.announced()) {
+            mail.methodCreated(actor.who(), new SuperAdminMail.Method(id, nameEn, nameFr), currency);
+        }
         return true;
     }
 
@@ -252,7 +294,9 @@ public class PaymentMethodAdministration {
         details.put("new_en", nameEn);
         details.put("new_fr", nameFr);
         audit.recordWithin(actor.event("payment_method.renamed", details));
-        mail.methodRenamed(actor.who(), named(method), new SuperAdminMail.Method(method.id(), nameEn, nameFr));
+        if (actor.announced()) {
+            mail.methodRenamed(actor.who(), named(method), new SuperAdminMail.Method(method.id(), nameEn, nameFr));
+        }
     }
 
     /** Sets the order of every method, all locked: positions 1, 2, 3… (SA 3.3). */
@@ -262,13 +306,17 @@ public class PaymentMethodAdministration {
                 Map.of("previous", String.join(",", before.stream().map(Method::id).toList()), "new", String.join(",", ids))));
         Map<String, Method> byId = new java.util.HashMap<>();
         before.forEach(method -> byId.put(method.id(), method));
-        mail.methodsReordered(actor.who(), ids.stream().map(id -> named(byId.get(id))).toList());
+        if (actor.announced()) {
+            mail.methodsReordered(actor.who(), ids.stream().map(id -> named(byId.get(id))).toList());
+        }
     }
 
     void currencySet(Actor actor, Method method, String currency) {
         methods.setCurrency(method.id(), currency);
         audit.recordWithin(actor.event("payment_method.currency_set", Map.of("method", method.id(), "previous", method.currency(), "new", currency)));
-        mail.currencyChanged(actor.who(), named(method), method.currency(), currency);
+        if (actor.announced()) {
+            mail.currencyChanged(actor.who(), named(method), method.currency(), currency);
+        }
     }
 
     /** Publishes a version of a locked method: the current one, if any, is superseded at the same instant (DL 2.1). */
@@ -283,8 +331,10 @@ public class PaymentMethodAdministration {
         methods.insertDetails(publicId, method.id(), revision, definition.instructions(), definition.recipient(), now, actor.accountId());
         audit.recordWithin(actor.event("payment_method.details_published", Map.of("method", method.id(), "details", publicId,
                 "revision", String.valueOf(revision), "replaces", current == null ? "none" : current.publicId())));
-        mail.detailsPublished(actor.who(), named(method), new SuperAdminMail.Details(revision, fields(definition.recipient())),
-                current == null ? null : new SuperAdminMail.Details(current.revision(), fields(current.recipient())));
+        if (actor.announced()) {
+            mail.detailsPublished(actor.who(), named(method), new SuperAdminMail.Details(revision, fields(definition.recipient())),
+                    current == null ? null : new SuperAdminMail.Details(current.revision(), fields(current.recipient())));
+        }
         return methods.currentDetails(method.id()).orElseThrow();
     }
 
@@ -302,14 +352,18 @@ public class PaymentMethodAdministration {
             details.put("eligibility_notes", attestation.notes());
         }
         audit.recordWithin(actor.event("payment_method.activated", details));
-        mail.methodActivated(actor.who(), named(method),
-                attested ? new SuperAdminMail.Attestation(attestation.checkedBy(), attestation.checkedOn(), attestation.notes()) : null);
+        if (actor.announced()) {
+            mail.methodActivated(actor.who(), named(method),
+                    attested ? new SuperAdminMail.Attestation(attestation.checkedBy(), attestation.checkedOn(), attestation.notes()) : null);
+        }
     }
 
     void deactivated(Actor actor, Method method) {
         methods.deactivate(method.id(), clock.now());
         audit.recordWithin(actor.event("payment_method.deactivated", Map.of("method", method.id())));
-        mail.methodDeactivated(actor.who(), named(method));
+        if (actor.announced()) {
+            mail.methodDeactivated(actor.who(), named(method));
+        }
     }
 
     private static SuperAdminMail.Method named(Method method) {

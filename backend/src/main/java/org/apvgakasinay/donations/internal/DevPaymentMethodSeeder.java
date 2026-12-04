@@ -94,15 +94,14 @@ class DevPaymentMethodSeeder implements ApplicationRunner {
         }
     }
 
+    /** Audited under the seed's name, emailed to nobody: setting up the development data is no one's change (M7 joint run, N1). */
     private void seed(String id, String nameEn, String nameFr, int position, String currency, Definition definition) {
-        administration.create(id, nameEn, nameFr, position, currency, OPERATOR);
-        administration.publishDetails(id, definition, OPERATOR);
-        administration.activate(id, null, OPERATOR);
+        administration.seedMethod(id, nameEn, nameFr, position, currency, definition, OPERATOR);
     }
 
     /** The development currency of a seeded method, while no gift names it. */
     private void currency(String id, String currency) {
         methods.method(id).filter(method -> !method.currency().equals(currency) && !methods.namedByAGift(id))
-                .ifPresent(method -> administration.setCurrency(id, currency, OPERATOR));
+                .ifPresent(method -> administration.seedCurrency(id, currency, OPERATOR));
     }
 }

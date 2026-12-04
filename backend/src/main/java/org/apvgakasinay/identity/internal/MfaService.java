@@ -282,10 +282,13 @@ public class MfaService {
                 audit.eventWithin("site.bootstrapped", Outcome.SUCCESS, account.id(), caller);
             }
             audit.eventWithin("mfa.enroll_confirm", Outcome.SUCCESS, account.id(), caller);
-            if (account.isStaff() && !bootstrapped) {
+            if (account.isStaff()) {
                 // D12 (contract/super-administration.md 5.1): a staff member who completes activation, for the
                 // first time or after a recovery, is announced to the super administrators, in this transaction.
-                // The first super administrator's own activation is not: it is the one that bootstraps the site.
+                // Every enrollment is announced, whether or not it marks the site bootstrapped: the recipients are
+                // the usable super administrators other than the person, so the first super administrator's own
+                // activation has nobody to tell. Where a usable super administrator exists before the mark (the
+                // development data), the first enrollment after a start is announced like any other.
                 superAdminMail.staffActivated(account);
             }
             // Read again under the same lock: this is the account the new session is issued for.

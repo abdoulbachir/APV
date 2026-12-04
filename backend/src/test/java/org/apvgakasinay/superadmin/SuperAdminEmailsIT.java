@@ -166,6 +166,24 @@ class SuperAdminEmailsIT extends SuperAdminIntegration {
     }
 
     @Test
+    void a5_5_theFirstEnrollmentIsAnnouncedWhereASuperAdministratorIsUsableBeforeTheSiteIsMarked() {
+        // The state of the development data (J1 of the M7 joint run): a usable super administrator, the site not
+        // marked bootstrapped. The first staff enrollment after that marks the site, and is still announced.
+        Staff owner = owner();
+        // The flags are one-way; the guard row is replaced as the test reset does, beside the usable owner, which is
+        // what the development seed leaves (it writes the accounts and never marks the site).
+        jdbc.sql("truncate table identity_guard").update();
+        jdbc.sql("insert into identity_guard default values").update();
+        assertThat(count("select count(*) from usable_super_administrator")).isEqualTo(1);
+        staff("sample.admin@example.org", "admin");
+        assertThat(jdbc.sql("select bootstrapped from identity_guard").query(Boolean.class).single()).isTrue();
+        assertThat(count("select count(*) from email_outbox where kind = 'sa_staff_activated'")).isEqualTo(1);
+        deliver();
+        assertThat(subjects(mailsTo(owner.email()))).containsExactlyInAnyOrder("Administrator added: Sample Staff", "Sample Staff can now sign in");
+        assertThat(mailsTo("sample.admin@example.org")).isEmpty();
+    }
+
+    @Test
     void a5_5_a5_5b_a5_6_a5_7_everyStaffChangeIsEmailedAndThePersonIsToldOfWhatConcernsThem() {
         Staff[] people = people();
         Staff owner = people[0];
