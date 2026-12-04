@@ -82,7 +82,7 @@ class MoneyWithdrawalIT extends MoneyIntegration {
         outboxWorker.sendDue();
         List<MailCatcher.Mail> notices = waitFor("sample.owner@example.org", "A disbursement was recorded");
         assertThat(notices).hasSize(1);
-        assertThat(notices.get(0).text()).contains("Case withdrawn").contains(code).contains("$200").doesNotContain("School fees for a family");
+        assertThat(notices.get(0).text()).contains("Case withdrawn").contains(code).contains(org.apvgakasinay.support.Xof.en("20,000")).doesNotContain("School fees for a family");
 
         // After the withdrawal: no proof can be added; a real handover is still recorded.
         assertError(upload(disbursingAdmin(), "/api/admin/disbursements/" + id + "/proof", Pictures.jpeg(30, 20), "image/jpeg"), 409,

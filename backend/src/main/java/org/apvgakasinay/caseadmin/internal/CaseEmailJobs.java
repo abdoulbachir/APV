@@ -139,7 +139,8 @@ class CaseEmailJobs implements EmailJobs, CaseMailChecks {
     private int helpDelivered(StaffCase c, CaseMail.CaseCard card, String[] update) {
         CaseMail.Picture picture = update[2] == null ? null : emailPicture(c, Long.valueOf(update[2]));
         // The amount handed over: what still stands of the case's disbursements now, when the job runs (contract/money-out.md 9.1).
-        return mail.queueHelpDelivered(card, update[0], update[1], picture, donors.of(c.id()), Math.max(0, c.delivered()));
+        // In FCFA, and in the currency of each reader's latest standing gift at the current rate (contract/currencies.md 8).
+        return mail.queueHelpDelivered(card, update[0], update[1], picture, donors.of(c.id()), Math.max(0, c.delivered()), donors.ratesNow());
     }
 
     private void finish(Job job, StaffCase c, String outcome, int recipients, Instant now) {

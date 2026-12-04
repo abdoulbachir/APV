@@ -41,9 +41,10 @@ class ReviewController {
     private static final String PERMISSION = "donations.confirm";
     private static final Pattern REFERENCE = Pattern.compile("^[0-9A-HJKMNP-TV-Z]{4}-?[0-9A-HJKMNP-TV-Z]{4}$");
     private static final Set<String> STATES = Set.of("reported", "confirmed", "rejected", "all");
-    private static final Set<String> CONFIRM = Set.of("caseCode", "confirmedAmount", "receivedOn", "providerReference", "listing", "note");
+    private static final Set<String> CONFIRM = Set.of("caseCode", "confirmedAmount", "receivedOn", "providerReference", "listing", "note",
+            "expectedRate");
     private static final Set<String> ENTRY = Set.of("caseCode", "amount", "receivedOn", "providerReference", "method", "payerName", "display",
-            "note", "reentryOf");
+            "note", "reentryOf", "currency", "expectedRate");
 
     private final ReviewService review;
     private final OperationBoundary boundary;
@@ -108,8 +109,13 @@ class ReviewController {
         GivingController.Display display = GivingController.display(body);
         String note = body.text("note", 1, 500, true, true);
         String reentryOf = body.matching("reentryOf", JsonRequest.DONATION_ID, false);
+        // FCFA is implicit: only USD or EUR is named (contract/currencies.md 2, 4.1).
+        String currency = body.foreignCurrency("currency");
+        java.math.BigDecimal expectedRate = body.rate("expectedRate", false);
         ReviewService.Entry entry = new ReviewService.Entry(caseCode, amount, receivedOn, providerReference, methodId, methodDescription,
-                payerName, display.mode(), display.publicName(), note, reentryOf);
+                payerName, display.mode(), display.publicName(), note, reentryOf, currency, expectedRate);
+        // Still step 7, before the counters (contract/currencies.md 10): the case, the method, the currency, the rate, the day.
+        review.checkEntry(entry);
         ApiCaller caller = ApiCaller.of(request);
         return ResponseEntity.status(201).body(boundary.staffWrite(caller, () -> review.enter(entry, key, body.bytes(), caller)));
     }
@@ -161,7 +167,11 @@ class ReviewController {
                 body.date("receivedOn"),
                 body.text("providerReference", 1, 64, false),
                 body.oneOf("listing", Set.of("as_requested", "anonymous", "hidden")),
-                body.text("note", 1, 500, false, true));
+                body.text("note", 1, 500, false, true),
+                body.rate("expectedRate", false));
+        // Still step 7, before the counters (contract/currencies.md 10): the case and the day. Whether the
+        // rate is required needs the gift's currency, so that is step 8.
+        review.checkConfirmation(confirm);
         ApiCaller caller = ApiCaller.of(request);
         return boundary.staffWrite(caller, () -> review.confirm(id, confirm, key, body.bytes(), caller));
     }
@@ -215,6 +225,8 @@ class ReviewController {
                 body.date("refundedOn"),
                 body.text("providerReference", 1, 64, false),
                 body.text("note", 1, 500, true, true));
+        // Still step 7, before the counters (contract/currencies.md 10): the day.
+        review.checkRefund(refund);
         ApiCaller caller = ApiCaller.of(request);
         return boundary.staffWrite(caller, () -> review.refund(id, refund, key, body.bytes(), caller));
     }

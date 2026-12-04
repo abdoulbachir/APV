@@ -294,7 +294,37 @@ final class JsonRequest {
         return text;
     }
 
-    /** An amount in integer US cents, 1 to 10,000,000,000. */
+    /**
+     * An exchange rate (contract/currencies.md 3.1): a decimal string, never a number, with at
+     * most 7 digits before the point and 4 after it ({@code invalid_format}), from 100 to 10,000
+     * ({@code out_of_range}). Null when absent and not required.
+     */
+    java.math.BigDecimal rate(String name, boolean required) {
+        String field = prefix + name;
+        Object value = values.get(name);
+        if (value == null) {
+            if (required) {
+                throw ApiException.invalid(field, "required", field + " is required");
+            }
+            return null;
+        }
+        if (!(value instanceof String text)) {
+            throw ApiException.invalid(field, "invalid_type", field + " must be a decimal written as text");
+        }
+        java.math.BigDecimal rate = org.apvgakasinay.shared.Rates.parse(text)
+                .orElseThrow(() -> ApiException.invalid(field, "invalid_format", field + " has the wrong format"));
+        if (!org.apvgakasinay.shared.Rates.withinBounds(rate)) {
+            throw ApiException.invalid(field, "out_of_range", field + " must be between 100 and 10000");
+        }
+        return rate;
+    }
+
+    /** A currency other than FCFA, {@code USD} or {@code EUR}; null when absent (FCFA is implicit, contract/currencies.md 2). */
+    String foreignCurrency(String name) {
+        return values.get(name) == null ? null : oneOf(name, java.util.Set.of("USD", "EUR"));
+    }
+
+    /** An amount, 1 to 10,000,000,000: whole FCFA, or a gift's amount in the minor unit of its currency (contract/currencies.md 4.2). */
     long amount(String name) {
         String field = prefix + name;
         Object value = values.get(name);
@@ -305,7 +335,7 @@ final class JsonRequest {
             throw ApiException.invalid(field, "out_of_range", field + " must be between 1 and " + MAX_AMOUNT);
         }
         if (!(value instanceof Integer) && !(value instanceof Long)) {
-            throw ApiException.invalid(field, "invalid_type", field + " must be a whole number of cents");
+            throw ApiException.invalid(field, "invalid_type", field + " must be a whole number");
         }
         long amount = ((Number) value).longValue();
         if (amount < 1 || amount > MAX_AMOUNT) {

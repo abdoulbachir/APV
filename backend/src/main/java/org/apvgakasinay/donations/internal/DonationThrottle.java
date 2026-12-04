@@ -46,6 +46,8 @@ public class DonationThrottle implements AddressLimiter {
     }
 
     static final Limit METHODS_BY_ADDRESS = new Limit("methods.address", Duration.ofMinutes(1), 120, null);
+    /** The currencies, read on every public page: larger than the methods list's, its own (contract/currencies.md 3.3). */
+    static final Limit CURRENCIES_BY_ADDRESS = new Limit("currencies.address", Duration.ofMinutes(1), 600, null);
     static final Limit REPORTS_BY_ADDRESS = new Limit("report.address", Duration.ofHours(1), 6, null);
     static final Limit EVIDENCE_BY_ADDRESS = new Limit("evidence.address", Duration.ofHours(1), 12, null);
     static final Limit STATUS_BY_ADDRESS = new Limit("status.address", Duration.ofMinutes(15), 10, null);
@@ -58,6 +60,7 @@ public class DonationThrottle implements AddressLimiter {
     /** The names {@code ApiOperation.limit} uses for the per-address limits, counted at step 5. */
     private static final Map<String, Limit> BY_ADDRESS = Map.of(
             "giving.methods", METHODS_BY_ADDRESS,
+            "currencies.read", CURRENCIES_BY_ADDRESS,
             "giving.report", REPORTS_BY_ADDRESS,
             "giving.evidence", EVIDENCE_BY_ADDRESS,
             "giving.status", STATUS_BY_ADDRESS);

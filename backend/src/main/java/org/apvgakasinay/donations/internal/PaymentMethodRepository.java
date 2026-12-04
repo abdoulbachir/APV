@@ -30,8 +30,9 @@ public class PaymentMethodRepository {
     public record RecipientField(Localized labels, String value, String format) {
     }
 
+    /** {@code currency} is the one every gift by this method is paid in (contract/currencies.md 4.1). */
     public record Method(String id, String nameEn, String nameFr, int position, boolean active, Instant deactivatedAt,
-                         String eligibilityCheckedBy, LocalDate eligibilityCheckedOn, String eligibilityNotes) {
+                         String eligibilityCheckedBy, LocalDate eligibilityCheckedOn, String eligibilityNotes, String currency) {
     }
 
     public record Details(long id, String publicId, String methodId, int revision, Localized instructions,
@@ -46,7 +47,7 @@ public class PaymentMethodRepository {
 
     private static final String METHOD = """
             select m.id, m.name_en, m.name_fr, m.position, m.active, m.deactivated_at,
-                   m.eligibility_checked_by, m.eligibility_checked_on, m.eligibility_notes
+                   m.eligibility_checked_by, m.eligibility_checked_on, m.eligibility_notes, m.currency
               from payment_method m
             """;
 
@@ -67,7 +68,7 @@ public class PaymentMethodRepository {
         return new Method(rs.getString("id"), rs.getString("name_en"), rs.getString("name_fr"), rs.getInt("position"),
                 rs.getBoolean("active"), deactivated == null ? null : deactivated.toInstant(),
                 rs.getString("eligibility_checked_by"), rs.getObject("eligibility_checked_on", LocalDate.class),
-                rs.getString("eligibility_notes"));
+                rs.getString("eligibility_notes"), rs.getString("currency"));
     }
 
     private static Details details(ResultSet rs, int row) throws SQLException {
@@ -107,16 +108,21 @@ public class PaymentMethodRepository {
 
     // ------------------------------------------------------------------ reads
 
-    /** Active methods in display order, each with its current details version. A method without one is not listed. */
+    /**
+     * Active methods in display order, each with its current details version. A method without
+     * one is not listed, nor one whose currency has no rate yet: nobody can be asked to pay in a
+     * currency the site cannot count (contract/currencies.md 3.4).
+     */
     public List<ShownDetails> activeWithCurrentDetails() {
         return jdbc.sql("""
                         select m.id, m.name_en, m.name_fr, m.position, m.active, m.deactivated_at,
-                               m.eligibility_checked_by, m.eligibility_checked_on, m.eligibility_notes,
+                               m.eligibility_checked_by, m.eligibility_checked_on, m.eligibility_notes, m.currency,
                                d.id as details_id, d.public_id, d.method_id, d.revision, d.instructions_en, d.instructions_fr,
                                d.recipient::text as recipient, d.published_at, d.superseded_at
                           from payment_method m
                           join payment_method_details d on d.method_id = m.id and d.superseded_at is null
                          where m.active
+                           and (m.currency = 'XOF' or exists (select 1 from exchange_rate e where e.currency = m.currency))
                          order by m.position, m.id
                         """)
                 .query((rs, row) -> new ShownDetails(details(rs, row), method(rs, row))).list();
@@ -128,6 +134,15 @@ public class PaymentMethodRepository {
 
     public Optional<Method> method(String id) {
         return jdbc.sql(METHOD + " where m.id = :id").param("id", id).query(PaymentMethodRepository::method).optional();
+    }
+
+    /**
+     * Reads a method under a shared lock held until the transaction ends: a gift recorded with it
+     * is recorded in the currency read here, and its currency cannot change meanwhile
+     * (contract/currencies.md 4.1).
+     */
+    public Optional<Method> shareMethod(String id) {
+        return jdbc.sql(METHOD + " where m.id = :id for share").param("id", id).query(PaymentMethodRepository::method).optional();
     }
 
     /** Reads a method and locks its row until the transaction ends: one change to a method at a time. */
@@ -155,14 +170,23 @@ public class PaymentMethodRepository {
 
     // ------------------------------------------------------------------ writes
 
-    public boolean insertMethod(String id, String nameEn, String nameFr, int position, Instant now) {
+    public boolean insertMethod(String id, String nameEn, String nameFr, int position, String currency, Instant now) {
         return jdbc.sql("""
-                        insert into payment_method (id, name_en, name_fr, position, active, created_at)
-                        values (:id, :en, :fr, :position, false, :now)
+                        insert into payment_method (id, name_en, name_fr, position, active, created_at, currency)
+                        values (:id, :en, :fr, :position, false, :now, :currency)
                         on conflict (id) do nothing
                         """)
                 .param("id", id).param("en", nameEn).param("fr", nameFr).param("position", position)
-                .param("now", Timestamp.from(now)).update() == 1;
+                .param("now", Timestamp.from(now)).param("currency", currency).update() == 1;
+    }
+
+    /** True once a gift names the method: its currency is then fixed (contract/currencies.md 4.1). */
+    public boolean namedByAGift(String id) {
+        return jdbc.sql("select exists (select 1 from donation where payment_method_id = :id)").param("id", id).query(Boolean.class).single();
+    }
+
+    public void setCurrency(String id, String currency) {
+        jdbc.sql("update payment_method set currency = :currency where id = :id").param("id", id).param("currency", currency).update();
     }
 
     public boolean positionTaken(int position) {

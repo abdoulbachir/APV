@@ -27,11 +27,17 @@ public final class EmailFormats {
         return language == Language.FR ? Locale.FRANCE : Locale.US;
     }
 
+    /** The kept currency, written after the number (contract/currencies.md 1). */
+    private static final String XOF = "XOF";
+
     /**
-     * @param minorUnits the amount in the currency's smallest unit (cents for US dollars)
+     * @param minorUnits the amount in the currency's smallest unit (cents for dollars and euros, whole francs for FCFA)
      * @param currency   the ISO 4217 code of the gift's currency
      */
     public static String money(long minorUnits, String currency, Language language) {
+        if (XOF.equals(currency)) {
+            return fcfa(minorUnits, language);
+        }
         Currency unit = Currency.getInstance(currency);
         int digits = Math.max(0, unit.getDefaultFractionDigits());
         BigDecimal value = BigDecimal.valueOf(minorUnits, digits);
@@ -41,6 +47,15 @@ public final class EmailFormats {
         format.setMinimumFractionDigits(whole ? 0 : digits);
         format.setMaximumFractionDigits(whole ? 0 : digits);
         return format.format(value);
+    }
+
+    /**
+     * Whole FCFA as contract/currencies.md 1 writes them, in every language: the number with the
+     * language's grouping (as {@code Intl.NumberFormat} without a currency), a no-break space,
+     * then FCFA in one word: {@code 49,476 FCFA}, {@code 49 476 FCFA}.
+     */
+    private static String fcfa(long francs, Language language) {
+        return NumberFormat.getIntegerInstance(locale(language)).format(francs) + "\u00A0FCFA";
     }
 
     /** A calendar day in the message's language: "December 1, 2026", "1 décembre 2026". */

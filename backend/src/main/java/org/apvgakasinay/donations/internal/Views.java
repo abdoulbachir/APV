@@ -1,5 +1,7 @@
 package org.apvgakasinay.donations.internal;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.util.List;
 import org.apvgakasinay.donations.internal.PaymentMethodRepository.Localized;
 import org.apvgakasinay.donations.internal.PaymentMethodRepository.RecipientField;
@@ -16,7 +18,32 @@ public final class Views {
     private Views() {
     }
 
-    public record PaymentMethod(String id, Localized labels, int position, String detailsId, Localized instructions, List<RecipientField> recipient) {
+    /** {@code currency} is absent for a method in FCFA (contract/currencies.md 4.1). */
+    public record PaymentMethod(@JsonInclude(JsonInclude.Include.NON_NULL) String currency, String id, Localized labels, int position,
+                                String detailsId, Localized instructions, List<RecipientField> recipient) {
+    }
+
+    /** One currency and its current rate (contract/currencies.md 3.3). */
+    public record Currency(String code, int minorUnit, String xofPerUnit, String setAt) {
+    }
+
+    /** The kept currency and the three currencies, in the order XOF, USD, EUR. */
+    public record CurrencyList(String kept, List<Currency> currencies) {
+    }
+
+    /**
+     * What a gift in another currency adds to its views (contract/currencies.md 4.5): its currency,
+     * and once confirmed what it counted for, at which rate, and what of that still stands. A gift
+     * in FCFA has none of these: its views carry this as null, and it is then left out entirely.
+     * Before confirmation the three amounts are present and null.
+     */
+    public record Foreign(String currency, Long counted, String rate, Long netCounted) {
+
+        /** The part of a gift's views about its currency; null for a gift in FCFA. */
+        static Foreign of(String currency, Long counted, java.math.BigDecimal rate, Long netCounted) {
+            return currency == null || currency.equals(org.apvgakasinay.shared.Rates.KEPT) ? null
+                    : new Foreign(currency, counted, org.apvgakasinay.shared.Rates.written(rate), netCounted);
+        }
     }
 
     public record PaymentMethodList(List<PaymentMethod> methods) {
@@ -30,8 +57,9 @@ public final class Views {
         }
     }
 
-    public record Receipt(String reference, String trackingCode, String state, String caseCode, long amount, String reportedAt,
-                          EvidenceUpload evidenceUpload) {
+    /** {@code currency} is absent for a gift in FCFA (contract/currencies.md 4.1). */
+    public record Receipt(@JsonInclude(JsonInclude.Include.NON_NULL) String currency, String reference, String trackingCode, String state,
+                          String caseCode, long amount, String reportedAt, EvidenceUpload evidenceUpload) {
 
         @Override
         public String toString() {
@@ -39,8 +67,9 @@ public final class Views {
         }
     }
 
-    public record Status(String reference, String state, String caseCode, long reportedAmount, String reportedAt, String decidedAt,
-                         Long confirmedAmount, String confirmedCaseCode, Long netAmount, String rejectionReason, boolean evidenceAttached) {
+    public record Status(@JsonUnwrapped Foreign foreign, String reference, String state, String caseCode, long reportedAmount, String reportedAt,
+                         String decidedAt, Long confirmedAmount, String confirmedCaseCode, Long netAmount, String rejectionReason,
+                         boolean evidenceAttached) {
     }
 
     public record StaffActor(String id, String displayName) {
@@ -64,13 +93,16 @@ public final class Views {
         }
     }
 
-    public record Correction(String ledgerEntryId, String kind, long amount, String at, String reason, String providerReference) {
+    /** {@code counted} is the FCFA it removed, present only for a gift in another currency (contract/currencies.md 4.4). */
+    public record Correction(@JsonInclude(JsonInclude.Include.NON_NULL) Long counted, String ledgerEntryId, String kind, long amount, String at,
+                             String reason, String providerReference) {
     }
 
     public record HistoryEntry(String at, String action, StaffActor by) {
     }
 
-    public record DuplicateHint(String id, String reference, String state, long amount, String reportedAt) {
+    public record DuplicateHint(@JsonInclude(JsonInclude.Include.NON_NULL) String currency, String id, String reference, String state, long amount,
+                                String reportedAt) {
     }
 
     public record DisplayState(String mode, String publicName) {
@@ -81,7 +113,7 @@ public final class Views {
         }
     }
 
-    public record ListItem(String id, String reference, String origin, String state, String caseCode, Long reportedAmount,
+    public record ListItem(@JsonUnwrapped Foreign foreign, String id, String reference, String origin, String state, String caseCode, Long reportedAmount,
                            Long confirmedAmount, Long netAmount, String methodId, String payerName, String reportedAt, String decidedAt,
                            String evidence, List<String> flags) {
 
@@ -99,7 +131,7 @@ public final class Views {
         }
     }
 
-    public record Detail(String id, String reference, String origin, String state, Reported reported, MethodRef method,
+    public record Detail(@JsonUnwrapped Foreign foreign, String id, String reference, String origin, String state, Reported reported, MethodRef method,
                          ShownDetails shownDetails, String payerName, String paymentReference, String contact,
                          // Contract 0.8.1 (email.md 6.1): the guest's opt-in address for gift emails, present only when set.
                          @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String updatesEmail,

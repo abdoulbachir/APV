@@ -73,12 +73,12 @@ class GiftEmailsIT extends DonationIntegration {
         afterTheHold();
         Mail mail = MailCatcher.newest(GUEST);
         assertThat(mail.subject()).isEqualTo("Your donation is confirmed · " + gift.reference());
-        assertThat(mail.text()).contains("We have confirmed your donation of $45.").contains("Reference: " + gift.reference())
+        assertThat(mail.text()).contains("We have confirmed your donation of " + org.apvgakasinay.support.Xof.en("4,500") + ".").contains("Reference: " + gift.reference())
                 .contains("(HELP-904)").contains(ORIGIN + "/cases/HELP-904").contains(ORIGIN + "/track")
                 .contains(ORIGIN + "/email/opt-out#").contains("not tax-deductible");
         String all = mail.text() + mail.html() + MailCatcher.raw(mail.id());
         for (String secret : List.of(gift.trackingCode(), gift.trackingCode().substring(10), "Ottoline", "Brambleworth", "ottoline.contact",
-                "ZL-55550001", "$50", "Sample Owner", "/account")) {
+                "ZL-55550001", org.apvgakasinay.support.Xof.en("5,000"), "Sample Owner", "/account")) {
             assertThat(all).as(secret).doesNotContain(secret);
         }
     }
@@ -112,13 +112,13 @@ class GiftEmailsIT extends DonationIntegration {
                 .status()).isEqualTo(200);
         afterTheHold();
         Mail refund = MailCatcher.newest(GUEST);
-        assertThat(refund.text()).contains("Refunded: $20").contains("Still counted: $30");
+        assertThat(refund.text()).contains("Refunded: " + org.apvgakasinay.support.Xof.en("2,000")).contains("Still counted: " + org.apvgakasinay.support.Xof.en("3,000"));
         MailCatcher.clear();
         assertThat(post(owner.browser(), path(gift, "/reversals"), body(map("amount", 1000, "reason", "wrong_amount", "note", "Typo.")), key())
                 .status()).isEqualTo(200);
         afterTheHold();
         Mail reversal = MailCatcher.newest(GUEST);
-        assertThat(reversal.text()).contains("Still counted: $20").contains("No money was moved").doesNotContain("Typo").doesNotContain("wrong_amount");
+        assertThat(reversal.text()).contains("Still counted: " + org.apvgakasinay.support.Xof.en("2,000")).contains("No money was moved").doesNotContain("Typo").doesNotContain("wrong_amount");
     }
 
     @Test
@@ -169,7 +169,7 @@ class GiftEmailsIT extends DonationIntegration {
         afterTheHold();
         List<Mail> mails = MailCatcher.to(GUEST);
         assertThat(mails).hasSize(1);
-        assertThat(mails.get(0).text()).contains("$65").contains("Fund: General fund").doesNotContain("No money was moved");
+        assertThat(mails.get(0).text()).contains(org.apvgakasinay.support.Xof.en("6,500")).contains("Fund: General fund").doesNotContain("No money was moved");
     }
 
     /** E7 of the email review: a rejection reopened in the same instant sends nothing, as one reopened two minutes later. */

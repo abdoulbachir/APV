@@ -33,10 +33,16 @@ class DonationRepository {
                 String displayMode, String publicName, String listing,
                 Instant decidedAt, Long decidedBy, Long confirmedCaseId, String confirmedCaseCode, Long confirmedAmount,
                 LocalDate receivedOn, String providerReference, String rejectionReason, String note,
-                Long ledgerEntryId, Long reentryOf, Instant erasedAt, Instant createdAt) {
+                Long ledgerEntryId, Long reentryOf, Instant erasedAt, Instant createdAt,
+                String currency, Long counted, java.math.BigDecimal rate) {
 
         boolean confirmed() {
             return state.equals("confirmed");
+        }
+
+        /** True for a gift in another currency than FCFA (contract/currencies.md 4). */
+        boolean foreign() {
+            return !currency.equals(org.apvgakasinay.shared.Rates.KEPT);
         }
 
         /** Never the payer, the contact or the address for updates. */
@@ -49,21 +55,23 @@ class DonationRepository {
     /** What the donor's receipt and status are built from. No private detail is selected. */
     record Tracked(long id, String publicId, String reference, byte[] secret, String origin, String state, String reportedCaseCode, Long reportedAmount,
                    Instant reportedAt, Instant decidedAt, Long confirmedAmount, String confirmedCaseCode, String rejectionReason,
-                   Long netAmount, boolean evidenceAttached, boolean evidenceEverAttached) {
+                   Long netAmount, boolean evidenceAttached, boolean evidenceEverAttached,
+                   String currency, Long counted, java.math.BigDecimal rate, Long netCounted) {
     }
 
-    /** One row of the review list. */
+    /** One row of the review list. {@code netAmount} is in the gift's currency; {@code netCounted} in FCFA (contract/currencies.md 4.5). */
     record Listed(Gift gift, Long netAmount, String evidence, boolean supersededDetails, boolean possibleDuplicate, boolean shortfall,
-                  boolean reentered) {
+                  boolean reentered, Long netCounted) {
     }
 
-    record CorrectionRow(String ledgerPublicId, String kind, long amount, Instant at, String reason, String providerReference) {
+    /** {@code amount} is in the gift's currency, {@code counted} the FCFA it removed. */
+    record CorrectionRow(String ledgerPublicId, String kind, long amount, Instant at, String reason, String providerReference, long counted) {
     }
 
     record HistoryRow(Instant at, String action, Long actorAccountId) {
     }
 
-    record Hint(String publicId, String reference, String state, long amount, Instant reportedAt) {
+    record Hint(String publicId, String reference, String state, long amount, Instant reportedAt, String currency) {
     }
 
     record EvidenceRow(long donationId, String storageKey, String format, long bytes, Instant deletedAt) {
@@ -77,14 +85,17 @@ class DonationRepository {
                    d.display_mode, d.public_name, d.listing,
                    d.decided_at, d.decided_by_account_id, d.confirmed_case_id, d.confirmed_case_code, d.confirmed_amount_cents,
                    d.received_on, d.provider_reference, d.rejection_reason, d.note,
-                   d.ledger_entry_id, d.reentry_of, d.private_details_erased_at, d.created_at
+                   d.ledger_entry_id, d.reentry_of, d.private_details_erased_at, d.created_at,
+                   d.currency, d.counted_xof, d.rate
               from donation d
             """;
 
     private static final String TRACKED = """
             select d.id, d.public_id, d.reference, d.secret, d.origin, d.state, d.reported_case_code, d.reported_amount_cents, d.reported_at,
-                   d.decided_at, d.confirmed_amount_cents, d.confirmed_case_code, d.rejection_reason,
-                   (select e.amount_cents - e.corrected_cents from ledger_entry_detail e where e.id = d.ledger_entry_id) as net_cents,
+                   d.decided_at, d.confirmed_amount_cents, d.confirmed_case_code, d.rejection_reason, d.currency, d.counted_xof, d.rate,
+                   (select e.amount_cents - e.corrected_cents from ledger_entry_detail e where e.id = d.ledger_entry_id) as net_counted,
+                   case when d.state = 'confirmed' then d.confirmed_amount_cents
+                        - coalesce((select sum(c.amount_cents) from donation_correction c where c.donation_id = d.id), 0) end as net_cents,
                    exists (select 1 from donation_evidence v where v.donation_id = d.id and v.deleted_at is null) as evidence_attached,
                    exists (select 1 from donation_evidence v where v.donation_id = d.id) as evidence_ever
               from donation d
@@ -107,6 +118,11 @@ class DonationRepository {
         this.jdbc = jdbc;
     }
 
+    private static Long exact(ResultSet rs, String column) throws SQLException {
+        java.math.BigDecimal value = rs.getBigDecimal(column);
+        return value == null ? null : value.longValueExact();
+    }
+
     private static Instant instant(ResultSet rs, String column) throws SQLException {
         Timestamp value = rs.getTimestamp(column);
         return value == null ? null : value.toInstant();
@@ -125,7 +141,8 @@ class DonationRepository {
                 rs.getObject("confirmed_amount_cents", Long.class),
                 rs.getObject("received_on", LocalDate.class), rs.getString("provider_reference"), rs.getString("rejection_reason"),
                 rs.getString("note"), rs.getObject("ledger_entry_id", Long.class), rs.getObject("reentry_of", Long.class),
-                instant(rs, "private_details_erased_at"), instant(rs, "created_at"));
+                instant(rs, "private_details_erased_at"), instant(rs, "created_at"),
+                rs.getString("currency"), rs.getObject("counted_xof", Long.class), rs.getBigDecimal("rate"));
     }
 
     private static Tracked tracked(ResultSet rs, int row) throws SQLException {
@@ -135,7 +152,8 @@ class DonationRepository {
                 rs.getString("reported_case_code"), rs.getObject("reported_amount_cents", Long.class), instant(rs, "reported_at"),
                 instant(rs, "decided_at"), rs.getObject("confirmed_amount_cents", Long.class), rs.getString("confirmed_case_code"),
                 rs.getString("rejection_reason"), net == null ? null : net.longValueExact(),
-                rs.getBoolean("evidence_attached"), rs.getBoolean("evidence_ever"));
+                rs.getBoolean("evidence_attached"), rs.getBoolean("evidence_ever"),
+                rs.getString("currency"), rs.getObject("counted_xof", Long.class), rs.getBigDecimal("rate"), exact(rs, "net_counted"));
     }
 
     // ------------------------------------------------------------------ the donor's side
@@ -143,16 +161,17 @@ class DonationRepository {
     /** Records a reported gift. Empty when the random reference is already taken: the caller draws another. */
     Optional<Long> insertReported(String publicId, String reference, byte[] secret, Long accountId, String caseCode, long amount,
                                   LocalDate paidOn, Instant now, String payerName, String paymentReference, String contact,
-                                  String methodId, long detailsId, String displayMode, String publicName, String updatesEmail, String language) {
+                                  String methodId, long detailsId, String displayMode, String publicName, String updatesEmail, String language,
+                                  String currency) {
         return jdbc.sql("""
                         insert into donation (public_id, reference, secret, origin, state, account_id,
                                               reported_case_code, reported_amount_cents, paid_on, reported_at,
                                               payer_name, payment_reference, contact, payment_method_id, payment_details_id,
-                                              display_mode, public_name, updates_email, report_language, created_at, updated_at)
+                                              display_mode, public_name, updates_email, report_language, created_at, updated_at, currency)
                         values (:publicId, :reference, :secret, 'reported', 'reported', :account,
                                 :caseCode, :amount, :paidOn, :now,
                                 :payer, :paymentReference, :contact, :method, :details,
-                                :display, :publicName, :updatesEmail, :language, :now, :now)
+                                :display, :publicName, :updatesEmail, :language, :now, :now, :currency)
                         on conflict (reference) do nothing
                         returning id
                         """)
@@ -160,7 +179,7 @@ class DonationRepository {
                 .param("caseCode", caseCode).param("amount", amount).param("paidOn", paidOn).param("now", Timestamp.from(now))
                 .param("payer", payerName).param("paymentReference", paymentReference).param("contact", contact)
                 .param("method", methodId).param("details", detailsId).param("display", displayMode).param("publicName", publicName)
-                .param("updatesEmail", updatesEmail).param("language", language)
+                .param("updatesEmail", updatesEmail).param("language", language).param("currency", currency)
                 .query(Long.class).optional();
     }
 
@@ -220,7 +239,9 @@ class DonationRepository {
             default -> "coalesce(d.reported_at, d.created_at) desc, d.public_id asc";
         };
         return jdbc.sql(GIFT.replace("  from donation d", """
-                               , (select e.amount_cents - e.corrected_cents from ledger_entry_detail e where e.id = d.ledger_entry_id) as net_cents,
+                               , (select e.amount_cents - e.corrected_cents from ledger_entry_detail e where e.id = d.ledger_entry_id) as net_counted,
+                                 case when d.state = 'confirmed' then d.confirmed_amount_cents
+                                      - coalesce((select sum(c.amount_cents) from donation_correction c where c.donation_id = d.id), 0) end as net_cents,
                                  (select case when v.deleted_at is null then 'attached' else 'deleted' end
                                     from donation_evidence v where v.donation_id = d.id) as evidence,
                                  exists (select 1 from payment_method_details p where p.id = d.payment_details_id and p.superseded_at is not null) as superseded_details,
@@ -237,7 +258,7 @@ class DonationRepository {
                     String evidence = rs.getString("evidence");
                     return new Listed(gift(rs, row), net == null ? null : net.longValueExact(), evidence == null ? "none" : evidence,
                             rs.getBoolean("superseded_details"), rs.getBoolean("possible_duplicate"), rs.getBoolean("shortfall"),
-                            rs.getBoolean("reentered"));
+                            rs.getBoolean("reentered"), exact(rs, "net_counted"));
                 })
                 .list();
     }
@@ -256,7 +277,9 @@ class DonationRepository {
     /** What the list row of one gift holds beside the gift, for the detail view. */
     Listed listed(long id) {
         return jdbc.sql(GIFT.replace("  from donation d", """
-                               , (select e.amount_cents - e.corrected_cents from ledger_entry_detail e where e.id = d.ledger_entry_id) as net_cents,
+                               , (select e.amount_cents - e.corrected_cents from ledger_entry_detail e where e.id = d.ledger_entry_id) as net_counted,
+                                 case when d.state = 'confirmed' then d.confirmed_amount_cents
+                                      - coalesce((select sum(c.amount_cents) from donation_correction c where c.donation_id = d.id), 0) end as net_cents,
                                  (select case when v.deleted_at is null then 'attached' else 'deleted' end
                                     from donation_evidence v where v.donation_id = d.id) as evidence,
                                  exists (select 1 from payment_method_details p where p.id = d.payment_details_id and p.superseded_at is not null) as superseded_details,
@@ -272,7 +295,7 @@ class DonationRepository {
                     String evidence = rs.getString("evidence");
                     return new Listed(gift(rs, row), net == null ? null : net.longValueExact(), evidence == null ? "none" : evidence,
                             rs.getBoolean("superseded_details"), rs.getBoolean("possible_duplicate"), rs.getBoolean("shortfall"),
-                            rs.getBoolean("reentered"));
+                            rs.getBoolean("reentered"), exact(rs, "net_counted"));
                 })
                 .single();
     }
@@ -285,7 +308,7 @@ class DonationRepository {
         return jdbc.sql("""
                         select o.public_id, o.reference, o.state,
                                coalesce(o.reported_amount_cents, o.confirmed_amount_cents) as amount,
-                               coalesce(o.reported_at, o.created_at) as reported_at
+                               coalesce(o.reported_at, o.created_at) as reported_at, o.currency
                           from donation d
                           join donation o on """ + SAME_PAYMENT + """
                          where d.id = :id
@@ -294,13 +317,13 @@ class DonationRepository {
                         """)
                 .param("id", id)
                 .query((rs, row) -> new Hint(rs.getString("public_id"), rs.getString("reference"), rs.getString("state"),
-                        rs.getLong("amount"), instant(rs, "reported_at")))
+                        rs.getLong("amount"), instant(rs, "reported_at"), rs.getString("currency")))
                 .list();
     }
 
     List<CorrectionRow> corrections(long donationId) {
         return jdbc.sql("""
-                        select e.public_id, c.kind, c.amount_cents, e.effective_at, c.reason, c.provider_reference
+                        select e.public_id, c.kind, c.amount_cents, e.effective_at, c.reason, c.provider_reference, c.counted_xof
                           from donation_correction c
                           join ledger_entry_detail e on e.id = c.ledger_entry_id
                          where c.donation_id = :id
@@ -308,7 +331,7 @@ class DonationRepository {
                         """)
                 .param("id", donationId)
                 .query((rs, row) -> new CorrectionRow(rs.getString("public_id"), rs.getString("kind"), rs.getLong("amount_cents"),
-                        instant(rs, "effective_at"), rs.getString("reason"), rs.getString("provider_reference")))
+                        instant(rs, "effective_at"), rs.getString("reason"), rs.getString("provider_reference"), rs.getLong("counted_xof")))
                 .list();
     }
 
@@ -346,19 +369,20 @@ class DonationRepository {
 
     /** {@code reported} to {@code confirmed}. False when the gift was not {@code reported}: nothing changed. */
     boolean confirm(long id, Instant now, long actorId, long caseId, String caseCode, long amount, LocalDate receivedOn,
-                    String providerReference, String note, String listing, long ledgerEntryId) {
+                    String providerReference, String note, String listing, long ledgerEntryId, long counted, java.math.BigDecimal rate) {
         return jdbc.sql("""
                         update donation
                            set state = 'confirmed', decided_at = :now, decided_by_account_id = :actor,
                                confirmed_case_id = :caseId, confirmed_case_code = :caseCode, confirmed_amount_cents = :amount,
                                received_on = :receivedOn, provider_reference = :providerReference, note = :note,
                                listing = :listing, public_name = case when :listing = 'named' then public_name end,
-                               ledger_entry_id = :entry, updated_at = :now
+                               ledger_entry_id = :entry, counted_xof = :counted, rate = :rate, updated_at = :now
                          where id = :id and state = 'reported'
                         """)
                 .param("now", Timestamp.from(now)).param("actor", actorId).param("caseId", caseId).param("caseCode", caseCode)
                 .param("amount", amount).param("receivedOn", receivedOn).param("providerReference", providerReference)
                 .param("note", note).param("listing", listing).param("entry", ledgerEntryId).param("id", id)
+                .param("counted", counted).param("rate", rate)
                 .update() == 1;
     }
 
@@ -387,18 +411,19 @@ class DonationRepository {
     long insertEntered(String publicId, String reference, byte[] secret, Long accountId, String payerName,
                        String methodId, String methodDescription, String displayMode, String publicName, String listing,
                        Instant now, long actorId, long caseId, String caseCode, long amount, LocalDate receivedOn,
-                       String providerReference, String note, long ledgerEntryId, Long reentryOf) {
+                       String providerReference, String note, long ledgerEntryId, Long reentryOf,
+                       String currency, long counted, java.math.BigDecimal rate) {
         return jdbc.sql("""
                         insert into donation (public_id, reference, secret, origin, state, account_id, payer_name,
                                               payment_method_id, method_description, display_mode, public_name, listing,
                                               decided_at, decided_by_account_id, confirmed_case_id, confirmed_case_code,
                                               confirmed_amount_cents, received_on, provider_reference, note,
-                                              ledger_entry_id, reentry_of, created_at, updated_at)
+                                              ledger_entry_id, reentry_of, created_at, updated_at, currency, counted_xof, rate)
                         values (:publicId, :reference, :secret, 'staff_entry', 'confirmed', :account, :payer,
                                 :method, :description, :display, :publicName, :listing,
                                 :now, :actor, :caseId, :caseCode,
                                 :amount, :receivedOn, :providerReference, :note,
-                                :entry, :reentryOf, :now, :now)
+                                :entry, :reentryOf, :now, :now, :currency, :counted, :rate)
                         returning id
                         """)
                 .param("publicId", publicId).param("reference", reference).param("secret", secret).param("account", accountId)
@@ -407,6 +432,7 @@ class DonationRepository {
                 .param("now", Timestamp.from(now)).param("actor", actorId).param("caseId", caseId).param("caseCode", caseCode)
                 .param("amount", amount).param("receivedOn", receivedOn).param("providerReference", providerReference)
                 .param("note", note).param("entry", ledgerEntryId).param("reentryOf", reentryOf)
+                .param("currency", currency).param("counted", counted).param("rate", rate)
                 .query(Long.class).single();
     }
 
@@ -415,16 +441,28 @@ class DonationRepository {
                 .query(Boolean.class).single();
     }
 
-    void insertCorrection(long donationId, long ledgerEntryId, String kind, long amount, String reason, LocalDate refundedOn,
+    void insertCorrection(long donationId, long ledgerEntryId, String kind, long amount, long counted, String reason, LocalDate refundedOn,
                           String providerReference, String note, long actorId, Instant now) {
         jdbc.sql("""
-                        insert into donation_correction (donation_id, ledger_entry_id, kind, amount_cents, reason, refunded_on,
+                        insert into donation_correction (donation_id, ledger_entry_id, kind, amount_cents, counted_xof, reason, refunded_on,
                                                          provider_reference, note, recorded_by_account_id, recorded_at)
-                        values (:donation, :entry, :kind, :amount, :reason, :refundedOn, :providerReference, :note, :actor, :now)
+                        values (:donation, :entry, :kind, :amount, :counted, :reason, :refundedOn, :providerReference, :note, :actor, :now)
                         """)
                 .param("donation", donationId).param("entry", ledgerEntryId).param("kind", kind).param("amount", amount)
-                .param("reason", reason).param("refundedOn", refundedOn).param("providerReference", providerReference)
+                .param("counted", counted).param("reason", reason).param("refundedOn", refundedOn).param("providerReference", providerReference)
                 .param("note", note).param("actor", actorId).param("now", Timestamp.from(now)).update();
+    }
+
+    /** What a gift's corrections removed so far: in its own currency, and in FCFA (contract/currencies.md 4.4). */
+    record Corrected(long amount, long counted) {
+    }
+
+    Corrected corrected(long donationId) {
+        return jdbc.sql("""
+                        select coalesce(sum(amount_cents), 0) as amount, coalesce(sum(counted_xof), 0) as counted
+                          from donation_correction where donation_id = :id
+                        """)
+                .param("id", donationId).query((rs, row) -> new Corrected(exact(rs, "amount"), exact(rs, "counted"))).single();
     }
 
     /** Lowers the listing of a confirmed gift and drops the name it showed. */
@@ -442,19 +480,22 @@ class DonationRepository {
      */
     record Mine(long id, String reference, String origin, String state, String linkedBy, String caseCode, Long reportedAmount,
                 Instant recordedAt, Instant decidedAt, Long confirmedAmount, String confirmedCaseCode, Long netAmount, String rejectionReason,
-                String listing, String reentryOfReference, boolean evidenceAttached) {
+                String listing, String reentryOfReference, boolean evidenceAttached,
+                String currency, Long counted, java.math.BigDecimal rate, Long netCounted) {
     }
 
     /** One refund or reversal of a gift, without its reason or provider reference. */
-    record MineCorrection(long donationId, String kind, long amount, Instant at) {
+    record MineCorrection(long donationId, String kind, long amount, Instant at, long counted) {
     }
 
     private static final String MINE = """
             select d.id, d.reference, d.origin, d.state, d.linked_by,
                    coalesce(d.reported_case_code, d.confirmed_case_code) as case_code, d.reported_amount_cents,
                    coalesce(d.reported_at, d.created_at) as recorded_at, d.decided_at, d.confirmed_amount_cents, d.confirmed_case_code,
-                   (select e.amount_cents - e.corrected_cents from ledger_entry_detail e where e.id = d.ledger_entry_id) as net_cents,
-                   d.rejection_reason, d.listing,
+                   (select e.amount_cents - e.corrected_cents from ledger_entry_detail e where e.id = d.ledger_entry_id) as net_counted,
+                   case when d.state = 'confirmed' then d.confirmed_amount_cents
+                        - coalesce((select sum(c.amount_cents) from donation_correction c where c.donation_id = d.id), 0) end as net_cents,
+                   d.rejection_reason, d.listing, d.currency, d.counted_xof, d.rate,
                    (select o.reference from donation o where o.id = d.reentry_of) as reentry_of_reference,
                    exists (select 1 from donation_evidence v where v.donation_id = d.id and v.deleted_at is null) as evidence_attached
               from donation d
@@ -466,7 +507,8 @@ class DonationRepository {
                 instant(rs, "decided_at"), rs.getObject("confirmed_amount_cents", Long.class), rs.getString("confirmed_case_code"),
                 rs.getBigDecimal("net_cents") == null ? null : rs.getBigDecimal("net_cents").longValueExact(), rs.getString("rejection_reason"),
                 rs.getString("listing"),
-                rs.getString("reentry_of_reference"), rs.getBoolean("evidence_attached"));
+                rs.getString("reentry_of_reference"), rs.getBoolean("evidence_attached"),
+                rs.getString("currency"), rs.getObject("counted_xof", Long.class), rs.getBigDecimal("rate"), exact(rs, "net_counted"));
     }
 
     /** The account's gifts, newest first: the instant of the report, or of the entry for a re-entry; then the reference. */
@@ -493,12 +535,12 @@ class DonationRepository {
             return List.of();
         }
         return jdbc.sql("""
-                        select donation_id, kind, amount_cents, recorded_at from donation_correction
+                        select donation_id, kind, amount_cents, recorded_at, counted_xof from donation_correction
                          where donation_id in (:ids) order by recorded_at, id
                         """)
                 .param("ids", donationIds)
                 .query((rs, row) -> new MineCorrection(rs.getLong("donation_id"), rs.getString("kind"), rs.getLong("amount_cents"),
-                        instant(rs, "recorded_at")))
+                        instant(rs, "recorded_at"), rs.getLong("counted_xof")))
                 .list();
     }
 

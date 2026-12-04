@@ -69,9 +69,10 @@ public class LedgerRepository {
         return jdbc.sql("""
                         select d.public_id, d.kind, d.amount_cents, d.allocated_delta, d.delivered_delta, d.effective_at,
                                d.label_en, d.label_fr, d.corrects_public_id, d.corrected_by, d.corrected_cents, d.counterpart_code,
-                               r.reason_en, r.reason_fr
+                               r.reason_en, r.reason_fr, p.currency as paid_currency, p.paid_minor, p.rate
                           from ledger_entry_detail d
                           left join ledger_entry_reason r on r.ledger_entry_id = d.id
+                          left join ledger_entry_payment p on p.ledger_entry_id = d.id
                          where d.case_id = :caseId
                          order by d.effective_at desc, d.public_id desc
                          limit :limit offset :offset
@@ -98,7 +99,11 @@ public class LedgerRepository {
                             rs.getString("counterpart_code"),
                             // A transfer's public reason, localized like a case's title (MO 8).
                             reason.text(),
-                            reason.language());
+                            reason.language(),
+                            // A movement of a gift in another currency (CU 7): what it was in it, and the gift's rate.
+                            rs.getString("paid_currency") == null ? null
+                                    : new LedgerEntryResponse.Paid(rs.getLong("paid_minor"), rs.getString("paid_currency")),
+                            org.apvgakasinay.shared.Rates.written(rs.getBigDecimal("rate")));
                 })
                 .list();
     }

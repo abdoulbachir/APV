@@ -64,8 +64,18 @@ public class PaymentMethodAdministration {
         this.settings = settings;
     }
 
-    /** Creates a method, inactive. Its identifier never changes and is never reused. */
+    private static final java.util.Set<String> CURRENCIES = java.util.Set.of("XOF", "USD", "EUR");
+
+    /** Creates a method in FCFA, inactive. */
     public void create(String id, String nameEn, String nameFr, int position, String operator) {
+        create(id, nameEn, nameFr, position, "XOF", operator);
+    }
+
+    /**
+     * Creates a method, inactive, in one of the three currencies (contract/currencies.md 4.1). Its
+     * identifier never changes and is never reused.
+     */
+    public void create(String id, String nameEn, String nameFr, int position, String currency, String operator) {
         if (id == null || !ID.matcher(id).matches()) {
             throw new Refused("the identifier must be 2 to 32 lower-case letters, digits or underscores, starting with a letter");
         }
@@ -74,13 +84,37 @@ public class PaymentMethodAdministration {
         if (position < 1) {
             throw new Refused("the position must be 1 or more");
         }
+        currency(currency);
         if (methods.positionTaken(position)) {
             throw new Refused("another method already has position " + position);
         }
-        if (!methods.insertMethod(id, nameEn, nameFr, position, clock.now())) {
+        if (!methods.insertMethod(id, nameEn, nameFr, position, currency, clock.now())) {
             throw new Refused("a method with that identifier already exists; an identifier is never reused");
         }
-        record("payment_method.created", operator, Map.of("method", id, "position", String.valueOf(position)));
+        record("payment_method.created", operator, Map.of("method", id, "position", String.valueOf(position), "currency", currency));
+    }
+
+    /**
+     * Sets a method's currency, only while no gift names the method, so that a gift's currency
+     * never changes (contract/currencies.md 4.1). Recorded with the previous and the new currency.
+     */
+    public void setCurrency(String methodId, String currency, String operator) {
+        currency(currency);
+        Method method = methods.lockMethod(methodId).orElseThrow(() -> new Refused("there is no payment method " + methodId));
+        if (method.currency().equals(currency)) {
+            throw new Refused(method.id() + " is already in " + currency);
+        }
+        if (methods.namedByAGift(method.id())) {
+            throw new Refused("a gift already names " + method.id() + ": its currency can no longer change");
+        }
+        methods.setCurrency(method.id(), currency);
+        record("payment_method.currency_set", operator, Map.of("method", method.id(), "previous", method.currency(), "new", currency));
+    }
+
+    private static void currency(String currency) {
+        if (currency == null || !CURRENCIES.contains(currency)) {
+            throw new Refused("the currency must be XOF (FCFA), USD or EUR");
+        }
     }
 
     /**

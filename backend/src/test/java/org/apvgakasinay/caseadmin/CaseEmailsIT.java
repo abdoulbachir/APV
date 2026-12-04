@@ -132,7 +132,7 @@ class CaseEmailsIT extends CaseAdminIntegration {
         assertThat(sent).hasSize(1);
         assertThat(mailAbout(NOT_SUBSCRIBED, "A new family")).isEmpty();
         MailCatcher.Mail mail = sent.get(0);
-        assertThat(mail.text()).contains(code).contains(SUMMARY_EN).contains("$1,200")
+        assertThat(mail.text()).contains(code).contains(SUMMARY_EN).contains(org.apvgakasinay.support.Xof.en("120,000"))
                 .contains("This email never asks for a payment").contains(MailCatcher.ORIGIN + "/cases/" + code)
                 .doesNotContain(STORY_EN);
         assertThat(mail.html()).doesNotContain("src=\"http");
@@ -230,7 +230,7 @@ class CaseEmailsIT extends CaseAdminIntegration {
         List<MailCatcher.Mail> keenMail = mailAbout("keen.giver@example.org", "reached its goal");
         assertThat(keenMail).hasSize(1);
         // The account's email, with the sum of its standing gifts and the guest gift given with the same address.
-        assertThat(keenMail.get(0).text()).contains("$900").contains("Together, we made it happen");
+        assertThat(keenMail.get(0).text()).contains(org.apvgakasinay.support.Xof.en("90,000")).contains("Together, we made it happen");
         assertThat(mailAbout(GUEST, "reached its goal")).hasSize(1);
         assertThat(mailAbout("quiet.giver@example.org", "reached its goal")).isEmpty();
     }
@@ -247,7 +247,7 @@ class CaseEmailsIT extends CaseAdminIntegration {
                 "useHandoverPhoto", true, "handoverPhotoAlt", map("en", "School supplies on a table", "fr", "Des fournitures sur une table"))));
         afterTheHold();
         MailCatcher.Mail mail = mailAbout(GUEST, "The help has reached the family").get(0);
-        assertThat(mail.text()).contains("The fees were paid today with the family.").contains("$40");
+        assertThat(mail.text()).contains("The fees were paid today with the family.").contains(org.apvgakasinay.support.Xof.en("4,000"));
         assertThat(mail.html()).contains("cid:case-picture@apv-gakasinay").contains("School supplies on a table");
         assertThat(mail.text()).contains("/email/opt-out#");
     }

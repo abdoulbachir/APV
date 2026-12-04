@@ -20,7 +20,9 @@ import org.apvgakasinay.identity.OperatorCommandSet;
 import org.springframework.stereotype.Component;
 
 /**
- * The five payment-method commands of the operator command (contract/donation-lifecycle.md, 2.5):
+ * The six payment-method commands of the operator command (contract/donation-lifecycle.md, 2.5;
+ * {@code payment-method-currency} and the currency asked by {@code payment-method-create} from
+ * contract/currencies.md 4.1):
  *
  *   java -jar apv-backend.jar operator payment-method-create
  *
@@ -31,7 +33,7 @@ import org.springframework.stereotype.Component;
 @Component
 public class PaymentMethodCommands implements OperatorCommandSet {
 
-    private static final Set<String> COMMANDS = Set.of("payment-method-create", "payment-method-publish-details",
+    private static final Set<String> COMMANDS = Set.of("payment-method-create", "payment-method-currency", "payment-method-publish-details",
             "payment-method-activate", "payment-method-deactivate", "payment-method-list");
 
     private final PaymentMethodAdministration administration;
@@ -55,8 +57,16 @@ public class PaymentMethodCommands implements OperatorCommandSet {
                     String id = ask(in, out, "Identifier (for example zelle)");
                     String nameEn = ask(in, out, "English name");
                     String nameFr = ask(in, out, "French name");
-                    administration.create(id, nameEn, nameFr, integer(ask(in, out, "Position in the list (1 is first)")), operator);
-                    out.println("Created, inactive. Publish its recipient details, then activate it.");
+                    int position = integer(ask(in, out, "Position in the list (1 is first)"));
+                    String currency = currency(ask(in, out, CURRENCY_QUESTION));
+                    administration.create(id, nameEn, nameFr, position, currency, operator);
+                    out.println("Created, inactive, in " + currency + ". Publish its recipient details, then activate it.");
+                }
+                case "payment-method-currency" -> {
+                    String id = ask(in, out, "Identifier");
+                    String currency = currency(ask(in, out, CURRENCY_QUESTION));
+                    administration.setCurrency(id, currency, operator);
+                    out.println(id + " is now in " + currency + ". Gifts by it are paid in that currency.");
                 }
                 case "payment-method-publish-details" -> publish(operator, in, out);
                 case "payment-method-activate" -> {
@@ -123,7 +133,8 @@ public class PaymentMethodCommands implements OperatorCommandSet {
             out.println("No payment method exists. Gifts cannot be reported until one is active.");
         }
         for (Method method : methods) {
-            out.printf("%s  %s / %s  position=%d  active=%s%n", method.id(), method.nameEn(), method.nameFr(), method.position(), method.active());
+            out.printf("%s  %s / %s  position=%d  currency=%s  active=%s%n", method.id(), method.nameEn(), method.nameFr(), method.position(),
+                    method.currency(), method.active());
             if (method.eligibilityCheckedBy() != null) {
                 out.printf("    eligibility checked by %s on %s: %s%n", method.eligibilityCheckedBy(), method.eligibilityCheckedOn(), method.eligibilityNotes());
             } else {
@@ -152,6 +163,17 @@ public class PaymentMethodCommands implements OperatorCommandSet {
             throw new Refused("nothing was entered for: " + question);
         }
         return answer.trim();
+    }
+
+    private static final String CURRENCY_QUESTION = "Currency the donors pay in: XOF (FCFA, mobile money), USD or EUR";
+
+    /** XOF, USD or EUR, typed in any case. */
+    private static String currency(String text) {
+        String code = text.toUpperCase(java.util.Locale.ROOT);
+        if (!Set.of("XOF", "USD", "EUR").contains(code)) {
+            throw new Refused("the currency must be XOF (FCFA), USD or EUR");
+        }
+        return code;
     }
 
     private static int integer(String text) {

@@ -48,6 +48,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         int team = 0;
         int cases = 0;
         int money = 0;
+        int currencies = 0;
         int own = 0;
         for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : mappings.getHandlerMethods().entrySet()) {
             boolean declaredIdentity = Arrays.stream(entry.getValue().getMethod().getAnnotations())
@@ -90,6 +91,13 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
                     team++;
                     assertThat(declared.access()).as(pattern).isEqualTo(org.apvgakasinay.shared.ApiOperation.Access.SIGNED_IN);
                     assertThat(declared.permission()).as(pattern).isEqualTo("team.manage");
+                } else if (declared != null && (pattern.equals("/api/currencies") || pattern.startsWith("/api/admin/exchange-rates/"))) {
+                    // Contract 0.11.0 (currencies.md 3): the public read, and the owner setting a rate.
+                    currencies++;
+                    boolean set = pattern.startsWith("/api/admin/");
+                    assertThat(declared.access()).as(pattern).isEqualTo(set
+                            ? org.apvgakasinay.shared.ApiOperation.Access.SIGNED_IN : org.apvgakasinay.shared.ApiOperation.Access.ANY);
+                    assertThat(declared.permission()).as(pattern).isEqualTo(set ? "exchange_rates.manage" : "");
                 } else if (declared != null) {
                     donations++;
                     boolean review = pattern.equals("/api/admin/donations") || pattern.startsWith("/api/admin/donations/");
@@ -116,6 +124,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         assertThat(cases).as("the 42 operations of case administration").isEqualTo(42);
         // Eight: the proof's read and upload share one path, with two methods.
         assertThat(money).as("the eight money administration operations").isEqualTo(8);
+        assertThat(currencies).as("the currencies' read and the setting of a rate").isEqualTo(2);
     }
 
     @Test
@@ -138,7 +147,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         Browser.Answer ownerAccount = owner.browser().get("/api/me");
         assertValid("Account", ownerAccount);
         assertThat(ownerAccount.json().get("permissions").toString())
-                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\",\"cases.manage\",\"case_updates.post\",\"cases.review\",\"fund.manage\",\"disbursements.record\",\"funds.transfer\",\"disbursements.correct\"]");
+                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\",\"cases.manage\",\"case_updates.post\",\"cases.review\",\"fund.manage\",\"disbursements.record\",\"funds.transfer\",\"exchange_rates.manage\",\"disbursements.correct\"]");
         assertThat(admin.browser().get("/api/me").json().at("/mfa/required").asBoolean()).isTrue();
         assertThat(admin.browser().get("/api/me").json().at("/mfa/recoveryCodesRemaining").asInt()).isEqualTo(10);
         assertThat(owner.browser().get("/api/me").json().get("role").asText()).isEqualTo("super_admin");

@@ -248,7 +248,11 @@ class RealDatabaseIT {
                 "truncate table account_password, account_totp, account_recovery_code",
                 "truncate table spring_session_retired",
                 "truncate table spring_session cascade",
-                "truncate table auth_throttle, audit_event");
+                "truncate table auth_throttle, audit_event",
+                // Contract 0.11.0 (migration V15): the currencies, the history of rates, what a gift's movements were paid in.
+                "truncate table exchange_rate",
+                "truncate table currency cascade",
+                "truncate table ledger_entry_payment");
         for (String statement : statements) {
             assertThatThrownBy(() -> jdbc.sql(statement).update()).as(statement)
                     .isInstanceOf(DataAccessException.class).satisfies(RealDatabaseIT::refusedTruncate);

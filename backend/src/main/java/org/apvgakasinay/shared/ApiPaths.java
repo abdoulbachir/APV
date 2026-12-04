@@ -17,10 +17,12 @@ public final class ApiPaths {
     /**
      * Giving and donation review (contract/donation-lifecycle.md): payment methods, reports,
      * evidence, status, staff review. Every path under /api/admin is here, whichever module
-     * serves it: the team's administration too (contract/team-members.md, 7.3).
+     * serves it: the team's administration too (contract/team-members.md, 7.3). And the currencies
+     * (contract/currencies.md 3.3): never cached, since a stale rate would show wrong amounts.
      */
     public static boolean isDonations(String path) {
         return path.equals("/api/donations") || path.startsWith("/api/donations/") || path.startsWith("/api/giving/")
+                || path.equals("/api/currencies")
                 || path.equals("/api/admin") || path.startsWith("/api/admin/");
     }
 
