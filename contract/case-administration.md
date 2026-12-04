@@ -42,7 +42,7 @@ Additive: the public `Case` gains an optional short summary, the email preferenc
 | Summary **[new]** | English and French, 20 to 200 characters each, one paragraph. What a card and an email show. | Both languages |
 | Story | English and French, 50 to 6,000 characters each; paragraphs separated by one blank line | Both languages |
 | Public name | 2 to 60 characters, never translated, or empty | Allowed only with the name consent (7.2); empty otherwise |
-| Goal | 1 to 100,000,000 F CFA (**[0.11.0]** whole F CFA, `currencies.md` 2), or none | No |
+| Goal | 1 to 100,000,000 FCFA (**[0.11.0]** whole FCFA, `currencies.md` 2), or none | No |
 | Deadline | A calendar day, or none. Its zone is the organisation's at the moment it is set (FT 10). Not in the past when set. | No |
 | Cover picture | One, with its description in both languages | No; shown only with the picture consent |
 | Gallery | At most 8 pictures, each with its description in both languages | No; shown only with the picture consent |

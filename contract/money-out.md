@@ -41,7 +41,7 @@ Additive: new operations and permissions, an optional reason on public transfer 
 
 | Field | Rule **[Approved, decision 8]** |
 |---|---|
-| `amount` | 1 to 10,000,000,000 F CFA (FT 5; **[0.11.0]** whole F CFA, `currencies.md` 2), and not more than the case's `available` (FT 6) |
+| `amount` | 1 to 10,000,000,000 FCFA (FT 5; **[0.11.0]** whole FCFA, `currencies.md` 2), and not more than the case's `available` (FT 6) |
 | `deliveredOn` | The day the help was handed over: not in the future in the organisation's zone, not before the day the case was published. **[M5 design]** The ledger entry's instant is the start of that day in the organisation's zone, so a correction recorded the same day is never dated before it (FT 2.4). |
 | `method` | `cash`, `mobile_money`, `bank_transfer`, `in_kind`, `other` |
 | `note` | Private, optional, at most 500 characters, the text rules of CA 2.2 with line breaks |
@@ -106,7 +106,7 @@ The public ledger shows the entry as today: kind `disbursement`, amount, date (`
 | Field | Rule |
 |---|---|
 | `fromCode`, `toCode` | Two different codes; either may be `FUND`. Both published. The source may be withdrawn (moving the money of a withdrawn case is allowed); the destination may not (409 `case_state_conflict`). |
-| `amount` | 1 to 10,000,000,000 F CFA, and not more than the source's `available` (409 `money_exceeds_available`) |
+| `amount` | 1 to 10,000,000,000 FCFA, and not more than the source's `available` (409 `money_exceeds_available`) |
 | `transferredOn` | Not in the future; not before the day either case was published. The entries' instant is the start of that day in the organisation's zone, as for a disbursement. |
 | `reason` | **Public** **[Approved, decision 6]**: in one language at least, 10 to 300 characters each, the other falling back; the text rules of CA 2.2. The form says it is public and must name no private detail. |
 
@@ -132,8 +132,8 @@ It writes `transfer_out` on the source and `transfer_in` on the destination, one
 
 **[Approved, decision 1, owner's condition]** No disbursement, transfer or reversal is ever recorded on the first press.
 
-1. The form, once valid, shows a summary in words, with the amount formatted in its currency: *"Record 300,000 F CFA handed over to HELP-031 (Amina) on 5 December 2026, in cash?"*; *"Move 120,000 F CFA from HELP-031 to the general fund on 5 December 2026? The reason will be public."*; *"Correct 300,000 F CFA of the disbursement of 3 December 2026 on HELP-031: recorded in error?"*
-2. **Possible duplicate.** If the case already has a standing disbursement of the same amount recorded in the last 7 days, the summary says so first: *"A disbursement of 300,000 F CFA was recorded on 3 December 2026."* The same for a transfer between the same two cases with the same amount in the last 7 days.
+1. The form, once valid, shows a summary in words, with the amount formatted in its currency: *"Record 300,000 FCFA handed over to HELP-031 (Amina) on 5 December 2026, in cash?"*; *"Move 120,000 FCFA from HELP-031 to the general fund on 5 December 2026? The reason will be public."*; *"Correct 300,000 FCFA of the disbursement of 3 December 2026 on HELP-031: recorded in error?"*
+2. **Possible duplicate.** If the case already has a standing disbursement of the same amount recorded in the last 7 days, the summary says so first: *"A disbursement of 300,000 FCFA was recorded on 3 December 2026."* The same for a transfer between the same two cases with the same amount in the last 7 days.
 3. Only the second, explicit press (*"Yes, record it"*) sends the request. Changing any field returns to step 1.
 
 This is a browser rule (section 10); the server's guard is 7.2.
@@ -150,7 +150,7 @@ Each of the four writing operations carries an `Idempotency-Key` (the parameter 
 
 ### 9.1 "Help delivered"
 
-**[Approved, decisions 4 and 7]** CA 12.4 gains one line: when the case has standing disbursements at the moment the job runs, the email says *"720,000 F CFA was handed over to the family."* (French: *« 720 000 F CFA ont été remis à la famille. »*; **[0.11.0]** followed by the amount in the gift's currency when it was not F CFA, `currencies.md` 8), the sum of what still stands of them, formatted as every amount in an email is (E 2.5). Without one, the email says nothing about money handed over, as in 0.9.0.
+**[Approved, decisions 4 and 7]** CA 12.4 gains one line: when the case has standing disbursements at the moment the job runs, the email says *"720,000 FCFA was handed over to the family."* (French: *« 720 000 FCFA ont été remis à la famille. »*; **[0.11.0]** followed by the amount in the gift's currency when it was not FCFA, `currencies.md` 8), the sum of what still stands of them, formatted as every amount in an email is (E 2.5). Without one, the email says nothing about money handed over, as in 0.9.0.
 
 ### 9.2 To the super administrators
 
