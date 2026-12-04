@@ -99,18 +99,26 @@ export function useMoney() {
       code && code !== 'XOF' && amount != null
         ? (at ? fill(copy.countedAt, { amount: xof(amount), one: oneOf(code), rate: formatRate(at, locale) }) : fill(copy.counted, { amount: xof(amount) }))
         : null;
-    const setAt = rates?.currencies.find(c => c.code === shown)?.setAt ?? null;
-    const note = shown !== 'XOF' && rate
-      ? fill(copy.note, { name: copy.names[shown], one: oneOf(shown), rate: formatRate(rate, locale), date: setAt ? formatDate(setAt, locale, true) : '' })
-      : chosen !== 'XOF' && failed ? copy.unavailable : null;
-    return { of, xof, paid, counted, oneOf, shown, note };
+    /** The rate note of a currency, null for F CFA or without a rate. */
+    const noteFor = (code: CurrencyCode) => {
+      const at = code === 'XOF' ? null : rateIn(rates, code);
+      if (!at) return null;
+      const setAt = rates?.currencies.find(c => c.code === code)?.setAt ?? null;
+      return fill(copy.note, { name: copy.names[code], one: oneOf(code), rate: formatRate(at, locale), date: setAt ? formatDate(setAt, locale, true) : '' });
+    };
+    const note = (shown !== 'XOF' ? noteFor(shown) : null) ?? (chosen !== 'XOF' && failed ? copy.unavailable : null);
+    return { of, xof, paid, counted, oneOf, shown, note, noteFor };
   }, [locale, shown, rate, rates, chosen, failed, copy]);
 }
 
-/** The rate note, once per page that shows converted amounts (CU 6.2). */
-export function RateNote() {
-  const { note } = useMoney();
-  return note ? <p className="rate-note">{note}</p> : null;
+/**
+ * The rate note, once per page that shows converted amounts (CU 6.2): in the visitor's currency, or
+ * in `code` where the amounts are in a set currency (the giving form's hint is in the method's).
+ */
+export function RateNote({ code }: { code?: CurrencyCode }) {
+  const { note, noteFor } = useMoney();
+  const text = code ? noteFor(code) : note;
+  return text ? <p className="rate-note">{text}</p> : null;
 }
 
 /** Next to the language switch (CU 6.1). */

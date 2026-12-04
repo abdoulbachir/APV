@@ -13,7 +13,7 @@ import { useIdentitySession } from '../identity/SessionProvider';
 import { useI18n } from '../i18n/I18nContext';
 import { typeset } from '../i18n/typography';
 import { rateIn, useCurrency } from '../money/CurrencyContext';
-import { formatRate, rateChange, rateInBounds, sameRate, shortestRate, symbolOf } from '../money/currency';
+import { formatRate, rateChange, rateInBounds, rateMovesBeyond, sameRate, shortestRate, symbolOf } from '../money/currency';
 import { formatDate } from '../utils/format';
 import '../donations/donations.css';
 import './staff.css';
@@ -91,7 +91,9 @@ function RateForm({ code, c, locale }: { code: Foreign; c: Copy; locale: Locale 
       if (caught instanceof CaseAdminError && (caught.status === 401 || caught.code === 'csrf_invalid')) void refresh();
     } finally { working.current = false; setBusy(false); }
   }
+  // Whether to warn is decided exactly (10.3 % warns); the rounded percentage is only for the words.
   const change = pending && current ? rateChange(current, pending) : null;
+  const beyond = !!pending && !!current && rateMovesBeyond(current, pending, 10);
   return <section className="staff-card">
     <h2>{c.names[code]}</h2>
     <p>{current ? fill(c.current, { one, rate: formatRate(current, locale), date: setAt ? formatDate(setAt, locale, true) : '' }) : c.none}</p>
@@ -103,7 +105,7 @@ function RateForm({ code, c, locale }: { code: Foreign; c: Copy; locale: Locale 
     </fieldset></form>
     {problem && <p className="identity-error" role="alert">{problem}</p>}
     {pending && <div className="donation-summary">
-      {change !== null && Math.abs(change) > 10 && <p className="identity-error" role="alert">{fill(change > 0 ? c.more : c.less, { n: String(Math.abs(change)) })}</p>}
+      {beyond && change !== null && <p className="identity-error" role="alert">{fill(change > 0 ? c.more : c.less, { n: String(Math.abs(change)) })}</p>}
       <p ref={summary} tabIndex={-1}><strong>{fill(c.summary, { one, rate: formatRate(pending, locale) })}</strong></p>
       <p className="donation-search-actions"><button type="button" className="identity-primary" disabled={busy} onClick={() => void onYes()}>{busy ? c.busy : c.yes}</button>
         <button type="button" className="donation-secondary" disabled={busy} onClick={() => setPending(null)}>{c.change}</button></p>

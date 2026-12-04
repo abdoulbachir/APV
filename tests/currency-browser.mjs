@@ -165,13 +165,16 @@ async function visitor(browser, locale, theme, width) {
     await s.go('/give?case=HELP-106', '#amount');
     const give = s.page.locator('form').filter({ has: s.page.locator('#amount') });
     await give.locator('input[name=method][value=zelle]').check();
-    // HELP-106 still needs 100,000 F CFA: $167 at 600.
-    assert.match(await give.locator('#amount-hint').innerText(), t(/\$167\b/, /167\s\$/));
+    // HELP-106 still needs 100,000 F CFA: about $167 at 600, with the dollar's rate note (CU 6.2), whatever the visitor shows.
+    assert.match(await give.locator('#amount-hint').innerText(), t(/about \$167\b/, /environ 167\s\$/));
+    assert.equal(await s.page.locator('.rate-note').count(), 1); assert.match(await s.page.locator('.rate-note').innerText(), t(/1 \$ = 600 F\s?CFA/, /1\s\$US\s=\s600\sF\s?CFA/));
     await give.locator('#amount').fill(t('25.50', '25,50'));
     await give.locator('#paidOn').fill('2026-12-01'); await give.locator('#payerName').fill('Fictional Donor');
     // The same text with an F CFA method is refused: whole francs only.
     await give.locator('input[name=method][value=orange_money]').check();
-    assert.match(await give.locator('#amount-hint').innerText(), digits('100000'));
+    // In F CFA the amount is exact: no "about", and nothing converted, so no rate note.
+    assert.match(await give.locator('#amount-hint').innerText(), digits('100000')); assert.doesNotMatch(await give.locator('#amount-hint').innerText(), /about|environ/);
+    assert.equal(await s.page.locator('.rate-note').count(), 0);
     await give.locator('button[type=submit]').click(); await give.locator('#amount-error').waitFor();
     assert.equal(s.posts('/api/donations').length, 0);
     await s.checks();
@@ -299,6 +302,11 @@ async function staffScreens(browser, locale, theme, width) {
     await usd.waitFor(); assert.match(await usd.innerText(), /610/);
     await usd.locator('#rate-USD').fill('99'); await usd.locator('button[type=submit]').click();
     await usd.locator('.identity-error').waitFor(); assert.equal(s.calls.filter(c => c.path.startsWith('/api/admin/exchange-rates')).length, 0);
+    // From 610: 673 is 10.33 % more and warns, though the words round it to 10 %; 671 is exactly 10 % and does not.
+    await usd.locator('#rate-USD').fill('673'); await usd.locator('button[type=submit]').click(); await usd.locator('.donation-summary').waitFor();
+    assert.match(await usd.locator('.donation-summary [role=alert]').innerText(), /10\s%/); await usd.locator('.donation-summary .donation-secondary').click();
+    await usd.locator('#rate-USD').fill('671'); await usd.locator('button[type=submit]').click(); await usd.locator('.donation-summary').waitFor();
+    assert.equal(await usd.locator('.donation-summary [role=alert]').count(), 0); await usd.locator('.donation-summary .donation-secondary').click();
     await usd.locator('#rate-USD').fill(t('810', '810,0')); await usd.locator('button[type=submit]').click();
     await usd.locator('.donation-summary').waitFor();
     assert.match(await usd.locator('.donation-summary').innerText(), /810/);

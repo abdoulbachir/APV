@@ -74,6 +74,13 @@ export function correctionXof(before: number, amount: number, code: CurrencyCode
 }
 
 /** Signed percentage of b against a, both rates, to the nearest whole percent: "810" against "600" is 35. */
+/** Whether a new rate is more than `percent` % away from the current one, exactly, before any rounding (CU 3.2, D5). */
+export function rateMovesBeyond(current: string, next: string, percent: number): boolean {
+  const a = rateUnits(current), b = rateUnits(next);
+  if (a === null || b === null) return false;
+  return (b > a ? b - a : a - b) * 100n > a * BigInt(percent);
+}
+
 export function rateChange(current: string, next: string): number | null {
   const a = rateUnits(current), b = rateUnits(next);
   if (a === null || b === null) return null;

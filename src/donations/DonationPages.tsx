@@ -9,10 +9,11 @@ import { ApiError, api } from '../api/client';
 import { donations, newIdempotencyKey, DonationError } from '../api/donation-client';
 import type { DonationOperations } from '../api/generated/identity-api';
 import { useAsync } from '../hooks/useAsync';
-import { useI18n } from '../i18n/I18nContext';
+import { fill, useI18n } from '../i18n/I18nContext';
 import { formatDate } from '../utils/format';
 import { formatExact, formatWhole, fromXof, type CurrencyCode } from '../money/currency';
-import { rateIn, useCurrency, useMoney } from '../money/CurrencyContext';
+import { RateNote, rateIn, useCurrency, useMoney } from '../money/CurrencyContext';
+import { moneyCopy } from '../money/money-copy';
 import { LoadingState } from '../components/States';
 import { donationCopy } from './copy';
 import { siteCopy } from '../pages/site-copy';
@@ -123,13 +124,19 @@ export function GivingPage() {
   // A gift is in its method's currency (currencies.md 4.1): F CFA when the method names none.
   const giftCurrency: CurrencyCode = chosen?.currency ?? 'XOF';
   const currencyOf = (m: Method): CurrencyCode => m.currency ?? 'XOF';
-  /** What the case still needs, in the chosen method's currency, as a hint (CU 6.2, 6.4). */
+  /**
+   * What the case still needs, in the chosen method's currency, as a hint (CU 6.2, 6.4): exact in
+   * F CFA; converted, "about", in another currency, and "less than $1" when it rounds to nothing.
+   */
   const needs = (() => {
     if (!goal.data || goal.data.received >= goal.data.goal) return null;
     const left = goal.data.goal - goal.data.received;
-    if (giftCurrency === 'XOF') return formatExact(left, 'XOF', locale);
+    if (giftCurrency === 'XOF') return fill(c.give.caseNeedsExact, { amount: formatExact(left, 'XOF', locale) });
     const units = fromXof(left, rateIn(rates, giftCurrency));
-    return units === null ? null : formatWhole(Math.max(1, units), giftCurrency, locale);
+    if (units === null) return null;
+    return units === 0
+      ? fill(c.give.caseNeedsExact, { amount: fill(moneyCopy(locale).lessThan, { amount: formatWhole(1, giftCurrency, locale) }) })
+      : fill(c.give.caseNeeds, { amount: formatWhole(units, giftCurrency, locale) });
   })();
   /** The typed amount in the gift currency's minor unit (currencies.md 4.2). */
   const minorOf = (text: string) => giftCurrency === 'XOF' ? Number(text) : Math.round(Number(text.replace(',', '.')) * 100);
@@ -269,7 +276,8 @@ export function GivingPage() {
       <div className="identity-field"><label htmlFor="amount">{c.give.amount}<RequiredMark /></label>
         <input id="amount" name="amount" inputMode={giftCurrency === 'XOF' ? 'numeric' : 'decimal'} required autoComplete="off" {...invalidProps('amount', problems.fields, 'amount-hint')} />
         <FieldError id="amount" fields={problems.fields} />
-        <small id="amount-hint">{c.give.amountHintIn[giftCurrency]}{needs ? ' ' + c.give.caseNeeds.replace('{amount}', needs) : ''}</small></div>
+        <small id="amount-hint">{c.give.amountHintIn[giftCurrency]}{needs ? ' ' + needs : ''}</small>
+        {needs && giftCurrency !== 'XOF' && <RateNote code={giftCurrency} />}</div>
 
       <div className="identity-field"><label htmlFor="paidOn">{c.give.paidOn}<RequiredMark /></label>
         <input id="paidOn" name="paidOn" type="date" required defaultValue={dayIn(undefined)} min={dayIn(zone, -90)} max={dayIn(zone, 1)} {...invalidProps('paidOn', problems.fields)} />

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  correctionXof, defaultCurrency, formatExact, formatRate, formatWhole, fromXof, parseAmount, rateChange, rateInBounds,
+  correctionXof, defaultCurrency, formatExact, formatRate, formatWhole, fromXof, parseAmount, rateChange, rateInBounds, rateMovesBeyond,
   rateUnits, sameRate, shortestRate, toXof, typedAmount,
 } from '../src/money/currency.ts';
 
@@ -17,6 +17,11 @@ test('rates are exact decimals, compared as numbers (CU 3.1)', () => {
   assert.ok(!rateInBounds('99.9999') && !rateInBounds('10000.0001'));
   assert.equal(rateChange('600', '810'), 35);
   assert.equal(rateChange('600', '540'), -10);
+  // The warning is decided exactly: 10.33 % warns though it reads "10 %"; exactly 10 % does not.
+  assert.equal(rateChange('600', '662'), 10); assert.equal(rateMovesBeyond('600', '662', 10), true);
+  assert.equal(rateMovesBeyond('600', '660', 10), false); assert.equal(rateMovesBeyond('600', '660.0001', 10), true);
+  assert.equal(rateMovesBeyond('600', '540', 10), false); assert.equal(rateMovesBeyond('600', '539.9999', 10), true);
+  assert.equal(rateMovesBeyond('655.957', '721.5527', 10), false); assert.equal(rateMovesBeyond('655.957', '721.5528', 10), true);
   assert.equal(shortestRate('810.0'), '810'); assert.equal(shortestRate('0655.9570'), '655.957'); assert.equal(shortestRate('600.0001'), '600.0001');
   assert.equal(shortestRate('655,957'), null); assert.equal(shortestRate('0'), null);
 });
