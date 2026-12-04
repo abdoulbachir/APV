@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.11.0
+  version: 0.11.1
   summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3), email, case administration (milestone 4), money out (milestone 5) and currencies (milestone 6).
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
@@ -55,7 +55,7 @@ info:
     ## Conventions
 
     - **Base path.** Every path is relative to `/api`. Frontend and API are served from one origin.
-    - **Money.** From 0.11.0, every case amount is whole F CFA (XOF), the kept currency;
+    - **Money.** From 0.11.0, every case amount is whole FCFA (XOF), the kept currency;
       a gift's own amounts are in the minor unit of its currency (`contract/currencies.md`).
       Never a decimal, never a string. One movement is at most 10,000,000,000. Every total is
       at most 1,000,000,000,000,000 in absolute value, which is inside the JavaScript safe
@@ -175,7 +175,7 @@ tags:
   - name: Money administration
     description: Version 0.10.0. Disbursements and their private proof, transfers between cases and the general fund, their corrections. The rules are in contract/money-out.md.
   - name: Currencies
-    description: Version 0.11.0. The three currencies and their rates; the super administrator sets the rates. The rules are in contract/currencies.md.
+    description: Version 0.11.1. The three currencies and their rates; the super administrator sets the rates. The rules are in contract/currencies.md.
   - name: Case administration
     description: Version 0.9.0. Administrators write and submit cases; the super administrator reviews and publishes them. Pictures, consent, private details, updates, featured cases and the fund text. The rules are in contract/case-administration.md.
   - name: Site
@@ -7892,10 +7892,10 @@ paths:
       summary: The three currencies and their current rates.
       description: |
         Always XOF, USD and EUR, in that order (currencies.md 3.3). Case money is kept in
-        F CFA; clients convert it into the visitor's currency with these rates and round it to
+        FCFA; clients convert it into the visitor's currency with these rates and round it to
         the nearest whole unit (currencies.md 6.2). Never cached: a stale rate would show wrong
         amounts. Its own counter, 600 a minute per client address (currencies.md 3.3). The
-        frontend reads it once per visit; when that fails, pages show F CFA.
+        frontend reads it once per visit; when that fails, pages show FCFA.
       responses:
         '200':
           description: The currencies. Never cached.
@@ -8930,7 +8930,7 @@ components:
       additionalProperties: false
       required: [id, labels, position, detailsId, instructions, recipient]
       properties:
-        currency: { description: "Absent for a method in F CFA (currencies.md 4.1).", $ref: "#/components/schemas/ForeignCurrency" }
+        currency: { description: "Absent for a method in FCFA (currencies.md 4.1).", $ref: "#/components/schemas/ForeignCurrency" }
         id: { $ref: '#/components/schemas/PaymentMethodId' }
         labels: { $ref: '#/components/schemas/LocalizedText' }
         position: { type: integer, minimum: 1 }
@@ -9068,9 +9068,9 @@ components:
       required: [reference, state, caseCode, reportedAmount, reportedAt, decidedAt, confirmedAmount, confirmedCaseCode, netAmount, rejectionReason, evidenceAttached]
       properties:
         currency: { $ref: '#/components/schemas/ForeignCurrency' }
-        counted: { description: 'What the gift counts for in F CFA, once confirmed (currencies.md 4.3). Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
+        counted: { description: 'What the gift counts for in FCFA, once confirmed (currencies.md 4.3). Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
         rate: { description: 'The rate the gift was counted at. Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/ExchangeRate' }, { type: 'null' }] }
-        netCounted: { description: 'What still stands of the gift in F CFA. Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
+        netCounted: { description: 'What still stands of the gift in FCFA. Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
         reference: { $ref: '#/components/schemas/DonationReference' }
         state: { $ref: '#/components/schemas/DonationState' }
         caseCode:
@@ -9112,7 +9112,7 @@ components:
       additionalProperties: false
       required: [caseCode, confirmedAmount, receivedOn, listing]
       properties:
-        expectedRate: { description: 'The rate the confirmation screen showed. Required for a gift in another currency, refused for one in F CFA (currencies.md 4.3).', $ref: '#/components/schemas/ExchangeRate' }
+        expectedRate: { description: 'The rate the confirmation screen showed. Required for a gift in another currency, refused for one in FCFA (currencies.md 4.3).', $ref: '#/components/schemas/ExchangeRate' }
         caseCode:
           description: The case the money is confirmed for. A published case or `FUND`, not a draft.
           type: string
@@ -9153,8 +9153,8 @@ components:
       additionalProperties: false
       required: [caseCode, amount, receivedOn, method, payerName, display, note]
       properties:
-        currency: { description: 'When the money came in another currency than F CFA and `method` is a description; a named method''s currency must match (currencies.md 4.1), and a re-entry keeps the replaced gift''s (4.6).', $ref: '#/components/schemas/ForeignCurrency' }
-        expectedRate: { description: 'The rate the screen showed. Required for a gift in another currency, refused for one in F CFA (currencies.md 4.3); for a re-entry, the replaced gift''s rate, otherwise 400 (4.6).', $ref: '#/components/schemas/ExchangeRate' }
+        currency: { description: 'When the money came in another currency than FCFA and `method` is a description; a named method''s currency must match (currencies.md 4.1), and a re-entry keeps the replaced gift''s (4.6).', $ref: '#/components/schemas/ForeignCurrency' }
+        expectedRate: { description: 'The rate the screen showed. Required for a gift in another currency, refused for one in FCFA (currencies.md 4.3); for a re-entry, the replaced gift''s rate, otherwise 400 (4.6).', $ref: '#/components/schemas/ExchangeRate' }
         caseCode:
           type: string
           pattern: '^[A-Za-z]{2,8}(-[0-9]{1,6})?$'
@@ -9309,7 +9309,7 @@ components:
       additionalProperties: false
       required: [ledgerEntryId, kind, amount, at, reason, providerReference]
       properties:
-        counted: { description: 'The F CFA this correction removed, at the gift''s own rate and rounded on the running total (currencies.md 4.4). Present only for a gift in another currency.', $ref: '#/components/schemas/Xof' }
+        counted: { description: 'The FCFA this correction removed, at the gift''s own rate and rounded on the running total (currencies.md 4.4). Present only for a gift in another currency.', $ref: '#/components/schemas/Xof' }
         ledgerEntryId: { type: string }
         kind: { type: string, enum: [donation_reversal, refund] }
         amount: { $ref: '#/components/schemas/DonationAmount' }
@@ -9351,9 +9351,9 @@ components:
       required: [id, reference, origin, state, caseCode, reportedAmount, confirmedAmount, netAmount, methodId, payerName, reportedAt, decidedAt, evidence, flags]
       properties:
         currency: { $ref: '#/components/schemas/ForeignCurrency' }
-        counted: { description: 'What the gift counts for in F CFA, once confirmed (currencies.md 4.3). Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
+        counted: { description: 'What the gift counts for in FCFA, once confirmed (currencies.md 4.3). Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
         rate: { description: 'The rate the gift was counted at. Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/ExchangeRate' }, { type: 'null' }] }
-        netCounted: { description: 'What still stands of the gift in F CFA. Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
+        netCounted: { description: 'What still stands of the gift in FCFA. Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
         id: { $ref: '#/components/schemas/DonationId' }
         reference: { $ref: '#/components/schemas/DonationReference' }
         origin: { type: string, enum: [reported, staff_entry] }
@@ -9413,9 +9413,9 @@ components:
       required: [id, reference, origin, state, reported, method, shownDetails, payerName, paymentReference, contact, display, linkedAccount, evidence, flags, decision, ledgerEntryId, netAmount, corrections, reentryOf, reenteredAs, possibleDuplicates, history, privateDetailsErasedAt]
       properties:
         currency: { $ref: '#/components/schemas/ForeignCurrency' }
-        counted: { description: 'What the gift counts for in F CFA, once confirmed (currencies.md 4.3). Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
+        counted: { description: 'What the gift counts for in FCFA, once confirmed (currencies.md 4.3). Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
         rate: { description: 'The rate the gift was counted at. Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/ExchangeRate' }, { type: 'null' }] }
-        netCounted: { description: 'What still stands of the gift in F CFA. Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
+        netCounted: { description: 'What still stands of the gift in FCFA. Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
         id: { $ref: '#/components/schemas/DonationId' }
         reference: { $ref: '#/components/schemas/DonationReference' }
         origin: { type: string, enum: [reported, staff_entry] }
@@ -9498,9 +9498,9 @@ components:
       required: [reference, state, linkedBy, caseCode, caseTitle, reportedAmount, recordedAt, decidedAt, confirmedAmount, confirmedCaseCode, confirmedCaseTitle, netAmount, corrections, rejectionReason, listing, reentryOf, evidenceAttached]
       properties:
         currency: { $ref: '#/components/schemas/ForeignCurrency' }
-        counted: { description: 'What the gift counts for in F CFA, once confirmed (currencies.md 4.3). Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
+        counted: { description: 'What the gift counts for in FCFA, once confirmed (currencies.md 4.3). Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
         rate: { description: 'The rate the gift was counted at. Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/ExchangeRate' }, { type: 'null' }] }
-        netCounted: { description: 'What still stands of the gift in F CFA. Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
+        netCounted: { description: 'What still stands of the gift in FCFA. Present only for a gift in another currency; null before confirmation.', oneOf: [{ $ref: '#/components/schemas/Xof' }, { type: 'null' }] }
         reference: { $ref: '#/components/schemas/DonationReference' }
         state: { $ref: '#/components/schemas/DonationState' }
         linkedBy:
@@ -9570,7 +9570,7 @@ components:
       additionalProperties: false
       required: [kind, amount, at]
       properties:
-        counted: { description: 'The F CFA this correction removed, at the gift''s own rate and rounded on the running total (currencies.md 4.4). Present only for a gift in another currency.', $ref: '#/components/schemas/Xof' }
+        counted: { description: 'The FCFA this correction removed, at the gift''s own rate and rounded on the running total (currencies.md 4.4). Present only for a gift in another currency.', $ref: '#/components/schemas/Xof' }
         kind: { type: string, enum: [donation_reversal, refund] }
         amount: { $ref: '#/components/schemas/DonationAmount' }
         at: { $ref: '#/components/schemas/Timestamp' }
@@ -9896,7 +9896,7 @@ components:
     MovementXof:
       x-audience: shared
       description: |
-        The amount of one movement, or a goal, in whole F CFA (XOF), the kept currency
+        The amount of one movement, or a goal, in whole FCFA (XOF), the kept currency
         (currencies.md 2). Strictly positive and at most 10,000,000,000.
       type: integer
       format: int64
@@ -9905,7 +9905,7 @@ components:
     Xof:
       x-audience: shared
       description: |
-        A non-negative total in whole F CFA (XOF), the kept currency (currencies.md 2). At most 1,000,000,000,000,000, which the
+        A non-negative total in whole FCFA (XOF), the kept currency (currencies.md 2). At most 1,000,000,000,000,000, which the
         server guarantees by capping the sum of all movement amounts on the platform.
       type: integer
       format: int64
@@ -9914,7 +9914,7 @@ components:
     SignedXof:
       x-audience: shared
       description: |
-        A total or a change in whole F CFA (XOF) that can be negative. Negative totals appear
+        A total or a change in whole FCFA (XOF) that can be negative. Negative totals appear
         only in the exceptional shortfall situation described in `contract/financial-terms.md`.
       type: integer
       format: int64
@@ -9924,7 +9924,7 @@ components:
       x-audience: shared
       description: |
         What still stands of one gift, in the minor unit of the gift's currency (currencies.md
-        4.2): cents for USD and EUR, whole francs for F CFA.
+        4.2): cents for USD and EUR, whole francs for FCFA.
       type: integer
       format: int64
       minimum: 0
@@ -9932,7 +9932,7 @@ components:
     ForeignCurrency:
       x-audience: shared
       description: |
-        A currency other than the kept one. F CFA is implicit and any other currency is
+        A currency other than the kept one. FCFA is implicit and any other currency is
         explicit (currencies.md 2): this is named only on a payment method, a gift or a ledger
         entry in dollars or euros.
       type: string
@@ -9945,7 +9945,7 @@ components:
     ExchangeRate:
       x-audience: shared
       description: |
-        How many F CFA one unit of a currency counts for (currencies.md 3.1): a decimal string
+        How many FCFA one unit of a currency counts for (currencies.md 3.1): a decimal string
         with at most 7 digits before the point and 4 after it, from 100 to 10,000 inclusive
         (otherwise 400 `out_of_range`). Never a floating-point number. Compared as numbers
         ("600" equals "600.0000"); the server writes the shortest form ("600", "655.957").
@@ -9961,7 +9961,7 @@ components:
         code: { $ref: '#/components/schemas/CurrencyCode' }
         minorUnit: { type: integer, enum: [0, 2] }
         xofPerUnit:
-          description: Null for F CFA, and for a currency whose rate has not been set yet.
+          description: Null for FCFA, and for a currency whose rate has not been set yet.
           oneOf: [{ $ref: '#/components/schemas/ExchangeRate' }, { type: 'null' }]
         setAt:
           description: When the current rate was set. Null when there is no rate.
@@ -9991,7 +9991,7 @@ components:
       x-audience: shared
       description: |
         What a ledger movement of a gift in another currency was in that currency
-        (currencies.md 7). Absent for gifts in F CFA.
+        (currencies.md 7). Absent for gifts in FCFA.
       type: object
       additionalProperties: false
       required: [amount, currency]
@@ -11684,7 +11684,7 @@ components:
         publicName:
           $ref: '#/components/schemas/CasePublicName'
         goal:
-          description: 1 to 100,000,000 F CFA, or null.
+          description: 1 to 100,000,000 FCFA, or null.
           type:
           - integer
           - 'null'

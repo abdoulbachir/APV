@@ -1,7 +1,7 @@
 # Financial terms
 
 Exact meaning of every money field in `openapi.yaml`, and the rules the ledger follows.
-**[0.11.0]** All amounts are whole F CFA (`XOF`), the kept currency (`currencies.md` 2). A gift paid in another currency keeps its own amount, defined in `currencies.md` 4; what it counts for here is its F CFA amount.
+**[0.11.0]** All amounts are whole FCFA (`XOF`), the kept currency (`currencies.md` 2). A gift paid in another currency keeps its own amount, defined in `currencies.md` 4; what it counts for here is its FCFA amount.
 
 Sections 1 to 8 define the public read contract (milestone 0) and are enforced on the fixtures by `npm run validate`.
 Sections 9 to 11 state rules whose write side is built in later milestones. They are recorded now so the read model does not change when they are built. Where a rule still waits for the project owner, the section says so.
@@ -96,8 +96,8 @@ A case topped up from the general fund shows that money as received, and its led
 
 | Quantity | Bound | Why |
 |---|---|---|
-| One movement, or a goal | 1 to 10,000,000,000 F CFA | Far above any real gift, small enough to catch typing errors. |
-| Sum of all movement amounts on the platform | at most 1,000,000,000,000,000 F CFA | A write that would pass it is refused. |
+| One movement, or a goal | 1 to 10,000,000,000 FCFA | Far above any real gift, small enough to catch typing errors. |
+| Sum of all movement amounts on the platform | at most 1,000,000,000,000,000 FCFA | A write that would pass it is refused. |
 | Any total (`Xof`, `SignedXof`) | at most 1,000,000,000,000,000 in absolute value | Follows from the line above: every total is a signed sum of some movements. |
 
 The largest total is about a ninth of the largest safe JavaScript integer (9,007,199,254,740,991), so no total can lose precision in a browser.

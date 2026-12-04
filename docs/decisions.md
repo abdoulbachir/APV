@@ -298,3 +298,12 @@ The owner's decisions of 2026-12-03; the rules in `contract/currencies.md`, the 
 | Recipient details (M7) | Changing them asks for the password and an authenticator code again, emails every super administrator, is audited and takes effect at once. |
 | Money out | Recorded in F CFA: the amount handed over in local money. |
 | Case goals | 1 to 100,000,000 F CFA (about $167,000), kept by the owner. |
+
+## Approved on 2026-12-03: FCFA and "Your gifts" (contract 0.11.1)
+
+The owner's decisions after the independent review of milestone 6 (finding F3); the rules in `contract/currencies.md` 1 and 8.
+
+| Topic | Approved decision |
+|---|---|
+| Spelling | The currency is written FCFA, in one word, after the number, in every language: `49,476 FCFA`, `49 476 FCFA`. |
+| "Your gifts" in case emails | What the recipient paid that still stands, in each currency they paid in, then the FCFA it counts for in brackets: "$62.46 (37,476 FCFA)". |
