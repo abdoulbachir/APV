@@ -319,6 +319,9 @@ await check('m6-help-delivered', ENV, '"Help delivered": the dollar donor reads 
 
 // ---------------------------------------------------------------- rates that cannot be read (1.10)
 await check('m6-rates-unread', ENV, 'With the rates\' own counter spent, a visitor in dollars sees FCFA and a sentence, with no error; once it allows again, the next page shows dollars (test 1.10)', async () => {
+  // The counter counts by clock minute (600 a minute): reads that run across the start of a minute
+  // are split between two counts and may stay under 600 in each. Start them early in a minute.
+  if (new Date().getSeconds() > 40) await sleep((60 - new Date().getSeconds()) * 1000 + 500);
   let refused = 0; for (let i = 0; i < 700 && refused === 0; i++) if ((await fetch(api + '/currencies')).status === 429) refused = i + 1;
   assert.ok(refused > 0, 'the counter never refused');
   const V = await open({ currency: 'USD' }); const v = await V.open('/cases/' + code);
