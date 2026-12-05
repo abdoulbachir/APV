@@ -90,7 +90,7 @@ class SuperAdminOperatorTextIT {
         String recorded = one("select count(*)::text from audit_event");
         // A tab, a NUL or U+2028 in a display name, and a tab at either end, which is not trimmed away.
         for (String command : List.of("create-admin", "create-super-admin")) {
-            for (String name : List.of("Sample\tAdmin", "Sample\0Admin", "Sample Admin", "Sample Admin\t", "\tSample Admin", "Sample Admin\0")) {
+            for (String name : List.of("Sample\tAdmin", "Sample\0Admin", "Sample\u2028Admin", "Sample Admin\t", "\tSample Admin", "Sample Admin\0")) {
                 String printed = run(command, "sample.admin@example.org\n" + name + "\n");
                 assertThat(printed).as("%s %s", command, shown(name)).startsWith("1\n").contains("the display name has white space at either end")
                         .contains("nothing was changed");
@@ -100,7 +100,7 @@ class SuperAdminOperatorTextIT {
         assertThat(one("select count(*)::text from audit_event")).isEqualTo(recorded);
 
         // The spaces at either end are trimmed, as the screens do; a no-break space is a space.
-        assertThat(run("create-super-admin", "sample.owner@example.org\n  Sample Owner  \n")).startsWith("0\n");
+        assertThat(run("create-super-admin", "sample.owner@example.org\n  Sample Owner \u00a0\n")).startsWith("0\n");
         assertThat(run("create-admin", "sample.admin@example.org\n Sample Admin  \n")).startsWith("0\n");
         assertThat(one("select string_agg(display_name, '|' order by id) from account where email like 'sample.%'")).isEqualTo("Sample Owner|Sample Admin");
 
@@ -108,7 +108,7 @@ class SuperAdminOperatorTextIT {
         String credentials = one("select count(*)::text from one_time_credential");
         String audit = one("select count(*)::text from audit_event");
         for (String command : List.of("issue-password-reset", "recover-staff-access")) {
-            for (String check : List.of("Phoned\tthem", "Phoned\0them", "Phoned them", "Phoned them\t", "\0Phoned them")) {
+            for (String check : List.of("Phoned\tthem", "Phoned\0them", "Phoned\u2028them", "Phoned them\t", "\0Phoned them")) {
                 String printed = run(command, "sample.admin@example.org\n" + check + "\n");
                 assertThat(printed).as("%s %s", command, shown(check)).startsWith("1\n").contains("the identity check has white space at either end")
                         .contains("nothing was changed");
@@ -128,12 +128,12 @@ class SuperAdminOperatorTextIT {
     @Test
     void a3_3b_thePaymentMethodCommandsMakeTheChecksOfTheScreens(@TempDir Path folder) throws Exception {
         // payment-method-create: the checks of a name through the screens (SA 3.2).
-        for (String name : List.of("Wave\tMobile", "Wave Mobile", "Wave\0", "Café", "4111 1111 1111 1111")) {
+        for (String name : List.of("Wave\tMobile", "Wave\u2028Mobile", "Wave\0", "Cafe\u0301", "4111 1111 1111 1111")) {
             String printed = run("payment-method-create", "wave_money\n" + name + "\nWave\n1\nXOF\n");
             assertThat(printed).as(shown(name)).startsWith("1\n").contains("Refused: the English name");
         }
         assertThat(run("payment-method-create", "wave_money\n4111 1111 1111 1111\nWave\n1\nXOF\n")).contains("payment card number");
-        assertThat(run("payment-method-create", "wave_money\nCafé\nWave\n1\nXOF\n")).contains("Unicode NFC");
+        assertThat(run("payment-method-create", "wave_money\nCafe\u0301\nWave\n1\nXOF\n")).contains("Unicode NFC");
         assertThat(one("select count(*)::text from payment_method")).isEqualTo("0");
         // Spaces at either end are trimmed.
         assertThat(run("payment-method-create", "wave_money\n  Wave \nWave\n1\nXOF\n")).startsWith("0\n");
