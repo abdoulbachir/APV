@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -91,6 +92,75 @@ final class JsonRequest {
             throw ApiException.invalid("Idempotency-Key", "invalid_format", "Idempotency-Key has the wrong format");
         }
         return key;
+    }
+
+    /** The name a refusal gives this property: with the path of the object it is in, {@code recipient[0].value}. */
+    String fieldName(String name) {
+        return prefix + name;
+    }
+
+    /** The value of a property as sent, for a reader that checks it itself; null when absent or null. */
+    Object raw(String name) {
+        return values.get(name);
+    }
+
+    /** True when the property is in the body, even as null. */
+    boolean present(String name) {
+        return values.containsKey(name);
+    }
+
+    /**
+     * A required list of {@code min} to {@code max} objects, each closed like the body; a refusal
+     * inside one names it {@code name[i].property}.
+     */
+    @SuppressWarnings("unchecked")
+    List<JsonRequest> objects(String name, Set<String> allowed, int min, int max) {
+        String field = prefix + name;
+        List<?> list = list(name, min, max);
+        List<JsonRequest> items = new java.util.ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            String itemField = field + "[" + i + "]";
+            if (!(list.get(i) instanceof Map<?, ?> object)) {
+                throw ApiException.invalid(itemField, "invalid_type", itemField + " must be an object");
+            }
+            closed(itemField + ".", (Map<String, Object>) object, allowed);
+            items.add(new JsonRequest(itemField + ".", (Map<String, Object>) object, bytes));
+        }
+        return items;
+    }
+
+    /** A required list of {@code min} to {@code max} texts of a pattern, none twice ({@code invalid_value}). */
+    List<String> distinctMatching(String name, Pattern pattern, int min, int max) {
+        String field = prefix + name;
+        List<String> texts = new java.util.ArrayList<>();
+        for (Object item : list(name, min, max)) {
+            if (!(item instanceof String text) || text.length() > 64 || !pattern.matcher(text).matches()) {
+                throw ApiException.invalid(field, "invalid_format", field + " holds identifiers only");
+            }
+            texts.add(text);
+        }
+        if (new java.util.HashSet<>(texts).size() != texts.size()) {
+            throw ApiException.invalid(field, "invalid_value", field + " names an identifier twice");
+        }
+        return texts;
+    }
+
+    private List<?> list(String name, int min, int max) {
+        String field = prefix + name;
+        Object value = values.get(name);
+        if (value == null) {
+            throw ApiException.invalid(field, "required", field + " is required");
+        }
+        if (!(value instanceof List<?> list)) {
+            throw ApiException.invalid(field, "invalid_type", field + " must be a list");
+        }
+        if (list.size() < min) {
+            throw ApiException.invalid(field, list.isEmpty() ? "required" : "too_short", field + " has too few items");
+        }
+        if (list.size() > max) {
+            throw ApiException.invalid(field, "too_long", field + " has too many items");
+        }
+        return list;
     }
 
     /** The bytes of the body as sent: what a repeated request is recognised by. */
@@ -365,39 +435,11 @@ final class JsonRequest {
     }
 
     private static boolean hasControl(String text, boolean lines) {
-        return text.codePoints().anyMatch(point -> {
-            if (lines && point == '\n') {
-                return false;
-            }
-            int type = Character.getType(point);
-            return type == Character.CONTROL || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR
-                    || type == Character.SURROGATE || type == Character.UNASSIGNED;
-        });
+        return org.apvgakasinay.shared.TextRules.hasControl(text, lines);
     }
 
     /** 13 to 19 digits once spaces and dashes are removed, with a valid check digit (3.3). */
     static boolean isCardNumber(String text) {
-        String digits = text.replace(" ", "").replace("-", "");
-        if (digits.length() < 13 || digits.length() > 19) {
-            return false;
-        }
-        int sum = 0;
-        boolean twice = false;
-        for (int i = digits.length() - 1; i >= 0; i--) {
-            char c = digits.charAt(i);
-            if (c < '0' || c > '9') {
-                return false;
-            }
-            int digit = c - '0';
-            if (twice) {
-                digit *= 2;
-                if (digit > 9) {
-                    digit -= 9;
-                }
-            }
-            sum += digit;
-            twice = !twice;
-        }
-        return sum % 10 == 0;
+        return org.apvgakasinay.shared.TextRules.isCardNumber(text);
     }
 }

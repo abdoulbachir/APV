@@ -76,7 +76,7 @@ public class IdentityService {
         this.transaction = new TransactionTemplate(transactions);
     }
 
-    static ApiException invalidCredentials() {
+    public static ApiException invalidCredentials() {
         return ApiException.of(HttpStatus.UNAUTHORIZED, "invalid_credentials", "Invalid credentials");
     }
 
@@ -98,7 +98,7 @@ public class IdentityService {
      * operation that checks a password, so sign-in, password change and recovery-code
      * regeneration draw on one budget, and an unknown address has a counter like any other.
      */
-    static String passwordCounter(Account account) {
+    public static String passwordCounter(Account account) {
         return account.email().toLowerCase(Locale.ROOT);
     }
 

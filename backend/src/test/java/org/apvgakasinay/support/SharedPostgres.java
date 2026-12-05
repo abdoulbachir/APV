@@ -9,7 +9,11 @@ public final class SharedPostgres {
     private static final PostgreSQLContainer POSTGRES =
             new PostgreSQLContainer(System.getProperty("apv.postgres.image", "postgres:18.7"))
                     // The test database is explicitly marked disposable when it is created.
-                    .withInitScript("disposable-database.sql");
+                    .withInitScript("disposable-database.sql")
+                    // Every cached application context keeps a pool of ten connections, and the run caches several
+                    // (one per set of test properties): 100, PostgreSQL's default, was nearly all used before milestone 7
+                    // added one more. fsync stays off, as Testcontainers starts it.
+                    .withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=300");
 
     static {
         POSTGRES.start();

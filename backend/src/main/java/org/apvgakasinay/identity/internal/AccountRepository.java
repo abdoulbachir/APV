@@ -82,6 +82,63 @@ public class AccountRepository {
         return jdbc.sql(ACCOUNT + " where id = :id for update").param("id", id).query(AccountRepository::account).optional();
     }
 
+    /** The account with this public identifier, without a lock. */
+    public Optional<Account> findByPublicId(String publicId) {
+        return jdbc.sql(ACCOUNT + " where public_id = :publicId").param("publicId", publicId).query(AccountRepository::account).optional();
+    }
+
+    /**
+     * A staff account as the staff screen lists it (contract/super-administration.md 4.2): whether
+     * a password is set and a second factor active, and the unused, unexpired one-time credential
+     * of I&S 8.2, if any: its purpose and expiry, never the credential (only its hash is stored).
+     */
+    public record StaffRow(Account account, boolean passwordSet, boolean mfaEnrolled, String pendingPurpose, Instant pendingExpiresAt) {
+    }
+
+    private static final String STAFF_ROW = """
+            select a.id, a.public_id, a.email, a.display_name, a.locale, a.role, a.can_disburse, a.enabled, a.activated,
+                   a.enrollment_window_ends_at, a.email_verified, a.security_version, a.created_at,
+                   exists (select 1 from account_password p where p.account_id = a.id) as password_set,
+                   exists (select 1 from account_totp t where t.account_id = a.id and t.state = 'active') as mfa_enrolled,
+                   c.purpose as pending_purpose, c.expires_at as pending_expires_at
+              from account a
+              left join lateral (select purpose, expires_at from one_time_credential o
+                                  where o.account_id = a.id and o.used_at is null and o.cancelled_at is null and o.expires_at > :now
+                                  order by o.created_at desc limit 1) c on true
+            """;
+
+    private static StaffRow staffRow(ResultSet rs, int row) throws SQLException {
+        Timestamp expires = rs.getTimestamp("pending_expires_at");
+        return new StaffRow(account(rs, row), rs.getBoolean("password_set"), rs.getBoolean("mfa_enrolled"), rs.getString("pending_purpose"),
+                expires == null ? null : expires.toInstant());
+    }
+
+    /** Every staff account: super administrators first, then by display name, then by identifier (4.2). Never a donor. */
+    public List<StaffRow> staffRows(Instant now) {
+        return jdbc.sql(STAFF_ROW + """
+                         where a.role in ('admin', 'super_admin') and a.deleted_at is null
+                         order by a.role = 'super_admin' desc, a.display_name, a.public_id
+                        """)
+                .param("now", Timestamp.from(now)).query(AccountRepository::staffRow).list();
+    }
+
+    public Optional<StaffRow> staffRow(long accountId, Instant now) {
+        return jdbc.sql(STAFF_ROW + " where a.id = :id").param("id", accountId).param("now", Timestamp.from(now))
+                .query(AccountRepository::staffRow).optional();
+    }
+
+    /**
+     * Ends the account's live reset and address-change links of contract/email.md 3: with its
+     * password invalidated by a recovery, they lead nowhere it should (super-administration.md 4.7).
+     */
+    public void endPasswordLinks(long accountId, Instant now) {
+        jdbc.sql("""
+                        update email_link set invalidated_at = :now
+                         where account_id = :account and purpose in ('reset', 'change') and used_at is null and invalidated_at is null
+                        """)
+                .param("now", Timestamp.from(now)).param("account", accountId).update();
+    }
+
     public Optional<Account> findByNormalizedEmail(String normalizedEmail) {
         return jdbc.sql(ACCOUNT + " where email_normalized = :email").param("email", normalizedEmail)
                 .query(AccountRepository::account).optional();

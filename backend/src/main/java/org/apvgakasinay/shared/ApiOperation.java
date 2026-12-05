@@ -45,11 +45,23 @@ public @interface ApiOperation {
 
     Access access();
 
-    /** The name of the per-client-address rate limit counted at step 5, provided by an {@link AddressLimiter}. Empty: none. */
+    /**
+     * The name of the per-client-address rate limit counted at step 5, provided by an
+     * {@link AddressLimiter}, or one of the identity module's own ({@code protected}: the
+     * operations that check a password, identity-and-security.md 7.1). Empty: none.
+     */
     String limit() default "";
 
     Body body() default Body.NONE;
 
     /** The permission a signed-in account must hold, checked at step 6 before any parameter is looked at. Empty: none. */
     String permission() default "";
+
+    /**
+     * True for an operation refused with 403 {@code email_unavailable} when this server does not
+     * send email, at step 6 after the permission, before the body is read: the changes of
+     * contract/super-administration.md, whose emails are how an unexpected change is noticed
+     * (5.4).
+     */
+    boolean needsEmail() default false;
 }

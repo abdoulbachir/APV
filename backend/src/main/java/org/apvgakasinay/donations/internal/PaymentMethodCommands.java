@@ -49,6 +49,9 @@ public class PaymentMethodCommands implements OperatorCommandSet {
         return COMMANDS;
     }
 
+    /** Printed after a change when this server does not send email (contract/super-administration.md 5.4). */
+    static final String NOTHING_EMAILED = "Nothing was emailed: this server does not send email. Tell the other super administrators yourself.";
+
     @Override
     public int run(String command, String operator, BufferedReader in, PrintStream out) throws IOException {
         try {
@@ -89,6 +92,10 @@ public class PaymentMethodCommands implements OperatorCommandSet {
                 case "payment-method-list" -> list(out);
                 default -> throw new IllegalStateException(command);
             }
+            if (!command.equals("payment-method-list") && !administration.emailing()) {
+                // Every change is emailed to the super administrators (contract/super-administration.md 5.1, D10), except here.
+                out.println(NOTHING_EMAILED);
+            }
             return 0;
         } catch (Refused refused) {
             out.println("Refused: " + refused.getMessage());
@@ -101,10 +108,11 @@ public class PaymentMethodCommands implements OperatorCommandSet {
         if (!administration.exists(id)) {
             throw new Refused("there is no payment method " + id);
         }
-        Path file = Path.of(ask(in, out, "File holding the details definition (JSON)"));
+        String typed = ask(in, out, "File holding the details definition (JSON)");
         String json;
         try {
-            json = Files.readString(file, StandardCharsets.UTF_8);
+            // Inside the try: a path the system cannot name (a NUL in it) is refused like a file that cannot be read.
+            json = Files.readString(Path.of(typed), StandardCharsets.UTF_8);
         } catch (IOException | RuntimeException unreadable) {
             throw new Refused("that file cannot be read");
         }
@@ -162,7 +170,9 @@ public class PaymentMethodCommands implements OperatorCommandSet {
         if (answer == null || answer.isBlank()) {
             throw new Refused("nothing was entered for: " + question);
         }
-        return answer.trim();
+        // The spaces at either end only, as the screens trim (contract 0.12.1): a tab or another control
+        // character stays, and the check of the value refuses it.
+        return org.apvgakasinay.shared.TextRules.trimSpaces(answer);
     }
 
     private static final String CURRENCY_QUESTION = "Currency the donors pay in: XOF (FCFA, mobile money), USD or EUR";

@@ -7,6 +7,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import org.apvgakasinay.identity.DatabasePurpose;
 import org.apvgakasinay.identity.OperatorCommandSet;
+import org.apvgakasinay.shared.TextRules;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,6 +35,9 @@ public class OperatorCommands {
         this.purpose = purpose;
         this.extensions = extensions.orderedStream().toList();
     }
+
+    /** Printed after a change when this server does not send email (contract/super-administration.md 5.4). */
+    static final String NOTHING_EMAILED = "Nothing was emailed: this server does not send email. Tell the other super administrators yourself.";
 
     private static final java.util.Set<String> COMMANDS = java.util.Set.of("create-super-admin", "create-admin", "issue-password-reset",
             "recover-staff-access", "disable-account", "enable-account", "set-can-disburse", "list-staff");
@@ -80,7 +84,7 @@ public class OperatorCommands {
                 }
                 case "set-can-disburse" -> {
                     String email = ask(in, out, "Email");
-                    boolean value = ask(in, out, "Allow recording disbursements? (yes/no)").equalsIgnoreCase("yes");
+                    boolean value = yesOrNo(in, out, "Allow recording disbursements? (yes/no)");
                     staff.setCanDisburse(email, value, operator);
                     out.println("Done. The account's sessions have ended.");
                 }
@@ -91,6 +95,10 @@ public class OperatorCommands {
                     }
                 }
                 default -> throw new IllegalStateException(command);
+            }
+            if (!command.equals("list-staff") && !staff.emailing()) {
+                // Every staff change is emailed to the super administrators (contract/super-administration.md 5.1, D10), except here.
+                out.println(NOTHING_EMAILED);
             }
             return 0;
         } catch (StaffAdministration.Refused refused) {
@@ -110,7 +118,9 @@ public class OperatorCommands {
         if (answer == null || answer.isBlank()) {
             throw new StaffAdministration.Refused("nothing was entered for: " + question);
         }
-        return answer.trim();
+        // The spaces at either end only, as the screens trim (contract 0.12.1): a tab or another control
+        // character stays, and the check of the value refuses it.
+        return TextRules.trimSpaces(answer);
     }
 
     /** Recovery needs a check made through a channel the operator already had (8.4). */
@@ -118,6 +128,22 @@ public class OperatorCommands {
         out.println("Confirm who is asking through a way of reaching them that you already had before this request.");
         out.println("Details the requester supplies do not count. If you cannot confirm, stop now (leave the next line empty).");
         return ask(in, out, "How did you confirm their identity (for the audit log)");
+    }
+
+    /**
+     * A yes/no question: "yes" or "no" only, case ignored, the spaces at either end trimmed as for
+     * every answer. Anything else ("y", "yes please", "yes" followed by a tab) is refused before
+     * anything changes, never read as "no".
+     */
+    private static boolean yesOrNo(BufferedReader in, PrintStream out, String question) throws IOException {
+        String answer = ask(in, out, question);
+        if (answer.equalsIgnoreCase("yes")) {
+            return true;
+        }
+        if (answer.equalsIgnoreCase("no")) {
+            return false;
+        }
+        throw new StaffAdministration.Refused("answer yes or no; nothing was changed");
     }
 
     private static void credential(PrintStream out, String kind, String credential, int minutes) {

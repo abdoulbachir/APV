@@ -76,6 +76,28 @@ public class Throttle {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public long count(Limit limit, String key) {
         RequestWork.thisTransactionOnlyCounts();
+        return counted(limit, key);
+    }
+
+    /**
+     * Counts one attempt inside the caller's transaction, which must exist: the code of the
+     * re-check of contract/super-administration.md 2.3 is counted last inside the change's own
+     * transaction, after its locks. The count is kept or lost with that transaction, which
+     * commits it with the refusal when the code is wrong. The key's lock is held until then, so
+     * two changes of one account count one after the other.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long countWithin(Limit limit, String key) {
+        return counted(limit, key);
+    }
+
+    /** As {@link #forgive}, inside the caller's transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void forgiveWithin(Limit limit, String key) {
+        forgiven(limit, key);
+    }
+
+    private long counted(Limit limit, String key) {
         Instant now = clock.now();
         byte[] hash = keys.throttleKeyHash(limit.scope() + "|" + key);
 
@@ -137,6 +159,10 @@ public class Throttle {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void forgive(Limit limit, String key) {
         RequestWork.thisTransactionOnlyCounts();
+        forgiven(limit, key);
+    }
+
+    private void forgiven(Limit limit, String key) {
         jdbc.sql("update auth_throttle set attempts = attempts - 1 where scope = :scope and key_hash = :key and attempts > 0")
                 .param("scope", limit.scope()).param("key", keys.throttleKeyHash(limit.scope() + "|" + key)).update();
     }

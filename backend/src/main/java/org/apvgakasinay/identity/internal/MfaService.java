@@ -46,8 +46,11 @@ public class MfaService {
     private final IdentityClock clock;
     private final TransactionTemplate transaction;
 
+    private final SuperAdminMailService superAdminMail;
+
     public MfaService(AccountRepository accounts, Keys keys, PasswordHasher hasher, Throttle throttle, Sessions sessions,
-                      Audit audit, IdentityClock clock, PlatformTransactionManager transactions) {
+                      Audit audit, IdentityClock clock, PlatformTransactionManager transactions, SuperAdminMailService superAdminMail) {
+        this.superAdminMail = superAdminMail;
         this.accounts = accounts;
         this.keys = keys;
         this.hasher = hasher;
@@ -58,12 +61,17 @@ public class MfaService {
         this.transaction = new TransactionTemplate(transactions);
     }
 
-    static ApiException codeInvalid() {
+    public static ApiException codeInvalid() {
         return ApiException.of(HttpStatus.UNAUTHORIZED, "mfa_code_invalid", "Invalid code");
     }
 
     private static String counter(Account account) {
-        return "account:" + account.id();
+        return secondFactorCounter(account.id());
+    }
+
+    /** The key of an account's second-factor counter (identity-and-security.md 7.2), shared with the re-check of super administration. */
+    public static String secondFactorCounter(long accountId) {
+        return "account:" + accountId;
     }
 
     /** How one attempt on a pending sign-in ended inside its transaction. */
@@ -274,6 +282,15 @@ public class MfaService {
                 audit.eventWithin("site.bootstrapped", Outcome.SUCCESS, account.id(), caller);
             }
             audit.eventWithin("mfa.enroll_confirm", Outcome.SUCCESS, account.id(), caller);
+            if (account.isStaff()) {
+                // D12 (contract/super-administration.md 5.1): a staff member who completes activation, for the
+                // first time or after a recovery, is announced to the super administrators, in this transaction.
+                // Every enrollment is announced, whether or not it marks the site bootstrapped: the recipients are
+                // the usable super administrators other than the person, so the first super administrator's own
+                // activation has nobody to tell. Where a usable super administrator exists before the mark (the
+                // development data), the first enrollment after a start is announced like any other.
+                superAdminMail.staffActivated(account);
+            }
             // Read again under the same lock: this is the account the new session is issued for.
             return new Attempt(Step.ACCEPTED, accounts.findById(account.id()).orElseThrow(), codes, null);
         });

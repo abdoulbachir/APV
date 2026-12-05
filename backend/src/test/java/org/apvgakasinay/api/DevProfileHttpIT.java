@@ -68,8 +68,21 @@ class DevProfileHttpIT {
                         """).query(String.class).list());
 
         emptyMethodsAndRates();
+        java.util.function.Supplier<Long> announced = () -> jdbc.sql("select count(*) from email_outbox where kind like 'sa_method_%'")
+                .query(Long.class).single();
+        long before = announced.get();
         seeder.run(null);
         assertThat(state.get()).isEqualTo("zelle=USD paypal=EUR orange_money=XOF | EUR=655.957 USD=600.000");
+        // M7 joint run, N1: the set-up is audited under the seed's name, and announced to nobody, although email is on
+        // and the development owner is a usable super administrator.
+        assertThat(context.getBean(org.apvgakasinay.identity.SuperAdminMail.class).sending()).isTrue();
+        assertThat(jdbc.sql("select count(*) from usable_super_administrator").query(Long.class).single()).isPositive();
+        assertThat(jdbc.sql("""
+                        select string_agg(event_type, ' ' order by id) from audit_event
+                         where actor_operator = 'development-seed' and event_type like 'payment_method.%' and details ->> 'method' = 'paypal'
+                        """).query(String.class).single())
+                .endsWith("payment_method.created payment_method.details_published payment_method.activated");
+        assertThat(announced.get()).isEqualTo(before);
         HttpResponse<String> methods = call("GET", "/api/giving/methods");
         assertThat(methods.statusCode()).isEqualTo(200);
         assertThat(Contract.get().violations("PaymentMethodList", methods.body())).isEmpty();
@@ -131,6 +144,10 @@ class DevProfileHttpIT {
         java.util.function.Supplier<String> methods = () -> String.join(" ", jdbc.sql("select id || '=' || currency from payment_method order by position")
                 .query(String.class).list());
         assertThat(methods.get()).isEqualTo("zelle=XOF paypal=XOF");
+        // Nothing of the set-up below is announced either: the currencies set, the method added (M7 joint run, N1).
+        java.util.function.Supplier<Long> announced = () -> jdbc.sql("select count(*) from email_outbox where kind like 'sa_method_%'")
+                .query(Long.class).single();
+        long before = announced.get();
 
         // One start: the runners in their order.
         for (org.springframework.boot.ApplicationRunner runner : runners) {
@@ -141,6 +158,7 @@ class DevProfileHttpIT {
         }
         assertThat(methods.get()).isEqualTo("zelle=USD paypal=EUR orange_money=XOF");
         assertThat(jdbc.sql("select count(*) from donation").query(Long.class).single()).isZero();
+        assertThat(announced.get()).isEqualTo(before);
         emptyMethodsAndRates();
     }
 
