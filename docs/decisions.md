@@ -320,3 +320,11 @@ The owner's answers to the M7A questions (all recommendations), with M6A questio
 | Lost password or authenticator | In the browser the same way: the identity check recorded, the link shown once, never emailed. |
 | Super administrators | Stay with the operator commands; the browser manages administrators only. |
 | Email off | The browser changes are refused (403 `email_unavailable`) while the server does not send email, since their emails are how an unexpected change is noticed; reading still works and the operator commands stay the fallback (design choice D16, accepted with D1 to D15). |
+
+## Approved on 2026-12-04: one text rule for display names and identity checks (contract 0.12.1)
+
+After the milestone 7 review (F1: a NUL in either field answered 500; N1: the API accepted control characters that the screens refuse, and a line break split lines in the plain-text emails).
+
+| Topic | Approved decision |
+|---|---|
+| Display name and identity check | The rule of a payment method's name: no white space at either end and no control character, a line break and a tab included; otherwise 400 `invalid_format` on the field, never repaired. Wherever they are accepted: sign-up, adding an administrator, a reset, a recovery and the operator commands. |

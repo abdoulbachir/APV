@@ -142,7 +142,7 @@ No password, hash, secret, counter, session or client address is ever in it.
 
 ### 4.4 Adding an administrator
 
-`POST /admin/staff` with `email`, `displayName` (1 to 80 characters), `canDisburse` and `locale` (`en` or `fr`, the language of their emails until they first sign in, EM 2.5).
+`POST /admin/staff` with `email`, `displayName` (I&S 2.1: 1 to 80 characters, no white space at either end, no control character), `canDisburse` and `locale` (`en` or `fr`, the language of their emails until they first sign in, EM 2.5).
 
 - Creates an administrator, enabled, not activated, and answers its activation link (4.3); the screen then reads the list again for the account. The role is always `admin`.
 - **[M7 design, D9]** An address that already has an account, donor or staff, is 409 `account_exists`. A donor who becomes an administrator does so with another address, or through the operator.
@@ -160,7 +160,7 @@ No password, hash, secret, counter, session or client address is ever in it.
 
 `POST /admin/staff/{accountId}/recovery` with `identityCheck`: for an `active` or `not_activated` administrator. As `recover-staff-access` (I&S 8.5), in one transaction: removes the second factor and every recovery code, invalidates the password, ends every session, cancels every one-time credential of I&S 8.2 and, since the password is invalidated, every reset and address-change link of EM 3, and answers a recovery link. `disabled` is 409 `staff_state_conflict`.
 
-**`identityCheck`** (4.6, 4.7), 1 to 200 characters: how the super administrator confirmed who is asking, through a way of reaching them they already had (I&S 8.4). The screen shows the rule before the field: details the requester supplies prove nothing; if you cannot confirm, stop. It is written to the audit log and to the super administrators' email.
+**`identityCheck`** (4.6, 4.7), 1 to 200 characters, no white space at either end and no control character (a line break and a tab included), as a method's name (3.2); otherwise 400 `invalid_format` on the field, never repaired. **[0.12.1]** The operator commands `issue-password-reset` and `recover-staff-access` refuse such an identity check too. It says how the super administrator confirmed who is asking, through a way of reaching them they already had (I&S 8.4). The screen shows the rule before the field: details the requester supplies prove nothing; if you cannot confirm, stop. It is written to the audit log and to the super administrators' email.
 
 ### 4.8 Disbursing, disabling, enabling
 

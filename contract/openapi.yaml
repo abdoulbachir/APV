@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.12.0
+  version: 0.12.1
   summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3), email, case administration (milestone 4), money out (milestone 5), currencies (milestone 6) and payment methods and staff in the browser (milestone 7).
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
@@ -177,9 +177,9 @@ tags:
   - name: Currencies
     description: Version 0.11.2. The three currencies and their rates; the super administrator sets the rates. The rules are in contract/currencies.md.
   - name: Payment-method administration
-    description: Version 0.12.0. The super administrator creates payment methods, publishes their recipient details, activates and deactivates them. Every change needs the re-check and is emailed to every super administrator. The rules are in contract/super-administration.md.
+    description: Version 0.12.1. The super administrator creates payment methods, publishes their recipient details, activates and deactivates them. Every change needs the re-check and is emailed to every super administrator. The rules are in contract/super-administration.md.
   - name: Staff administration
-    description: Version 0.12.0. The super administrator adds administrators and manages their access; one-time links are shown once, never emailed. Super administrators stay with the operator commands. The rules are in contract/super-administration.md.
+    description: Version 0.12.1. The super administrator adds administrators and manages their access; one-time links are shown once, never emailed. Super administrators stay with the operator commands. The rules are in contract/super-administration.md.
   - name: Case administration
     description: Version 0.9.0. Administrators write and submit cases; the super administrator reviews and publishes them. Pictures, consent, private details, updates, featured cases and the fund text. The rules are in contract/case-administration.md.
   - name: Site
@@ -11676,7 +11676,7 @@ components:
       pattern: '^[A-Za-z0-9.!#$%&''*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$'
     DisplayName:
       x-audience: account
-      description: The name the person chose for their account. Not shown publicly by this milestone.
+      description: The name the person chose for their account. 1 to 80 characters, no white space at either end, no control character (identity-and-security.md 2.1). Not shown publicly by this milestone.
       type: string
       minLength: 1
       maxLength: 80
@@ -13585,7 +13585,8 @@ components:
           description: |
             How the super administrator confirmed who is asking, through a way of reaching them
             they already had (identity-and-security.md 8.4). Written to the audit log and quoted
-            in the super administrators' email.
+            in the super administrators' email. 1 to 200 characters, no white space at either end,
+            no control character (super-administration.md 4.7).
           type: string
           minLength: 1
           maxLength: 200
