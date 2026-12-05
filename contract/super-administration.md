@@ -79,7 +79,7 @@ The password and the code are never written to a log, the audit, an email or a r
 `POST /admin/payment-methods` with `id`, `labels` and `currency`. The method is created inactive, without details, **[M7 design, D3]** last in the display order. Creating locks the set of methods before reading the last position (6.1), so two creations at once get consecutive positions.
 
 - `id` follows `PaymentMethodId` (2 to 32 lower-case letters, digits or underscores, starting with a letter). An identifier that was ever used, even by a method that is no longer active, is 409 `payment_method_exists`.
-- Each name: 1 to 40 characters, no white space at either end, no control character.
+- Each name: 1 to 40 characters, no white space at either end, no control character (and not U+2028 or U+2029), in Unicode NFC; a name that is a payment card number is refused with `card_number` (DL 3.3). Otherwise 400 `invalid_format`, never repaired. **[0.12.1]** These are the checks as built since 0.12.0.
 
 ### 3.3 Names and order
 
@@ -94,7 +94,7 @@ The password and the code are never written to a log, the audit, an email or a r
 
 `POST /admin/payment-methods/{methodId}/details` with `instructions`, `recipient` and `replaces`.
 
-- **Content:** as DL 2.1 and the operator's definition file. Instructions in English and French, 1 to 2,000 characters each; one to six recipient fields, each with labels in English and French (1 to 60 characters each), a value (1 to 200 characters) and a format (`text` or `link`). A `link` value is an `https` address without a user name or password. No text has white space at either end or a control character.
+- **Content:** as DL 2.1 and the operator's definition file. Instructions in English and French, 1 to 2,000 characters each; one to six recipient fields, each with labels in English and French (1 to 60 characters each), a value (1 to 200 characters) and a format (`text` or `link`). A `link` value is an `https` address without a user name or password. No text has white space at either end or a control character. **[0.12.1]** The operator's definition file is held to the same rule: a recipient label or value with a line break or another control character is refused, and nothing is published.
 - **`replaces`** is the `detailsId` of the current version, or null when the method has none. **[M7 design, D4]** If it is not the current version (another super administrator published meanwhile), the answer is 409 `payment_details_stale` and nothing is published: the screen shows the version now current and lets the person start again from it. Two publications can therefore never silently replace each other.
 - **Takes effect at once** **[Approved]**: the new version is current from this instant, and the previous one is superseded at the same instant, in one transaction (DL 2.1). Reports naming the superseded version keep the 24 hours of DL 2.4.
 - Details may be published for an inactive method; that is how a new method gets its first version.
@@ -142,7 +142,7 @@ No password, hash, secret, counter, session or client address is ever in it.
 
 ### 4.4 Adding an administrator
 
-`POST /admin/staff` with `email`, `displayName` (I&S 2.1: 1 to 80 characters, no white space at either end, no control character), `canDisburse` and `locale` (`en` or `fr`, the language of their emails until they first sign in, EM 2.5).
+`POST /admin/staff` with `email`, `displayName` (1 to 80 characters, with the text rule of I&S 2.1), `canDisburse` and `locale` (`en` or `fr`, the language of their emails until they first sign in, EM 2.5).
 
 - Creates an administrator, enabled, not activated, and answers its activation link (4.3); the screen then reads the list again for the account. The role is always `admin`.
 - **[M7 design, D9]** An address that already has an account, donor or staff, is 409 `account_exists`. A donor who becomes an administrator does so with another address, or through the operator.
@@ -160,7 +160,7 @@ No password, hash, secret, counter, session or client address is ever in it.
 
 `POST /admin/staff/{accountId}/recovery` with `identityCheck`: for an `active` or `not_activated` administrator. As `recover-staff-access` (I&S 8.5), in one transaction: removes the second factor and every recovery code, invalidates the password, ends every session, cancels every one-time credential of I&S 8.2 and, since the password is invalidated, every reset and address-change link of EM 3, and answers a recovery link. `disabled` is 409 `staff_state_conflict`.
 
-**`identityCheck`** (4.6, 4.7), 1 to 200 characters, no white space at either end and no control character (a line break and a tab included), as a method's name (3.2); otherwise 400 `invalid_format` on the field, never repaired. **[0.12.1]** The operator commands `issue-password-reset` and `recover-staff-access` refuse such an identity check too. It says how the super administrator confirmed who is asking, through a way of reaching them they already had (I&S 8.4). The screen shows the rule before the field: details the requester supplies prove nothing; if you cannot confirm, stop. It is written to the audit log and to the super administrators' email.
+**`identityCheck`** (4.6, 4.7), 1 to 200 characters, no white space at either end and no control character (a line break and a tab included, and the line and paragraph separators U+2028 and U+2029), as a method's name (3.2); otherwise 400 `invalid_format` on the field, never repaired. **[0.12.1]** The screens and the operator commands `issue-password-reset` and `recover-staff-access` trim what is typed; a value that still breaks the rule is refused, the operator commands with a message and no change. It says how the super administrator confirmed who is asking, through a way of reaching them they already had (I&S 8.4). The screen shows the rule before the field: details the requester supplies prove nothing; if you cannot confirm, stop. It is written to the audit log and to the super administrators' email.
 
 ### 4.8 Disbursing, disabling, enabling
 

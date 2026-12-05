@@ -79,7 +79,7 @@ Version 0.8.1: sign-up takes the address and the language; the name and the pass
 | 3.3b | Eleven checks from one client address in an hour | The eleventh is 429 (shared with every link use) | |
 | 3.4 | `POST /auth/verify-email` with the token, a display name and a password | 200 `SignedIn`, `emailVerified: true`, the name; new session identifier; the pending sign-up gone; the link used (a check now answers 400) | B |
 | 3.5 | The same with a password that is too short, blocked, or built from the address or the name; a name of 81 characters | 400 `validation_error` on the field; the link still works | |
-| 3.5b | **[0.12.1]** The same with a display name holding a NUL, a line break or a tab, or starting or ending with a space | 400 `validation_error`, `displayName` `invalid_format`, never a 500; no account; the link still works | |
+| 3.5b | **[0.12.1]** The same with a display name holding a NUL, a line break, a tab or U+2028, or starting or ending with a space | 400 `validation_error`, `displayName` `invalid_format`, never a 500; no account; the link still works | |
 | 3.6 | Someone signs up with another person's address; the address owner follows the link and chooses their own name and password | The account is the owner's; the one who typed the address received nothing and can sign in to nothing | |
 | 3.7 | Sign up with an address that has an account | Same answer as 3.1, same work (one outbox row); the account unchanged; the email says an account exists and names nothing typed in the attempt | |
 | 3.8 | Same as 3.7 for a staff address and a disabled account | Same answer; nothing changes | |

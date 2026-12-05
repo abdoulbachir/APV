@@ -92,7 +92,7 @@ Minimal on purpose. **[M1A design]**
 | Identifier | Internal number, plus a public opaque identifier `acc_` and 22 random characters. Assigned once, never changed, never reused, not derived from the email. |
 | Email as typed | Shown back to its owner. |
 | Normalized email | Lower-cased. Unique. ASCII only in this version, at most 254 characters. Dots and "+tags" are kept: two addresses the mail provider treats as one are two accounts here, which is the safe direction. |
-| Display name | 1 to 80 characters, no white space at either end and no control character (a line break and a tab included); otherwise 400 `invalid_format` on the field, never repaired. The screens trim it first; the operator commands refuse such a name too. Not public in this milestone. **[0.12.1]** |
+| Display name | 1 to 80 characters, no white space at either end and no control character (a line break and a tab included, and the line and paragraph separators U+2028 and U+2029); otherwise 400 `invalid_format` on the field, never repaired. The screens and the operator commands trim what is typed; a value that still breaks the rule is refused, the operator commands with a message and no change. Not public in this milestone. **[0.12.1]** |
 | Locale | `en` or `fr`. |
 | Role, `can_disburse` | See 1.1. |
 | Email verified | False. See 2.3. |
