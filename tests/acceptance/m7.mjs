@@ -472,6 +472,25 @@ await check('m7-lost-reset', ENV, 'A lost answer on a reset: the list is read ag
   const old = await useLink(lostReset, { ...helper, password: 'Hv7 amber-orchard lantern 6614' }, { enroll: false }); assert.deepEqual(old.answers, [[400, 'credential_invalid']]);
 });
 
+const third = { email: `third.${tag}@example.test`, name: 'Sample Third' };
+await check('m7-link-close', ENV, '"I have passed it on" puts focus on the heading of the card the link was for: Sample Third just added, closed with the mouse; a new activation link for Sample Second, closed with the keyboard, the next Tab staying in that card (test 7.7, SA 8)', async () => {
+  const focused = () => po.evaluate(() => document.activeElement?.id || document.activeElement?.tagName);
+  await po.goto(origin + '/admin/staff'); const add = card(po, 'Add an administrator'); await add.locator('.sa-flow > button').click({ timeout: 15000 });
+  await add.locator('#staff-new-email').fill(third.email); await add.locator('#staff-new-name').fill(third.name); await add.locator('form button[type=submit]').click();
+  let t = Date.now(); await confirmIn(add, owner); assert.deepEqual(await answered(PO, t, '/admin/staff'), [[201, null]]); expected.push('Administrator added: Sample Third');
+  await linkShown(po); await person(po, third.name).waitFor({ timeout: 15000 });
+  await po.locator('.sa-link button', { hasText: 'I have passed it on' }).click(); await po.locator('.sa-link').waitFor({ state: 'detached', timeout: 5000 });
+  assert.equal(await focused(), `staff-${accountId(third.email)}`, 'focus after closing with the mouse');
+  const box = person(po, second.name); t = Date.now(); await box.locator('.sa-flow > button', { hasText: 'New activation link' }).click(); await confirmIn(box, owner);
+  assert.deepEqual(await answered(PO, t, `/admin/staff/${accountId(second.email)}/activation`), [[200, null]]); expected.push('New activation link for Sample Second');
+  await po.locator('.sa-link').waitFor({ timeout: 20000 }); await linkShown(po);
+  await po.locator('.sa-link button', { hasText: 'I have passed it on' }).focus(); await po.keyboard.press('Enter'); await po.locator('.sa-link').waitFor({ state: 'detached', timeout: 5000 });
+  assert.equal(await focused(), `staff-${accountId(second.email)}`, 'focus after closing with the keyboard');
+  await po.keyboard.press('Tab'); const next = await focused();
+  assert.ok(await box.evaluate(li => li.contains(document.activeElement) && !/^H2$/.test(document.activeElement.tagName)), `the next Tab went to ${next}, outside the card`);
+  return `next Tab: ${next}`;
+});
+
 // ---------------------------------------------------------------- presentation and keyboard (7.7)
 await check('m7-presentation', ENV, 'The three screens in English and French, light and dark, 360 and 1440 pixels: language, theme, no overflow, every field labelled, no repeated id, French text; the re-check by keyboard (test 7.7, partly)', async () => {
   const problems = []; let loads = 0;
