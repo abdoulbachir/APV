@@ -169,7 +169,9 @@ public class PaymentMethodCommands implements OperatorCommandSet {
         if (answer == null || answer.isBlank()) {
             throw new Refused("nothing was entered for: " + question);
         }
-        return answer.trim();
+        // The spaces at either end only, as the screens trim (contract 0.12.1): a tab or another control
+        // character stays, and the check of the value refuses it.
+        return org.apvgakasinay.shared.TextRules.trimSpaces(answer);
     }
 
     private static final String CURRENCY_QUESTION = "Currency the donors pay in: XOF (FCFA, mobile money), USD or EUR";

@@ -126,6 +126,23 @@ class PaymentMethodScreensIT extends SuperAdminIntegration {
         assertThat(jdbc.sql("select id from payment_method order by position").query(String.class).list()).containsExactlyElementsOf(after);
     }
 
+    /**
+     * Scenario 3.3b, through the screens (contract 0.12.1, SA 3.2): the checks of a method's name as
+     * built since 0.12.0. The definition file of the operator command is in SuperAdminOperatorTextIT.
+     */
+    @Test
+    void a3_3b_aNameWithU2028_notInNfc_orThatIsACardNumber_isRefused() {
+        Staff owner = owner();
+        assertFieldError(change(owner, "/api/admin/payment-methods", "id", "wave_money", "labels", map("en", "Wave\u2028Mobile", "fr", "Wave"),
+                "currency", "XOF"), "labels.en", "invalid_format");
+        assertFieldError(change(owner, "/api/admin/payment-methods", "id", "wave_money", "labels", map("en", "Wave", "fr", "Cafe\u0301"),
+                "currency", "XOF"), "labels.fr", "invalid_format");
+        assertFieldError(change(owner, "/api/admin/payment-methods", "id", "wave_money", "labels", map("en", "4111 1111 1111 1111", "fr", "Wave"),
+                "currency", "XOF"), "labels.en", "card_number");
+        assertThat(count("select count(*) from payment_method where id = 'wave_money'")).isZero();
+        assertThat(audited("payment_method.created")).isZero();
+    }
+
     @Test
     void a3_4_aRenameShowsEverywhereAndTheSameNamesAreAConflict() {
         zelle();

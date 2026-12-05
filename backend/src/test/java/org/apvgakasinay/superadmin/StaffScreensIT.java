@@ -228,6 +228,49 @@ class StaffScreensIT extends SuperAdminIntegration {
         assertThat(audited("credential.issued") + audited("account.staff_recovery")).isZero();
     }
 
+    /**
+     * Scenario 4.8b, through the screens (contract 0.12.1, SA 4.7, I&S 2.1): an identity check or a
+     * display name with a NUL, a line break, a tab or U+2028, with a space at either end, or holding
+     * a lone surrogate, sent as JSON escapes. Refused at the body checks (SA 6, step 7), before the
+     * staff budget and the re-check: nothing changed, counted or audited, and the same code then
+     * applies a change. The operator commands are in SuperAdminOperatorTextIT.
+     */
+    @Test
+    void a4_8b_aBrokenIdentityCheckOrDisplayNameIsRefusedBeforeTheReCheck() {
+        Staff owner = owner();
+        staff(HELPER, "admin");
+        String helperId = accountId(HELPER);
+        long audit = count("select count(*) from audit_event");
+        long failures = accountFailures();
+        long credentials = count("select count(*) from one_time_credential");
+        int address = 0;
+        for (String broken : List.of("Phoned\\u0000them", "Phoned\\nthem", "Phoned\\tthem", "Phoned\\u2028them", " Phoned them", "Phoned them ",
+                "Phoned\\ud800them")) {
+            // A fresh address for each round: three requests, well within the per-address limit of step 5.
+            owner.browser().address = "10.253.0." + ++address;
+            for (String kind : List.of("password-reset", "recovery")) {
+                Browser.Answer refused = owner.browser().post("/api/admin/staff/" + helperId + "/" + kind,
+                        body(with(owner, "identityCheck", "BROKEN")).replace("BROKEN", broken));
+                assertFieldError(refused, "identityCheck", "invalid_format");
+            }
+            Browser.Answer added = owner.browser().post("/api/admin/staff",
+                    body(with(owner, "email", "new.admin@example.org", "displayName", "BROKEN", "canDisburse", false, "locale", "en"))
+                            .replace("BROKEN", broken));
+            assertFieldError(added, "displayName", "invalid_format");
+        }
+        // Nothing changed, counted or audited: no account, no link, no counter, no staff budget, no record.
+        assertThat(count("select count(*) from audit_event")).isEqualTo(audit);
+        assertThat(accountFailures()).isEqualTo(failures);
+        assertThat(count("select count(*) from donation_throttle where scope = 'staff.write.account'")).isZero();
+        assertThat(count("select count(*) from one_time_credential")).isEqualTo(credentials);
+        assertThat(count("select count(*) from account where email = 'new.admin@example.org'")).isZero();
+        // The code was never used: the same one applies the next change.
+        owner.browser().address = "10.253.1.1";
+        applied(owner, "/api/admin/staff/" + helperId + "/password-reset", "identityCheck", "Phoned them on the number on file");
+        assertThat(count("select count(*) from audit_event where event_type = 'credential.issued' and details ->> 'identity_check' = "
+                + "'Phoned them on the number on file'")).isEqualTo(1);
+    }
+
     @Test
     void a4_9_canDisburseChangesOnlyToANewValueAndEndsTheSessions() {
         Staff owner = owner();

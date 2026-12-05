@@ -302,6 +302,31 @@ class EmailIT extends IdentityIntegration {
         assertThat(confirm(token, PASSWORD).status()).isEqualTo(200);
     }
 
+    /**
+     * Scenario 3.5b (contract 0.12.1, I&S 2.1): a display name with a NUL, a line break, a tab or
+     * U+2028, with a space at either end, or holding a lone surrogate, which is not text. The values
+     * are sent as JSON escapes, so the server reads the very characters. Never a 500; no account;
+     * the link still works.
+     */
+    @Test
+    void e3_5b_aDisplayNameWithAControlCharacterOrASpaceAtAnEndIsRefused_neverA500() {
+        signUpRequest(browser(), ADDRESS);
+        String token = mailTo(ADDRESS).token("/auth/verify-email");
+        Browser browser = browser();
+        browser.csrf();
+        for (String broken : List.of("Sample\\u0000Person", "Sample\\nPerson", "Sample\\tPerson", "Sample\\u2028Person", " Sample Person",
+                "Sample Person ", "Sample\\ud800Person")) {
+            Browser.Answer refused = browser.post("/api/auth/verify-email",
+                    json("token", token, "displayName", "BROKEN", "password", PASSWORD).replace("BROKEN", broken));
+            assertError(refused, 400, "validation_error");
+            assertThat(refused.json().at("/error/fields/0/name").asText()).as(broken).isEqualTo("displayName");
+            assertThat(refused.fieldCode()).as(broken).isEqualTo("invalid_format");
+        }
+        assertThat(count("select count(*) from account")).isZero();
+        assertThat(check(token).status()).isEqualTo(200);
+        assertThat(confirm(token, PASSWORD).status()).isEqualTo(200);
+    }
+
     @Test
     void e3_6_aStrangersSignUp_finishedByTheAddressOwner_isTheOwnersAccount() {
         // A stranger types someone else's address; the owner follows the unexpected link and chooses their own password.

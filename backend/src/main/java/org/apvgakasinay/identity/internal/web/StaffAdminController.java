@@ -91,7 +91,7 @@ class StaffAdminController {
     ResponseEntity<StaffLink> create(HttpServletRequest request) {
         JsonBody body = JsonBody.read(request, json, Set.of("email", "displayName", "canDisburse", "locale", "reauth"));
         String email = body.email("email");
-        String displayName = body.text("displayName", 1, 80);
+        String displayName = body.plainLine("displayName", 1, 80);
         boolean canDisburse = body.bool("canDisburse", null);
         String locale = body.oneOf("locale", Set.of("en", "fr"));
         Reauthentication.Secrets secrets = Reauthentication.secrets(body.raw("reauth"));
@@ -115,7 +115,7 @@ class StaffAdminController {
     StaffLink passwordReset(@PathVariable String accountId, HttpServletRequest request) {
         String id = accountId(accountId);
         JsonBody body = JsonBody.read(request, json, Set.of("identityCheck", "reauth"));
-        String identityCheck = body.text("identityCheck", 1, 200);
+        String identityCheck = body.plainLine("identityCheck", 1, 200);
         Reauthentication.Secrets secrets = Reauthentication.secrets(body.raw("reauth"));
         ApiCaller caller = ApiCaller.of(request);
         budget().write(caller);
@@ -127,7 +127,7 @@ class StaffAdminController {
     StaffLink recovery(@PathVariable String accountId, HttpServletRequest request) {
         String id = accountId(accountId);
         JsonBody body = JsonBody.read(request, json, Set.of("identityCheck", "reauth"));
-        String identityCheck = body.text("identityCheck", 1, 200);
+        String identityCheck = body.plainLine("identityCheck", 1, 200);
         Reauthentication.Secrets secrets = Reauthentication.secrets(body.raw("reauth"));
         ApiCaller caller = ApiCaller.of(request);
         budget().write(caller);

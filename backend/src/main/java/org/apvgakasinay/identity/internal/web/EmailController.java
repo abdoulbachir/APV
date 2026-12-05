@@ -80,7 +80,7 @@ class EmailController {
         JsonBody body = JsonBody.read(request, json, Set.of("token", "displayName", "password", "staySignedIn", "newCaseEmails"));
         // Any text is a syntactically valid token: a wrong one is answered credential_invalid, whatever its shape.
         String token = body.text("token", 1, 128);
-        String displayName = body.text("displayName", 1, 80);
+        String displayName = body.plainLine("displayName", 1, 80);
         String password = body.text("password", 1, 128);
         boolean staySignedIn = body.bool("staySignedIn", false);
         // Contract 0.9.0: the unticked box; absent means false (case-administration.md 12.1).

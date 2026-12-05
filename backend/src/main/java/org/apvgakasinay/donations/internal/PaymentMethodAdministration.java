@@ -1,6 +1,7 @@
 package org.apvgakasinay.donations.internal;
 
 import java.net.URI;
+import java.text.Normalizer;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import org.apvgakasinay.donations.internal.PaymentMethodRepository.Localized;
 import org.apvgakasinay.donations.internal.PaymentMethodRepository.Method;
 import org.apvgakasinay.donations.internal.PaymentMethodRepository.RecipientField;
 import org.apvgakasinay.identity.SuperAdminMail;
+import org.apvgakasinay.shared.TextRules;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -419,15 +421,15 @@ public class PaymentMethodAdministration {
     }
 
     static void validate(Definition definition) {
-        text(definition.instructions().en(), 2000, "the English instructions");
-        text(definition.instructions().fr(), 2000, "the French instructions");
+        text(definition.instructions().en(), 2000, "the English instructions", true);
+        text(definition.instructions().fr(), 2000, "the French instructions", true);
         if (definition.recipient().isEmpty() || definition.recipient().size() > 6) {
             throw new Refused("a method shows one to six recipient fields");
         }
         for (RecipientField field : definition.recipient()) {
-            text(field.labels().en(), 60, "the English label of a recipient field");
-            text(field.labels().fr(), 60, "the French label of a recipient field");
-            text(field.value(), 200, "the value of a recipient field");
+            text(field.labels().en(), 60, "the English label of a recipient field", false);
+            text(field.labels().fr(), 60, "the French label of a recipient field", false);
+            text(field.value(), 200, "the value of a recipient field", false);
             if (field.format().equals("link")) {
                 link(field.value());
             } else if (!field.format().equals("text")) {
@@ -450,18 +452,28 @@ public class PaymentMethodAdministration {
     }
 
     static void name(String value, String what) {
-        text(value, 40, what);
+        text(value, 40, what, false);
     }
 
-    private static void text(String value, int max, String what) {
+    /**
+     * The checks the screens make of the same text (JsonRequest, DL 3.3, SA 3.2 and 3.5), so the
+     * operator command never accepts what the screens refuse (contract 0.12.1): never a card number,
+     * no white space at either end, Unicode NFC, and no control character, a line break allowed in
+     * the instructions only.
+     */
+    private static void text(String value, int max, String what, boolean lines) {
         if (value == null || value.isBlank()) {
             throw new Refused(what + " is missing");
         }
+        if (TextRules.isCardNumber(value.strip())) {
+            throw new Refused(what + " looks like a payment card number, which this site never accepts");
+        }
+        if (!value.equals(value.strip()) || !Normalizer.isNormalized(value, Normalizer.Form.NFC) || TextRules.hasControl(value, lines)) {
+            throw new Refused(what + " has white space at either end, " + (lines ? "a control character other than a line break" : "a line break or another control character")
+                    + ", or is not in Unicode NFC");
+        }
         if (value.codePointCount(0, value.length()) > max) {
             throw new Refused(what + " is longer than " + max + " characters");
-        }
-        if (!value.equals(value.strip()) || value.codePoints().anyMatch(c -> Character.isISOControl(c) && c != '\n')) {
-            throw new Refused(what + " has surrounding white space or a control character");
         }
     }
 

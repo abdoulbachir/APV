@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
 import org.apvgakasinay.shared.JsonBodies;
+import org.apvgakasinay.shared.TextRules;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -77,6 +78,19 @@ final class JsonBody {
         }
         if (length > max) {
             throw ApiException.invalid(name, "too_long", name + " is too long");
+        }
+        return text;
+    }
+
+    /**
+     * A display name or an identity check (contract 0.12.1: identity-and-security.md 2.1,
+     * super-administration.md 4.7): {@link #text}, then {@link TextRules#plainLine}. A value that
+     * breaks the rule is 400 {@code invalid_format} on the field, never repaired.
+     */
+    String plainLine(String name, int min, int max) {
+        String text = text(name, min, max);
+        if (!TextRules.plainLine(text)) {
+            throw ApiException.invalid(name, "invalid_format", name + " has white space at either end or a control character");
         }
         return text;
     }

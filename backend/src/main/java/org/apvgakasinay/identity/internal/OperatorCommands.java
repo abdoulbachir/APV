@@ -7,6 +7,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import org.apvgakasinay.identity.DatabasePurpose;
 import org.apvgakasinay.identity.OperatorCommandSet;
+import org.apvgakasinay.shared.TextRules;
 import org.springframework.stereotype.Component;
 
 /**
@@ -117,7 +118,9 @@ public class OperatorCommands {
         if (answer == null || answer.isBlank()) {
             throw new StaffAdministration.Refused("nothing was entered for: " + question);
         }
-        return answer.trim();
+        // The spaces at either end only, as the screens trim (contract 0.12.1): a tab or another control
+        // character stays, and the check of the value refuses it.
+        return TextRules.trimSpaces(answer);
     }
 
     /** Recovery needs a check made through a channel the operator already had (8.4). */

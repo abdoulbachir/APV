@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import org.apvgakasinay.audit.AuditService;
 import org.apvgakasinay.audit.AuditService.AuditEvent;
 import org.apvgakasinay.audit.AuditService.Outcome;
+import org.apvgakasinay.shared.TextRules;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -102,9 +103,7 @@ public class StaffAdministration {
         if (email == null || email.length() > 254 || !EMAIL.matcher(email).matches()) {
             throw new Refused("that is not an email address this site accepts");
         }
-        if (displayName == null || displayName.isBlank() || displayName.codePointCount(0, displayName.length()) > 80) {
-            throw new Refused("the display name must be 1 to 80 characters");
-        }
+        plainLine(displayName, 80, "the display name");
         accounts.lockGuard();
         return created(Actor.operator(operator), email, displayName, role, "en", false)
                 .orElseThrow(() -> new Refused("an account with that address already exists")).credential();
@@ -112,6 +111,7 @@ public class StaffAdministration {
 
     /** Issues a password-reset credential. The second factor is not touched. */
     public String issuePasswordReset(String email, String operator, String identityCheck) {
+        plainLine(identityCheck, 200, "the identity check");
         Account account = find(email);
         if (!account.enabled()) {
             throw new Refused("that account is disabled");
@@ -126,12 +126,27 @@ public class StaffAdministration {
      * credential bound to the account. Someone holding only the old password gains nothing.
      */
     public String recoverStaffAccess(String email, String operator, String identityCheck) {
+        plainLine(identityCheck, 200, "the identity check");
         accounts.lockGuard();
         Account account = accounts.findByIdForUpdate(find(email).id()).orElseThrow();
         if (!account.isStaff()) {
             throw new Refused("staff recovery is for staff accounts; a donor is given a password reset");
         }
         return recovered(Actor.operator(operator), account, identityCheck).credential();
+    }
+
+    /**
+     * A display name or an identity check typed in an operator command (contract 0.12.1): 1 to
+     * {@code max} characters and the rule of the screens. The command has already removed the spaces
+     * at either end; anything else that breaks the rule is refused before anything changes.
+     */
+    private static void plainLine(String value, int max, String what) {
+        if (value == null || value.isEmpty() || value.codePointCount(0, value.length()) > max) {
+            throw new Refused(what + " must be 1 to " + max + " characters");
+        }
+        if (!TextRules.plainLine(value)) {
+            throw new Refused(what + " has white space at either end, a tab, a line break or another control character; nothing was changed");
+        }
     }
 
     public void setEnabled(String email, boolean enabled, String operator) {

@@ -435,39 +435,11 @@ final class JsonRequest {
     }
 
     private static boolean hasControl(String text, boolean lines) {
-        return text.codePoints().anyMatch(point -> {
-            if (lines && point == '\n') {
-                return false;
-            }
-            int type = Character.getType(point);
-            return type == Character.CONTROL || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR
-                    || type == Character.SURROGATE || type == Character.UNASSIGNED;
-        });
+        return org.apvgakasinay.shared.TextRules.hasControl(text, lines);
     }
 
     /** 13 to 19 digits once spaces and dashes are removed, with a valid check digit (3.3). */
     static boolean isCardNumber(String text) {
-        String digits = text.replace(" ", "").replace("-", "");
-        if (digits.length() < 13 || digits.length() > 19) {
-            return false;
-        }
-        int sum = 0;
-        boolean twice = false;
-        for (int i = digits.length() - 1; i >= 0; i--) {
-            char c = digits.charAt(i);
-            if (c < '0' || c > '9') {
-                return false;
-            }
-            int digit = c - '0';
-            if (twice) {
-                digit *= 2;
-                if (digit > 9) {
-                    digit -= 9;
-                }
-            }
-            sum += digit;
-            twice = !twice;
-        }
-        return sum % 10 == 0;
+        return org.apvgakasinay.shared.TextRules.isCardNumber(text);
     }
 }

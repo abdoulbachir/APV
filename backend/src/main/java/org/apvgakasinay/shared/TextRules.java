@@ -47,11 +47,69 @@ public final class TextRules {
     }
 
     private static boolean hasControl(String text) {
+        return hasControl(text, false);
+    }
+
+    /**
+     * Whether a text holds a control character (a line break allowed where {@code lines}), a line or
+     * paragraph separator (U+2028, U+2029), a lone surrogate or a code point Unicode has not assigned.
+     * The check of every text the donations module reads (DL 3.3), and of the operator's payment
+     * methods, which are held to the same checks as the screens (contract 0.12.1).
+     */
+    public static boolean hasControl(String text, boolean lines) {
         return text.codePoints().anyMatch(point -> {
+            if (lines && point == '\n') {
+                return false;
+            }
             int type = Character.getType(point);
             return type == Character.CONTROL || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR
                     || type == Character.SURROGATE || type == Character.UNASSIGNED;
         });
+    }
+
+    /**
+     * The rule of a display name and of an identity check (contract 0.12.1: identity-and-security.md
+     * 2.1, super-administration.md 4.7): no white space at either end, and no control character, a
+     * line break and a tab included, nor the line and paragraph separators U+2028 and U+2029. A lone
+     * surrogate is not text and cannot be stored, so it is refused too. Unlike {@link #name}, no
+     * Unicode NFC and no card-number check: the contract gives neither to these two fields. The
+     * length is the caller's to check.
+     */
+    public static boolean plainLine(String text) {
+        if (text.isEmpty()) {
+            return true;
+        }
+        if (whiteSpace(text.codePointAt(0)) || whiteSpace(text.codePointBefore(text.length()))) {
+            return false;
+        }
+        return text.codePoints().noneMatch(point -> {
+            int type = Character.getType(point);
+            return type == Character.CONTROL || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR
+                    || type == Character.SURROGATE;
+        });
+    }
+
+    /** White space as Unicode counts it: Java's, and every space separator, the no-break spaces included. */
+    private static boolean whiteSpace(int point) {
+        return Character.isWhitespace(point) || Character.isSpaceChar(point);
+    }
+
+    /**
+     * What an operator command keeps of a typed answer (contract 0.12.1, the backend review's R1):
+     * the space characters at either end are removed, as the screens trim what is typed. A tab, a
+     * NUL or any other character at an end stays, so a value that still breaks a rule is refused,
+     * never repaired.
+     */
+    public static String trimSpaces(String typed) {
+        int start = 0;
+        int end = typed.length();
+        while (start < end && Character.getType(typed.codePointAt(start)) == Character.SPACE_SEPARATOR) {
+            start += Character.charCount(typed.codePointAt(start));
+        }
+        while (end > start && Character.getType(typed.codePointBefore(end)) == Character.SPACE_SEPARATOR) {
+            end -= Character.charCount(typed.codePointBefore(end));
+        }
+        return typed.substring(start, end);
     }
 
     /** 13 to 19 digits once spaces and dashes are removed, with a valid check digit. */
