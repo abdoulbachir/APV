@@ -94,7 +94,10 @@ await check('10.x-audit', ENV, 'Audit rows written during the run hold no passwo
 });
 
 // ---- 10.10 backend stopped, then back
-const pid = execFileSync('bash', ['-c', "ss -ltnp 2>/dev/null | grep ':8081 ' | sed -E 's/.*pid=([0-9]+).*/\\1/'"], { encoding: 'utf8' }).trim();
+// The production backend's process: ss on Linux, lsof on macOS. Never kill without a real process id
+// (process.kill(0) would signal this script's own process group).
+const pid = execFileSync('bash', ['-c', "if command -v ss >/dev/null; then ss -ltnp 2>/dev/null | grep ':8081 ' | sed -E 's/.*pid=([0-9]+).*/\\1/'; else lsof -nP -t -iTCP:8081 -sTCP:LISTEN; fi | head -1"], { encoding: 'utf8' }).trim();
+if (!/^[1-9][0-9]*$/.test(pid)) throw new Error('No backend process found on port 8081');
 process.kill(Number(pid)); await sleep(2500);
 await check('10.10', ENV, 'Real-API mode with the backend stopped: a private screen and the sign-in screen both show an error and a retry control; no account data, no mock account, no mock sign-in', async () => {
   await page.reload({ waitUntil: 'domcontentloaded' }); await page.locator('.identity-panel').waitFor(); await settle(page);
