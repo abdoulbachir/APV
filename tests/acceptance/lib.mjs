@@ -26,7 +26,34 @@ export function record(id, status, env, note) {
 /** Runs one scenario assertion block; a thrown assertion is a FAIL, never an abort of the run. */
 export async function check(id, env, note, fn) {
   try { const extra = await fn(); record(id, 'PASS', env, note + (extra ? ' — ' + extra : '')); return true; }
-  catch (e) { record(id, 'FAIL', env, note + ' — ' + String(e.message).replace(/\u001b\[[0-9;]*m/g, '').split('\n').map(x => x.trim()).filter(Boolean).join(' | ').slice(0, 600)); return false; }
+  catch (e) {
+    const s = stuck();
+    record(id, 'FAIL', env, note + ' — ' + String(e.message).replace(/\u001b\[[0-9;]*m/g, '').split('\n').map(x => x.trim()).filter(Boolean).join(' | ').slice(0, 600) + (s.length ? ' | STILL PENDING: ' + s.join('; ') : ''));
+    return false;
+  }
+}
+
+// Requests the browser sent and that have neither an answer nor an error yet, so that a failure
+// says whether the page was left waiting on one (host and path only). Printed at a crash as well.
+const inflight = new Map();
+export function stuck(ms = 10000) {
+  const now = Date.now();
+  return [...inflight.values()].filter(r => now - r.at >= ms).map(r => `${r.method} ${r.where} for ${Math.round((now - r.at) / 1000)} s`);
+}
+process.on('exit', code => { const s = code ? stuck() : []; if (s.length) console.log('STILL PENDING at exit: ' + s.join('; ')); });
+/**
+ * Waits until the page has had no request in flight for `ms`: its loads are done. Leaving a page
+ * a few milliseconds after it opened cancels its loads, and WebKit then reports a request the page
+ * starts while it unloads as "Fetch API cannot load … due to access control checks", which the
+ * run would count as a page error.
+ */
+export async function quiet(page, ms = 300, timeout = 15000) {
+  const end = Date.now() + timeout; let calm = Date.now();
+  while (Date.now() < end) {
+    if ([...inflight.values()].some(e => e.page === page)) calm = Date.now(); else if (Date.now() - calm >= ms) return;
+    await sleep(50);
+  }
+  throw new Error(`the page still had requests in flight after ${timeout} ms`);
 }
 
 // ---------------------------------------------------------------- environment
@@ -87,7 +114,8 @@ export function decodeQrPng(buffer) {
 let browser;
 const ENGINES = { chromium, firefox, webkit };
 export const ENGINE = process.env.APV_BROWSER ?? 'chromium';
-export async function launch() { browser ??= await ENGINES[ENGINE].launch(); return browser; }
+// APV_BROWSER_WS: a browser server from browser-server.sh, for an engine that cannot start here.
+export async function launch() { browser ??= await (process.env.APV_BROWSER_WS ? ENGINES[ENGINE].connect(process.env.APV_BROWSER_WS) : ENGINES[ENGINE].launch()); return browser; }
 export async function closeBrowser() { await browser?.close(); }
 
 /** Everything the run must never see in a URL, a referrer, the console, storage or a log. */
@@ -118,7 +146,14 @@ export async function profile(origin, { locale = 'en', theme = 'light', width = 
     const url = r.url();
     log.requests.push({ method: r.method(), url, path: new URL(url).pathname, referer: r.headers().referer ?? null, at: Date.now() });
     if (!url.startsWith(origin + '/') && !url.startsWith('data:') && !url.startsWith('about:')) log.external.push(url);
+    if (/^https?:/.test(url)) {
+      const u = new URL(url); let page = null; try { page = r.frame().page(); } catch { /* a worker */ }
+      inflight.set(r, { method: r.method(), where: u.host + u.pathname, at: Date.now(), context, page });
+    }
   });
+  context.on('requestfinished', r => inflight.delete(r)); context.on('requestfailed', r => inflight.delete(r));
+  context.on('close', () => { for (const [r, e] of inflight) if (e.context === context) inflight.delete(r); });
+  context.on('page', p => p.on('close', () => { for (const [r, e] of inflight) if (e.page === p) inflight.delete(r); }));
   context.on('response', async r => {
     const u = new URL(r.url());
     if (!u.pathname.startsWith('/api/')) return;

@@ -13,8 +13,10 @@
 # Needs: Docker, Java 21, Node 24, openssl. Run from anywhere; teardown.sh removes all of it.
 set -Eeuo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(cd "$HERE/../.." && pwd)"
+# Linux has ss; macOS has lsof instead.
+listening() { if command -v ss >/dev/null; then ss -ltn 2>/dev/null | grep -q -E ":$1\s"; else lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; fi; }
 for port in 8080 8081 4173 8443 55432 55433 51025 58025; do
-  if ss -ltn 2>/dev/null | grep -q -E ":$port\s"; then echo "Refused: port $port is in use. Stop what is listening there, or run teardown.sh if it is from an earlier run." >&2; exit 1; fi
+  if listening "$port"; then echo "Refused: port $port is in use. Stop what is listening there, or run teardown.sh if it is from an earlier run." >&2; exit 1; fi
 done
 for name in apv-m1b-accept-dev apv-m1b-accept-prod apv-m1b-accept-mail; do
   if docker ps -a --format '{{.Names}}' | grep -qx "$name" || docker volume ls -q | grep -qx "$name"; then

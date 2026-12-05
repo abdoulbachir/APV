@@ -146,6 +146,12 @@ await check('e1-reset-staff', ENV, 'Forgot password for a staff address: the sam
 
 // ---------------------------------------------------------------- changing the address
 const Rnew = `rami.new.${tag}@example.test`;
+/** The body of the last GET /me answered 200: the log keeps an answer as soon as it arrives and its body once read, so wait for the body. */
+async function meRead(P) {
+  let m; for (let i = 0; i < 50 && !(m = P.log.responses.filter(r => r.path === '/api/me' && r.status === 200).at(-1))?.body; i++) await sleep(100);
+  return m.body;
+}
+
 await check('e1-change', ENV, 'Changing the address: a wrong password is refused on its field and the session stays; with the password, a link goes to the new address and nothing changes yet; opened in another browser, the page sends nothing until its button is pressed (204); every session ends, the old address gets a notice with the new one masked, and the new address signs in, verified', async () => {
   clear(); await pr.goto(origin + '/sign-in'); await signIn(pr, R.email, R2pw); await reachAccount(pr);
   await pr.getByRole('link', { name: 'Email settings' }).click(); await pr.locator('#newEmail').waitFor({ timeout: 15000 });
@@ -166,7 +172,7 @@ await check('e1-change', ENV, 'Changing the address: a wrong password is refused
   await pr.goto(origin + '/account'); await waitHeading(pr, 'Sign in');
   const notice = await waitMail(R.email, { count: oldBefore }); assert.match(notice.Text, /•/, 'the new address masked'); assert.ok(!notice.Text.includes(Rnew), 'the new address in clear');
   clear(); await signIn(pr, Rnew, R2pw); await reachAccount(pr);
-  const m = PR.log.responses.filter(r => r.path === '/api/me' && r.status === 200).at(-1).body; assert.equal(m.email, Rnew); assert.equal(m.emailVerified, true);
+  const m = await meRead(PR); assert.equal(m.email, Rnew); assert.equal(m.emailVerified, true);
   return `401 then 202; confirm 204 from another browser; the old session signed out; notice "${notice.Subject}" to the old address`;
 });
 
@@ -181,7 +187,7 @@ await check('e1-prove', ENV, 'The development donor (an account from before 0.8.
   t = Date.now(); await pd.locator('.identity-panel button.identity-primary').click(); await pd.getByText('Your email address is confirmed.').waitFor({ timeout: 15000 });
   assert.deepEqual(posts(PD, t, '/api/auth/email-change/confirm'), [['/api/auth/email-change/confirm', 204]]);
   await pd.goto(origin + '/account'); await waitHeading(pd, 'My account');
-  const m = PD.log.responses.filter(r => r.path === '/api/me' && r.status === 200).at(-1).body; assert.equal(m.emailVerified, true);
+  const m = await meRead(PD); assert.equal(m.emailVerified, true);
   return 'proved; still signed in';
 });
 

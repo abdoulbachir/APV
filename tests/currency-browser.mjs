@@ -19,7 +19,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const model = createMockModel(JSON.parse(readFileSync(new URL('../src/api/dataset.public.json', import.meta.url))));
 const token = 'fictional-currency-browser-token-0001';
 const staff = { id: 'acc_abcdefghijklmnopqrstuv', email: 'owner@example.invalid', emailVerified: true, displayName: 'Browser Owner', role: 'super_admin',
-  permissions: ['account.read_own', 'account.change_password', 'donations.confirm', 'exchange_rates.manage'],
+  permissions: ['account.read_own', 'account.change_password', 'donations.confirm', 'exchange_rates.manage', 'payment_methods.manage'],
   mfa: { required: true, enrolled: true, recoveryCodesRemaining: 10 }, locale: 'en', createdAt: '2026-11-25T00:00:00Z', session: { idleExpiresAt: '2099-11-25T02:00:00Z', absoluteExpiresAt: '2099-11-26T00:00:00Z' } };
 const actor = { id: staff.id, displayName: staff.displayName };
 const methods = { methods: [
@@ -62,6 +62,8 @@ function backend() {
     if (path === '/api/auth/csrf') return [200, { headerName: 'X-CSRF-TOKEN', token }];
     if (path === '/api/auth/options') return [200, { registrationOpen: false, emailAvailable: true }];
     if (path === '/api/giving/methods') return [200, methods];
+    // The super administrator list names every method, one no longer offered included (review N2): renamed here, so the page shows which list it read.
+    if (path === '/api/admin/payment-methods') return [200, { methods: methods.methods.map(m => ({ id: m.id, labels: m.id === 'zelle' ? { en: 'Zelle Retired', fr: 'Zelle retiré' } : m.labels, position: m.position, currency: m.currency ?? 'XOF', currencyChangeable: false, active: m.id !== 'zelle', attestation: null, current: null, createdAt: '2026-11-25T00:00:00Z' })) }];
     const one = /^\/api\/admin\/donations\/([^/]+)$/.exec(path);
     if (one && method === 'GET') { const g = gifts.get(one[1]); return g ? [200, g] : [404, { error: { code: 'donation_not_found', message: 'x' } }]; }
     if (path === '/api/donations' && method === 'POST') {
@@ -226,6 +228,7 @@ async function staffScreens(browser, locale, theme, width) {
     // 1. A gift in dollars shows its own amount exactly.
     await s.go('/admin/donations/don_usd0000000000000001', 'h1');
     assert.match(await main(page), t(/\$82\.46/, /82,46\s\$US/));
+    await page.locator('dd', { hasText: t('Zelle Retired', 'Zelle retiré') }).waitFor({ timeout: 5000 }); // review N2: the method's names from the super administrator list
     const form = page.locator('form').filter({ has: page.locator('[name=confirmedAmount]') });
     assert.match(await form.locator('label[for=confirmedAmount]').innerText(), t(/US dollars/, /dollars américains/));
     await form.locator('[name=caseCode]').fill('help-106'); await form.locator('[name=confirmedAmount]').fill(t('82.46', '82,46'));

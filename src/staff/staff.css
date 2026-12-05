@@ -8,3 +8,35 @@
 .staff-actions .identity-primary { display: inline-flex; align-items: center; text-decoration: none; }
 .staff-later { color: var(--text-muted); }
 .staff-later ul { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
+/* Super administration (contract/super-administration.md 8). */
+.sa-page h1 code.sa-id { font-size: 0.6em; font-weight: 400; color: var(--text-muted); }
+.sa-hint { color: var(--text-muted); margin: 0; }
+.sa-scroll { overflow-x: auto; }
+.sa-table { width: 100%; border-collapse: collapse; }
+.sa-table th, .sa-table td { text-align: start; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+.sa-flow { display: grid; gap: var(--space-3); justify-items: start; }
+.sa-flow > .sa-form, .sa-flow > .sa-recheck { justify-self: stretch; display: grid; gap: var(--space-3); }
+.sa-recheck fieldset, .sa-field { border: 1px solid var(--border-soft); border-radius: var(--radius-xs); padding: var(--space-4); display: grid; gap: var(--space-3); margin: 0; }
+.sa-recheck legend, .sa-field legend { font-weight: 700; padding: 0 var(--space-2); }
+.sa-steps { display: grid; gap: var(--space-4); }
+.sa-steps h3:focus, .sa-recheck p:focus, .sa-link h2:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sa-compare { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.sa-details { display: grid; gap: var(--space-2); }
+.sa-details p { margin: 0; }
+.sa-details dl { margin: 0; display: grid; gap: var(--space-2); }
+.sa-details dt { font-weight: 700; font-size: var(--font-size-sm); }
+.sa-details dd { margin: 0; }
+.sa-pre { white-space: pre-line; }
+.sa-order { margin: 0; padding-inline-start: var(--space-5); display: grid; gap: var(--space-2); }
+.sa-order li { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.sa-order li span { flex: 1 1 8rem; }
+.sa-history { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-4); }
+.sa-people { list-style: none; margin: 0; padding: 0; }
+.sa-facts { margin: 0; display: grid; gap: var(--space-2); }
+.sa-facts div { display: grid; gap: 0; }
+.sa-facts dt { font-weight: 700; font-size: var(--font-size-sm); }
+.sa-facts dd { margin: 0; }
+.sa-actions { display: grid; gap: var(--space-3); }
+.sa-check { display: flex; gap: var(--space-2); align-items: center; }
+.sa-link { border-color: var(--accent); }
+.sa-link-value code { display: block; overflow-wrap: anywhere; font-family: var(--font-mono, monospace); padding: var(--space-3); background: var(--surface-soft); border-radius: var(--radius-xs); }

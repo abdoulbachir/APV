@@ -13,6 +13,8 @@ import { CaseListPage, CaseNewPage, CaseOnePage, FeaturedPage, FundTextPage } fr
 import { MoneyPage } from './cases/MoneyPage';
 import { DashboardPage } from './staff/Dashboard';
 import { RatesPage } from './staff/RatesPage';
+import { PaymentMethodPage, PaymentMethodsPage } from './staff/PaymentMethodsPage';
+import { StaffPage } from './staff/StaffPage';
 import { DeleteAccountPage, EmailSettingsPage, MyGiftsPage, MyPicturePage } from './account/AccountPages';
 
 const router = createBrowserRouter([
@@ -57,6 +59,9 @@ const router = createBrowserRouter([
       { path: '/admin/featured', element: <FeaturedPage /> },
       { path: '/admin/fund', element: <FundTextPage /> },
       { path: '/admin/exchange-rates', element: <RatesPage /> },
+      { path: '/admin/payment-methods', element: <PaymentMethodsPage /> },
+      { path: '/admin/payment-methods/:methodId', element: <PaymentMethodPage /> },
+      { path: '/admin/staff', element: <StaffPage /> },
     ] },
     { path: '*', element: <MissingState /> },
   ] },

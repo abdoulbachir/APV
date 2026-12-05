@@ -8,6 +8,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { donationAdmin, readToken, DonationAdminError, type DonationDetail, type DonationPage } from '../api/donation-admin-client';
 import { donations, newIdempotencyKey } from '../api/donation-client';
+import { superAdmin } from '../api/super-admin-client';
 import { Guard } from '../identity/IdentityPages';
 import { useIdentitySession } from '../identity/SessionProvider';
 import { useI18n } from '../i18n/I18nContext';
@@ -104,10 +105,10 @@ function Lease({ children }: { children: ReactNode }) {
   if (!lease.current.current) { const reading = readToken(locale); reading.catch(() => { lease.current.current = null; }); lease.current.current = reading; }
   return <TokenContext.Provider value={lease.current}>{children}</TokenContext.Provider>;
 }
-function Staff({ children }: { children: () => ReactNode }) {
+function Staff({ children }: { children: (account: { permissions: readonly string[] }) => ReactNode }) {
   const { locale } = useI18n(); const c = adminCopy(locale);
   return <Guard allowed={['authenticated']}>{account => account && (account.permissions.includes(PERMISSION)
-    ? <Lease><div className="donation-admin">{children()}</div></Lease>
+    ? <Lease><div className="donation-admin">{children(account)}</div></Lease>
     : <div className="donation-wrap"><section className="identity-panel"><p role="alert">{c.noPermission}</p><Link to="/account">{c.nav.account}</Link></section></div>)}</Guard>;
 }
 
@@ -211,9 +212,9 @@ function Queue() {
 
 // ---------------------------------------------------------------- one gift
 
-export function GiftPage() { return <Staff>{() => <Gift />}</Staff>; }
+export function GiftPage() { return <Staff>{account => <Gift allNames={account.permissions.includes('payment_methods.manage')} />}</Staff>; }
 
-function Gift() {
+function Gift({ allNames }: { allNames: boolean }) {
   const { locale } = useI18n(); const c = adminCopy(locale);
   const { donationId = '' } = useParams();
   const [gift, setGift] = useState<DonationDetail | null>(null);
@@ -226,6 +227,19 @@ function Gift() {
     return () => { alive = false; };
   }, [donationId, locale]);
   useEffect(() => { if (gift) document.title = fill(c.detail.title, { reference: gift.reference }); }, [gift, c]);
+  // The method's current names (super-administration.md 3.3). Whoever manages payment methods reads
+  // every method's names, one no longer offered included (GET /admin/payment-methods); anyone else
+  // has the public list, which names the active methods, and sees a method no longer offered by its
+  // identifier alone.
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let alive = true;
+    const named = (list: { methods: readonly { id: string; labels: { en: string; fr: string } }[] }) => {
+      if (alive) setNames(Object.fromEntries(list.methods.map(m => [m.id, m.labels[locale]])));
+    };
+    (allNames ? superAdmin.methods(locale).catch(() => donations.listMethods(locale)) : donations.listMethods(locale)).then(named, () => undefined);
+    return () => { alive = false; };
+  }, [locale, allNames]);
   // Every successful action answers the gift as it now is; the forms are remounted with new keys.
   const accept = (next: DonationDetail) => { setGift(next); setDone(n => n + 1); };
 
@@ -249,7 +263,7 @@ function Gift() {
         <dt>{c.detail.amount}</dt><dd>{money(gift.reported.amount)}</dd>
         <dt>{c.detail.paidOn}</dt><dd>{date(gift.reported.paidOn)}</dd>
         <dt>{c.detail.reportedAt}</dt><dd>{date(gift.reported.at)}</dd></>}
-      <dt>{c.detail.method}</dt><dd>{gift.method.id ?? gift.method.description ?? '—'}</dd>
+      <dt>{c.detail.method}</dt><dd>{gift.method.id ? <>{names[gift.method.id] && <>{names[gift.method.id]} </>}<code>{gift.method.id}</code></> : gift.method.description ?? '—'}</dd>
       <dt>{c.detail.payer}</dt><dd>{gift.payerName ?? '—'}</dd>
       <dt>{c.detail.paymentReference}</dt><dd>{gift.paymentReference ?? '—'}</dd>
       <dt>{c.detail.contact}</dt><dd>{gift.contact ?? '—'}</dd>
