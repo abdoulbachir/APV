@@ -186,8 +186,11 @@ public class PaymentMethodAdministration {
         if (!attested && !settings.development()) {
             throw new Refused("a method cannot be activated without the eligibility attestation: who checked the provider's rules, on which date, and what was checked");
         }
-        if (attested && (attestation.checkedBy().length() > 120 || attestation.notes().length() > 1000)) {
-            throw new Refused("the attestation is too long: at most 120 characters for who checked and 1000 for what was checked");
+        if (attested) {
+            // The checks of attestation.checkedBy and attestation.notes over HTTP (SA 3.6, D6, DL 3.3), so the command
+            // never stores, audits or emails what the screens refuse (SA 1). A line is typed, so no line break reaches notes.
+            text(attestation.checkedBy(), 120, "the answer to \"Who checked\"", false);
+            text(attestation.notes(), 1000, "the answer to \"What was checked\"", true);
         }
         if (attested && attestation.checkedOn().isAfter(today())) {
             throw new Refused("the date of the eligibility check cannot be after today in the organization's time zone");

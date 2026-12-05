@@ -96,6 +96,8 @@ class SuperAdminOperatorTextIT {
                         .contains("nothing was changed");
             }
         }
+        // The address rule of POST /admin/staff: at least 6 characters, as well as the pattern.
+        assertThat(run("create-admin", "a@b.c\nSample Admin\n")).startsWith("1\n").contains("not an email address this site accepts");
         assertThat(one("select count(*)::text from account")).isEqualTo(accounts);
         assertThat(one("select count(*)::text from audit_event")).isEqualTo(recorded);
 
@@ -162,6 +164,9 @@ class SuperAdminOperatorTextIT {
                 .contains("the value of a recipient field").contains("a line break or another control character");
         assertThat(run("payment-method-publish-details", "wave_money\n" + tab + "\nwave_money\n")).startsWith("1\n")
                 .contains("the French label of a recipient field");
+        // A path with a NUL in it, which the system cannot name: refused like a file that cannot be read, never a stack trace.
+        assertThat(run("payment-method-publish-details", "wave_money\n" + folder + "/good\0.json" + "\n")).startsWith("1\n")
+                .contains("that file cannot be read").doesNotContain("Exception");
         assertThat(one("select count(*)::text from payment_method_details")).isEqualTo("0");
         assertThat(one("select count(*)::text from audit_event where event_type = 'payment_method.details_published'")).isEqualTo("0");
 

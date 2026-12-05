@@ -305,4 +305,74 @@ class SuperAdminProductionIT {
         assertThat(count("select count(*) from audit_event where event_type = 'account.created' and actor_account_id is not null")).isEqualTo(1);
         assertThat(count("select count(*) from audit_event where event_type = 'account.created' and actor_operator is not null")).isEqualTo(3);
     }
+
+    /**
+     * Re-check R1 and R3 (contract 0.12.1, SA 1, D6): the attestation that payment-method-activate
+     * asks for gets the checks of attestation.checkedBy and attestation.notes over HTTP, and a yes/no
+     * question takes "yes" or "no" only. Each refusal is a message, never a stack trace: nothing
+     * changes, nothing is audited and nobody is emailed, where two usable super administrators would be.
+     */
+    @Test
+    @Order(4)
+    void r1_r3_theAttestationAndTheYesNoAnswerAreCheckedBeforeAnythingChanges() throws Exception {
+        String today = paymentMethods.today().toString();
+        String methodRow = "select row_to_json(p)::text from payment_method p where id = 'wave_money'";
+        String helperRow = "select row_to_json(a)::text from account a where email = 'helper@example.org'";
+        String method = jdbc.sql(methodRow).query(String.class).single();
+        String helper = jdbc.sql(helperRow).query(String.class).single();
+        assertThat(method).contains("\"active\":false");
+        assertThat(helper).contains("\"can_disburse\":false");
+        long audit = count("select count(*) from audit_event");
+        long outbox = count("select count(*) from email_outbox");
+
+        // R1: a tab inside, a tab at an end, U+2028 and a NUL in each answer; and, as over HTTP, a card number and a text not in NFC.
+        List<String[]> answers = List.of(
+                new String[] {"Rev\tChecker", "Read the terms.", "Who checked"},
+                new String[] {"Rev Checker\t", "Read the terms.", "Who checked"},
+                new String[] {"Rev\u2028Checker", "Read the terms.", "Who checked"},
+                new String[] {"Rev\0Checker", "Read the terms.", "Who checked"},
+                new String[] {"4111 1111 1111 1111", "Read the terms.", "Who checked"},
+                new String[] {"Rev Checker", "Read\tthe terms.", "What was checked"},
+                new String[] {"Rev Checker", "Read the terms.\t", "What was checked"},
+                new String[] {"Rev Checker", "Read the\u2028terms.", "What was checked"},
+                new String[] {"Rev Checker", "Read the\0terms.", "What was checked"},
+                new String[] {"Rev Checker", "Read the terms of the cafe\u0301.", "What was checked"});
+        for (String[] answer : answers) {
+            String printed = run("payment-method-activate", "wave_money\n" + answer[0] + "\n" + today + "\n" + answer[1] + "\n");
+            assertThat(printed).as("%s / %s", shown(answer[0]), shown(answer[1])).startsWith("1\n")
+                    .contains("Refused: the answer to \"" + answer[2] + "\"").doesNotContain("Exception").doesNotContain("\tat ");
+        }
+        // R3: "yes" followed by a tab, or any answer but yes or no, is refused; never read as "no".
+        for (String answer : List.of("yes\t", "\tyes", "y", "yes please", "nope")) {
+            String printed = run("set-can-disburse", "helper@example.org\n" + answer + "\n");
+            assertThat(printed).as(shown(answer)).startsWith("1\n").contains("answer yes or no; nothing was changed")
+                    .doesNotContain("sessions have ended");
+        }
+        // Nothing changed, nothing audited, nobody emailed.
+        assertThat(jdbc.sql(methodRow).query(String.class).single()).isEqualTo(method);
+        assertThat(jdbc.sql(helperRow).query(String.class).single()).isEqualTo(helper);
+        assertThat(count("select count(*) from audit_event")).isEqualTo(audit);
+        assertThat(count("select count(*) from email_outbox")).isEqualTo(outbox);
+
+        // Typed with spaces at either end: trimmed, then accepted, and emailed to both super administrators.
+        assertThat(run("payment-method-activate", "wave_money\n  Rev Checker \n" + today + "\n Read the provider's terms again. \n"))
+                .startsWith("0\n");
+        assertThat(jdbc.sql("select eligibility_checked_by || '|' || eligibility_notes from payment_method where id = 'wave_money' and active")
+                .query(String.class).single()).isEqualTo("Rev Checker|Read the provider's terms again.");
+        assertThat(queued("sa_method_activated")).isEqualTo(3);
+        // " YES " and " No " still work.
+        assertThat(run("set-can-disburse", "helper@example.org\n YES \n")).startsWith("0\n").contains("sessions have ended");
+        assertThat(count("select count(*) from account where email = 'helper@example.org' and can_disburse")).isEqualTo(1);
+        assertThat(run("set-can-disburse", "helper@example.org\n No \n")).startsWith("0\n");
+        assertThat(count("select count(*) from account where email = 'helper@example.org' and can_disburse")).isZero();
+        assertThat(queued("sa_can_disburse")).isEqualTo(6);
+    }
+
+    /** How a typed answer is named in a failure message: its control characters written as escapes. */
+    private static String shown(String value) {
+        StringBuilder out = new StringBuilder();
+        value.codePoints().forEach(point -> out.append(Character.isISOControl(point) || point == 0x2028
+                ? String.format("\\u%04x", point) : new String(Character.toChars(point))));
+        return out.toString();
+    }
 }

@@ -100,7 +100,8 @@ public class StaffAdministration {
         if (!role.equals("admin") && !role.equals("super_admin")) {
             throw new Refused("the role must be admin or super_admin");
         }
-        if (email == null || email.length() > 254 || !EMAIL.matcher(email).matches()) {
+        // The address rule of POST /admin/staff (EmailAddress: 6 to 254 characters and the pattern).
+        if (email == null || email.length() < 6 || email.length() > 254 || !EMAIL.matcher(email).matches()) {
             throw new Refused("that is not an email address this site accepts");
         }
         plainLine(displayName, 80, "the display name");

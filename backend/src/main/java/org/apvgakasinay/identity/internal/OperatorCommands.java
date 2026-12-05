@@ -84,7 +84,7 @@ public class OperatorCommands {
                 }
                 case "set-can-disburse" -> {
                     String email = ask(in, out, "Email");
-                    boolean value = ask(in, out, "Allow recording disbursements? (yes/no)").equalsIgnoreCase("yes");
+                    boolean value = yesOrNo(in, out, "Allow recording disbursements? (yes/no)");
                     staff.setCanDisburse(email, value, operator);
                     out.println("Done. The account's sessions have ended.");
                 }
@@ -128,6 +128,22 @@ public class OperatorCommands {
         out.println("Confirm who is asking through a way of reaching them that you already had before this request.");
         out.println("Details the requester supplies do not count. If you cannot confirm, stop now (leave the next line empty).");
         return ask(in, out, "How did you confirm their identity (for the audit log)");
+    }
+
+    /**
+     * A yes/no question: "yes" or "no" only, case ignored, the spaces at either end trimmed as for
+     * every answer. Anything else ("y", "yes please", "yes" followed by a tab) is refused before
+     * anything changes, never read as "no".
+     */
+    private static boolean yesOrNo(BufferedReader in, PrintStream out, String question) throws IOException {
+        String answer = ask(in, out, question);
+        if (answer.equalsIgnoreCase("yes")) {
+            return true;
+        }
+        if (answer.equalsIgnoreCase("no")) {
+            return false;
+        }
+        throw new StaffAdministration.Refused("answer yes or no; nothing was changed");
     }
 
     private static void credential(PrintStream out, String kind, String credential, int minutes) {

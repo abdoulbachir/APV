@@ -108,10 +108,11 @@ public class PaymentMethodCommands implements OperatorCommandSet {
         if (!administration.exists(id)) {
             throw new Refused("there is no payment method " + id);
         }
-        Path file = Path.of(ask(in, out, "File holding the details definition (JSON)"));
+        String typed = ask(in, out, "File holding the details definition (JSON)");
         String json;
         try {
-            json = Files.readString(file, StandardCharsets.UTF_8);
+            // Inside the try: a path the system cannot name (a NUL in it) is refused like a file that cannot be read.
+            json = Files.readString(Path.of(typed), StandardCharsets.UTF_8);
         } catch (IOException | RuntimeException unreadable) {
             throw new Refused("that file cannot be read");
         }
