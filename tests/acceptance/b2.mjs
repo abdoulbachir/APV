@@ -19,7 +19,8 @@ const A = await profile(origin, { https: true }); const a = await A.open('/sign-
 await staffSignIn(a, S);
 
 await check('3.2', ENV, 'Staff session lifetimes as the real /me reports them: 30 minutes idle, 12 hours absolute', async () => {
-  const m = A.log.responses.filter(r => r.path === '/api/me' && r.status === 200).at(-1);
+  // The log keeps an answer as soon as it arrives and its body when read: wait for the body.
+  let m; for (let i = 0; i < 50 && !(m = A.log.responses.filter(r => r.path === '/api/me' && r.status === 200).at(-1))?.body; i++) await sleep(100);
   const idle = (Date.parse(m.body.session.idleExpiresAt) - m.at) / 60000, abs = (Date.parse(m.body.session.absoluteExpiresAt) - m.at) / 3600000;
   assert.ok(idle > 29 && idle <= 30.1, 'idle minutes ' + idle); assert.ok(abs > 11.9 && abs <= 12.01, 'absolute hours ' + abs);
   return `idle ${idle.toFixed(1)} min, absolute ${abs.toFixed(2)} h`;
