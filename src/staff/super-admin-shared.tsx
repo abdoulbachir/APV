@@ -143,13 +143,20 @@ export function Flow<T, R>({ label, c, form, immediate, summary, send, okText, o
 }) {
   const [open, setOpen] = useState(false); const [value, setValue] = useState<{ v: T } | null>(null); const [ok, setOk] = useState<string | null>(null);
   const { busy, error, run, clear } = useChange();
+  // When the re-check closes, the control that had focus is gone and focus would fall to the top of
+  // the page (SA 8, test 7.7): it goes to the line that says what happened, unless something else
+  // took it first (the link panel's heading).
+  const said = useRef<HTMLParagraphElement>(null); const [settled, setSettled] = useState(0);
+  useEffect(() => {
+    if (settled && (!document.activeElement || document.activeElement === document.body)) said.current?.focus();
+  }, [settled]);
   async function confirm(reauth: Reauth) {
     if (!value) return;
     const outcome = await run(token => send(value.v, reauth, token));
-    if (outcome.ok) { setValue(null); setOpen(false); setOk(okText ?? c.staff.done); onDone(outcome.value, value.v); return; }
+    if (outcome.ok) { setValue(null); setOpen(false); setOk(okText ?? c.staff.done); setSettled(n => n + 1); onDone(outcome.value, value.v); return; }
     const problem = outcome.error;
     if ((problem.status === 401 && SECRET_CODES.includes(problem.code)) || problem.status === 429 || problem.code === 'busy') return;
-    setValue(null);
+    setValue(null); setSettled(n => n + 1);
     if (problem.status !== 400) { setOpen(false); onDone(null, null); }
   }
   function start() {
@@ -164,8 +171,8 @@ export function Flow<T, R>({ label, c, form, immediate, summary, send, okText, o
       <button type="button" className="donation-secondary" onClick={close}>{c.cancel}</button>
     </div>}
     {open && value && <Recheck summary={summary(value.v)} c={c} busy={busy} error={error} onConfirm={confirm} onCancel={() => { if (form) { setValue(null); clear(); } else close(); }} />}
-    {error && !(open && value) && <p className="identity-error" role="alert">{errorText(c, error)}</p>}
-    {ok && <p className="donation-ok" role="status">{ok}</p>}
+    {error && !(open && value) && <p ref={said} tabIndex={-1} className="identity-error" role="alert">{errorText(c, error)}</p>}
+    {ok && <p ref={said} tabIndex={-1} className="donation-ok" role="status">{ok}</p>}
   </div>;
 }
 

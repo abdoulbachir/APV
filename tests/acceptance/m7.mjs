@@ -277,7 +277,7 @@ await check('m7-gift-names', ENV, 'A gift reported with wave_money; renamed "Wav
 });
 
 // ---------------------------------------------------------------- lost answers on methods (7.5)
-await check('m7-lost-methods', ENV, 'Lost answers on a deactivation, a rename and a publication: the screen reads the method again and shows what is now true; each sent again is 409, never applied twice (test 7.5)', async () => {
+await check('m7-lost-methods', ENV, 'Lost answers on a deactivation, a rename and a publication: the screen reads the method again and shows what is now true, with focus on what happened; each sent again is 409, never applied twice; the gift review still names the method no longer offered (test 7.5; review F2, N2)', async () => {
   const seen = [];
   for (const [what, apiPath, act, after] of [
     ['deactivate', '/admin/payment-methods/wave_money/deactivate', async () => { const box = card(po, 'Offered to donors'); await box.locator('.sa-flow > button', { hasText: 'Deactivate' }).click(); return box; }, async () => card(po, 'Offered to donors').locator('.sa-flow > button', { hasText: 'Activate' }).waitFor({ timeout: 15000 })],
@@ -287,6 +287,7 @@ await check('m7-lost-methods', ENV, 'Lost answers on a deactivation, a rename an
     await po.goto(origin + '/admin/payment-methods/wave_money'); await po.locator('h1').waitFor({ timeout: 15000 });
     const lost = await loseOnce(PO, apiPath); const box = await act(); const reads = PO.log.responses.filter(r => r.method === 'GET' && r.path === '/api/admin/payment-methods/wave_money').length;
     await confirmIn(box, owner); await box.locator('.sa-flow > [role=alert]', { hasText: 'The answer was lost' }).waitFor({ timeout: 20000 }); await lost.stop();
+    await po.waitForFunction(() => document.activeElement?.matches('.sa-flow > [role=alert]'), null, { timeout: 5000 }); // review F2: not the top of the page
     assert.ok([200, 201].includes(lost.status), `${what}: the server answered ${lost.status}`);
     await after(); assert.ok(PO.log.responses.filter(r => r.method === 'GET' && r.path === '/api/admin/payment-methods/wave_money').length > reads, `${what}: not read again`);
     const again = await resend(po, apiPath, lost.sent); assert.equal(again[0], 409, `${what} sent again: ${again}`);
@@ -294,6 +295,9 @@ await check('m7-lost-methods', ENV, 'Lost answers on a deactivation, a rename an
   }
   expected.push('Wave Mobile no longer offered', 'Payment method wave_money renamed', 'New recipient details for Wave Pay');
   assert.equal(revisions(), 4, 'one version per publication');
+  // Review N2: no longer offered, the method is still named on the gift's review, from the super administrator list.
+  assert.ok(giftId, 'the gift of m7-gift-names');
+  await po.goto(origin + '/admin/donations/' + giftId); await po.locator('.donation-facts', { hasText: /Wave Pay\s+wave_money/ }).first().waitFor({ timeout: 15000 });
   return seen.join('; ');
 });
 

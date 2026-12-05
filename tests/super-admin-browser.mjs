@@ -265,6 +265,7 @@ async function methodScreens(browser, locale, theme, width) {
     await details.locator('#details-confirm-id').fill('wave_money'); await details.locator('.sa-steps button[type=submit]').click();
     await recheck(details, PASSWORD, '444444');
     await details.locator('.sa-flow > [role=alert]').waitFor();
+    await page.waitForFunction(() => document.activeElement?.matches('.sa-flow > [role=alert]'), null, { timeout: 5000 }); // review F2: not the top of the page
     await details.locator('.sa-details', { hasText: '+227 99 99 99 99' }).first().waitFor();
     assert.ok(s.gets('/api/admin/payment-methods/wave_money') > gets, 'the method is read again');
     assert.equal(api.used.has('444444'), false, 'a refused publication uses no code');
@@ -276,6 +277,7 @@ async function methodScreens(browser, locale, theme, width) {
     await status.locator('form button[type=submit]').click(); await status.locator('form [role=alert]').waitFor();
     await status.locator('#attest-on').fill('2026-12-01'); await status.locator('form button[type=submit]').click();
     await recheck(status, PASSWORD, '555555'); await status.locator('.donation-ok').waitFor();
+    await page.waitForFunction(() => document.activeElement?.matches('.sa-flow > .donation-ok'), null, { timeout: 5000 }); // review F2
     assert.deepEqual(s.posts('/api/admin/payment-methods/wave_money/activate').at(-1).body.attestation, { checkedBy: 'Fictional Checker', checkedOn: '2026-12-01', notes: 'Fictional terms read.' });
 
     // A lost answer: the page is read again and shows the change; nothing is resent (D13).
@@ -283,6 +285,7 @@ async function methodScreens(browser, locale, theme, width) {
     s.drop.add('/api/admin/payment-methods/wave_money/deactivate');
     await status.locator('.sa-flow > button').click(); await recheck(status, PASSWORD, '666666');
     await status.locator('.sa-flow > [role=alert]').waitFor();
+    await page.waitForFunction(() => document.activeElement?.matches('.sa-flow > [role=alert]'), null, { timeout: 5000 }); // review F2
     await status.locator('.sa-flow > button', { hasText: t(locale, 'Activate', 'Activer') }).waitFor();
     assert.equal(s.posts('/api/admin/payment-methods/wave_money/deactivate').length, 1, 'never resent');
     assert.ok(s.gets('/api/admin/payment-methods/wave_money') > before);
