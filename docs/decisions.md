@@ -327,7 +327,7 @@ After the milestone 7 review (F1: a NUL in either field answered 500; N1: the AP
 
 | Topic | Approved decision |
 |---|---|
-| Display name and identity check | The rule of a payment method's name: no white space at either end and no control character, a line break and a tab included, nor the line and paragraph separators U+2028 and U+2029; otherwise 400 `invalid_format` on the field, never repaired. Wherever they are accepted: sign-up, adding an administrator, a reset, a recovery and the operator commands. |
+| Display name and identity check | No white space at either end and no control character, a line break and a tab included, nor the line and paragraph separators U+2028 and U+2029; otherwise 400 `invalid_format` on the field, never repaired. Wherever they are accepted: sign-up, adding an administrator, a reset, a recovery and the operator commands. |
 | The operator commands (backend review R1) | Like the screens, they trim the spaces at either end of what is typed; a value that still breaks the rule is refused with a message and nothing changes. |
 | Payment-method names | The contract now states the checks built since 0.12.0: Unicode NFC, and a name that is a payment card number refused with `card_number` (DL 3.3). |
 | The operator's definition file | A recipient label or value with a line break or another control character is refused, as through the screens. |
