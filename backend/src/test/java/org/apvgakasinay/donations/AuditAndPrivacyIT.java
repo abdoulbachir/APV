@@ -22,7 +22,7 @@ import org.springframework.test.context.TestPropertySource;
  * console, the audit log and every table that is not the gift's own private columns are then
  * searched for everything the contract says is never written (13).
  */
-@ExtendWith({org.apvgakasinay.support.RestoreLogLevels.class, OutputCaptureExtension.class})
+@ExtendWith({org.apvgakasinay.support.RestoreLogLevels.class, org.apvgakasinay.support.ContextLogLevels.class, OutputCaptureExtension.class})
 @TestPropertySource(properties = {
         "logging.level.org.apvgakasinay=TRACE",
         "logging.level.org.springframework.security=TRACE",

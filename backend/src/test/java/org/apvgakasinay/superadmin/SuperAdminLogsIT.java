@@ -19,7 +19,7 @@ import org.springframework.test.context.TestPropertySource;
  * identity. Every password, code, session identifier, token and link the journey used is searched
  * for in all that was written to the console, in the audit log and in every email sent.
  */
-@ExtendWith({org.apvgakasinay.support.RestoreLogLevels.class, OutputCaptureExtension.class})
+@ExtendWith({org.apvgakasinay.support.RestoreLogLevels.class, org.apvgakasinay.support.ContextLogLevels.class, OutputCaptureExtension.class})
 @TestPropertySource(properties = {
         "logging.level.org.apvgakasinay=TRACE",
         "logging.level.org.springframework.security=TRACE",
@@ -34,20 +34,8 @@ import org.springframework.test.context.TestPropertySource;
         "logging.level.com.zaxxer.hikari=TRACE"})
 class SuperAdminLogsIT extends SuperAdminIntegration {
 
-    /**
-     * The same properties as LogInspectionIT, so the two share one application context. The levels
-     * are set here as well: a cached context does not set them again, and RestoreLogLevels has put
-     * them back after the class that started it. They are put back after this class too.
-     */
-    @org.junit.jupiter.api.BeforeEach
-    void everythingAtTrace() {
-        ch.qos.logback.classic.LoggerContext loggers = (ch.qos.logback.classic.LoggerContext) org.slf4j.LoggerFactory.getILoggerFactory();
-        for (String name : List.of("org.apvgakasinay", "org.springframework.security", "org.springframework.session", "org.springframework.web",
-                "org.springframework.jdbc", "org.springframework.transaction", "org.apache.coyote", "org.apache.tomcat", "org.apache.catalina",
-                "org.postgresql", "com.zaxxer.hikari")) {
-            loggers.getLogger(name).setLevel(ch.qos.logback.classic.Level.TRACE);
-        }
-    }
+    // The same properties as LogInspectionIT, so the two share one application context; ContextLogLevels
+    // sets these levels again before each test of either class, whichever of them started the context.
 
     @Test
     void a1_9_a4_13_noSecretOfTheReCheckAndNoLinkIsLoggedAuditedOrEmailed(CapturedOutput output) {
