@@ -145,10 +145,12 @@ export function Flow<T, R>({ label, c, form, immediate, summary, send, okText, o
   const { busy, error, run, clear } = useChange();
   // When the re-check closes, the control that had focus is gone and focus would fall to the top of
   // the page (SA 8, test 7.7): it goes to the line that says what happened, unless something else
-  // took it first (the link panel's heading).
+  // took it first (the link panel's heading). Focus left on a container of that line counts as lost:
+  // Safari does not focus a clicked button, so focus sits on <main> (tabIndex -1), not on the body.
   const said = useRef<HTMLParagraphElement>(null); const [settled, setSettled] = useState(0);
   useEffect(() => {
-    if (settled && (!document.activeElement || document.activeElement === document.body)) said.current?.focus();
+    const active = document.activeElement, line = said.current;
+    if (settled && line && (!active || active === document.body || (active !== line && active.contains(line)))) line.focus();
   }, [settled]);
   async function confirm(reauth: Reauth) {
     if (!value) return;

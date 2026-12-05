@@ -6,6 +6,8 @@
 // (D4), activation with its attestation (D6), the order (D3), the staff actions by state (4.2), the
 // link shown once and never stored (4.3, D15), super administrators without actions (D8), email off
 // (D16) and a lost answer read again, never resent (D13).
+// Chromium by default; APV_TEST_BROWSER=webkit runs it in WebKit (Safari does not focus a clicked
+// button, which the focus checks after a change depend on).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -13,7 +15,9 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { contentSecurityPolicy } from '../security/content-policy.mjs';
 import { createMockModel } from '../src/api/mock-model.ts';
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
+const engines = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
+const engine = process.env.APV_TEST_BROWSER || 'chromium';
+if (!['chromium', 'webkit'].includes(engine)) throw new Error(`APV_TEST_BROWSER must be chromium or webkit, not ${engine}`);
 const origin = 'http://127.0.0.1:4187';
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4187', '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_API_MODE: 'real' } });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -135,7 +139,7 @@ function backend({ emailOn = true } = {}) {
 
 async function open(browser, { locale, theme, width, api }) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, locale: locale === 'fr' ? 'fr-FR' : 'en-US', timezoneId: 'Africa/Niamey' });
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin });
+  await context.grantPermissions(engine === 'chromium' ? ['clipboard-read', 'clipboard-write'] : ['clipboard-read'], { origin }); // WebKit knows no clipboard-write
   const page = await context.newPage(); const calls = []; const violations = []; const drop = new Set();
   await page.exposeFunction('apvTestCspViolation', d => { violations.push(d); });
   await page.addInitScript(({ locale, theme }) => { localStorage.setItem('apv-locale', locale); localStorage.setItem('apv-theme', theme); document.addEventListener('securitypolicyviolation', e => window.apvTestCspViolation(e.violatedDirective)); }, { locale, theme });
@@ -377,7 +381,7 @@ async function limits(browser, locale) {
 let browser;
 try {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(origin)).ok) break; } catch {} if (i === 99) throw new Error('preview did not start'); await sleep(100); }
-  browser = await chromium.launch({ headless: true });
+  browser = await engines[engine].launch({ headless: true });
   for (const locale of ['en', 'fr']) {
     for (const [theme, width] of [['light', 360], ['dark', 1440]]) {
       await methodScreens(browser, locale, theme, width); console.log(`PASS intercepted payment-method screens: ${locale} ${theme} ${width}`);
