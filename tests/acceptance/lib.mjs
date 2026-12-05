@@ -87,7 +87,8 @@ export function decodeQrPng(buffer) {
 let browser;
 const ENGINES = { chromium, firefox, webkit };
 export const ENGINE = process.env.APV_BROWSER ?? 'chromium';
-export async function launch() { browser ??= await ENGINES[ENGINE].launch(); return browser; }
+// APV_BROWSER_WS: a browser server from browser-server.sh, for an engine that cannot start here.
+export async function launch() { browser ??= await (process.env.APV_BROWSER_WS ? ENGINES[ENGINE].connect(process.env.APV_BROWSER_WS) : ENGINES[ENGINE].launch()); return browser; }
 export async function closeBrowser() { await browser?.close(); }
 
 /** Everything the run must never see in a URL, a referrer, the console, storage or a log. */
