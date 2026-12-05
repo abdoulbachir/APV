@@ -41,6 +41,20 @@ export function stuck(ms = 10000) {
   return [...inflight.values()].filter(r => now - r.at >= ms).map(r => `${r.method} ${r.where} for ${Math.round((now - r.at) / 1000)} s`);
 }
 process.on('exit', code => { const s = code ? stuck() : []; if (s.length) console.log('STILL PENDING at exit: ' + s.join('; ')); });
+/**
+ * Waits until the page has had no request in flight for `ms`: its loads are done. Leaving a page
+ * a few milliseconds after it opened cancels its loads, and WebKit then reports a request the page
+ * starts while it unloads as "Fetch API cannot load … due to access control checks", which the
+ * run would count as a page error.
+ */
+export async function quiet(page, ms = 300, timeout = 15000) {
+  const end = Date.now() + timeout; let calm = Date.now();
+  while (Date.now() < end) {
+    if ([...inflight.values()].some(e => e.page === page)) calm = Date.now(); else if (Date.now() - calm >= ms) return;
+    await sleep(50);
+  }
+  throw new Error(`the page still had requests in flight after ${timeout} ms`);
+}
 
 // ---------------------------------------------------------------- environment
 export function psql(container, sql) {

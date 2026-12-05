@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, sleep, staffSignIn, signIn, settle, mailTo, donorByEmail, fcfa } from './lib.mjs';
+import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, sleep, quiet, staffSignIn, signIn, settle, mailTo, donorByEmail, fcfa } from './lib.mjs';
 
 const ENV = 'A: dev profile, HTTP preview, local mail catcher', origin = 'http://127.0.0.1:4173', api = 'http://127.0.0.1:8080/api', DB = 'apv-m1b-accept-dev';
 const devLog = fs.readFileSync(path.join(EVIDENCE, 'backend-dev.log'), 'utf8');
@@ -247,7 +247,7 @@ await check('m6-manual-small', ENV, 'Manual entries of 200 and 300 FCFA to the g
     await po.locator('#caseCode').fill('FUND'); await po.locator('#amount').fill(amount); await po.locator('#receivedOn').fill(today);
     await po.locator('#methodId').selectOption('__other'); await po.locator('#methodDescription').fill('cash, in person'); await po.locator('#entryCurrency').selectOption('XOF');
     await po.locator('#payerName').fill('Small Giver ' + tag); await po.locator('#note').fill('Joint run: small amount ' + amount);
-    await po.locator('.donation-action button.identity-primary').click(); await po.waitForURL(/\/admin\/donations\/don_/, { timeout: 15000 });
+    await po.locator('.donation-action button.identity-primary').click(); await po.waitForURL(/\/admin\/donations\/don_/, { timeout: 15000 }); await quiet(po);
   }
   const V = await open({ currency: 'USD' }); const v = await V.open('/fund'); await v.locator('.ledger-list li').first().waitFor({ timeout: 15000 }); await v.locator('.rate-note').waitFor({ timeout: 15000 });
   const [newest, before] = [await v.locator('.ledger-list li').nth(0).innerText(), await v.locator('.ledger-list li').nth(1).innerText()];
@@ -263,7 +263,7 @@ await check('m6-manual-eur', ENV, 'A manual entry "cash, in person" in euros: â‚
   const said = await po.locator('.donation-summary').innerText(); assert.match(said, /655\.957/); assert.match(said, fcfa(65596));
   const answer = po.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/admin/donations');
   await po.locator('.donation-summary .identity-primary').click(); const made = await answer; const body = await made.json();
-  await po.waitForURL(/\/admin\/donations\/don_/, { timeout: 15000 });
+  await po.waitForURL(/\/admin\/donations\/don_/, { timeout: 15000 }); await quiet(po);
   assert.equal(made.status(), 201); assert.equal(body.counted, 65596); assert.equal(body.currency, 'EUR'); assert.equal(body.rate, '655.957');
   assert.equal(PO.log.requests.filter(r => r.at >= t && r.method === 'POST' && r.path === '/api/admin/donations').length, 1);
 });
