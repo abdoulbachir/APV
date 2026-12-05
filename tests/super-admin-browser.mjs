@@ -7,7 +7,8 @@
 // link shown once and never stored (4.3, D15), super administrators without actions (D8), email off
 // (D16) and a lost answer read again, never resent (D13).
 // Chromium by default; APV_TEST_BROWSER=webkit runs it in WebKit (Safari does not focus a clicked
-// button, which the focus checks after a change depend on).
+// button, which the focus checks after a change depend on). APV_TEST_BROWSER_WS connects to a Playwright
+// browser server instead of launching (Linux WebKit in Playwright's image; it must reach 127.0.0.1:4187).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -139,7 +140,7 @@ function backend({ emailOn = true } = {}) {
 
 async function open(browser, { locale, theme, width, api }) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, locale: locale === 'fr' ? 'fr-FR' : 'en-US', timezoneId: 'Africa/Niamey' });
-  await context.grantPermissions(engine === 'chromium' ? ['clipboard-read', 'clipboard-write'] : ['clipboard-read'], { origin }); // WebKit knows no clipboard-write
+  if (engine === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin }); // WebKit: no clipboard use (below)
   const page = await context.newPage(); const calls = []; const violations = []; const drop = new Set();
   await page.exposeFunction('apvTestCspViolation', d => { violations.push(d); });
   await page.addInitScript(({ locale, theme }) => { localStorage.setItem('apv-locale', locale); localStorage.setItem('apv-theme', theme); document.addEventListener('securitypolicyviolation', e => window.apvTestCspViolation(e.violatedDirective)); }, { locale, theme });
@@ -201,6 +202,10 @@ async function methodScreens(browser, locale, theme, width) {
     await add.locator('form button[type=submit]').click(); await add.locator('#method-new-id-error').waitFor();
     assert.equal(s.posts('/api/admin/payment-methods').length, 0, 'an invalid identifier is not sent');
     await add.locator('#method-new-id').fill('moov_money'); await add.locator('#method-new-currency').selectOption('EUR');
+    // Re-check R4: a C1 control (U+0085) is refused on the field, like the other control characters; nothing sent.
+    await add.locator('#method-new-en').fill('Mo\u0085ov'); await add.locator('form button[type=submit]').click(); await add.locator('#method-new-en-error').waitFor();
+    assert.equal(await add.locator('#method-new-en').getAttribute('aria-invalid'), 'true'); assert.equal(await add.locator('.sa-recheck').count(), 0, 'U+0085 accepted by the browser');
+    assert.equal(s.posts('/api/admin/payment-methods').length, 0, 'U+0085 sent'); await add.locator('#method-new-en').fill('Moov');
     await add.locator('form button[type=submit]').click();
     assert.match(await add.locator('.sa-recheck').innerText(), /moov_money/);
     await shot(page, `recheck-${locale}-${theme}-${width}`);
@@ -321,6 +326,11 @@ async function staffScreens(browser, locale, theme, width) {
     await add.locator('.sa-flow > button').click();
     await add.locator('#staff-new-email').fill('not-an-address'); await add.locator('#staff-new-name').fill('Browser Added');
     await add.locator('form button[type=submit]').click(); await add.locator('#staff-new-email-error').waitFor();
+    // Re-check R4: U+0085 in the name is refused on the field; nothing sent.
+    await add.locator('#staff-new-email').fill('added@example.invalid'); await add.locator('#staff-new-name').fill('Browser\u0085Added');
+    await add.locator('form button[type=submit]').click(); await add.locator('#staff-new-name-error').waitFor();
+    assert.equal(await add.locator('#staff-new-name').getAttribute('aria-invalid'), 'true'); assert.equal(await add.locator('.sa-recheck').count(), 0, 'U+0085 accepted by the browser');
+    assert.equal(s.posts('/api/admin/staff').length, 0, 'U+0085 sent'); await add.locator('#staff-new-name').fill('Browser Added');
     await add.locator('#staff-new-email').fill('added@example.invalid'); await add.locator('#staff-new-disburse').check(); await add.locator('#staff-new-locale').selectOption('fr');
     await add.locator('form button[type=submit]').click();
     await recheck(add, PASSWORD, '121212');
@@ -331,10 +341,13 @@ async function staffScreens(browser, locale, theme, width) {
     assert.deepEqual(s.posts('/api/admin/staff').at(-1).body, { email: 'added@example.invalid', displayName: 'Browser Added', canDisburse: true, locale: 'fr', reauth: { currentPassword: PASSWORD, code: '121212' } });
     await card('Browser Added').waitFor();
     assert.ok(s.gets('/api/admin/staff') > lists, 'the list is read again');
-    await panel.locator('button.donation-copy').click();
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), LINK);
+    // The copy button in Chromium only: WebKit on macOS copies to the person's own system clipboard, and asks
+    // before a page reads it back when anything else was copied meanwhile (a headless run then waits forever).
+    if (engine === 'chromium') { await panel.locator('button.donation-copy').click(); assert.equal(await page.evaluate(() => navigator.clipboard.readText()), LINK); }
     await s.nothingKept();
     await panel.locator('button.donation-secondary').click(); assert.equal(await page.locator('.sa-link').count(), 0);
+    // Re-check R2: focus goes to the heading of the card the link was issued for, not the top of the page.
+    await page.waitForFunction(() => document.activeElement?.matches('.sa-people h2') && document.activeElement.textContent === 'Browser Added', null, { timeout: 5000 });
     await s.go('/admin/staff', 'ul.sa-people > li'); assert.equal(await page.locator('.sa-link').count(), 0, 'gone after leaving the page');
     assert.match(await card('Browser Added').innerText(), t(locale, /Activation, until/, /Activation, jusqu’au/));
 
@@ -345,9 +358,18 @@ async function staffScreens(browser, locale, theme, width) {
     // Contract 0.12.1: U+2028 is refused in the browser, nothing sent; then a valid identity check.
     await helper.locator('input[name=identityCheck]').fill('Called them\u2028on the number.'); await helper.locator('form button[type=submit]').click();
     await sleep(300); assert.equal(await helper.locator('.sa-recheck').count(), 0, 'U+2028 accepted by the browser'); await helper.locator('.identity-field-error').waitFor();
+    await helper.locator('input[name=identityCheck]').fill('Called them\u0085on the number.'); await helper.locator('form button[type=submit]').click(); // re-check R4
+    await sleep(300); assert.equal(await helper.locator('.sa-recheck').count(), 0, 'U+0085 accepted by the browser'); assert.equal(await helper.locator('input[name=identityCheck]').getAttribute('aria-invalid'), 'true');
+    assert.equal(s.posts('/api/admin/staff/acc_FictHelper0000000000001/password-reset').length, 0, 'a refused identity check sent');
     await helper.locator('input[name=identityCheck]').fill('Called them on the number we already had.');
     await helper.locator('form button[type=submit]').click();
     await recheck(helper, PASSWORD, '131313'); await page.locator('.sa-link').waitFor();
+    // Re-check R2 by keyboard: Enter on "I have passed it on" puts focus on the helper's heading; Tab then stays in that card.
+    await page.locator('.sa-link button.donation-secondary').focus(); await page.keyboard.press('Enter'); assert.equal(await page.locator('.sa-link').count(), 0);
+    await page.waitForFunction(() => document.activeElement?.matches('.sa-people h2') && document.activeElement.textContent === 'Browser Helper', null, { timeout: 5000 });
+    if (engine === 'chromium') { // macOS WebKit skips buttons on Tab unless the system setting says otherwise
+      await page.keyboard.press('Tab'); assert.equal(await page.evaluate(() => document.activeElement?.closest('li.staff-card')?.querySelector('h2')?.textContent), 'Browser Helper', 'Tab leaves the card');
+    }
     assert.deepEqual(s.posts('/api/admin/staff/acc_FictHelper0000000000001/password-reset').at(-1).body.identityCheck, 'Called them on the number we already had.');
 
     // Disbursing and disabling go straight to the re-check.
@@ -381,7 +403,7 @@ async function limits(browser, locale) {
 let browser;
 try {
   for (let i = 0; i < 100; i++) { try { if ((await fetch(origin)).ok) break; } catch {} if (i === 99) throw new Error('preview did not start'); await sleep(100); }
-  browser = await engines[engine].launch({ headless: true });
+  browser = process.env.APV_TEST_BROWSER_WS ? await engines[engine].connect(process.env.APV_TEST_BROWSER_WS) : await engines[engine].launch({ headless: true });
   for (const locale of ['en', 'fr']) {
     for (const [theme, width] of [['light', 360], ['dark', 1440]]) {
       await methodScreens(browser, locale, theme, width); console.log(`PASS intercepted payment-method screens: ${locale} ${theme} ${width}`);

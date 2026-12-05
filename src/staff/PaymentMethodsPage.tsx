@@ -19,10 +19,10 @@ import './staff.css';
 const PERMISSION = 'payment_methods.manage';
 const CURRENCIES: MethodCurrency[] = ['XOF', 'USD', 'EUR'];
 const ID_PATTERN = /^[a-z][a-z0-9_]{1,31}$/;
-const CONTROL = /[\u0000-\u001f\u007f\u2028\u2029]/; // contract 0.12.1: control characters, U+2028, U+2029
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/; // contract 0.12.1: control characters (C0, DEL, C1), U+2028, U+2029
 const oneLine = (text: string) => text.trim().normalize('NFC');
 const fits = (text: string, max: number, min = 1) => text.length >= min && text.length <= max && !CONTROL.test(text);
-const fitsBlock = (text: string, max: number) => text.length >= 1 && text.length <= max && !/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/.test(text);
+const fitsBlock = (text: string, max: number) => text.length >= 1 && text.length <= max && !/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/.test(text);
 
 function safeLink(value: string): boolean {
   try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; }

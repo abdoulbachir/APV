@@ -3,7 +3,7 @@
 // from the account's state alone (SA 4.2). An activation, reset or recovery link is shown once on
 // this page (4.3), never stored, never emailed; the list is then read again (D15). Needs
 // staff.manage; with email off, the page shows no changes (D16).
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Locale } from '../api/public-types';
 import { superAdmin, type StaffAccount, type StaffCreate, type StaffLink, type StaffList } from '../api/super-admin-client';
@@ -15,8 +15,9 @@ import './staff.css';
 
 const PERMISSION = 'staff.manage';
 const EMAIL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
-const CONTROL = /[\u0000-\u001f\u007f\u2028\u2029]/; // contract 0.12.1 (I&S 2.1, SA 4.7): control characters, U+2028, U+2029
-type Shown = { link: StaffLink; name: string };
+const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/; // contract 0.12.1 (I&S 2.1, SA 4.7): control characters (C0, DEL, C1), U+2028, U+2029
+type Shown = { link: StaffLink; name: string; email: string };
+const cardHeading = (id: string) => `staff-${id}`;
 
 export function StaffPage() {
   const { locale } = useI18n(); const c = superAdminCopy(locale);
@@ -27,36 +28,43 @@ export function StaffPage() {
 function StaffView({ c, locale }: { c: SuperAdminCopy; locale: Locale }) {
   const [list, setList] = useState<StaffList | null>(null); const [failed, setFailed] = useState(false);
   const [shown, setShown] = useState<Shown | null>(null);
-  const emailOn = useEmailOn();
+  const emailOn = useEmailOn(); const title = useRef<HTMLHeadingElement>(null);
   const load = useCallback(() => superAdmin.staff(locale).then(value => { setList(value); setFailed(false); }, () => setFailed(true)), [locale]);
   useEffect(() => { void load(); }, [load]);
   // A link answer carries the link alone: show it, then read the list for the account (D15).
-  const linkDone = (name: string) => (link: StaffLink | null) => { if (link) setShown({ link, name }); void load(); };
+  const linkDone = (account: StaffAccount) => (link: StaffLink | null) => { if (link) setShown({ link, name: account.displayName, email: account.email }); void load(); };
+  // Closing the panel removes the button that has focus: focus goes to the heading of the card the link
+  // was issued for (test 7.7, SA 8), found by email on the list as now read (a new account has no id
+  // until then); the page's title if the list has not got it.
+  const close = () => {
+    const email = shown?.email.toLowerCase(); const account = list?.accounts.find(a => a.email.toLowerCase() === email);
+    (account && document.getElementById(cardHeading(account.id)) || title.current)?.focus(); setShown(null);
+  };
   return <>
     <p><Link to="/admin">{c.back}</Link></p>
-    <h1>{c.staff.title}</h1>
+    <h1 ref={title} tabIndex={-1}>{c.staff.title}</h1>
     <p>{c.staff.intro}</p>
     {emailOn === false && <p className="identity-notice" role="status">{c.emailOff}</p>}
-    {shown && <LinkPanel shown={shown} c={c} locale={locale} onClose={() => setShown(null)} />}
+    {shown && <LinkPanel shown={shown} c={c} locale={locale} onClose={close} />}
     {!list && failed && <p className="identity-error" role="alert">{c.unread}</p>}
     {list && emailOn && <section className="staff-card"><h2>{c.staff.add}</h2>
       <Flow<StaffCreate, StaffLink> label={c.staff.add} primary c={c}
         form={submit => <AddForm c={c} locale={locale} submit={submit} />}
         summary={v => fill(c.staff.addSummary, { name: v.displayName, email: v.email, disburse: v.canDisburse ? c.staff.addDisburse : '' })}
         send={(v, reauth, token) => superAdmin.createStaff(v, reauth, token, locale)}
-        onDone={(link, added) => { if (link && added) setShown({ link, name: added.displayName }); void load(); }} /></section>}
+        onDone={(link, added) => { if (link && added) setShown({ link, name: added.displayName, email: added.email }); void load(); }} /></section>}
     {list && <ul className="staff-grid sa-people">{list.accounts.map(account => <li key={account.id} className="staff-card">
       <Person account={account} c={c} locale={locale} />
       {account.role === 'super_admin'
         ? <p className="sa-hint">{c.staff.operatorOnly}</p>
-        : emailOn && <Actions account={account} c={c} locale={locale} linkDone={linkDone(account.displayName)} reload={() => void load()} />}
+        : emailOn && <Actions account={account} c={c} locale={locale} linkDone={linkDone(account)} reload={() => void load()} />}
     </li>)}</ul>}
   </>;
 }
 
 function Person({ account, c, locale }: { account: StaffAccount; c: SuperAdminCopy; locale: Locale }) {
   return <>
-    <h2>{account.displayName}</h2>
+    <h2 id={cardHeading(account.id)} tabIndex={-1}>{account.displayName}</h2>
     <dl className="sa-facts">
       <div><dt>{c.staff.email}</dt><dd className="donation-value">{account.email}</dd></div>
       <div><dt>{c.staff.role}</dt><dd>{c.staff.roles[account.role]}</dd></div>
