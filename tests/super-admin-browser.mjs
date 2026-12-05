@@ -338,7 +338,10 @@ async function staffScreens(browser, locale, theme, width) {
     const helper = card('Browser Helper');
     await helper.locator('button', { hasText: t(locale, 'Password reset link', 'Lien de réinitialisation du mot de passe') }).click();
     await helper.locator('form button[type=submit]').click(); await helper.locator('form [role=alert], .identity-field-error').first().waitFor();
-    await helper.locator('textarea[name=identityCheck]').fill('Called them on the number we already had.');
+    // Contract 0.12.1: U+2028 is refused in the browser, nothing sent; then a valid identity check.
+    await helper.locator('input[name=identityCheck]').fill('Called them\u2028on the number.'); await helper.locator('form button[type=submit]').click();
+    await sleep(300); assert.equal(await helper.locator('.sa-recheck').count(), 0, 'U+2028 accepted by the browser'); await helper.locator('.identity-field-error').waitFor();
+    await helper.locator('input[name=identityCheck]').fill('Called them on the number we already had.');
     await helper.locator('form button[type=submit]').click();
     await recheck(helper, PASSWORD, '131313'); await page.locator('.sa-link').waitFor();
     assert.deepEqual(s.posts('/api/admin/staff/acc_FictHelper0000000000001/password-reset').at(-1).body.identityCheck, 'Called them on the number we already had.');

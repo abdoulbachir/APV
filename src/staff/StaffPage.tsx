@@ -15,7 +15,7 @@ import './staff.css';
 
 const PERMISSION = 'staff.manage';
 const EMAIL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
-const CONTROL = /[\u0000-\u001f\u007f]/;
+const CONTROL = /[\u0000-\u001f\u007f\u2028\u2029]/; // contract 0.12.1 (I&S 2.1, SA 4.7): control characters, U+2028, U+2029
 type Shown = { link: StaffLink; name: string };
 
 export function StaffPage() {
@@ -101,11 +101,11 @@ function IdentityForm({ id, c, submit }: { id: string; c: SuperAdminCopy; submit
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const check = typed(new FormData(event.currentTarget), 'identityCheck');
-    if (check.length < 1 || check.length > 200) { setProblem(c.staff.identityInvalid); return; }
+    if (check.length < 1 || check.length > 200 || CONTROL.test(check)) { setProblem(c.staff.identityInvalid); return; }
     setProblem(null); submit(check);
   }
   return <form onSubmit={onSubmit} noValidate>
-    <Text id={'identity-' + id} name="identityCheck" label={c.staff.identityCheck} hint={c.staff.identityHint} max={200} rows={2} problem={problem} />
+    <Text id={'identity-' + id} name="identityCheck" label={c.staff.identityCheck} hint={c.staff.identityHint} max={200} problem={problem} />
     <button type="submit" className="identity-primary">{c.cont}</button>
   </form>;
 }

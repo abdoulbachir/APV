@@ -407,7 +407,7 @@ await check('m7-lost-add', ENV, 'A lost answer on adding Sample Second: the list
 const check6 = 'Called them on the number we already had (fictional).';
 await check('m7-reset', ENV, 'A reset link for the helper with an identity check (30 minutes): with it the helper sets a password, their session is ended, they sign in with their authenticator; the owner\'s email quotes the check; the helper gets a notice in the language of their last use, English (tests 4.6, 5.5, 5.6; email.md 2.5)', async () => {
   const since = Date.now(); const box = person(po, helper.name); await box.locator('.sa-flow > button', { hasText: 'Password reset link' }).click();
-  await box.locator('textarea[name=identityCheck]').fill(check6); await box.locator('form button[type=submit]').click();
+  await box.locator('[name=identityCheck]').fill(check6); await box.locator('form button[type=submit]').click();
   const t = Date.now(); await confirmIn(box, owner); assert.deepEqual(await answered(PO, t, `/admin/staff/${await helperId()}/password-reset`), [[200, null]]); expected.push('Password reset for Sample Helper');
   const answer = bodyOf(PO, t, `/admin/staff/${await helperId()}/password-reset`); const minutes = (Date.parse(answer.expiresAt) - Date.now()) / 60000; assert.ok(minutes > 28 && minutes <= 30, `${minutes} minutes`);
   const link = await linkShown(po); assert.equal(answer.purpose, 'password_reset');
@@ -426,7 +426,7 @@ await check('m7-recovery', ENV, 'Access recovery for the helper, who has an addr
   await hp.getByText('Open the link we sent to the new address').waitFor({ timeout: 15000 });
   pendingChange = linkIn(await waitMail(newAddress, { since: t }), origin, '/auth/confirm-email');
   const since = Date.now(); await po.goto(origin + '/admin/staff'); const box = person(po, helper.name); await box.locator('.sa-flow > button', { hasText: 'Recover access' }).click({ timeout: 15000 });
-  await box.locator('textarea[name=identityCheck]').fill(check6); await box.locator('form button[type=submit]').click();
+  await box.locator('[name=identityCheck]').fill(check6); await box.locator('form button[type=submit]').click();
   t = Date.now(); await confirmIn(box, owner); assert.deepEqual(await answered(PO, t, `/admin/staff/${await helperId()}/recovery`), [[200, null]]); expected.push('Access recovery for Sample Helper');
   const answer = bodyOf(PO, t, `/admin/staff/${await helperId()}/recovery`); const minutes = (Date.parse(answer.expiresAt) - Date.now()) / 60000; assert.ok(minutes > 58 && minutes <= 60, `${minutes} minutes`);
   const link = await linkShown(po); assert.equal(answer.purpose, 'staff_recovery');
@@ -463,10 +463,10 @@ await check('m7-permission-disable', ENV, '"Stop recording help handed over": th
 
 await check('m7-lost-reset', ENV, 'A lost answer on a reset: the list is read again and still offers a reset; the new one cancels the lost link (test 7.5, SA 2.5)', async () => {
   await po.goto(origin + '/admin/staff'); const box = person(po, helper.name); const lost = await loseOnce(PO, `/admin/staff/${await helperId()}/password-reset`);
-  await box.locator('.sa-flow > button', { hasText: 'Password reset link' }).click({ timeout: 15000 }); await box.locator('textarea[name=identityCheck]').fill(check6); await box.locator('form button[type=submit]').click();
+  await box.locator('.sa-flow > button', { hasText: 'Password reset link' }).click({ timeout: 15000 }); await box.locator('[name=identityCheck]').fill(check6); await box.locator('form button[type=submit]').click();
   await confirmIn(box, owner); await box.locator('.sa-flow > [role=alert]', { hasText: 'The answer was lost' }).waitFor({ timeout: 20000 }); await lost.stop();
   assert.equal(lost.status, 200); const lostReset = lost.body.link; secret('staff link', lostReset); secret('staff link token', lostReset.split('#')[1]); expected.push('Password reset for Sample Helper');
-  await box.locator('.sa-flow > button', { hasText: 'Password reset link' }).click(); await box.locator('textarea[name=identityCheck]').fill(check6); await box.locator('form button[type=submit]').click();
+  await box.locator('.sa-flow > button', { hasText: 'Password reset link' }).click(); await box.locator('[name=identityCheck]').fill(check6); await box.locator('form button[type=submit]').click();
   const t = Date.now(); await confirmIn(box, owner); assert.deepEqual(await answered(PO, t, `/admin/staff/${await helperId()}/password-reset`), [[200, null]]); expected.push('Password reset for Sample Helper');
   await linkShown(po);
   const old = await useLink(lostReset, { ...helper, password: 'Hv7 amber-orchard lantern 6614' }, { enroll: false }); assert.deepEqual(old.answers, [[400, 'credential_invalid']]);
