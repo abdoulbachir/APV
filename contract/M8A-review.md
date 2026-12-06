@@ -5,7 +5,7 @@ The contract for the rest of super administration: categories, the audit log and
 - Baseline: `main` at `be2c272` (milestone 7 merged).
 - Branch: `contract/m8-site-admin`.
 - Contract version: 0.13.0 (minor bump). Twelve operations (four reads, one public form, seven changes) and one permission are added. One input rule narrows: display names, identity checks and payment-method names refuse invisible and direction characters (D16).
-- Status: **proposed.** The owner's decisions of 2026-12-05 are in force. D1 to D17 wait for the owner, then the backend agent's review.
+- Status: **proposed.** The owner's decisions of 2026-12-05 are in force. The owner accepted D1 to D17 on 2026-12-05. The backend agent reviews c73d7d2.
 
 | File | What |
 |---|---|

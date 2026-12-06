@@ -334,7 +334,7 @@ After the milestone 7 review (F1: a NUL in either field answered 500; N1: the AP
 
 ## Approved on 2026-12-05: site administration (milestone 8, contract 0.13.0)
 
-The owner accepted every recommendation of the M8A questions. Messages of support and recurring giving are dropped for now; search stays as built.
+The owner accepted every recommendation of the M8A questions. Messages of support and recurring giving are dropped for now; search stays as built. The owner also accepted the design choices D1 to D17 of `contract/M8A-review.md` the same day.
 
 | Topic | Approved decision |
 |---|---|

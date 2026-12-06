@@ -1,6 +1,6 @@
 # Site administration: categories, the audit log and the contact form
 
-Rules behind contract 0.13.0 (milestone 8): the category screen, the audit log screen, the public contact form and the screen where its messages are read, and three rules carried over from milestone 7. Tags: **[Approved]** is an owner decision (the M8A answers of 2026-12-05, `docs/decisions.md`); **[M8 design]** is a design choice of `M8A-review.md` (D1 to D17), for the owner to accept. Untagged rules carry over from the contracts they cite.
+Rules behind contract 0.13.0 (milestone 8): the category screen, the audit log screen, the public contact form and the screen where its messages are read, and three rules carried over from milestone 7. Tags: **[Approved]** is an owner decision (the M8A answers of 2026-12-05, `docs/decisions.md`); **[M8 design]** is a design choice of `M8A-review.md` (D1 to D17), accepted by the owner on 2026-12-05. Untagged rules carry over from the contracts they cite.
 
 Abbreviations: DL `donation-lifecycle.md`, I&S `identity-and-security.md`, EM `email.md`, SA `super-administration.md`, CA `case-administration.md`, TM `team-members.md`.
 
