@@ -483,6 +483,32 @@ await check('m8-fix-code-alone', ENV, 'The screen and the server agree on a trac
   assert.equal(psql(DB, `select count(*) from contact_message where email = '${email}'`), '1'); psql(DB, `delete from contact_message where email = '${email}'`); clear();
 });
 
+await check('m8-fix-astral-letter', ENV, 'A tracking code right after or before a letter or digit outside the Basic Multilingual Plane (U+1D400, U+10437, U+1D7CE) is no whole code: the screen sends a message with one before and one after a code, and the server stores it; after such a letter and a space, or next to an emoji, the code stands alone and is refused (re-check R1; SI 4.1, D11)', async () => {
+  const code = 'DCBA-5432-HGFE-9876-NMKJ', email = `astral.${tag}@example.test`, base = { name: 'Fictional Sender', email, topic: 'other' };
+  // The words around the code must not join it: "says DCBA-5432-HGFE-9876" would itself be five groups standing alone.
+  const say = text => `My note reads (${text}) for the transfer.`;
+  clear(); const PS = await open(); const ps = await PS.open(); await ps.goto(origin + '/contact'); await ps.locator('#contact-name').waitFor({ timeout: 15000 });
+  const fillForm = async text => { await ps.locator('#contact-name').fill(base.name); await ps.locator('#contact-email').fill(email); await ps.locator('#contact-topic').selectOption('other'); await ps.locator('#contact-message').fill(say(text)); };
+  await fillForm(`\u{1D400}${code}) and (${code}\u{1D7CE}`); let s = Date.now(); await ps.locator('.contact-form button[type=submit]').click();
+  const sent = await answered(PS, s, '/contact', { timeout: 8000 }).catch(() => null);
+  const said = await ps.locator('#contact-message-error').innerText({ timeout: 1000 }).catch(() => null);
+  assert.ok(sent, 'the screen refused it before sending: ' + said);
+  assert.deepEqual(sent, [[202, null]], 'the server refused it; the screen says: ' + said);
+  const stored = () => psql(DB, `select count(*) from contact_message where email = '${email}'`), forget = () => psql(DB, `delete from contact_message where email = '${email}'`);
+  assert.equal(stored(), '1', 'not stored'); forget(); clear();
+  const accepted = [];
+  for (const text of [`\u{10437}${code}`, `${code}\u{1D7CE}`, `${code}\u{1D400}`]) { const r = await call(ps, 'POST', '/contact', { ...base, message: say(text) }); accepted.push(r.status + '/' + stored()); forget(); clear(); }
+  assert.deepEqual(accepted, ['202/1', '202/1', '202/1'], 'a letter or digit outside the BMP next to the code (status/stored)');
+  const refused = [];
+  for (const text of [`\u{1D400} ${code}`, `\u{1F30D}${code}`, `${code}\u{1F30D}`]) { const r = await call(ps, 'POST', '/contact', { ...base, message: say(text) }); refused.push([r.status, (r.fields ?? []).find(f => f.name === 'message')?.code ?? 'none']); clear(); }
+  assert.deepEqual(refused, [[400, 'tracking_code'], [400, 'tracking_code'], [400, 'tracking_code']], 'codes standing alone');
+  await fillForm(`\u{1D400} ${code}`); s = Date.now(); await ps.locator('.contact-form button[type=submit]').click();
+  await ps.locator('#contact-message-error').waitFor({ timeout: 5000 }); await sleep(1000);
+  assert.equal(PS.log.requests.filter(r => r.at >= s && r.method === 'POST' && r.path === '/api/contact').length, 0, 'a code standing alone was sent');
+  await PS.close(); assert.equal(stored(), '0', 'a refused message was stored'); forget(); clear();
+  return 'sent and stored from the screen; 3 accepted and 3 refused over HTTP; refused on the screen after a letter and a space';
+});
+
 await PF.close();
 
 // ---------------------------------------------------------------- leaks (3.10, 4.4)
