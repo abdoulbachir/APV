@@ -64,6 +64,63 @@ class ContactMessagesIT extends SiteAdminIntegration {
         assertFieldError(owner.browser().get("/api/admin/contact-messages?before=bm90IGEgY3Vyc29y"), "before", "invalid_value");
     }
 
+    /** Every page from the first, following {@code next}: the identifiers in the order shown, and the size of each page. */
+    private static List<String> walk(Staff owner, String state, List<Integer> sizes) {
+        List<String> seen = new ArrayList<>();
+        String next = null;
+        do {
+            Browser.Answer page = owner.browser().get("/api/admin/contact-messages?state=" + state + (next == null ? "" : "&before=" + next));
+            assertThat(page.status()).as(page.body()).isEqualTo(200);
+            seen.addAll(ids(page));
+            sizes.add(ids(page).size());
+            next = page.json().get("next").isNull() ? null : page.json().get("next").asText();
+            assertThat(sizes).as("pages").hasSizeLessThanOrEqualTo(5);
+        } while (next != null);
+        return seen;
+    }
+
+    /**
+     * The M8 review's F5: the 50th and 51st newest messages arrived in the same second (at .700 and
+     * .300), so the first page ends inside that second; "Older" still lists the 51st. Further on, two
+     * messages at the very same instant sit on either side of the next page's end: the identifier
+     * decides. Walking every page lists every message once, in order, for open and for all.
+     */
+    @Test
+    void a5_1b_olderFindsAMessageReceivedInTheSameSecondAsTheLastShown() {
+        Staff owner = owner();
+        Instant second = clock.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS).minus(Duration.ofHours(1));
+        String[] open = new String[101];
+        // Stored oldest first, so of the two at the same instant the 100th newest is stored after the 101st.
+        for (int newest = 101; newest >= 1; newest--) {
+            Instant at = switch (newest) {
+                case 50 -> second.minus(Duration.ofMinutes(50)).plusMillis(700);
+                case 51 -> second.minus(Duration.ofMinutes(50)).plusMillis(300);
+                case 100, 101 -> second.minus(Duration.ofMinutes(100)).plusNanos(250_123_000);
+                default -> second.minus(Duration.ofMinutes(newest));
+            };
+            open[newest - 1] = storedAt(at, "gift");
+        }
+        List<String> answered = new ArrayList<>();
+        for (int days = 1; days <= 2; days++) {
+            String id = storedAt(second.minus(Duration.ofDays(days)), "case");
+            jdbc.sql("update contact_message set answered_at = :at, answered_by_account_id = :by where public_id = :id")
+                    .param("at", java.sql.Timestamp.from(clock.now())).param("by", accountNumber(owner.email())).param("id", id).update();
+            answered.add(id);
+        }
+        List<Integer> sizes = new ArrayList<>();
+        assertThat(walk(owner, "open", sizes)).containsExactly(open);
+        assertThat(sizes).containsExactly(50, 50, 1);
+        List<String> all = new ArrayList<>(List.of(open));
+        all.addAll(answered);
+        sizes.clear();
+        assertThat(walk(owner, "all", sizes)).containsExactlyElementsOf(all);
+        assertThat(sizes).containsExactly(50, 50, 3);
+        // The cursor holds the arrival at its stored precision; one cut to the second, as before, is refused.
+        String cut = java.util.Base64.getUrlEncoder().withoutPadding()
+                .encodeToString((second.getEpochSecond() + ":1").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertFieldError(owner.browser().get("/api/admin/contact-messages?before=" + cut), "before", "invalid_value");
+    }
+
     @Test
     void a5_2_markedAnsweredAndOpenAgainEachAudited() {
         Staff owner = owner();

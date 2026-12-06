@@ -96,7 +96,7 @@ class ContactController {
         if (length == 0) {
             throw ApiException.invalid("message", "required", "message is required");
         }
-        if (!text.equals(text.strip()) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || TextRules.hasControl(text, true)) {
+        if (TextRules.outerWhiteSpace(text) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || TextRules.hasControl(text, true)) {
             throw ApiException.invalid("message", "invalid_format",
                     "message has white space at either end, a control character other than a line break (U+000A), or is not normalized");
         }

@@ -34,7 +34,7 @@ public final class TextRules {
         if (length == 0) {
             throw ApiException.invalid(field, "required", field + " is required");
         }
-        if (!text.equals(text.strip()) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text) || NameCharacters.refused(text)) {
+        if (outerWhiteSpace(text) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text) || NameCharacters.refused(text)) {
             throw ApiException.invalid(field, "invalid_format", field + " has surrounding white space, control or invisible characters, or is not normalized");
         }
         if (length < min) {
@@ -81,7 +81,7 @@ public final class TextRules {
         if (text.isEmpty()) {
             return true;
         }
-        if (whiteSpace(text.codePointAt(0)) || whiteSpace(text.codePointBefore(text.length()))) {
+        if (outerWhiteSpace(text)) {
             return false;
         }
         if (NameCharacters.refused(text)) {
@@ -92,6 +92,17 @@ public final class TextRules {
             return type == Character.CONTROL || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR
                     || type == Character.SURROGATE;
         });
+    }
+
+    /**
+     * Whether a text begins or ends with white space as Unicode counts it: the one test of every
+     * "no white space at either end" rule (the M8 review's F4, the owner's decision of 2026-12-06).
+     * Java's {@code String.strip()} misses the no-break spaces U+00A0, U+2007 and U+202F; this
+     * counts them, with every other space separator, U+2028 and U+2029, and the white-space
+     * control characters (a tab, a line break).
+     */
+    public static boolean outerWhiteSpace(String text) {
+        return !text.isEmpty() && (whiteSpace(text.codePointAt(0)) || whiteSpace(text.codePointBefore(text.length())));
     }
 
     /** White space as Unicode counts it: Java's, and every space separator, the no-break spaces included. */

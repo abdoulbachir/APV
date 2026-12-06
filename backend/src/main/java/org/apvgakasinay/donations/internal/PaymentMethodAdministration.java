@@ -479,7 +479,7 @@ public class PaymentMethodAdministration {
         if (TextRules.isCardNumber(value.strip())) {
             throw new Refused(what + " looks like a payment card number, which this site never accepts");
         }
-        if (!value.equals(value.strip()) || !Normalizer.isNormalized(value, Normalizer.Form.NFC) || TextRules.hasControl(value, lines)) {
+        if (TextRules.outerWhiteSpace(value) || !Normalizer.isNormalized(value, Normalizer.Form.NFC) || TextRules.hasControl(value, lines)) {
             throw new Refused(what + " has white space at either end, " + (lines ? "a control character other than a line break" : "a line break or another control character")
                     + ", or is not in Unicode NFC");
         }

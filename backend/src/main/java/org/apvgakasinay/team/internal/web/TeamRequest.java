@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
 import org.apvgakasinay.shared.JsonBodies;
 import org.apvgakasinay.shared.NameCharacters;
+import org.apvgakasinay.shared.TextRules;
 import org.apvgakasinay.shared.ApiOperation;
 import org.apvgakasinay.team.internal.TeamText;
 import tools.jackson.databind.json.JsonMapper;
@@ -199,7 +200,7 @@ final class TeamRequest {
         if (length == 0) {
             throw ApiException.invalid(field, "required", field + " is required");
         }
-        if (!text.equals(text.strip()) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || refusedCharacter(text)) {
+        if (TextRules.outerWhiteSpace(text) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || refusedCharacter(text)) {
             throw ApiException.invalid(field, "invalid_format", field + " has surrounding white space, a control or direction character, or is not normalized");
         }
         if (length < min) {

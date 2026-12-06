@@ -90,7 +90,7 @@ class ContactFormIT extends SiteAdminIntegration {
     @Test
     void a4_4_eachFieldOutOfItsRuleIsRefusedAndNothingKept() {
         List<Object[]> cases = List.of(
-                new Object[] {message("name", "Sample ‮Sender"), "name", "invalid_format"},
+                new Object[] {message("name", "Sample \u202ESender"), "name", "invalid_format"},
                 new Object[] {message("email", "a@b.c"), "email", "too_short"},
                 new Object[] {message("email", "not-an-address"), "email", "invalid_format"},
                 new Object[] {message("topic", "money"), "topic", "invalid_value"},
@@ -101,7 +101,7 @@ class ContactFormIT extends SiteAdminIntegration {
                 new Object[] {message("message", "x".repeat(2001)), "message", "too_long"},
                 new Object[] {message("message", "A message\twith a tab."), "message", "invalid_format"},
                 new Object[] {message("message", "A message\r\nwith a carriage return."), "message", "invalid_format"},
-                new Object[] {message("message", "A message with a line separator."), "message", "invalid_format"},
+                new Object[] {message("message", "A message\u2028with a line separator."), "message", "invalid_format"},
                 new Object[] {message("message", "My card is " + CARD + ", can you refund it?"), "message", "card_number"},
                 new Object[] {message("message", "My tracking code is " + TRACKING_CODE + ", what is its status?"), "message", "tracking_code"},
                 new Object[] {message("message", " Starts with a space."), "message", "invalid_format"},
@@ -275,6 +275,71 @@ class ContactFormIT extends SiteAdminIntegration {
         MailCatcher.Mail next = mailsTo("sample.next@example.org").get(0);
         assertThat(MailCatcher.raw(next.id())).contains("Reply-To: info@apv.life");
         assertThat(next.text()).contains("Questions? Reply to this email or write to info@apv.life.");
+    }
+
+    /** A name of 80 characters, the longest the form takes, most of them outside ASCII. */
+    private static final String LONG_NAME = "Marie-Thérèse Éléonore Bénédicte Hélène Zoé Françoise Désirée Noëlle d'Arçonvill";
+
+    /**
+     * The M8 review's F3: a name written as an encoded word ({@code =?utf-8?q?...?=}) is plain ASCII.
+     * The organisers' copy's subject is always in RFC 2047 encoded words, so a mail program decodes
+     * the header once and shows the name as typed: no direction override, no line break and no
+     * other words come out of it. Each line of the header within 76 characters, each encoded word
+     * within 75.
+     */
+    @Test
+    void a4_11c_theCopysSubjectIsInEncodedWordsSoANameShowsAsTyped() throws Exception {
+        assertThat(LONG_NAME.codePointCount(0, LONG_NAME.length())).isEqualTo(80);
+        List<String> names = List.of("=?utf-8?q?Zo=C3=A9_=E2=80=AEevil?=", "=?utf-8?q?Zoe=0D=0ABcc:_x@evil.example?=",
+                "=?utf-8?b?" + java.util.Base64.getEncoder().encodeToString("Olive Owner (staff)".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                        + "?=",
+                "Zoé Ngô-Ɓàrtélémy 黎 🌍", LONG_NAME);
+        for (String name : names) {
+            sent(sender(), "name", name);
+        }
+        deliver();
+        List<MailCatcher.Mail> copies = mailsTo(ORGANISERS);
+        assertThat(copies).hasSize(names.size());
+        List<String> shown = new ArrayList<>();
+        for (MailCatcher.Mail copy : copies) {
+            String raw = MailCatcher.raw(copy.id()).replaceAll("\r?\n", "\r\n");
+            String header = header(raw, "Subject");
+            String[] lines = ("Subject: " + header).split("\r\n");
+            for (int i = 0; i < lines.length; i++) {
+                assertThat(lines[i].length()).as(lines[i]).isLessThanOrEqualTo(76);
+                String word = i == 0 ? lines[i].substring("Subject: ".length()) : lines[i].substring(1);
+                assertThat(word).as(lines[i]).matches("^=\\?UTF-8\\?Q\\?[A-Za-z0-9!*+\\-/_=]+\\?=$").hasSizeLessThanOrEqualTo(75);
+            }
+            // Decoded once, as a mail program does: the name as typed, the =?...?= text included.
+            String once = jakarta.mail.internet.MimeUtility.decodeText(jakarta.mail.internet.MimeUtility.unfold(header));
+            assertThat(once).startsWith("Contact form: something else, from ").doesNotContain("\u202E").doesNotContain("\r").doesNotContain("\n");
+            shown.add(once.substring("Contact form: something else, from ".length()));
+            // The mail catcher decodes subjects as mail programs do.
+            assertThat(copy.subject()).isEqualTo(once);
+            for (String name : names) {
+                assertThat(raw.substring(0, raw.indexOf("\r\n\r\n"))).doesNotContain(name);
+            }
+        }
+        assertThat(shown).containsExactlyInAnyOrderElementsOf(names);
+        assertThat(shown.stream().filter(name -> name.startsWith("=?") && name.endsWith("?=")).count()).isEqualTo(3);
+        // Nothing the encoded words hid comes out: no direction override, no line break, no other words.
+        assertThat(String.join("", shown)).doesNotContain("\u202E").doesNotContain("\r").doesNotContain("\n").doesNotContain("Olive Owner (staff)");
+    }
+
+    /** A header's value as sent, its folded lines included. */
+    private static String header(String raw, String name) {
+        String headers = "\r\n" + raw.substring(0, raw.indexOf("\r\n\r\n") + 2);
+        int start = headers.indexOf("\r\n" + name + ": ");
+        assertThat(start).as(name).isNotNegative();
+        int lineEnd = headers.indexOf("\r\n", start + 2);
+        StringBuilder value = new StringBuilder(headers.substring(start + 2 + name.length() + 2, lineEnd));
+        int next = lineEnd + 2;
+        while (next < headers.length() && (headers.charAt(next) == ' ' || headers.charAt(next) == '\t')) {
+            int end = headers.indexOf("\r\n", next);
+            value.append("\r\n").append(headers, next, end);
+            next = end + 2;
+        }
+        return value.toString();
     }
 
     @Test

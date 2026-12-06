@@ -60,7 +60,8 @@ public class ContactMessages {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String ALPHANUMERIC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    private static final Pattern CURSOR = Pattern.compile("^([0-9]{1,12}):([1-9][0-9]{0,17})$");
+    /** Where the last message shown sits: its arrival in epoch seconds and microseconds, and its row. */
+    private static final Pattern CURSOR = Pattern.compile("^([0-9]{1,12})\\.([0-9]{6}):([1-9][0-9]{0,17})$");
     /** The site bound's lock: one storing transaction at a time counts the last hour's messages (4.3). */
     private static final long SITE_BOUND_LOCK = 0x6170_7663_6f6e_7461L;
 
@@ -130,8 +131,8 @@ public class ContactMessages {
         Long afterId = null;
         if (before != null) {
             Matcher position = position(before);
-            afterAt = Instant.ofEpochSecond(Long.parseLong(position.group(1)));
-            afterId = Long.parseLong(position.group(2));
+            afterAt = Instant.ofEpochSecond(Long.parseLong(position.group(1)), Long.parseLong(position.group(2)) * 1_000);
+            afterId = Long.parseLong(position.group(3));
         }
         String where = switch (state) {
             case "answered" -> "answered_at is not null";
@@ -226,9 +227,14 @@ public class ContactMessages {
         return views;
     }
 
-    /** "Older" (5.1): an opaque value, since the identifiers are random: where the last message shown sits. */
+    /**
+     * "Older" (5.1): an opaque value, since the identifiers are random: where the last message shown
+     * sits, its arrival at the precision it is stored with (microseconds), so a message received
+     * later in the same second is still found older than it (the M8 review's F5).
+     */
     private static String cursor(Row last) {
-        String position = last.receivedAt().getEpochSecond() + ":" + last.id();
+        Instant at = last.receivedAt();
+        String position = at.getEpochSecond() + "." + String.format(java.util.Locale.ROOT, "%06d", at.getNano() / 1_000) + ":" + last.id();
         return Base64.getUrlEncoder().withoutPadding().encodeToString(position.getBytes(StandardCharsets.UTF_8));
     }
 
