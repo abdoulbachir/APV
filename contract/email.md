@@ -64,6 +64,7 @@ Everything is configuration; nothing in this list is in code, Git, a log or test
 | `apv.email.outbox-key` | — | **A production secret of its own** (`APV_EMAIL_OUTBOX_KEY`): 32 random bytes, base64. Encrypts outbox rows (2.2). Not derived from, and never the same as, any other key of the site (the hashing key, the authenticator key). |
 | `apv.email.outbox-previous-keys` | — | Only while a key is being replaced (2.2). |
 | `apv.email.max-per-hour` | `200` | Site-wide pace (2.3). |
+| `apv.contact.to-address` | The value of `apv.email.reply-to` | **[0.13.0]** Where the organisers' copy of a contact message goes (`site-administration.md` 4.5). |
 
 **[EMAIL-A design]** Transport rules:
 
@@ -125,7 +126,7 @@ The operator sees it without reading addresses: the operator command `email-stat
 
 1. **Account security:** password reset links (5), address-change and address-proof links (7.1, 7.3) and security notices (8). **[0.12.0]** The notices of `super-administration.md` 5.1 and 5.2 are in this class.
 2. **Gift emails** (6).
-3. **Sign-up emails:** the sign-up link, its resend and the "already has an account" email (4.1 to 4.3).
+3. **Sign-up emails:** the sign-up link, its resend and the "already has an account" email (4.1 to 4.3). **[0.13.0]** The organisers' copy of a contact message (`site-administration.md` 4.5), an outbox kind of its own, is placed in this class for the pace and counts toward its share: anyone can trigger it. It is the one email whose `Reply-To` is not `apv.email.reply-to` but the sender's address, which passed the address rule of I&S 2.1; the outbox row carries it, encrypted like the recipient (2.2). Its footer has no contact line, and it is outside the per-recipient limit of 9.
 3b. **[0.10.0]** The staff email about a disbursement recorded by an administrator (`money-out.md` 9.2) is in class 2, with the staff review emails.
 4. **[0.9.0] Announcements:** the new-case, collection-ended and help-delivered emails (`case-administration.md` 12). Classes 3 and 4 together use at most half of each hour, sign-ups first within it. A daily limit, `apv.email.max-per-day` (default 1,000), applies beside the hourly one with the same classes and share (`case-administration.md` 12.7).
 
@@ -176,7 +177,7 @@ Turning sign-up on in production is the owner's act, after `email-test` has work
 | Primary action | Optional. A rounded button, green `#087f5b`, white text, which stays a working text link when styles are dropped. |
 | Secondary action | Optional. A text link. |
 | Notice | Optional. Discreet small text (the tax notice of gift emails). |
-| Footer | Separated by a subtle rule: the slogan **SOLIDARITÉ · ENTRAIDE · IMPACT** (the same in both languages), the name APV-GAKASINAY and the mission line, the contact line, and the link that fits the recipient (6.3). |
+| Footer | Separated by a subtle rule: the slogan **SOLIDARITÉ · ENTRAIDE · IMPACT** (the same in both languages), the name APV-GAKASINAY and the mission line, the contact line (**[0.13.0]** not in the organisers' copy of a contact message, `site-administration.md` 4.5), and the link that fits the recipient (6.3). |
 
 **Colours.** **[Approved]** The logo's own (blue `#0f6e99`, gold `#f8a80f`, green `#55a52a`, navy `#042747`) and the site's green `#087f5b` win over every other suggestion. Neutral greys (the panel, secondary text, borders, the page background) are the implementation's choice, with text contrast of at least 4.5 to 1 against its background.
 
@@ -483,6 +484,8 @@ The site must not become a way to fill someone else's inbox. **[Approved, EMAIL 
 | Gift emails to one guest address, all gifts | 5 in 24 hours | Not sent; later events are sent once the window allows |
 | Link uses (`verify-email`, `verify-email/check` **[0.8.1]**, `email-change/confirm`, `set-password`, `email/opt-out`), per client address | 10 in 1 hour (I&S 7.2, "one-time credential", shared) | 429 for 15 minutes |
 | Messages handed to the mail server, whole site | 200 in 1 hour (2.3) | Queued, not dropped |
+
+**[0.13.0]** The organisers' copy of a contact message is not counted by the per-recipient limit: it goes to the organisers' own address, bounded by the contact form's limits (`site-administration.md` 4.3).
 
 The per-recipient limit is the defence against mail bombing: whatever an attacker sends, one address receives at most six unsolicited emails a day from the site, and the answer never shows whether the limit held. The counters keep the keyed hash of the recipient (I&S 7.3), never the address.
 

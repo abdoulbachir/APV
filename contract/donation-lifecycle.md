@@ -89,7 +89,7 @@ A `link` value is an `https` address without user name or password, at most 200 
 
 ### 2.3 "Other"
 
-**[Approved]** "Other" is not a payment method record. It leads to the contact page and creates no report: no request of this contract is sent. **[Approved, 2026-11-28]** Now that the site has a contact page (with no form yet), the giving page shows "Other" after the listed methods, and also when no method is active, where it is the one way offered (2.2: there is still no report form). It is a link to the contact page and nothing more. What the contact page says is **owner decision 13**. This replaces the decision taken earlier the same day not to show "Other" until the contact form exists.
+**[Approved]** "Other" is not a payment method record. It leads to the contact page and creates no report: no request of this contract is sent. **[Approved, 2026-11-28]** Now that the site has a contact page (with no form yet), the giving page shows "Other" after the listed methods, and also when no method is active, where it is the one way offered (2.2: there is still no report form). It is a link to the contact page and nothing more. What the contact page says is **owner decision 13**. **[0.13.0]** The contact page has a form (`site-administration.md` 4); "Other" opens it with "giving another way" chosen. It is still not a report: nothing of this contract is sent. This replaces the decision taken earlier the same day not to show "Other" until the contact form exists.
 
 ### 2.4 Details that changed while the donor was paying
 

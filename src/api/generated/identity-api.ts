@@ -1,8 +1,8 @@
-// Generated from contract/openapi.yaml (v0.12.1). Do not edit.
+// Generated from contract/openapi.yaml (v0.13.0). Do not edit.
 // Run: cd contract && npm run generate:types
 // Private to the signed-in account. Never use these types in a public page's data.
 
-import type { CasePictureAlt, CasePictureAltBoth, CaseStories, CaseSummaries, CaseTitles, CaseUpdateText, CaseUpdateTexts, Currency, CurrencyCode, CurrencyList, DonationAmount, DonationReference, DonationState, ExchangeRate, ForeignCurrency, FundTextStory, FundTextSummary, FundTextTitle, GiftTotal, Locale, LocalizedText, MediaPath, MovementXof, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentInstructions, PaymentMethodId, PaymentMethodList, PaymentMethodNames, PictureDescription, RecipientField, RecipientLabel, SignedXof, StaffLinkPurpose, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages, TransferReasons, Xof } from './public-api';
+import type { CasePictureAlt, CasePictureAltBoth, CaseStories, CaseSummaries, CaseTitles, CaseUpdateText, CaseUpdateTexts, CategoryId, CategoryNames, Currency, CurrencyCode, CurrencyList, DonationAmount, DonationReference, DonationState, ExchangeRate, ForeignCurrency, FundTextStory, FundTextSummary, FundTextTitle, GiftTotal, Locale, LocalizedText, MediaPath, MovementXof, PageNumber, PageSizeValue, PaidDate, PaymentDetailsId, PaymentInstructions, PaymentMethodId, PaymentMethodList, PaymentMethodNames, PictureDescription, RecipientField, RecipientLabel, SignedXof, StaffLinkPurpose, TeamMemberBio, TeamMemberName, TeamMemberTitle, TeamPhotoAlt, Timestamp, TotalItems, TotalPages, TransferReasons, Xof } from './public-api';
 
 export type DonationId = string;
 export type PayerName = string;
@@ -52,7 +52,7 @@ export type AccountId = string;
 export type EmailAddress = string;
 export type DisplayName = string;
 export type Role = "donor" | "admin" | "super_admin";
-export type Permission = "account.read_own" | "account.change_password" | "account.change_email" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage" | "cases.manage" | "case_updates.post" | "cases.review" | "fund.manage" | "disbursements.record" | "funds.transfer" | "exchange_rates.manage" | "disbursements.correct" | "payment_methods.manage" | "staff.manage";
+export type Permission = "account.read_own" | "account.change_password" | "account.change_email" | "account.delete_own" | "account.picture" | "donations.read_own" | "donations.confirm" | "team.manage" | "cases.manage" | "case_updates.post" | "cases.review" | "fund.manage" | "disbursements.record" | "funds.transfer" | "exchange_rates.manage" | "disbursements.correct" | "payment_methods.manage" | "staff.manage" | "categories.manage" | "audit.read" | "contact_messages.read";
 export type NewPassword = string;
 export type ExistingPassword = string;
 export type TotpCode = string;
@@ -151,6 +151,30 @@ export type StaffCreateRequest = { "email": EmailAddress; "displayName": Display
 export type StaffIdentityCheckRequest = { "identityCheck": string; "reauth": ReauthRequest; };
 export type StaffCanDisburseRequest = { "canDisburse": boolean; "reauth": ReauthRequest; };
 export type StaffLink = { "purpose": StaffLinkPurpose; "link": string; "expiresAt": Timestamp; };
+export type AdminCategory = { "id": CategoryId; "labels": CategoryNames; "position": number; "active": boolean; "cases": number; };
+export type AdminCategoryList = { "categories": Array<AdminCategory>; };
+export type CategoryCreateRequest = { "id": CategoryId; "labels": CategoryNames; };
+export type CategoryNamesRequest = { "labels": CategoryNames; };
+export type CategoryOrderRequest = { "categoryIds": Array<CategoryId>; };
+export type AuditEventId = number;
+export type AuditKind = "access" | "email" | "staff" | "cases" | "money" | "payment_methods" | "team" | "categories" | "contact" | "audit" | "other";
+export type AuditOutcome = "success" | "failure" | "refused";
+export type AuditDay = string;
+export type AuditSearchRequest = { "from"?: AuditDay; "to"?: AuditDay; "kind"?: AuditKind; "person"?: EmailAddress; "outcome"?: AuditOutcome; "before"?: AuditCursor; };
+export type StaffViewOfAccount = { "kind": "account"; "accountId": AccountId; "displayName": DisplayName; "email": EmailAddress; } | { "kind": "deleted"; };
+export type AuditActor = StaffViewOfAccount | { "kind": "operator"; "operator": string; } | { "kind": "system"; };
+export type AuditDetail = { "name": string; "value": string; };
+export type AuditEvent = { "id": AuditEventId; "occurredAt": Timestamp; "type": string; "kind": AuditKind; "outcome": AuditOutcome; "actor": AuditActor; "target": StaffViewOfAccount | null; "details": Array<AuditDetail>; };
+export type AuditEventDetail = { "id": AuditEventId; "occurredAt": Timestamp; "type": string; "kind": AuditKind; "outcome": AuditOutcome; "actor": AuditActor; "target": StaffViewOfAccount | null; "details": Array<AuditDetail>; "clientAddress": string | null; "requestId": string | null; };
+export type AuditEventPage = { "events": Array<AuditEvent>; "next": AuditCursor | null; };
+export type AuditCursor = string;
+export type ContactMessageId = string;
+export type ContactMessageCursor = string;
+export type ContactTopic = "gift" | "case" | "giving" | "other";
+export type ContactMessageRequest = { "name": string; "email": EmailAddress; "topic": ContactTopic; "giftReference"?: DonationReference; "message": string; "website"?: string; };
+export type ContactMessage = { "id": ContactMessageId; "receivedAt": Timestamp; "name": string; "email": EmailAddress; "topic": ContactTopic; "giftReference": DonationReference | null; "message": string; "locale": Locale; "account": StaffViewOfAccount | null; "answeredAt": Timestamp | null; "answeredBy": DisplayName | null; "expiresAt": Timestamp; };
+export type ContactMessagePage = { "messages": Array<ContactMessage>; "next": ContactMessageCursor | null; "counts": { "open": number; "answered": number; }; };
+export type ContactMessageAnsweredRequest = { "answered": boolean; };
 
 /** Send this header, with the token from getCsrfToken, on methods other than GET, HEAD and OPTIONS. */
 export const csrfHeaderName = "X-CSRF-TOKEN" as const;
@@ -468,4 +492,35 @@ export const superAdminPaths = {
   setStaffCanDisburse: "/admin/staff/{accountId}/can-disburse",
   disableStaffAccount: "/admin/staff/{accountId}/disable",
   enableStaffAccount: "/admin/staff/{accountId}/enable",
+} as const;
+
+/** Site administration (contract/site-administration.md, version 0.13.0): categories (categories.manage), the audit log (audit.read), contact messages (contact_messages.read), and the public contact form (sendContactMessage, any session state). No re-check. */
+export interface SiteAdminOperations {
+  listAdminCategories: { method: "GET"; request: null; response: AdminCategoryList; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  createCategory: { method: "POST"; request: CategoryCreateRequest; response: AdminCategory; status: 201; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  renameCategory: { method: "POST"; request: CategoryNamesRequest; response: AdminCategory; status: 200; query: {  }; path: { "categoryId": CategoryId; }; allowedStates: "authenticated"; };
+  setCategoryOrder: { method: "POST"; request: CategoryOrderRequest; response: AdminCategoryList; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  activateCategory: { method: "POST"; request: null; response: AdminCategory; status: 200; query: {  }; path: { "categoryId": CategoryId; }; allowedStates: "authenticated"; };
+  deactivateCategory: { method: "POST"; request: null; response: AdminCategory; status: 200; query: {  }; path: { "categoryId": CategoryId; }; allowedStates: "authenticated"; };
+  searchAuditEvents: { method: "POST"; request: AuditSearchRequest; response: AuditEventPage; status: 200; query: {  }; path: {  }; allowedStates: "authenticated"; };
+  getAuditEvent: { method: "GET"; request: null; response: AuditEventDetail; status: 200; query: {  }; path: { "eventId": AuditEventId; }; allowedStates: "authenticated"; };
+  sendContactMessage: { method: "POST"; request: ContactMessageRequest; response: null; status: 202; query: {  }; path: {  }; allowedStates: "anonymous" | "mfa_required" | "mfa_enrollment_required" | "authenticated"; };
+  listContactMessages: { method: "GET"; request: null; response: ContactMessagePage; status: 200; query: { "state"?: "open" | "answered" | "all"; "before"?: ContactMessageCursor; }; path: {  }; allowedStates: "authenticated"; };
+  setContactMessageAnswered: { method: "POST"; request: ContactMessageAnsweredRequest; response: ContactMessage; status: 200; query: {  }; path: { "messageId": ContactMessageId; }; allowedStates: "authenticated"; };
+  deleteContactMessage: { method: "POST"; request: null; response: null; status: 204; query: {  }; path: { "messageId": ContactMessageId; }; allowedStates: "authenticated"; };
+}
+
+export const siteAdminPaths = {
+  listAdminCategories: "/admin/categories",
+  createCategory: "/admin/categories",
+  renameCategory: "/admin/categories/{categoryId}",
+  setCategoryOrder: "/admin/category-order",
+  activateCategory: "/admin/categories/{categoryId}/activate",
+  deactivateCategory: "/admin/categories/{categoryId}/deactivate",
+  searchAuditEvents: "/admin/audit/search",
+  getAuditEvent: "/admin/audit/events/{eventId}",
+  sendContactMessage: "/contact",
+  listContactMessages: "/admin/contact-messages",
+  setContactMessageAnswered: "/admin/contact-messages/{messageId}/answered",
+  deleteContactMessage: "/admin/contact-messages/{messageId}/delete",
 } as const;

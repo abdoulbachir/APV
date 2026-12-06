@@ -37,7 +37,7 @@ Additive: the public `Case` gains an optional short summary, the email preferenc
 | Field | Rule | Needed to publish |
 |---|---|---|
 | Code | Assigned by the server (section 3). Never changes. | Always present |
-| Category | An active category of `GET /site`. A case keeps an inactive one it already has until it is changed. | Yes |
+| Category | An active category of `GET /site`. A case keeps an inactive one it already has until it is changed. **[0.13.0]** The super administrator manages categories (`site-administration.md` 2). | Yes |
 | Title | English and French, 4 to 90 characters each | Both languages |
 | Summary **[new]** | English and French, 20 to 200 characters each, one paragraph. What a card and an email show. | Both languages |
 | Story | English and French, 50 to 6,000 characters each; paragraphs separated by one blank line | Both languages |

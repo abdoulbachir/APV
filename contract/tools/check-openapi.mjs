@@ -20,7 +20,9 @@ const PUBLIC_TAGS = ['Site', 'Cases', 'Case history', 'Team'];
 // the About page and the signed-in person's own data (M3), email (0.8.0). All are no-store, declare x-session-state, and may serve account and
 // credential schemas.
 const IDENTITY_TAGS = ['Authentication', 'Account', 'Giving', 'Donation review', 'Team administration', 'My account', 'Email', 'Case administration', 'Money administration', 'Currencies',
-  'Payment-method administration', 'Staff administration'];
+  'Payment-method administration', 'Staff administration',
+  // Version 0.13.0: site administration (site-administration.md), and the public contact form.
+  'Category administration', 'Audit log', 'Contact', 'Contact messages'];
 const SESSION_STATES = ['anonymous', 'mfa_required', 'mfa_enrollment_required', 'authenticated'];
 // Adding an operation that returns a secret means editing this list on purpose.
 const CREDENTIAL_OPERATIONS = ['getCsrfToken', 'beginMfaEnrollment', 'confirmMfaEnrollment', 'regenerateRecoveryCodes', 'reportDonation',
@@ -303,6 +305,31 @@ function structuralRules(doc) {
     if (forbidden in (schemas.DisbursementRequest?.properties ?? {})) bad(`DisbursementRequest must not accept "${forbidden}"`);
   }
   if (!schemas.LedgerEntry.properties.reason || schemas.LedgerEntry.required.includes('reason')) bad('LedgerEntry.reason must exist and be optional');
+
+  // Site administration (version 0.13.0, site-administration.md). Each screen's operations need
+  // their own permission; the contact form answers 202 with no body, the same for every outcome
+  // that is not a refusal, and has no field that would send the sender anything.
+  for (const [prefix, permission] of [['/admin/categor', 'categories.manage'], ['/admin/category-order', 'categories.manage'],
+    ['/admin/audit', 'audit.read'], ['/admin/contact-messages', 'contact_messages.read']]) {
+    const routes = Object.keys(doc.paths).filter(route => route.startsWith(prefix));
+    if (routes.length === 0) bad(`${prefix}: missing`);
+    for (const route of routes) {
+      for (const operation of Object.values(doc.paths[route])) {
+        if (operation['x-permission'] !== permission) bad(`${operation.operationId}: needs ${permission}`);
+      }
+    }
+  }
+  const contact = doc.paths['/contact']?.post;
+  if (!contact) bad('POST /contact: missing');
+  else {
+    const success = Object.keys(contact.responses).filter(status => status.startsWith('2'));
+    if (JSON.stringify(success) !== '["202"]' || deref(contact.responses['202']).content) bad('sendContactMessage: answers one 202 with no body');
+    if (contact.responses['404'] || contact.responses['409']) bad('sendContactMessage: never answers 404 or 409');
+  }
+  for (const property of Object.keys(schemas.ContactMessageRequest?.properties ?? {})) {
+    if (!['name', 'email', 'topic', 'giftReference', 'message', 'website'].includes(property)) bad(`ContactMessageRequest: property "${property}" is not a field of the contact form`);
+  }
+  if ((schemas.AuditEvent?.properties ?? {}).clientAddress) bad('AuditEvent: the client address is shown only when one event is opened');
 
   // The CSRF token is described consistently.
   if (schemas.CsrfToken.properties.headerName.const !== doc.components.parameters.CsrfHeader.name) bad('CsrfToken.headerName must equal the name of the CsrfHeader parameter');

@@ -13,6 +13,7 @@ const CASE_ADMIN_TAGS=new Set(["Case administration"]);
 const MONEY_TAGS=new Set(["Money administration"]);
 const CURRENCY_TAGS=new Set(["Currencies"]);
 const SUPER_ADMIN_TAGS=new Set(["Payment-method administration","Staff administration"]);
+const SITE_ADMIN_TAGS=new Set(["Category administration","Audit log","Contact","Contact messages"]);
 const PUBLIC_AUDIENCES=new Set(["public","shared"]);
 
 function generate(spec){
@@ -62,7 +63,7 @@ function generate(spec){
 
  // Identity: private schemas and operations. Shared types are imported from the public file.
  imported.clear();
- const body=[],operations=[],paths=[],donationOps=[],donationPaths=[],teamOps=[],teamPaths=[],accountOps=[],accountPaths=[],emailOps=[],emailPaths=[],caseOps=[],casePaths=[],moneyOps=[],moneyPaths=[],currencyOps=[],currencyPaths=[],superOps=[],superPaths=[];
+ const body=[],operations=[],paths=[],donationOps=[],donationPaths=[],teamOps=[],teamPaths=[],accountOps=[],accountPaths=[],emailOps=[],emailPaths=[],caseOps=[],casePaths=[],moneyOps=[],moneyPaths=[],currencyOps=[],currencyPaths=[],superOps=[],superPaths=[],siteOps=[],sitePaths=[];
  const isDonationOperation=op=>(op.tags??[]).every(tag=>DONATION_TAGS.has(tag));
  const isTeamOperation=op=>(op.tags??[]).every(tag=>TEAM_TAGS.has(tag));
  const isAccountOperation=op=>(op.tags??[]).every(tag=>ACCOUNT_TAGS.has(tag));
@@ -71,12 +72,13 @@ function generate(spec){
  const isMoneyOperation=op=>(op.tags??[]).every(tag=>MONEY_TAGS.has(tag));
  const isCurrencyOperation=op=>(op.tags??[]).every(tag=>CURRENCY_TAGS.has(tag));
  const isSuperAdminOperation=op=>(op.tags??[]).every(tag=>SUPER_ADMIN_TAGS.has(tag));
+ const isSiteAdminOperation=op=>(op.tags??[]).every(tag=>SITE_ADMIN_TAGS.has(tag));
  for(const [name,s] of Object.entries(schemas))if(!isPublicSchema(name))body.push("export type "+name+" = "+type(s,name)+";");
  for(const [route,item] of Object.entries(spec.paths)){
   for(const [method,op] of Object.entries(item)){
    if(isPublicOperation(op))continue;
    if(method!=="get"&&method!=="post")throw Error("Unsupported identity method at "+route);
-   const donation=isDonationOperation(op),team=isTeamOperation(op),own=isAccountOperation(op),mail=isEmailOperation(op),cases=isCaseAdminOperation(op),money=isMoneyOperation(op),currency=isCurrencyOperation(op),superAdmin=isSuperAdminOperation(op);
+   const donation=isDonationOperation(op),team=isTeamOperation(op),own=isAccountOperation(op),mail=isEmailOperation(op),cases=isCaseAdminOperation(op),money=isMoneyOperation(op),currency=isCurrencyOperation(op),superAdmin=isSuperAdminOperation(op),siteAdmin=isSiteAdminOperation(op);
    const id=op.operationId;
    const grouped={query:[],path:[]};
    for(const param of op.parameters??[]){
@@ -99,8 +101,8 @@ function generate(spec){
    const states=op["x-session-state"];
    if(!Array.isArray(states)||!states.length)throw Error("Missing x-session-state: "+id);
    const entry="  "+id+": { method: "+quote(method.toUpperCase())+"; request: "+request+"; response: "+response+"; status: "+status+"; query: { "+grouped.query.join(" ")+" }; path: { "+grouped.path.join(" ")+" }; allowedStates: "+states.map(quote).join(" | ")+"; };";
-   (donation?donationOps:team?teamOps:own?accountOps:mail?emailOps:cases?caseOps:money?moneyOps:currency?currencyOps:superAdmin?superOps:operations).push(entry);
-   (donation?donationPaths:team?teamPaths:own?accountPaths:mail?emailPaths:cases?casePaths:money?moneyPaths:currency?currencyPaths:superAdmin?superPaths:paths).push("  "+id+": "+quote(route)+",");
+   (donation?donationOps:team?teamOps:own?accountOps:mail?emailOps:cases?caseOps:money?moneyOps:currency?currencyOps:superAdmin?superOps:siteAdmin?siteOps:operations).push(entry);
+   (donation?donationPaths:team?teamPaths:own?accountPaths:mail?emailPaths:cases?casePaths:money?moneyPaths:currency?currencyPaths:superAdmin?superPaths:siteAdmin?sitePaths:paths).push("  "+id+": "+quote(route)+",");
   }
  }
  const csrf=spec.components.parameters.CsrfHeader.name;
@@ -116,7 +118,8 @@ function generate(spec){
   "/** Case administration (contract/case-administration.md, version 0.9.0). Needs cases.manage, case_updates.post, cases.review or fund.manage as each operation says. */","export interface CaseAdminOperations {",...caseOps,"}","","export const caseAdminPaths = {",...casePaths,"} as const;","",
   "/** Money out (contract/money-out.md, version 0.10.0): disbursements, their proof, transfers and corrections. */","export interface MoneyOperations {",...moneyOps,"}","","export const moneyPaths = {",...moneyPaths,"} as const;","",
   "/** Currencies (contract/currencies.md, version 0.11.0): the three currencies and their rates. The read is public; setting a rate needs exchange_rates.manage. */","export interface CurrencyOperations {",...currencyOps,"}","","export const currencyPaths = {",...currencyPaths,"} as const;","",
-  "/** Super administration (contract/super-administration.md, version 0.12.0): payment methods and administrators. Needs payment_methods.manage or staff.manage; every change carries the re-check. */","export interface SuperAdminOperations {",...superOps,"}","","export const superAdminPaths = {",...superPaths,"} as const;",""];
+  "/** Super administration (contract/super-administration.md, version 0.12.0): payment methods and administrators. Needs payment_methods.manage or staff.manage; every change carries the re-check. */","export interface SuperAdminOperations {",...superOps,"}","","export const superAdminPaths = {",...superPaths,"} as const;","",
+  "/** Site administration (contract/site-administration.md, version 0.13.0): categories (categories.manage), the audit log (audit.read), contact messages (contact_messages.read), and the public contact form (sendContactMessage, any session state). No re-check. */","export interface SiteAdminOperations {",...siteOps,"}","","export const siteAdminPaths = {",...sitePaths,"} as const;",""];
  return {publicApi:result.join("\n"),identityApi:identity.join("\n")};
 }
 

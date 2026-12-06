@@ -331,3 +331,27 @@ After the milestone 7 review (F1: a NUL in either field answered 500; N1: the AP
 | The operator commands (backend review R1) | Like the screens, they trim the spaces at either end of what is typed; a value that still breaks the rule is refused with a message and nothing changes. |
 | Payment-method names | The contract now states the checks built since 0.12.0: Unicode NFC, and a name that is a payment card number refused with `card_number` (DL 3.3). |
 | The operator's definition file | A recipient label or value with a line break or another control character is refused, as through the screens. |
+
+## Approved on 2026-12-05: site administration (milestone 8, contract 0.13.0)
+
+The owner accepted every recommendation of the M8A questions. Messages of support and recurring giving are dropped for now; search stays as built. The owner also accepted the design choices D1 to D17 of `contract/M8A-review.md` the same day.
+
+| Topic | Approved decision |
+|---|---|
+| Scope | One milestone: categories, the audit log, the contact form, and the milestone 7 open items. |
+| Categories | A new permission, `categories.manage`, for the super administrator only; no re-check; every change audited; no email. Add (identifier typed once), change the names, reorder, deactivate and reactivate; never delete. |
+| The audit log | `/admin/audit`: every event, newest first, 50 a page, filters by time, kind, person and outcome; reading needs the permission only; no export. Client addresses only when one event is opened. Each search is itself recorded (the filters, not the results). Events kept for good, to revisit before launch. |
+| The contact form | Anyone, on the contact page beside the address: name, an address to answer to, topic, optional gift reference, message; no attachment; card numbers refused; "Other" opens it. Stored and read on `/admin/messages`; also emailed to info@apv.life with the sender as Reply-To; nothing ever emailed to the sender. 3 an hour and 10 a day per client address, 100 a day for the site (replaced below), a hidden field, no CAPTCHA. Deleted after 12 months, sooner by a super administrator, audited without the text. |
+| Milestone 7 open items | Recipient values keep refusing card numbers, now written down with NFC. Staff display names, identity checks, payment-method names, category labels and the contact name refuse invisible and direction characters, as payer and public names do; stored values unchanged. Recipient fields, instructions and the attestation show their own error. |
+
+After the backend review of the contract (same day), the owner chose:
+
+| Topic | Approved decision |
+|---|---|
+| Contact form limits | Per client address 3 an hour and 10 a day (the UTC day); for the whole site 20 messages in the last 60 minutes, so the form closes for at most an hour (replaces 100 a day). |
+| Who acted, in the audit log | Recorded correctly from contract 0.13.0: a visitor who is not signed in and a scheduled task are shown as the system, and the account an attempt concerns is its target. |
+| Recipient labels and values | Also refuse invisible and direction characters, on the screen and in the operator's definition file. |
+| Opening one audit event | Recorded, without the client address it shows. |
+| Whose event was opened | Recording the opening of one audit event also names the account that event was about, so a search for that person shows who saw their address. |
+
+The owner also confirmed the design choices refined by the backend review and its re-check (who acted is defined by what each request proved; a signed audit cursor tied to the account; the contact message rules for long numbers and tracking codes).
