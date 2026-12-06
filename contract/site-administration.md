@@ -1,6 +1,6 @@
 # Site administration: categories, the audit log and the contact form
 
-Rules behind contract 0.13.0 (milestone 8): the category screen, the audit log screen, the public contact form and the screen where its messages are read, and three rules carried over from milestone 7. Tags: **[Approved]** is an owner decision (the M8A answers of 2026-12-05, `docs/decisions.md`); **[M8 design]** is a design choice of `M8A-review.md` (D1 to D17), accepted by the owner on 2026-12-05 and refined after the backend review of c73d7d2; **[Approved, M8A B1]** to **B4** are the owner's answers of 2026-12-05 to the questions of that review. Untagged rules carry over from the contracts they cite.
+Rules behind contract 0.13.0 (milestone 8): the category screen, the audit log screen, the public contact form and the screen where its messages are read, and three rules carried over from milestone 7. Tags: **[Approved]** is an owner decision (the M8A answers of 2026-12-05, `docs/decisions.md`); **[M8 design]** is a design choice of `M8A-review.md` (D1 to D17), accepted by the owner on 2026-12-05 and refined after the backend review of c73d7d2 and its re-check of 87e6d74 (the refinements confirmed by the owner the same day); **[Approved, M8A B1]** to **B5** are the owner's answers of 2026-12-05 to the questions of those reviews. Untagged rules carry over from the contracts they cite.
 
 Abbreviations: DL `donation-lifecycle.md`, I&S `identity-and-security.md`, EM `email.md`, SA `super-administration.md`, CA `case-administration.md`, TM `team-members.md`.
 
@@ -74,7 +74,7 @@ Activating and deactivating take no body. Every change answers the category as 2
 | `kind` | One kind of section 3.2 |
 | `person` | An email address: events where the account that now has this address acted or was acted on. An address that has no account finds nothing. |
 | `outcome` | `success`, `failure` or `refused` |
-| `before` | **[M8 design, D7]** For "Older": the previous answer's `next`, with the same filters. `next` is an opaque value the server issues for a recorded search: it holds the number of the search's `audit.searched` record, a hash of the filters and the last event shown, signed with a server key. A `before` that is not such a value, or that does not match the filters sent, is 400. `next` is null when no older event matches. So "Older" always follows a recorded first page (3.4). |
+| `before` | **[M8 design, D7]** For "Older": the previous answer's `next`, with the same filters. `next` is an opaque value the server issues for a recorded search: it carries the number of the search's `audit.searched` record and of the last event shown, and a signature over those two numbers, the account that searched and the filters (as checked, the address lower-cased); never the filters themselves. The key is the site's hash key with a label of its own, as the tracking code and the upload token use (DL 3.6): no new secret. A `before` that is not such a value, that another account uses, or that does not match the filters sent, is 400 on field `before`, code `invalid_value`. `next` is null when no older event matches. So "Older" always follows a recorded first page (3.4). |
 
 Each event in the list:
 
@@ -85,11 +85,17 @@ Each event in the list:
 | `type` | The event type as recorded, such as `payment_method.details_published` |
 | `kind` | Its kind (3.2) |
 | `outcome` | `success`, `failure` or `refused` |
-| `actor` | Who acted: the account the request was fully signed in as (`accountId`, `displayName`, `email`); `operator`, with the operating-system user, for an operator command; or `system`, for a visitor who is not signed in and for a scheduled task, whose name is then the `task` detail. **[M8 design, D7]** An account deleted since then is shown as `deleted`, with no name or address. |
-| `target` | The account the event is about, in the same form, when it is not the actor; otherwise null. A failed sign-in with someone's address has `system` as actor and that account as target. |
+| `actor` | Who acted: the account (`accountId`, `displayName`, `email`) when the request proves to be its holder, by a session signed in as it (fully, or past its password while a second factor is owed) or, in the request itself, by its right password or one of its valid links; `operator`, with the operating-system user, for an operator command; or `system` otherwise: a request that proves no account, and a scheduled task, whose name is then the `task` detail. **[M8 design, D7]** An account deleted since then is shown as `deleted`, with no name or address. |
+| `target` | The account the event is about, in the same form, when it is known and is not the actor; otherwise null. A wrong password with someone's address has `system` as actor and that account as target; a successful sign-in has the account as actor and no target. |
 | `details` | The event's details as recorded: a list of `name` and `value` texts, by name, with a fixed set of names per event type (I&S 10.1). Never a password, code, link, token or session identifier; none is ever recorded. A keyed hash of an address (`email_hash`, I&S 7) is shown as recorded: it cannot be turned back into the address. |
 
-**[Approved, M8A B2]** What is recorded changes from 0.13.0 to match these fields (I&S 10.1). The attempts made before sign-in (`session.sign_in` and `session.throttled`, a refused link of `credential.redeem` or `account.email_confirmation`, `account.reset_requested`) are recorded with no actor and the account as target. Scheduled tasks (the retention task and the evidence, picture, team-photo and case sweeps) are recorded with no operator and their name in a `task` detail. An event on one's own account while signed in has the account as actor and no target. There is no production data yet; events written before 0.13.0 are shown as recorded.
+**[Approved, M8A B2]** What is recorded changes from 0.13.0 to match these fields (I&S 10.1), by what each request proved, not by event type:
+
+- **No actor**, the account as target when it is known: a wrong password (`session.sign_in`, failure); a sign-in refused by its counters before the password is checked (`session.throttled` at sign-in, which has no target, the counters running before the account is looked up); a refused link (`credential.redeem`, `account.email_confirmation`); a request that only names an address (`account.reset_requested`); a session the server ended because the account changed (`session.revoked`).
+- **The account as actor**, no target: everything its holder did with a session past its password or with a valid link, such as a successful sign-in, the second factor (`session.second_factor`), enrollment (`mfa.enroll`, `mfa.enroll_confirm`), a redeemed link, a sign-up confirmed (`account.sign_up_confirmed`, `session.signed_in_by_sign_up`), `account.enrollment_window_closed`, `session.state_conflict`, and a counter that refuses a signed-in request (`session.throttled` on a password change, an account deletion, new recovery codes or a second-factor code).
+- **`system`, named in a `task` detail**: every scheduled task: the retention task; the evidence, profile-picture, team-photo and case sweeps; the case email jobs; the email outbox worker; the contact expiry of 5.4. A sweep started by its operator command is recorded as that command (`operator`).
+
+There is no production data yet; events written before 0.13.0 are shown as recorded.
 
 The screen shows each type in words, in English and French; a type it does not know is shown as recorded. Reading needs `audit.read` only: no re-check, **[Approved, M8A A1]** no export.
 
@@ -113,7 +119,7 @@ The screen shows each type in words, in English and French; a type it does not k
 
 ### 3.3 One event
 
-`GET /admin/audit/events/{eventId}` answers one event: the fields of 3.1, and also `clientAddress` (the client address recorded, or null) and `requestId`. **[Approved, M8A A2]** The client address is shown only here, when one event is opened: never in the list and never as a filter. An unknown identifier is 404 `audit_event_not_found`. **[Approved, M8A B4]** Opening an event is recorded: `audit.event_opened`, with the event's number and its kind, never the address shown.
+`GET /admin/audit/events/{eventId}` answers one event: the fields of 3.1, and also `clientAddress` (the client address recorded, or null) and `requestId`. **[Approved, M8A A2]** The client address is shown only here, when one event is opened: never in the list and never as a filter. An unknown identifier is 404 `audit_event_not_found`. **[Approved, M8A B4]** Opening an event is recorded: `audit.event_opened`, with the event's number and its kind, never the address shown. **[Approved, M8A B5]** Its target is the account the opened event was about (that event's target, or else its actor), so a search for that person shows who opened their events and saw their address.
 
 ### 3.4 Reading the log is recorded
 
@@ -137,7 +143,7 @@ The screen shows each type in words, in English and French; a type it does not k
 | `email` | The address to answer to: 6 to 254 characters, the address rule of I&S 2.1 (as `POST /admin/staff`) |
 | `topic` | `gift` (a gift), `case` (a case), `giving` (giving another way), `other` (something else) |
 | `giftReference` | Optional. A gift's reference, the first two groups of its tracking code (`DonationReference`, such as `ABCD-2345`). **[M8 design, D10]** A whole tracking code is 400 with field code `tracking_code`: it is the secret that shows a gift's status (DL 5), and the organisers never need it. |
-| `message` | 10 to 2,000 characters, in Unicode NFC. The text rule of DL 3.3, except that line breaks are allowed: U+000A only; a carriage return, U+2028 and U+2029 are `invalid_format`, never converted. **[M8 design, D11]** A message that contains a payment card number is 400 `card_number`, and one that contains a whole tracking code is 400 `tracking_code`; neither is stored or logged. The rules, which err toward refusing (the page says why): **a card number** is any 13 to 19 digits in a row, single spaces or dashes between digits ignored, with a valid check digit, looked for from every starting digit and at every length; **a tracking code** is five groups of four characters of the code's alphabet (DL 5), case ignored, separated by a dash, a space or nothing. |
+| `message` | 10 to 2,000 characters, in Unicode NFC. The text rule of DL 3.3, except that line breaks are allowed: U+000A only; a carriage return, U+2028 and U+2029 are `invalid_format`, never converted. **[M8 design, D11]** A message that contains a payment card number is 400 `card_number`, and one that contains a whole tracking code is 400 `tracking_code`; neither is stored or logged. The rules, which err toward refusing (the page says why): **a card number** is any 13 to 19 digits in a row, single spaces or dashes between digits ignored, with a valid check digit, looked for from every starting digit and at every length; **a tracking code** is five groups of four characters of the code's alphabet (DL 5), case ignored, separated by a dash, a space or nothing, standing alone: not preceded or followed by a letter or a digit, so a longer number or token is not one. |
 | `website` | **[M8 design, D9]** The hidden field of 4.4. People leave it empty or leave it out. Any text is accepted there, of any length within the body's 16 KiB. |
 
 Accepted: 202, with no body. The message is stored with the instant, the language of the page (`Accept-Language`, `en` or `fr`) and, **[M8 design, D17]** when the session is fully signed in, the account. No other request of this contract creates a message.
@@ -147,7 +153,7 @@ A signed-in person finds their display name and their account's address filled i
 ### 4.2 What the page says
 
 - **202:** the message was sent; the organisers answer by email at the address given; the form is emptied.
-- **400:** each refused field shows its own error, as every form.
+- **400:** each refused field shows its own error, as every form. On the message, `card_number` and `tracking_code` also say what to do: "If it is not a card number, put a dot or a slash between groups of digits, or give only the last four." / « Si ce n'est pas un numéro de carte, mettez un point ou une barre oblique entre les groupes de chiffres, ou n'en donnez que les quatre derniers. » The card rule errs toward refusing: about half of all 15-digit numbers, and most longer runs, are taken for one.
 - **429** (4.3): "You have sent several messages already. Try again later, or write to info@apv.life."
 - **503 `contact_paused`** (4.3): "The form is closed for the moment. Write to info@apv.life." The address is always on the page.
 
@@ -208,7 +214,7 @@ The answer also carries `counts`: how many messages are open and how many answer
 
 ### 5.3 Deleting
 
-`POST /admin/contact-messages/{messageId}/delete`, with no body: deletes the message at once, for example when its sender asks, and answers 204. Audited without the message: its identifier, topic and arrival only. An unknown or already deleted message is 404 `contact_message_not_found`.
+`POST /admin/contact-messages/{messageId}/delete`, with no body: deletes the message at once, for example when its sender asks, and answers 204. Audited without the message: its identifier, topic and arrival only. A deleted message no longer counts toward the site bound of 4.3, so after removing a flood the super administrator reopens the form. An unknown or already deleted message is 404 `contact_message_not_found`.
 
 ### 5.4 After 12 months
 
@@ -289,7 +295,7 @@ The permission is checked at step 6, before the path's identifier is looked at (
 | `category.order_set` | Previous and new order, actor |
 | `category.activated`, `category.deactivated` | Category, actor |
 | `audit.searched` | The filters (3.4), actor; the account the person filter matched as target |
-| `audit.event_opened` | The event's number and kind, actor; never its client address (3.3) |
+| `audit.event_opened` | The event's number and kind, actor; the opened event's account as target (B5); never its client address (3.3) |
 | `contact.paused` | The site counter started to hold (4.3) |
 | `contact_message.answered`, `contact_message.reopened` | Message identifier, actor |
 | `contact_message.deleted` | Message identifier, topic, when it arrived, actor (5.3) |

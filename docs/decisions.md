@@ -352,3 +352,6 @@ After the backend review of the contract (same day), the owner chose:
 | Who acted, in the audit log | Recorded correctly from contract 0.13.0: a visitor who is not signed in and a scheduled task are shown as the system, and the account an attempt concerns is its target. |
 | Recipient labels and values | Also refuse invisible and direction characters, on the screen and in the operator's definition file. |
 | Opening one audit event | Recorded, without the client address it shows. |
+| Whose event was opened | Recording the opening of one audit event also names the account that event was about, so a search for that person shows who saw their address. |
+
+The owner also confirmed the design choices refined by the backend review and its re-check (who acted is defined by what each request proved; a signed audit cursor tied to the account; the contact message rules for long numbers and tracking codes).

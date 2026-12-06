@@ -177,7 +177,7 @@ Turning sign-up on in production is the owner's act, after `email-test` has work
 | Primary action | Optional. A rounded button, green `#087f5b`, white text, which stays a working text link when styles are dropped. |
 | Secondary action | Optional. A text link. |
 | Notice | Optional. Discreet small text (the tax notice of gift emails). |
-| Footer | Separated by a subtle rule: the slogan **SOLIDARITÉ · ENTRAIDE · IMPACT** (the same in both languages), the name APV-GAKASINAY and the mission line, the contact line, and the link that fits the recipient (6.3). |
+| Footer | Separated by a subtle rule: the slogan **SOLIDARITÉ · ENTRAIDE · IMPACT** (the same in both languages), the name APV-GAKASINAY and the mission line, the contact line (**[0.13.0]** not in the organisers' copy of a contact message, `site-administration.md` 4.5), and the link that fits the recipient (6.3). |
 
 **Colours.** **[Approved]** The logo's own (blue `#0f6e99`, gold `#f8a80f`, green `#55a52a`, navy `#042747`) and the site's green `#087f5b` win over every other suggestion. Neutral greys (the panel, secondary text, borders, the page background) are the implementation's choice, with text contrast of at least 4.5 to 1 against its background.
 

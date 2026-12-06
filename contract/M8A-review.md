@@ -5,7 +5,7 @@ The contract for the rest of super administration: categories, the audit log and
 - Baseline: `main` at `be2c272` (milestone 7 merged).
 - Branch: `contract/m8-site-admin`.
 - Contract version: 0.13.0 (minor bump). Twelve operations (four reads, one public form, seven changes) and one permission are added. One input rule narrows: display names, identity checks and payment-method names refuse invisible and direction characters (D16).
-- Status: **proposed.** The owner's decisions of 2026-12-05 are in force. The owner accepted D1 to D17 on 2026-12-05. The backend agent reviewed c73d7d2 ("Contract 0.13.0 Backend Review (c73d7d2)"); the owner answered its four questions (B1 to B4) the same day; its findings are taken below. D6, D7, D8, D9, D11, D12, D13 and D16 were refined by the review: the owner to re-confirm.
+- Status: **proposed.** The owner's decisions of 2026-12-05 are in force. The owner accepted D1 to D17 on 2026-12-05. The backend agent reviewed c73d7d2 ("Contract 0.13.0 Backend Review (c73d7d2)"); the owner answered its four questions (B1 to B4) the same day; its findings are taken below. The backend agent re-checked 87e6d74 ("Contract 0.13.0 Backend Re-check (87e6d74)"); its findings are taken below, with the owner's answer B5. The owner confirmed the refined D6, D7, D8, D9, D11, D12, D13 and D16, and the re-check fixes, on 2026-12-05.
 
 | File | What |
 |---|---|
@@ -41,6 +41,8 @@ All on 2026-12-05 (vault "M8A Categories, Audit Log and Contact Form Decisions",
 | Who acted, in the audit log | Recorded correctly from 0.13.0: a visitor not signed in and a scheduled task are `system` (the task named), the account concerned is the target | B2 (M3) |
 | Recipient labels and values | Also follow the name rule (invisible and direction characters), on the screen and in the definition file | B3 (L2) |
 | Opening one audit event | Recorded (`audit.event_opened`), never the address shown; replaces "opening one event is not recorded" of A3 | B4 (N6) |
+| Whose event was opened | `audit.event_opened` names the opened event's account as target | B5 (re-check Nc) |
+| The refinements | D6, D7, D8, D9, D11, D12, D13 and D16 as refined, and the re-check fixes, confirmed | After the re-check |
 
 Also decided that day: messages of support and recurring giving are dropped for now; search stays as built.
 
@@ -96,6 +98,20 @@ Additions, and two narrowings. `Permission` gains `categories.manage`; `audit.re
 | N9 | Each field's whole rule | The table of SI 6.1 |
 | N10 | Wording: `{language}`, the message block, `DisplayName` | SI 11; the `DisplayName` description |
 
+## Backend re-check of 87e6d74
+
+"Contract 0.13.0 Backend Re-check (87e6d74)", 2026-12-05: every finding of c73d7d2 taken and buildable. New findings as taken:
+
+| # | Finding | Taken |
+|---|---|---|
+| R1 | The B2 actor rule went by event type; `session.sign_in` and `session.throttled` are also written after the password | The actor is defined by what the request proved (its session, its right password or a valid link); the three lists in SI 3.1; I&S 10.1, `AuditActor`; test 3.5b |
+| R2 | Tasks missing; sweeps run by their command | Every scheduled task is `system` with a `task` detail, the list completed; a sweep run by its command is `operator` (SI 3.1) |
+| R3 | The cursor not tied to the account; it carried a hash of the filters | Signed over the search, the last event, the account and the filters, which it does not carry; the site's hash key with its own label; 400 field `before`, `invalid_value`; test 3.2b |
+| R4 | The contains rules refuse most long numbers | A tracking code must stand alone; the 400 says how to write a long number (SI 4.2); test 4.4b |
+| Na | EM 2.5's footer row | Excepts the organisers' copy |
+| Nb | Test 2.15 wording | A new case, or one changing to `housing` |
+| Nc | `audit.event_opened`'s target; deletion frees places | Owner answer B5; SI 5.3 |
+
 ## For the backend build
 
-A category write path with locks (8.1) and the audit events of section 9; the audit read with its kinds table (3.2), page by `id`, and `audit.searched`; a `contact_message` table (identifier `cmsg_…`, the fields of 5.1, `account_id` nullable, `answered_at`, `answered_by_account_id`), its counters, brake and daily expiry; the organisers' email kind in class 3; the name rule of 6.1 wherever a display name, identity check, method name or recipient label or value is accepted. From the review: an index on `audit_event.actor_account_id` for the person filter; the `email_outbox` category check widened for the organisers' copy, with a per-row `Reply-To`; `Permissions.operational` returning the three permissions; the actor recording of 3.1 (B2); the HMAC-signed cursor of 3.1.
+A category write path with locks (8.1) and the audit events of section 9; the audit read with its kinds table (3.2), page by `id`, and `audit.searched`; a `contact_message` table (identifier `cmsg_…`, the fields of 5.1, `account_id` nullable, `answered_at`, `answered_by_account_id`), its counters, brake and daily expiry; the organisers' email kind in class 3; the name rule of 6.1 wherever a display name, identity check, method name or recipient label or value is accepted. From the review: an index on `audit_event.actor_account_id` for the person filter; the `email_outbox` category check widened for the organisers' copy, with a per-row `Reply-To`; `Permissions.operational` returning the three permissions; the actor recording of 3.1 (B2, R1, R2), which changes `AuditEvent.account()` and the identity, task and sweep writers, and the integration tests that read the actor and target columns; the signed cursor of 3.1 (R3), with the audit insert returning the record's number; a scope-aware maintenance delete (or a table of their own) so the daily contact rows are kept 25 hours.

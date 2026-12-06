@@ -670,7 +670,7 @@ Deliberate choices:
 | Role or `can_disburse` changed | Account, old and new value, operator |
 | **[0.12.0]** Administrators changed in the browser; a refused re-check | As `super-administration.md` 7, with the account as actor |
 | **[0.13.0]** Categories changed; a search of the audit log, an event opened; a contact message marked, deleted or expired; the contact form paused | As `site-administration.md` 9 |
-| **[0.13.0]** Who acted, for every event above | From 0.13.0 (`site-administration.md` 3.1, owner answer B2): the actor is the account the request was fully signed in as, the operator for an operator command, or none for a visitor who is not signed in and for a scheduled task (named in a `task` detail); the target is the account the event is about when it is not the actor. So a failed sign-in with someone's address records no actor and that account as target. |
+| **[0.13.0]** Who acted, for every event above | From 0.13.0 (`site-administration.md` 3.1, owner answer B2): the actor is the account when the request proves to be its holder (a session signed in as it, fully or past its password, or its right password or a valid link in the request), the operator for an operator command, and none otherwise and for a scheduled task (named in a `task` detail); the target is the account the event is about, when known and not the actor. So a wrong password with someone's address records no actor and that account as target, and a successful sign-in the account as actor. The lists are in `site-administration.md` 3.1. |
 | Session ended by the security-version check | Account, reason |
 | Refused change that would leave no usable super administrator | Account, operator |
 | Site bootstrapped (first usable super administrator) | Account |
