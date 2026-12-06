@@ -10,12 +10,14 @@ import { superAdmin, type StaffAccount, type StaffCreate, type StaffLink, type S
 import { useI18n } from '../i18n/I18nContext';
 import { fill, Flow, formatTime, LinkPanel, SuperAdmin, Text, typed, useEmailOn } from './super-admin-shared';
 import { superAdminCopy, type SuperAdminCopy } from './super-admin-copy';
+import { breaksNameRule, length } from '../forms/text-rules';
 import '../donations/donations.css';
 import './staff.css';
 
 const PERMISSION = 'staff.manage';
 const EMAIL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
-const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/; // contract 0.12.1 (I&S 2.1, SA 4.7): control characters (C0, DEL, C1), U+2028, U+2029
+// The name rule (contract/site-administration.md 6.1): control characters, U+2028, U+2029, and the
+// characters that change the direction of text or show as nothing; on the display name and the identity check.
 type Shown = { link: StaffLink; name: string; email: string };
 const cardHeading = (id: string) => `staff-${id}`;
 
@@ -109,7 +111,8 @@ function IdentityForm({ id, c, submit }: { id: string; c: SuperAdminCopy; submit
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const check = typed(new FormData(event.currentTarget), 'identityCheck');
-    if (check.length < 1 || check.length > 200 || CONTROL.test(check)) { setProblem(c.staff.identityInvalid); return; }
+    if (length(check) < 1 || length(check) > 200) { setProblem(c.staff.identityInvalid); return; }
+    if (breaksNameRule(check)) { setProblem(c.chars); return; }
     setProblem(null); submit(check);
   }
   return <form onSubmit={onSubmit} noValidate>
@@ -125,7 +128,8 @@ function AddForm({ c, locale, submit }: { c: SuperAdminCopy; locale: Locale; sub
     const email = typed(data, 'email'); const displayName = typed(data, 'displayName');
     const found: Record<string, string> = {};
     if (email.length < 6 || email.length > 254 || !EMAIL.test(email)) found.email = c.staff.emailInvalid;
-    if (displayName.length < 1 || displayName.length > 80 || CONTROL.test(displayName)) found.displayName = c.staff.displayInvalid;
+    if (length(displayName) < 1 || length(displayName) > 80) found.displayName = c.staff.displayInvalid;
+    else if (breaksNameRule(displayName)) found.displayName = c.chars;
     setProblems(found);
     if (Object.keys(found).length > 0) return;
     submit({ email, displayName, canDisburse: data.get('canDisburse') === 'on', locale: data.get('locale') === 'fr' ? 'fr' : 'en' });

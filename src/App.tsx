@@ -15,6 +15,9 @@ import { DashboardPage } from './staff/Dashboard';
 import { RatesPage } from './staff/RatesPage';
 import { PaymentMethodPage, PaymentMethodsPage } from './staff/PaymentMethodsPage';
 import { StaffPage } from './staff/StaffPage';
+import { CategoriesPage } from './staff/CategoriesPage';
+import { AuditPage } from './staff/AuditPage';
+import { MessagesPage } from './staff/MessagesPage';
 import { DeleteAccountPage, EmailSettingsPage, MyGiftsPage, MyPicturePage } from './account/AccountPages';
 
 const router = createBrowserRouter([
@@ -62,6 +65,9 @@ const router = createBrowserRouter([
       { path: '/admin/payment-methods', element: <PaymentMethodsPage /> },
       { path: '/admin/payment-methods/:methodId', element: <PaymentMethodPage /> },
       { path: '/admin/staff', element: <StaffPage /> },
+      { path: '/admin/categories', element: <CategoriesPage /> },
+      { path: '/admin/audit', element: <AuditPage /> },
+      { path: '/admin/messages', element: <MessagesPage /> },
     ] },
     { path: '*', element: <MissingState /> },
   ] },

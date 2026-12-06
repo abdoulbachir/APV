@@ -21,6 +21,13 @@ export function artworkSource(artwork: CaseArtwork) {
 
 // Fixture-specific imagery is separate from the UI and applies only in mock mode.
 const sampleArtwork: Readonly<Record<string, CaseArtwork>> = { 'HELP-014': 'home' };
-export function getCaseArtwork(code: string): CaseArtwork {
-  return import.meta.env.VITE_API_MODE === 'mock' ? sampleArtwork[code] ?? 'renewal' : 'renewal';
+// A case's illustration is chosen by its category (contract/site-administration.md 2.2): the six first
+// categories keep theirs, and any other category, one added on /admin/categories included, uses that
+// of `other`. Today the six share one illustration.
+const byCategory: Readonly<Record<string, CaseArtwork>> = {
+  education: 'renewal', medical: 'renewal', housing: 'renewal', family: 'renewal', emergency: 'renewal', other: 'renewal',
+};
+export function getCaseArtwork(code: string, category?: string): CaseArtwork {
+  const sample = import.meta.env.VITE_API_MODE === 'mock' ? sampleArtwork[code] : undefined;
+  return sample ?? (category !== undefined && Object.hasOwn(byCategory, category) ? byCategory[category]! : byCategory.other!);
 }

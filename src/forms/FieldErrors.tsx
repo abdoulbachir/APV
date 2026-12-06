@@ -3,6 +3,8 @@
 // problem with a link to its field. The summary takes the focus, so the page scrolls to it and a
 // screen reader reads it. Nothing here is sent anywhere.
 import { useEffect, useRef } from 'react';
+import { useI18n } from '../i18n/I18nContext';
+import { colon } from '../i18n/typography';
 
 /** Problems by the id of the input they belong to. */
 export type FieldErrors = Record<string, string>;
@@ -22,7 +24,7 @@ export function FieldError({ id, fields }: { id: string; fields: FieldErrors }) 
 
 /** The summary. `shown` changes on every refusal, so the focus moves to it each time. */
 export function ErrorSummary({ problems, title, labels }: { problems: Problems; title: string; labels: Record<string, string> }) {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null); const { locale } = useI18n();
   const entries = Object.entries(problems.fields);
   useEffect(() => {
     if (problems.shown && box.current) { box.current.focus({ preventScroll: true }); box.current.scrollIntoView({ block: 'center' }); }
@@ -32,7 +34,7 @@ export function ErrorSummary({ problems, title, labels }: { problems: Problems; 
     <p>{problems.general ?? title}</p>
     {entries.length > 0 && <ul>{entries.map(([id, message]) =>
       <li key={id}><a href={'#' + id} onClick={event => { event.preventDefault(); const field = document.getElementById(id); field?.focus(); field?.scrollIntoView({ block: 'center' }); }}>
-        {labels[id] ? `${labels[id]}: ${message}` : message}</a></li>)}</ul>}
+        {labels[id] ? `${labels[id]}${colon(locale)}${message}` : message}</a></li>)}</ul>}
   </div>;
 }
 

@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { breaksNameRule, containsCardNumber, containsTrackingCode, CONTROL_BUT_LINE_BREAK, GIFT_REFERENCE } from '../src/forms/text-rules.ts';
+
+// The examples of contract/site-administration.md 4.1 and 6.1 and contract/tests/site-admin-acceptance.md.
+test('the name rule refuses direction and invisible characters, keeps ZWNJ and ZWJ (SI 6.1, test 6.1)', () => {
+  for (const bad of ['Ab\u202ecd', 'Ab\u200bcd', 'Ab\u00adcd', 'Ab\u200ecd', 'Ab\u2066cd', 'Ab\ufeffcd', 'Ab\u3164cd', 'Ab\u0085cd', 'Ab\tcd', 'Ab\u2028cd'])
+    assert.equal(breaksNameRule(bad), true, JSON.stringify(bad));
+  for (const good of ['Aïcha Moussa', 'می\u200cخواهم', 'क्\u200dष', 'Zoë 😀\ufe0f', 'Food and water'])
+    assert.equal(breaksNameRule(good), false, JSON.stringify(good));
+});
+
+test('a card number anywhere in a message (test 4.4b)', () => {
+  assert.equal(containsCardNumber('I paid with 4111 1111 1111 1111 12/27 yesterday.'), true);
+  assert.equal(containsCardNumber('Card 4111-1111-1111-1111.'), true);
+  assert.equal(containsCardNumber('My card is 4111111111111111, please help.'), true);
+  assert.equal(containsCardNumber('Call me on 0612345678.'), false, 'a 10-digit phone number');
+  assert.equal(containsCardNumber('Account 1234.5678.9012.3456.7890 at the bank.'), false, '20 digits with dots between groups of four');
+  assert.equal(containsCardNumber('Hash 3f9a0c1e7b2d4a6f8e0c1a3b5d7f9e1c3a5b7d9f1e3c5a7b9d1f3e5c7a9b1d3f.'), false, 'a 64-character hexadecimal string');
+  assert.equal(containsCardNumber('Ref ABCD-2345, sent 12 Dec.'), false);
+  // Errs toward refusing: a valid check digit inside a longer run counts.
+  assert.equal(containsCardNumber('x 9 4111111111111111 9 x'), true);
+  assert.equal(containsCardNumber('4111  1111 1111 1111'), false, 'two spaces end a run');
+});
+
+test('a whole tracking code in a message (test 4.4b)', () => {
+  assert.equal(containsTrackingCode('My code is abcd 2345 efgh 6789 jkmn, is it right?'), true, 'lower case with spaces');
+  assert.equal(containsTrackingCode('ABCD-2345-EFGH-6789-JKMN'), true);
+  assert.equal(containsTrackingCode('ABCD2345EFGH6789JKMN.'), true, 'no separators');
+  assert.equal(containsTrackingCode('About my gift ABCD-2345.'), false, 'a reference alone');
+  assert.equal(containsTrackingCode('X ABCD-2345-EFGH-6789-JKMNP'), false, 'followed by a letter');
+  assert.equal(containsTrackingCode('ABCD-2345-EFGH-6789-JKMI'), false, 'I is not in the alphabet');
+  assert.equal(containsTrackingCode('3f9a0c1e7b2d4a6f8e0c1a3b5d7f9e1c3a5b7d9f1e3c5a7b9d1f3e5c7a9b1d3f'), false, 'a longer token');
+});
+
+test('a gift reference and the message line rule', () => {
+  assert.ok(GIFT_REFERENCE.test('ABCD-2345'));
+  for (const bad of ['ABCD-234', 'ABCD-2345-EFGH', 'abcd-2345', 'ABCI-2345']) assert.ok(!GIFT_REFERENCE.test(bad), bad);
+  assert.equal(CONTROL_BUT_LINE_BREAK.test('Line one\nline two'), false);
+  for (const bad of ['a\tb', 'a\rb', 'a\u2028b', 'a\u2029b', 'a\u0085b']) assert.equal(CONTROL_BUT_LINE_BREAK.test(bad), true, JSON.stringify(bad));
+});

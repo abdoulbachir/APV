@@ -49,7 +49,7 @@ export function CaseTextForm({ item, onSaved }: { item: StaffCase | null; onSave
     <RequiredNote />
     <p className="donation-note">{item && item.state !== 'draft' ? c.form.publicNow : c.form.oneLanguage}</p>
     <div className="identity-field"><label htmlFor="case-category">{c.form.category}</label>
-      <select id="case-category" name="category" defaultValue={item?.category ?? 'education'} key={categories.length}>
+      <select id="case-category" name="category" defaultValue={item?.category ?? categories.find(k => k.active)?.id ?? 'education'} key={categories.length}>
         {categories.length === 0 && <option value={item?.category ?? 'education'}>{item?.category ?? 'education'}</option>}
         {categories.filter(k => k.active || k.id === item?.category).map(k => <option key={k.id} value={k.id}>{k.labels[locale]}</option>)}</select></div>
     {TEXT_FIELDS.map(name => {

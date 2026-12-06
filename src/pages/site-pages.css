@@ -22,3 +22,14 @@
 .contact-card p { margin: 0; }
 .contact-address { font-size: 1.375rem; font-weight: 750; overflow-wrap: anywhere; }
 .footer-links { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); }
+
+/* The contact form (contract/site-administration.md 4, 10), above the address. */
+.contact-form { display: grid; gap: var(--space-4); max-width: 42rem; padding: var(--space-6); background: var(--surface-card); border: 1px solid var(--border-soft); border-radius: var(--radius-md); margin-block-end: var(--space-6); }
+.contact-form h2 { margin: 0; }
+.contact-form p { margin: 0; }
+.contact-form form { display: grid; gap: var(--space-4); }
+.contact-form select, .contact-form textarea { width: 100%; min-height: var(--touch); padding: var(--space-3); font: inherit; border: 1px solid var(--control-border); border-radius: var(--radius-xs); background: var(--surface-page); color: var(--text-main); }
+.contact-form textarea { resize: vertical; }
+/* The hidden field (4.4): off the page, never displayed to people. Not display:none, which some robots skip. */
+.contact-website { position: absolute; inset-inline-start: -10000px; inline-size: 1px; block-size: 1px; overflow: hidden; }
+@media (max-width: 480px) { .contact-form { padding: var(--space-4); } }

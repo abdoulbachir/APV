@@ -69,3 +69,5 @@
 .donation-other { margin: 0; color: var(--text-muted); }
 .donation-other strong { color: var(--text-main); }
 .donation-updates { display: grid; gap: var(--space-2); margin-block: var(--space-2); }
+/* A row of buttons under a form: they wrap, never touch. */
+.donation-search-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; margin: 0; }

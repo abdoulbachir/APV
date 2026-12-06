@@ -6,7 +6,7 @@
 // (D4), activation with its attestation (D6), the order (D3), the staff actions by state (4.2), the
 // link shown once and never stored (4.3, D15), super administrators without actions (D8), email off
 // (D16) and a lost answer read again, never resent (D13).
-// Chromium by default; APV_TEST_BROWSER=webkit runs it in WebKit (Safari does not focus a clicked
+// Chromium by default; APV_TEST_BROWSER=webkit or firefox runs it in that engine (Safari does not focus a clicked
 // button, which the focus checks after a change depend on). APV_TEST_BROWSER_WS connects to a Playwright
 // browser server instead of launching (Linux WebKit in Playwright's image; it must reach 127.0.0.1:4187).
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ import { contentSecurityPolicy } from '../security/content-policy.mjs';
 import { createMockModel } from '../src/api/mock-model.ts';
 const engines = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 const engine = process.env.APV_TEST_BROWSER || 'chromium';
-if (!['chromium', 'webkit'].includes(engine)) throw new Error(`APV_TEST_BROWSER must be chromium or webkit, not ${engine}`);
+if (!['chromium', 'webkit', 'firefox'].includes(engine)) throw new Error(`APV_TEST_BROWSER must be chromium, webkit or firefox, not ${engine}`);
 const origin = 'http://127.0.0.1:4187';
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', '4187', '--strictPort'], { stdio: 'ignore', env: { ...process.env, VITE_API_MODE: 'real' } });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -205,7 +205,13 @@ async function methodScreens(browser, locale, theme, width) {
     // Re-check R4: a C1 control (U+0085) is refused on the field, like the other control characters; nothing sent.
     await add.locator('#method-new-en').fill('Mo\u0085ov'); await add.locator('form button[type=submit]').click(); await add.locator('#method-new-en-error').waitFor();
     assert.equal(await add.locator('#method-new-en').getAttribute('aria-invalid'), 'true'); assert.equal(await add.locator('.sa-recheck').count(), 0, 'U+0085 accepted by the browser');
-    assert.equal(s.posts('/api/admin/payment-methods').length, 0, 'U+0085 sent'); await add.locator('#method-new-en').fill('Moov');
+    assert.equal(s.posts('/api/admin/payment-methods').length, 0, 'U+0085 sent');
+    // Test 6.1 (SI 6.1): a right-to-left override in a method's name, and a card number, each refused on the field.
+    await add.locator('#method-new-en').fill('Mo\u202eov'); await add.locator('#method-new-fr').fill('4111 1111 1111 1111'); await add.locator('form button[type=submit]').click();
+    await add.locator('#method-new-fr-error').waitFor(); assert.equal(await add.locator('#method-new-en').getAttribute('aria-invalid'), 'true');
+    await page.waitForFunction(() => document.activeElement?.id === 'method-new-en', null, { timeout: 5000 });
+    assert.equal(s.posts('/api/admin/payment-methods').length, 0, 'U+202E or a card number sent'); await add.locator('#method-new-fr').fill('Moov');
+    await add.locator('#method-new-en').fill('Moov');
     await add.locator('form button[type=submit]').click();
     assert.match(await add.locator('.sa-recheck').innerText(), /moov_money/);
     await shot(page, `recheck-${locale}-${theme}-${width}`);
@@ -244,7 +250,25 @@ async function methodScreens(browser, locale, theme, width) {
     await details.locator('button', { hasText: t(locale, 'Add a field', 'Ajouter un champ') }).click();
     await details.locator('#details-1-en').fill('Page'); await details.locator('#details-1-fr').fill('Page'); await details.locator('#details-1-value').fill('http://example.invalid/pay');
     await details.locator('#details-1-format').selectOption('link');
-    await details.locator('.sa-steps button[type=submit]').click(); await details.locator('.sa-steps [role=alert]').waitFor(); // http is refused
+    // Test 6.6 (SI 6.3): a C1 control in the instructions, a label and a value, a right-to-left override in
+    // another label (SI 6.1), and an http link: each field shows its own error and aria-invalid; nothing goes on.
+    await details.locator('#details-en').fill('Send the gift\u0085 to this fictional Wave number.');
+    await details.locator('#details-0-fr').fill('Num\u0085éro'); await details.locator('#details-0-value').fill('+227 11\u0085 22 33 44'); await details.locator('#details-1-en').fill('Pa\u202ege');
+    await details.locator('.sa-steps button[type=submit]').click();
+    for (const id of ['details-en', 'details-0-fr', 'details-0-value', 'details-1-en', 'details-1-value']) {
+      await details.locator(`#${id}-error`).waitFor();
+      assert.equal(await details.locator('#' + id).getAttribute('aria-invalid'), 'true', id);
+      assert.match(await details.locator('#' + id).getAttribute('aria-describedby'), new RegExp(`\\b${id}-error\\b`), id);
+    }
+    for (const id of ['details-fr', 'details-0-en', 'details-1-fr']) assert.equal(await details.locator('#' + id).getAttribute('aria-invalid'), null, id);
+    assert.equal(await details.locator('.sa-steps [role=alert]').count(), 0, 'a general message instead of the fields\' own');
+    await page.waitForFunction(() => document.activeElement?.id === 'details-en', null, { timeout: 5000 });
+    assert.equal(await details.locator('.sa-compare').count(), 0, 'went on with refused fields');
+    await details.locator('#details-en').fill('Send the gift to this fictional Wave number.'); await details.locator('#details-0-fr').fill('Numéro');
+    await details.locator('#details-0-value').fill('+227 11 22 33 44'); await details.locator('#details-1-en').fill('Page');
+    await details.locator('.sa-steps button[type=submit]').click(); await details.locator('#details-1-value-error').waitFor(); // http is refused, on its field
+    await page.waitForFunction(() => document.activeElement?.id === 'details-1-value', null, { timeout: 5000 });
+    assert.equal(await details.locator('#details-0-value').getAttribute('aria-invalid'), null);
     await details.locator('#details-1-value').fill('https://example.invalid/pay');
     await details.locator('.sa-steps button[type=submit]').click();
     await details.locator('.sa-compare').waitFor();
@@ -282,9 +306,14 @@ async function methodScreens(browser, locale, theme, width) {
     // Activating asks for the attestation; a date after today is refused before sending (D6).
     const status = page.locator('.staff-card').filter({ has: page.locator('h2', { hasText: t(locale, 'Offered to donors', 'Proposé aux donateurs') }) });
     await status.locator('.sa-flow > button').click();
-    await status.locator('#attest-by').fill('Fictional Checker'); await status.locator('#attest-on').fill('2099-01-01'); await status.locator('#attest-notes').fill('Fictional terms read.');
-    await status.locator('form button[type=submit]').click(); await status.locator('form [role=alert]').waitFor();
-    await status.locator('#attest-on').fill('2026-12-01'); await status.locator('form button[type=submit]').click();
+    // Test 6.6 (SI 6.3): "Who checked" with a C1 control and a date after today each show their own error.
+    await status.locator('#attest-by').fill('Fictional\u0085 Checker'); await status.locator('#attest-on').fill('2099-01-01'); await status.locator('#attest-notes').fill('Fictional terms read.');
+    await status.locator('form button[type=submit]').click(); await status.locator('#attest-on-error').waitFor(); await status.locator('#attest-by-error').waitFor();
+    for (const id of ['attest-by', 'attest-on']) assert.equal(await status.locator('#' + id).getAttribute('aria-invalid'), 'true', id);
+    assert.equal(await status.locator('#attest-notes').getAttribute('aria-invalid'), null);
+    await page.waitForFunction(() => document.activeElement?.id === 'attest-by', null, { timeout: 5000 });
+    assert.equal(await status.locator('.sa-recheck').count(), 0, 'went on with refused fields');
+    await status.locator('#attest-by').fill('Fictional Checker'); await status.locator('#attest-on').fill('2026-12-01'); await status.locator('form button[type=submit]').click();
     await recheck(status, PASSWORD, '555555'); await status.locator('.donation-ok').waitFor();
     await page.waitForFunction(() => document.activeElement?.matches('.sa-flow > .donation-ok'), null, { timeout: 5000 }); // review F2
     assert.deepEqual(s.posts('/api/admin/payment-methods/wave_money/activate').at(-1).body.attestation, { checkedBy: 'Fictional Checker', checkedOn: '2026-12-01', notes: 'Fictional terms read.' });
@@ -330,7 +359,13 @@ async function staffScreens(browser, locale, theme, width) {
     await add.locator('#staff-new-email').fill('added@example.invalid'); await add.locator('#staff-new-name').fill('Browser\u0085Added');
     await add.locator('form button[type=submit]').click(); await add.locator('#staff-new-name-error').waitFor();
     assert.equal(await add.locator('#staff-new-name').getAttribute('aria-invalid'), 'true'); assert.equal(await add.locator('.sa-recheck').count(), 0, 'U+0085 accepted by the browser');
-    assert.equal(s.posts('/api/admin/staff').length, 0, 'U+0085 sent'); await add.locator('#staff-new-name').fill('Browser Added');
+    assert.equal(s.posts('/api/admin/staff').length, 0, 'U+0085 sent');
+    // Test 6.1 (SI 6.1): a right-to-left override, a zero-width space or a soft hyphen in a display name, refused on the field.
+    for (const bad of ['Browser\u202eAdded', 'Browser\u200bAdded', 'Browser\u00adAdded']) {
+      await add.locator('#staff-new-name').fill(bad); await add.locator('form button[type=submit]').click(); await add.locator('#staff-new-name-error').waitFor();
+      assert.equal(await add.locator('#staff-new-name').getAttribute('aria-invalid'), 'true');
+    }
+    assert.equal(s.posts('/api/admin/staff').length, 0, 'a name with a direction or invisible character sent'); await add.locator('#staff-new-name').fill('Browser Added');
     await add.locator('#staff-new-email').fill('added@example.invalid'); await add.locator('#staff-new-disburse').check(); await add.locator('#staff-new-locale').selectOption('fr');
     await add.locator('form button[type=submit]').click();
     await recheck(add, PASSWORD, '121212');
@@ -360,6 +395,9 @@ async function staffScreens(browser, locale, theme, width) {
     await sleep(300); assert.equal(await helper.locator('.sa-recheck').count(), 0, 'U+2028 accepted by the browser'); await helper.locator('.identity-field-error').waitFor();
     await helper.locator('input[name=identityCheck]').fill('Called them\u0085on the number.'); await helper.locator('form button[type=submit]').click(); // re-check R4
     await sleep(300); assert.equal(await helper.locator('.sa-recheck').count(), 0, 'U+0085 accepted by the browser'); assert.equal(await helper.locator('input[name=identityCheck]').getAttribute('aria-invalid'), 'true');
+    // Test 6.1 (SI 6.1): a zero-width space in the identity check, refused on the field.
+    await helper.locator('input[name=identityCheck]').fill('Called them\u200bon the number.'); await helper.locator('form button[type=submit]').click();
+    await sleep(300); assert.equal(await helper.locator('.sa-recheck').count(), 0, 'U+200B accepted by the browser'); assert.equal(await helper.locator('input[name=identityCheck]').getAttribute('aria-invalid'), 'true');
     assert.equal(s.posts('/api/admin/staff/acc_FictHelper0000000000001/password-reset').length, 0, 'a refused identity check sent');
     await helper.locator('input[name=identityCheck]').fill('Called them on the number we already had.');
     await helper.locator('form button[type=submit]').click();

@@ -24,7 +24,7 @@ export function CompactCaseCard({ item, from, categoryLabel }: { item: Case; fro
   return (
     <article className="compact-case" data-motion="funding">
       <div className={'compact-art compact-art-' + categoryStyle(category)}>
-        {item.photoUrl || featuredArtwork ? <Portrait name={item.publicName} photoUrl={item.photoThumbnailUrl} photoAlt={item.photoAlt} photoAltLanguage={item.photoAltLanguage} artwork={getCaseArtwork(item.code)} variant="small" /> :
+        {item.photoUrl || featuredArtwork ? <Portrait name={item.publicName} photoUrl={item.photoThumbnailUrl} photoAlt={item.photoAlt} photoAltLanguage={item.photoAltLanguage} artwork={getCaseArtwork(item.code, item.category ?? undefined)} variant="small" /> :
           <div className="compact-symbol" aria-hidden="true"><svg viewBox="0 0 180 100" fill="none"><path d="M-5 83C35 83 34 25 79 25s38 53 106 35M-5 95C45 95 45 43 83 43s40 44 102 25" /><circle cx="79" cy="25" r="5"/><circle cx="83" cy="43" r="3"/></svg></div>}
         <span className="compact-code">{item.code}</span>
       </div>
