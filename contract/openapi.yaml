@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.12.1
-  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3), email, case administration (milestone 4), money out (milestone 5), currencies (milestone 6) and payment methods and staff in the browser (milestone 7).
+  version: 0.13.0
+  summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3), email, case administration (milestone 4), money out (milestone 5), currencies (milestone 6), payment methods and staff in the browser (milestone 7) and categories, the audit log and the contact form (milestone 8).
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
 
@@ -180,6 +180,14 @@ tags:
     description: Version 0.12.1. The super administrator creates payment methods, publishes their recipient details, activates and deactivates them. Every change needs the re-check and is emailed to every super administrator. The rules are in contract/super-administration.md.
   - name: Staff administration
     description: Version 0.12.1. The super administrator adds administrators and manages their access; one-time links are shown once, never emailed. Super administrators stay with the operator commands. The rules are in contract/super-administration.md.
+  - name: Category administration
+    description: Version 0.13.0. The super administrator adds categories, changes their names and order, deactivates and reactivates them. Audited; no re-check, no email. The rules are in contract/site-administration.md.
+  - name: Audit log
+    description: Version 0.13.0. The super administrator reads the audit log. Each search is itself recorded. The rules are in contract/site-administration.md.
+  - name: Contact
+    description: Version 0.13.0. The public contact form, for anyone, signed in or not. The rules are in contract/site-administration.md.
+  - name: Contact messages
+    description: Version 0.13.0. The super administrator reads the contact form's messages, marks them answered and deletes them. The rules are in contract/site-administration.md.
   - name: Case administration
     description: Version 0.9.0. Administrators write and submit cases; the super administrator reviews and publishes them. Pictures, consent, private details, updates, featured cases and the fund text. The rules are in contract/case-administration.md.
   - name: Site
@@ -8710,6 +8718,458 @@ paths:
         '429': { $ref: '#/components/responses/GivingRateLimited' }
         '500': { $ref: '#/components/responses/IdentityInternalError' }
         '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/categories:
+    get:
+      tags: [Category administration]
+      operationId: listAdminCategories
+      x-session-state: [authenticated]
+      x-permission: categories.manage
+      summary: Every category, active or not, with its number of cases.
+      description: By `position`, then `id` (site-administration.md 2.1).
+      security:
+        - sessionCookie: []
+      responses:
+        '200': { $ref: '#/components/responses/AdminCategoriesAnswered' }
+        '401': { $ref: '#/components/responses/SiteAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/SiteAdminForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+    post:
+      tags: [Category administration]
+      operationId: createCategory
+      x-session-state: [authenticated]
+      x-permission: categories.manage
+      summary: Create a category, active, last in the order.
+      description: |
+        The identifier is chosen here and never changes; one that exists, active or not, is
+        409 `category_exists`. A label another category has in the same language (after NFC,
+        ignoring case) is 409 `category_label_taken`. At most 100 categories: then 409
+        `category_limit_reached` (site-administration.md 2.2). No re-check, no email; audited.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryCreateRequest' }
+            example:
+              id: food
+              labels: { en: Food, fr: Alimentation }
+      responses:
+        '201':
+          description: The new category, as the list gives it. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCategory' }
+              example: { id: food, labels: { en: Food, fr: Alimentation }, position: 7, active: true, cases: 0 }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/SiteAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/SiteAdminForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/CategoryConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/categories/{categoryId}:
+    post:
+      tags: [Category administration]
+      operationId: renameCategory
+      x-session-state: [authenticated]
+      x-permission: categories.manage
+      summary: Change a category's names in both languages.
+      description: |
+        The current names are 409 `category_state_conflict`; a name taken by another category
+        is 409 `category_label_taken` (site-administration.md 2.3). Shown everywhere at once.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CategoryIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryNamesRequest' }
+            example:
+              labels: { en: Food and water, fr: Nourriture et eau }
+      responses:
+        '200': { $ref: '#/components/responses/AdminCategoryChanged' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/SiteAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/SiteAdminForbidden' }
+        '404': { $ref: '#/components/responses/CategoryNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/CategoryConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/category-order:
+    post:
+      tags: [Category administration]
+      operationId: setCategoryOrder
+      x-session-state: [authenticated]
+      x-permission: categories.manage
+      summary: Set the order of every category.
+      description: |
+        Every category exactly once, active or not; positions become 1, 2, 3... A list that is
+        not exactly the current categories, or is the current order, is 409
+        `category_state_conflict` (site-administration.md 2.4). Not under
+        `/admin/categories/`, where `order` would be a category identifier.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CategoryOrderRequest' }
+            example:
+              categoryIds: [food, education, medical, housing, family, emergency, other]
+      responses:
+        '200': { $ref: '#/components/responses/AdminCategoriesAnswered' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/SiteAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/SiteAdminForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/CategoryConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/categories/{categoryId}/activate:
+    post:
+      tags: [Category administration]
+      operationId: activateCategory
+      x-session-state: [authenticated]
+      x-permission: categories.manage
+      summary: Offer a category again for new cases and in the public filter.
+      description: Already active is 409 `category_state_conflict` (site-administration.md 2.5). No body.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CategoryIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200': { $ref: '#/components/responses/AdminCategoryChanged' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/SiteAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/SiteAdminForbidden' }
+        '404': { $ref: '#/components/responses/CategoryNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/CategoryConflict' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/categories/{categoryId}/deactivate:
+    post:
+      tags: [Category administration]
+      operationId: deactivateCategory
+      x-session-state: [authenticated]
+      x-permission: categories.manage
+      summary: Stop offering a category for new cases and in the public filter list.
+      description: |
+        Cases that have it keep it and still show its name; `GET /site` keeps listing it while
+        a public case uses it. Already inactive is 409 `category_state_conflict`; the last
+        active category is 409 `category_last_active` (site-administration.md 2.5). No body.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CategoryIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '200': { $ref: '#/components/responses/AdminCategoryChanged' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/SiteAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/SiteAdminForbidden' }
+        '404': { $ref: '#/components/responses/CategoryNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/CategoryConflict' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/audit/search:
+    post:
+      tags: [Audit log]
+      operationId: searchAuditEvents
+      x-session-state: [authenticated]
+      x-permission: audit.read
+      summary: Audit events, newest first, 50 at a time, with optional filters.
+      description: |
+        A `POST` because the person filter is an email address, which never goes in a URL, and
+        because the first page of a search is itself recorded (`audit.searched`, with the
+        filters; site-administration.md 3.4). "Older" sends the same filters with `before`:
+        those pages record nothing. No client address in the list (3.3).
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AuditSearchRequest' }
+            example:
+              from: '2026-12-01'
+              to: '2026-12-05'
+              kind: payment_methods
+      responses:
+        '200':
+          description: One page of events. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditEventPage' }
+              example:
+                events:
+                  - id: 48213
+                    occurredAt: '2026-12-05T09:14:03Z'
+                    type: payment_method.deactivated
+                    kind: payment_methods
+                    outcome: success
+                    actor: { kind: account, accountId: acc_P4q9Wm2Xt7Lr5Kd8Nb3Vs1, displayName: Sample Owner, email: owner@example.test }
+                    target: null
+                    details:
+                      - { name: method, value: orange_money }
+                next: 48190
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/SiteAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/SiteAdminForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/audit/events/{eventId}:
+    get:
+      tags: [Audit log]
+      operationId: getAuditEvent
+      x-session-state: [authenticated]
+      x-permission: audit.read
+      summary: One audit event, with its client address and request identifier.
+      description: The only place the client address is shown (site-administration.md 3.3). Not recorded as a search.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/AuditEventIdPath'
+      responses:
+        '200':
+          description: The event. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditEventDetail' }
+              example:
+                id: 48213
+                occurredAt: '2026-12-05T09:14:03Z'
+                type: payment_method.deactivated
+                kind: payment_methods
+                outcome: success
+                actor: { kind: account, accountId: acc_P4q9Wm2Xt7Lr5Kd8Nb3Vs1, displayName: Sample Owner, email: owner@example.test }
+                target: null
+                details:
+                  - { name: method, value: orange_money }
+                clientAddress: 192.0.2.10
+                requestId: 5f0c1c9e2b7a4d1f
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/SiteAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/SiteAdminForbidden' }
+        '404': { $ref: '#/components/responses/AuditEventNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /contact:
+    post:
+      tags: [Contact]
+      operationId: sendContactMessage
+      x-session-state: [anonymous, mfa_required, mfa_enrollment_required, authenticated]
+      summary: Send a message to the organisers through the contact form.
+      description: |
+        Anyone can write, signed in or not (site-administration.md 4). The message is stored
+        for the super administrator's screen and, when the server sends email, copied to the
+        organisers' address with the sender as `Reply-To`. Nothing is ever emailed to the
+        address given. When the session is fully signed in, the account is recorded with it.
+
+        Refusals: 400 for an invalid body (a whole tracking code is `tracking_code`, a card
+        number in the message `card_number`); 429 past the per-address limits, counted before
+        the body is read; 503 `contact_paused` when the site has taken its daily number of
+        messages. A request whose `website` field holds anything is answered 202 and dropped.
+      parameters:
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactMessageRequest' }
+            example:
+              name: Sample Donor
+              email: donor@example.test
+              topic: gift
+              giftReference: ABCD-2345
+              message: I sent a gift on Monday and it still shows as reported. Could you check it?
+      responses:
+        '202':
+          description: Sent. No body. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '403': { $ref: '#/components/responses/GivingForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/ContactUnavailable' }
+  /admin/contact-messages:
+    get:
+      tags: [Contact messages]
+      operationId: listContactMessages
+      x-session-state: [authenticated]
+      x-permission: contact_messages.read
+      summary: Contact messages, newest first, 50 at a time.
+      description: |
+        Open messages unless `state` says otherwise (site-administration.md 5.1). Reading is not
+        audited.
+      security:
+        - sessionCookie: []
+      parameters:
+        - name: state
+          in: query
+          required: false
+          description: '`open` (the default), `answered` or `all`.'
+          schema: { type: string, enum: [open, answered, all] }
+        - name: before
+          in: query
+          required: false
+          description: For "Older", the `next` of the previous page, with the same `state`. Opaque; anything else is 400.
+          schema: { $ref: '#/components/schemas/ContactMessageCursor' }
+      responses:
+        '200':
+          description: One page of messages, and how many are open and answered. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactMessagePage' }
+              example:
+                messages:
+                  - id: cmsg_T7r2Kp9Wd4Xm8Lq3Nv5Bz1
+                    receivedAt: '2026-12-05T08:02:11Z'
+                    name: Sample Donor
+                    email: donor@example.test
+                    topic: gift
+                    giftReference: ABCD-2345
+                    message: I sent a gift on Monday and it still shows as reported. Could you check it?
+                    locale: fr
+                    account: null
+                    answeredAt: null
+                    answeredBy: null
+                    expiresAt: '2027-12-05T08:02:11Z'
+                next: null
+                counts: { open: 1, answered: 4 }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/SiteAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/SiteAdminForbidden' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/contact-messages/{messageId}/answered:
+    post:
+      tags: [Contact messages]
+      operationId: setContactMessageAnswered
+      x-session-state: [authenticated]
+      x-permission: contact_messages.read
+      summary: Mark a message answered, or open again.
+      description: |
+        The value it already has is 409 `contact_message_state_conflict` (site-administration.md
+        5.2). The site sends no answer: the organisers answer from their mailbox.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ContactMessageIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ContactMessageAnsweredRequest' }
+            example: { answered: true }
+      responses:
+        '200':
+          description: The message after the change. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactMessage' }
+              example:
+                id: cmsg_T7r2Kp9Wd4Xm8Lq3Nv5Bz1
+                receivedAt: '2026-12-05T08:02:11Z'
+                name: Sample Donor
+                email: donor@example.test
+                topic: gift
+                giftReference: ABCD-2345
+                message: I sent a gift on Monday and it still shows as reported. Could you check it?
+                locale: fr
+                account: null
+                answeredAt: '2026-12-05T10:40:00Z'
+                answeredBy: Sample Owner
+                expiresAt: '2027-12-05T08:02:11Z'
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/SiteAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/SiteAdminForbidden' }
+        '404': { $ref: '#/components/responses/ContactMessageNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '409': { $ref: '#/components/responses/ContactMessageConflict' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
+  /admin/contact-messages/{messageId}/delete:
+    post:
+      tags: [Contact messages]
+      operationId: deleteContactMessage
+      x-session-state: [authenticated]
+      x-permission: contact_messages.read
+      summary: Delete a message at once.
+      description: |
+        For example at its sender's request. Audited without the message: its identifier,
+        topic and arrival only (site-administration.md 5.3). No body.
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: '#/components/parameters/ContactMessageIdPath'
+        - $ref: '#/components/parameters/CsrfHeader'
+      responses:
+        '204':
+          description: Deleted. Never cached.
+          headers:
+            Cache-Control: { $ref: '#/components/headers/NoStore' }
+        '400': { $ref: '#/components/responses/GivingValidationError' }
+        '401': { $ref: '#/components/responses/SiteAdminUnauthenticated' }
+        '403': { $ref: '#/components/responses/SiteAdminForbidden' }
+        '404': { $ref: '#/components/responses/ContactMessageNotFound' }
+        '405': { $ref: '#/components/responses/IdentityMethodNotAllowed' }
+        '429': { $ref: '#/components/responses/GivingRateLimited' }
+        '500': { $ref: '#/components/responses/IdentityInternalError' }
+        '503': { $ref: '#/components/responses/IdentityUnavailable' }
 components:
   securitySchemes:
     sessionCookie:
@@ -8922,6 +9382,27 @@ components:
       description: Identifier of a staff account, as the staff list returns it. A donor's is answered as an unknown one.
       schema: { $ref: '#/components/schemas/AccountId' }
       example: acc_X3p8Nf2Ks7Wd5Lm1Bv9Rt4
+    CategoryIdPath:
+      name: categoryId
+      in: path
+      required: true
+      description: Identifier of a category, as the list returns it.
+      schema: { $ref: '#/components/schemas/CategoryId' }
+      example: food
+    AuditEventIdPath:
+      name: eventId
+      in: path
+      required: true
+      description: The number of an audit event, as the search returns it.
+      schema: { $ref: '#/components/schemas/AuditEventId' }
+      example: 48213
+    ContactMessageIdPath:
+      name: messageId
+      in: path
+      required: true
+      description: Identifier of a contact message, as the list returns it.
+      schema: { $ref: '#/components/schemas/ContactMessageId' }
+      example: cmsg_T7r2Kp9Wd4Xm8Lq3Nv5Bz1
   headers:
     NoStore:
       description: Always `no-store`. The response must not be kept by any cache, and has no `ETag`.
@@ -9766,6 +10247,116 @@ components:
             purpose: activation
             link: 'https://apv-gakasinay.example/auth/set-password#Xk2b9QmTz4Lw7Rv1Np5Hc8Jd3Fs6Gy0Ae2Ui9Ko4Bt7'
             expiresAt: '2026-12-05T11:00:00Z'
+    SiteAdminUnauthenticated:
+      description: |
+        About the session, never about the request: `unauthenticated`, `mfa_required` or
+        `mfa_enrollment_required`. Nothing was changed and the category, event or message named
+        was not looked at.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: unauthenticated, message: Sign-in required, requestId: 5f0c1c9e2b7a4d1f }
+    SiteAdminForbidden:
+      description: |
+        `forbidden` when the request did not come from the site's own page, or when the account
+        lacks the operation's permission (checked before the category, event or message is
+        looked at). `csrf_invalid` when the CSRF header of a `POST` is missing or not live.
+        Nothing was changed. These operations work with the server's email off.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: forbidden, message: Not allowed, requestId: 5f0c1c9e2b7a4d1f }
+    AdminCategoriesAnswered:
+      description: Every category, active or not, by position then identifier. Never cached.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AdminCategoryList' }
+          example:
+            categories:
+              - { id: education, labels: { en: Education, fr: Éducation }, position: 1, active: true, cases: 4 }
+              - { id: medical, labels: { en: Medical, fr: Santé }, position: 2, active: true, cases: 6 }
+              - { id: housing, labels: { en: Housing, fr: Logement }, position: 3, active: false, cases: 2 }
+    AdminCategoryChanged:
+      description: The category after the change, as the list gives it. Never cached.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AdminCategory' }
+          example: { id: food, labels: { en: Food and water, fr: Nourriture et eau }, position: 7, active: true, cases: 0 }
+    CategoryNotFound:
+      description: '`category_not_found`: no category has this identifier.'
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: category_not_found, message: Category not found, requestId: 5f0c1c9e2b7a4d1f }
+    CategoryConflict:
+      description: |
+        Nothing was changed (site-administration.md 2). `category_exists`: the identifier is
+        already used, by a category active or not; an identifier is never reused.
+        `category_label_taken`: another category has this name in the same language.
+        `category_state_conflict`: the category is already in the state asked for, the names
+        are the current ones, or the order does not name exactly the current categories or is
+        the current order; read the list again. `category_last_active`: the last active
+        category cannot be deactivated. `category_limit_reached`: there are 100 categories.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: category_label_taken, message: Another category has this name, requestId: 5f0c1c9e2b7a4d1f }
+    AuditEventNotFound:
+      description: '`audit_event_not_found`: no audit event has this number.'
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: audit_event_not_found, message: Audit event not found, requestId: 5f0c1c9e2b7a4d1f }
+    ContactMessageNotFound:
+      description: '`contact_message_not_found`: no message has this identifier, or it was deleted.'
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: contact_message_not_found, message: Message not found, requestId: 5f0c1c9e2b7a4d1f }
+    ContactMessageConflict:
+      description: '`contact_message_state_conflict`: the message is already answered, or already open. Nothing was changed.'
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: contact_message_state_conflict, message: The message is already marked so, requestId: 5f0c1c9e2b7a4d1f }
+    ContactUnavailable:
+      description: |
+        `contact_paused`: the site has taken its number of messages for the day; write to the
+        organisers' address shown on the page. `unavailable`: temporarily unavailable. Nothing
+        was stored or sent.
+      headers:
+        Cache-Control: { $ref: '#/components/headers/NoStore' }
+        Retry-After: { $ref: '#/components/headers/RetryAfter' }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            error: { code: contact_paused, message: The contact form is closed for the moment, requestId: 5f0c1c9e2b7a4d1f }
   schemas:
     DonationId:
       x-audience: account
@@ -10923,7 +11514,7 @@ components:
       type: string
       pattern: '^/media/public/[A-Za-z0-9_-]{22,64}/[a-z0-9-]{1,32}\.(webp|jpg|png|avif)$'
     CategoryId:
-      x-audience: public
+      x-audience: shared
       description: |
         Stable identifier of a category. Chosen when the category is created, never changed
         and never reused. The list of categories is data, not part of this contract: read it
@@ -11054,6 +11645,16 @@ components:
         - staff_state_conflict
         - staff_operator_only
         - account_exists
+        - category_not_found
+        - category_exists
+        - category_label_taken
+        - category_state_conflict
+        - category_last_active
+        - category_limit_reached
+        - audit_event_not_found
+        - contact_message_not_found
+        - contact_message_state_conflict
+        - contact_paused
     Error:
       x-audience: shared
       type: object
@@ -11080,7 +11681,7 @@ components:
                   name: { type: string }
                   code:
                     type: string
-                    enum: [required, invalid_type, invalid_value, out_of_range, too_long, too_short, invalid_format, unknown_field, compromised, same_as_current, card_number]
+                    enum: [required, invalid_type, invalid_value, out_of_range, too_long, too_short, invalid_format, unknown_field, compromised, same_as_current, card_number, tracking_code]
             requestId:
               description: Identifier to quote when reporting a problem.
               type: string
@@ -11703,7 +12304,9 @@ components:
         `disbursements.correct` for the super administrator only (`money-out.md` 11). Version
         0.11.0: `exchange_rates.manage` for the super administrator only (`currencies.md` 10).
         Version 0.12.0: `payment_methods.manage` and `staff.manage` for the super administrator
-        only (`super-administration.md` 6).
+        only (`super-administration.md` 6). Version 0.13.0: `categories.manage`, `audit.read`
+        and `contact_messages.read` for the super administrator only (`site-administration.md`
+        7).
       type: string
       enum:
         - account.read_own
@@ -11724,6 +12327,9 @@ components:
         - disbursements.correct
         - payment_methods.manage
         - staff.manage
+        - categories.manage
+        - audit.read
+        - contact_messages.read
     NewPassword:
       x-audience: request
       description: |
@@ -13614,3 +14220,329 @@ components:
           type: string
           pattern: '^https?://[^#]+/auth/set-password#[A-Za-z0-9_-]{43}$'
         expiresAt: { $ref: '#/components/schemas/Timestamp' }
+    CategoryNames:
+      x-audience: shared
+      description: |
+        A category's name in English and French, 1 to 40 characters each, with the name rule of
+        site-administration.md 6.1: Unicode NFC; no white space at either end; no control
+        character, U+2028 or U+2029; no character that changes the direction of text or shows
+        as nothing; never a payment card number. Otherwise 400, never repaired.
+      type: object
+      additionalProperties: false
+      required: [en, fr]
+      properties:
+        en: { type: string, minLength: 1, maxLength: 40 }
+        fr: { type: string, minLength: 1, maxLength: 40 }
+    AdminCategory:
+      x-audience: account
+      description: A category as the super administrator sees it (site-administration.md 2.1).
+      type: object
+      additionalProperties: false
+      required: [id, labels, position, active, cases]
+      properties:
+        id: { $ref: '#/components/schemas/CategoryId' }
+        labels: { $ref: '#/components/schemas/CategoryNames' }
+        position:
+          description: Display order, ascending. Unique.
+          type: integer
+          minimum: 1
+        active:
+          description: False for a category no longer offered for new cases or in the public filter list.
+          type: boolean
+        cases:
+          description: How many cases have this category, whatever their status, drafts included.
+          type: integer
+          minimum: 0
+    AdminCategoryList:
+      x-audience: account
+      type: object
+      additionalProperties: false
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/AdminCategory' }
+    CategoryCreateRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [id, labels]
+      properties:
+        id: { $ref: '#/components/schemas/CategoryId' }
+        labels: { $ref: '#/components/schemas/CategoryNames' }
+    CategoryNamesRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [labels]
+      properties:
+        labels: { $ref: '#/components/schemas/CategoryNames' }
+    CategoryOrderRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [categoryIds]
+      properties:
+        categoryIds:
+          description: Every category exactly once, in the order wanted. An identifier given twice is 400 `invalid_value`.
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { $ref: '#/components/schemas/CategoryId' }
+    AuditEventId:
+      x-audience: account
+      description: The number of an audit event. Increases with time; never reused.
+      type: integer
+      minimum: 1
+    AuditKind:
+      x-audience: account
+      description: The group an event type belongs to, by the table of site-administration.md 3.2. A type no contract has placed is `other`.
+      type: string
+      enum: [access, staff, cases, money, payment_methods, team, categories, contact, audit, other]
+    AuditOutcome:
+      x-audience: account
+      type: string
+      enum: [success, failure, refused]
+    AuditDay:
+      x-audience: request
+      description: A calendar day, `YYYY-MM-DD`, in the organization's time zone.
+      type: string
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'
+    AuditSearchRequest:
+      x-audience: request
+      description: |
+        Every filter is optional (site-administration.md 3.1). `from` after `to` is 400. With
+        `before`, the next page of the same search; without it, a new search, recorded.
+      type: object
+      additionalProperties: false
+      properties:
+        from: { $ref: '#/components/schemas/AuditDay' }
+        to: { $ref: '#/components/schemas/AuditDay' }
+        kind: { $ref: '#/components/schemas/AuditKind' }
+        person:
+          description: Events where the account that now has this address acted or was acted on. An address with no account finds nothing. Recorded as the account matched, never as typed.
+          $ref: '#/components/schemas/EmailAddress'
+        outcome: { $ref: '#/components/schemas/AuditOutcome' }
+        before: { $ref: '#/components/schemas/AuditEventId' }
+    StaffViewOfAccount:
+      x-audience: account
+      description: |
+        An account named in a staff screen: its identifier, current display name and current
+        address, or `deleted` when it no longer exists, with nothing else.
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [kind, accountId, displayName, email]
+          properties:
+            kind: { const: account }
+            accountId: { $ref: '#/components/schemas/AccountId' }
+            displayName: { $ref: '#/components/schemas/DisplayName' }
+            email: { $ref: '#/components/schemas/EmailAddress' }
+        - type: object
+          additionalProperties: false
+          required: [kind]
+          properties:
+            kind: { const: deleted }
+    AuditActor:
+      x-audience: account
+      description: |
+        Who acted: an account; the operator, with the operating-system user that ran the
+        command; or `system` (a scheduled task, or a visitor who was not signed in).
+      oneOf:
+        - $ref: '#/components/schemas/StaffViewOfAccount'
+        - type: object
+          additionalProperties: false
+          required: [kind, operator]
+          properties:
+            kind: { const: operator }
+            operator: { type: string, minLength: 1, maxLength: 64 }
+        - type: object
+          additionalProperties: false
+          required: [kind]
+          properties:
+            kind: { const: system }
+    AuditDetail:
+      x-audience: account
+      description: One recorded detail. The names are fixed per event type (identity-and-security.md 10.1 and the later contracts).
+      type: object
+      additionalProperties: false
+      required: [name, value]
+      properties:
+        name: { type: string, pattern: '^[a-z][a-z0-9_]{0,63}$' }
+        value: { type: string, maxLength: 4000 }
+    AuditEvent:
+      x-audience: account
+      description: One audit event in a search (site-administration.md 3.1). Never a client address.
+      type: object
+      additionalProperties: false
+      required: [id, occurredAt, type, kind, outcome, actor, target, details]
+      properties:
+        id: { $ref: '#/components/schemas/AuditEventId' }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+        type:
+          description: The event type as recorded. The screen shows the types it knows in words, and any other as recorded.
+          type: string
+          pattern: '^[a-z][a-z0-9_.]{2,63}$'
+        kind: { $ref: '#/components/schemas/AuditKind' }
+        outcome: { $ref: '#/components/schemas/AuditOutcome' }
+        actor: { $ref: '#/components/schemas/AuditActor' }
+        target:
+          description: The account acted on, or null.
+          oneOf:
+            - $ref: '#/components/schemas/StaffViewOfAccount'
+            - { type: 'null' }
+        details:
+          description: By name.
+          type: array
+          items: { $ref: '#/components/schemas/AuditDetail' }
+    AuditEventDetail:
+      x-audience: account
+      description: One audit event opened on its own (site-administration.md 3.3), the only answer with its client address.
+      type: object
+      additionalProperties: false
+      required: [id, occurredAt, type, kind, outcome, actor, target, details, clientAddress, requestId]
+      properties:
+        id: { $ref: '#/components/schemas/AuditEventId' }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+        type: { type: string, pattern: '^[a-z][a-z0-9_.]{2,63}$' }
+        kind: { $ref: '#/components/schemas/AuditKind' }
+        outcome: { $ref: '#/components/schemas/AuditOutcome' }
+        actor: { $ref: '#/components/schemas/AuditActor' }
+        target:
+          oneOf:
+            - $ref: '#/components/schemas/StaffViewOfAccount'
+            - { type: 'null' }
+        details:
+          type: array
+          items: { $ref: '#/components/schemas/AuditDetail' }
+        clientAddress:
+          description: The client address recorded with the event (IPv4 or IPv6), or null for the operator and scheduled tasks.
+          oneOf:
+            - { type: string, maxLength: 45 }
+            - { type: 'null' }
+        requestId:
+          description: The request's identifier, as error answers and logs give it, or null.
+          oneOf:
+            - { type: string, maxLength: 64 }
+            - { type: 'null' }
+    AuditEventPage:
+      x-audience: account
+      type: object
+      additionalProperties: false
+      required: [events, next]
+      properties:
+        events:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/AuditEvent' }
+        next:
+          description: The `before` of the next page, or null when no older event matches.
+          oneOf:
+            - $ref: '#/components/schemas/AuditEventId'
+            - { type: 'null' }
+    ContactMessageId:
+      x-audience: account
+      description: Opaque identifier of a contact message.
+      type: string
+      pattern: '^cmsg_[A-Za-z0-9]{22}$'
+    ContactMessageCursor:
+      x-audience: account
+      description: Where the next page of messages starts, as `next` gives it. Opaque.
+      type: string
+      pattern: '^[A-Za-z0-9_-]{1,128}$'
+    ContactTopic:
+      x-audience: account
+      description: '`gift` a gift; `case` a case; `giving` giving another way; `other` something else.'
+      type: string
+      enum: [gift, case, giving, other]
+    ContactMessageRequest:
+      x-audience: request
+      description: |
+        The contact form (site-administration.md 4.1). At most 16 KiB. Every text in Unicode
+        NFC. `name` follows the name rule of 6.1. `message` follows the text rule of
+        donation-lifecycle.md 3.3, line breaks allowed; one that contains a payment card number
+        is `card_number`, one that contains a whole tracking code `tracking_code`.
+      type: object
+      additionalProperties: false
+      required: [name, email, topic, message]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        email:
+          description: The address to answer to. Never emailed by the site.
+          $ref: '#/components/schemas/EmailAddress'
+        topic: { $ref: '#/components/schemas/ContactTopic' }
+        giftReference:
+          description: Optional. A whole tracking code is 400 `tracking_code`.
+          $ref: '#/components/schemas/DonationReference'
+        message: { type: string, minLength: 10, maxLength: 2000 }
+        website:
+          description: The hidden field (site-administration.md 4.4). People leave it empty or out.
+          type: string
+          maxLength: 200
+    ContactMessage:
+      x-audience: account
+      description: A contact message as the super administrator reads it (site-administration.md 5.1).
+      type: object
+      additionalProperties: false
+      required: [id, receivedAt, name, email, topic, giftReference, message, locale, account, answeredAt, answeredBy, expiresAt]
+      properties:
+        id: { $ref: '#/components/schemas/ContactMessageId' }
+        receivedAt: { $ref: '#/components/schemas/Timestamp' }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        email: { $ref: '#/components/schemas/EmailAddress' }
+        topic: { $ref: '#/components/schemas/ContactTopic' }
+        giftReference:
+          oneOf:
+            - $ref: '#/components/schemas/DonationReference'
+            - { type: 'null' }
+        message: { type: string, minLength: 10, maxLength: 2000 }
+        locale: { $ref: '#/components/schemas/Locale' }
+        account:
+          description: The account fully signed in when the message was sent, or null.
+          oneOf:
+            - $ref: '#/components/schemas/StaffViewOfAccount'
+            - { type: 'null' }
+        answeredAt:
+          oneOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - { type: 'null' }
+        answeredBy:
+          description: The display name of who marked it answered, or null.
+          oneOf:
+            - $ref: '#/components/schemas/DisplayName'
+            - { type: 'null' }
+        expiresAt:
+          description: When it will be deleted (site-administration.md 5.4).
+          $ref: '#/components/schemas/Timestamp'
+    ContactMessagePage:
+      x-audience: account
+      type: object
+      additionalProperties: false
+      required: [messages, next, counts]
+      properties:
+        messages:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/ContactMessage' }
+        next:
+          description: The `before` of the next page, or null.
+          oneOf:
+            - $ref: '#/components/schemas/ContactMessageCursor'
+            - { type: 'null' }
+        counts:
+          type: object
+          additionalProperties: false
+          required: [open, answered]
+          properties:
+            open: { type: integer, minimum: 0 }
+            answered: { type: integer, minimum: 0 }
+    ContactMessageAnsweredRequest:
+      x-audience: request
+      type: object
+      additionalProperties: false
+      required: [answered]
+      properties:
+        answered:
+          description: True to mark it answered, false to mark it open again.
+          type: boolean

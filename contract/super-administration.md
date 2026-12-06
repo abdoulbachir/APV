@@ -1,6 +1,6 @@
 # Super administration: payment methods and staff
 
-Rules behind contract 0.12.0 (milestone 7): the payment-method screens, administrators managed in the browser, and the re-check that protects both. Tags: **[Approved]** is an owner decision (M6A question 3 of 2026-12-03 and the M7A answers of 2026-12-04, `docs/decisions.md`); **[M7 design]** is a design choice of `M7A-review.md` (D1 to D16): D1 to D15 accepted by the owner on 2026-12-04, D16 (added after the backend agent's review) accepted the same day. Untagged rules carry over from the contracts they cite.
+Rules behind contract 0.12.0 (milestone 7): the payment-method screens, administrators managed in the browser, and the re-check that protects both. Tags: **[Approved]** is an owner decision (M6A question 3 of 2026-12-03 and the M7A answers of 2026-12-04, `docs/decisions.md`); **[M7 design]** is a design choice of `M7A-review.md` (D1 to D16): D1 to D15 accepted by the owner on 2026-12-04, D16 (added after the backend agent's review) accepted the same day. Untagged rules carry over from the contracts they cite. **[0.13.0]** marks what contract 0.13.0 (milestone 8, `site-administration.md` 6) adds: the name rule for names and identity checks, the recipient values' rule written down, and field errors on the screens.
 
 Abbreviations: DL `donation-lifecycle.md`, I&S `identity-and-security.md`, EM `email.md`, CU `currencies.md`, MO `money-out.md`.
 
@@ -12,7 +12,7 @@ Abbreviations: DL `donation-lifecycle.md`, I&S `identity-and-security.md`, EM `e
 | Administrators | Operator commands only (I&S 8.1) | Also the screens of section 4, for the super administrator (`staff.manage`) |
 | Super administrators | Operator commands only | **Unchanged.** **[Approved, M7A question 4]** Everything done to a super administrator's account (creating, disabling, enabling, a reset, a recovery) stays an operator command. |
 
-**[Approved, M7A decision 0]** Categories, reading the audit log and the contact form are milestone 8.
+**[Approved, M7A decision 0]** Categories, reading the audit log and the contact form are milestone 8 (contract 0.13.0, `site-administration.md`).
 
 The operator commands stay, unchanged, as the fallback (DL 2.5, I&S 8.1). Every rule they follow is followed by the screens: a method identifier is never changed or reused, a method once shown is never deleted, recipient details are versioned and never edited (DL 2.1), activation in production needs the eligibility attestation (DL 2.5), and the super administrator invariant holds (I&S 8.6).
 
@@ -79,7 +79,7 @@ The password and the code are never written to a log, the audit, an email or a r
 `POST /admin/payment-methods` with `id`, `labels` and `currency`. The method is created inactive, without details, **[M7 design, D3]** last in the display order. Creating locks the set of methods before reading the last position (6.1), so two creations at once get consecutive positions.
 
 - `id` follows `PaymentMethodId` (2 to 32 lower-case letters, digits or underscores, starting with a letter). An identifier that was ever used, even by a method that is no longer active, is 409 `payment_method_exists`.
-- Each name: 1 to 40 characters, no white space at either end, no control character (and not U+2028 or U+2029), in Unicode NFC; a name that is a payment card number is refused with `card_number` (DL 3.3). Otherwise 400 `invalid_format`, never repaired. **[0.12.1]** These are the checks as built since 0.12.0.
+- Each name: 1 to 40 characters, no white space at either end, no control character (and not U+2028 or U+2029), in Unicode NFC; a name that is a payment card number is refused with `card_number` (DL 3.3). Otherwise 400 `invalid_format`, never repaired. **[0.12.1]** These are the checks as built since 0.12.0. **[0.13.0]** Also the name rule of `site-administration.md` 6.1: no character that changes the direction of text or shows as nothing (DL 3.3), here, in the rename of 3.3, in `payment-method-create` and in the definition file.
 
 ### 3.3 Names and order
 
@@ -94,7 +94,7 @@ The password and the code are never written to a log, the audit, an email or a r
 
 `POST /admin/payment-methods/{methodId}/details` with `instructions`, `recipient` and `replaces`.
 
-- **Content:** as DL 2.1 and the operator's definition file. Instructions in English and French, 1 to 2,000 characters each; one to six recipient fields, each with labels in English and French (1 to 60 characters each), a value (1 to 200 characters) and a format (`text` or `link`). A `link` value is an `https` address without a user name or password. No text has white space at either end or a control character. **[0.12.1]** The operator's definition file is held to the same rule: a recipient label or value with a line break or another control character is refused, and nothing is published.
+- **Content:** as DL 2.1 and the operator's definition file. Instructions in English and French, 1 to 2,000 characters each; one to six recipient fields, each with labels in English and French (1 to 60 characters each), a value (1 to 200 characters) and a format (`text` or `link`). A `link` value is an `https` address without a user name or password. No text has white space at either end or a control character. **[0.12.1]** The operator's definition file is held to the same rule: a recipient label or value with a line break or another control character is refused, and nothing is published. **[0.13.0]** As built since 0.12.0, now written down (`site-administration.md` 6.2): every text is in Unicode NFC, and a recipient value that is a payment card number is refused with `card_number` (DL 3.3), on the screen, over HTTP and in the definition file; a bank account number of that shape too, since bank details are not shown in this version.
 - **`replaces`** is the `detailsId` of the current version, or null when the method has none. **[M7 design, D4]** If it is not the current version (another super administrator published meanwhile), the answer is 409 `payment_details_stale` and nothing is published: the screen shows the version now current and lets the person start again from it. Two publications can therefore never silently replace each other.
 - **Takes effect at once** **[Approved]**: the new version is current from this instant, and the previous one is superseded at the same instant, in one transaction (DL 2.1). Reports naming the superseded version keep the 24 hours of DL 2.4.
 - Details may be published for an inactive method; that is how a new method gets its first version.
@@ -160,7 +160,7 @@ No password, hash, secret, counter, session or client address is ever in it.
 
 `POST /admin/staff/{accountId}/recovery` with `identityCheck`: for an `active` or `not_activated` administrator. As `recover-staff-access` (I&S 8.5), in one transaction: removes the second factor and every recovery code, invalidates the password, ends every session, cancels every one-time credential of I&S 8.2 and, since the password is invalidated, every reset and address-change link of EM 3, and answers a recovery link. `disabled` is 409 `staff_state_conflict`.
 
-**`identityCheck`** (4.6, 4.7), 1 to 200 characters, no white space at either end and no control character (a line break and a tab included, and the line and paragraph separators U+2028 and U+2029); otherwise 400 `invalid_format` on the field, never repaired. **[0.12.1]** The screens and the operator commands `issue-password-reset` and `recover-staff-access` trim what is typed; a value that still breaks the rule is refused, the operator commands with a message and no change. It says how the super administrator confirmed who is asking, through a way of reaching them they already had (I&S 8.4). The screen shows the rule before the field: details the requester supplies prove nothing; if you cannot confirm, stop. It is written to the audit log and to the super administrators' email.
+**`identityCheck`** (4.6, 4.7), 1 to 200 characters, no white space at either end and no control character (a line break and a tab included, and the line and paragraph separators U+2028 and U+2029); otherwise 400 `invalid_format` on the field, never repaired. **[0.12.1]** The screens and the operator commands `issue-password-reset` and `recover-staff-access` trim what is typed; a value that still breaks the rule is refused, the operator commands with a message and no change. It says how the super administrator confirmed who is asking, through a way of reaching them they already had (I&S 8.4). The screen shows the rule before the field: details the requester supplies prove nothing; if you cannot confirm, stop. It is written to the audit log and to the super administrators' email. **[0.13.0]** Also the name rule of `site-administration.md` 6.1.
 
 ### 4.8 Disbursing, disabling, enabling
 
@@ -270,6 +270,7 @@ No audit record, email or log line holds a password, code, credential or link (2
 - **The re-check form:** password and authenticator code, explained in one sentence ("To protect donors' money, every change asks for your password and a new code"), with "A recovery code doesn't work here" under the code field. On `mfa_code_invalid` it says to wait for a new code; it never says which secret was wrong beyond the code the server gave.
 - **Email off** (5.4, `emailAvailable` false in `GET /auth/options`): the lists and histories are shown, without actions, with a line saying that changes need email and are made with the operator commands meanwhile.
 - **The link panel** (4.3): the link, a copy button, its expiry, and the rule for passing it on.
+- **[0.13.0] Field errors** (`site-administration.md` 6.3): a refused recipient label or value, instructions or attestation field shows its own error and is marked invalid, as names and identity checks are.
 
 Both languages, both themes, phone and desktop widths, keyboard use and screen-reader labels, as every staff screen.
 
@@ -301,6 +302,6 @@ Unchanged. The development data already has active methods in each currency (CU 
 
 ## 11. Not in this milestone
 
-- Categories, reading the audit log, the contact form (milestone 8).
+- Categories, reading the audit log, the contact form (milestone 8, `site-administration.md`).
 - Super administrators in the browser (operator commands, section 1).
 - Passkeys (ADR 0002), card or gateway payments (never), checking a provider's terms (the owner's, before production; the site records the attestation).

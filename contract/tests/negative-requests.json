@@ -109,5 +109,13 @@
   {"name": "rate request naming its currency", "operationId": "setExchangeRate", "patch": [{"op": "add", "path": "/currency", "value": "USD"}]},
   {"name": "expected rate written with a comma", "operationId": "confirmDonation", "patch": [{"op": "add", "path": "/expectedRate", "value": "600,5"}]},
   {"name": "manual entry in an unknown currency", "operationId": "enterDonation", "patch": [{"op": "add", "path": "/currency", "value": "GBP"}]},
-  {"name": "manual entry naming FCFA explicitly", "operationId": "enterDonation", "patch": [{"op": "add", "path": "/currency", "value": "XOF"}]}
+  {"name": "manual entry naming FCFA explicitly", "operationId": "enterDonation", "patch": [{"op": "add", "path": "/currency", "value": "XOF"}]},
+  {"name": "contact form with a whole tracking code as reference", "operationId": "sendContactMessage", "patch": [{"op": "replace", "path": "/giftReference", "value": "ABCD-2345-EFGH-6789-JKMN"}]},
+  {"name": "contact form with a message too short", "operationId": "sendContactMessage", "patch": [{"op": "replace", "path": "/message", "value": "Hello."}]},
+  {"name": "contact form without an address to answer to", "operationId": "sendContactMessage", "patch": [{"op": "remove", "path": "/email"}]},
+  {"name": "contact form with an unknown field", "operationId": "sendContactMessage", "patch": [{"op": "add", "path": "/attachment", "value": "x"}]},
+  {"name": "category with an upper-case identifier", "operationId": "createCategory", "patch": [{"op": "replace", "path": "/id", "value": "Food"}]},
+  {"name": "category name too long", "operationId": "createCategory", "patch": [{"op": "replace", "path": "/labels/en", "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]},
+  {"name": "audit search for an unknown kind", "operationId": "searchAuditEvents", "patch": [{"op": "replace", "path": "/kind", "value": "secrets"}]},
+  {"name": "audit search with a re-check", "operationId": "searchAuditEvents", "patch": [{"op": "add", "path": "/reauth", "value": {"currentPassword": "x", "code": "123456"}}]}
 ]

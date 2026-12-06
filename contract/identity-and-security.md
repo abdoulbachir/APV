@@ -10,6 +10,8 @@ Contract version 0.7.0 (donor accounts, milestone 3, approved on 2026-11-30: the
 
 Contract version 0.8.0 (email, approved on 2026-11-30: the owner's answers to `EMAIL-review.md`) changes this document in the places marked **[0.8.0]**: sign-up with address proof (2.2, 2.3), the events of 6.2, the counters of 7.1 and 7.2, the audit of 10.1, the threat model of 12 and the scope note of 13. A password reset by email (donors only) is completed with the same `POST /auth/set-password` as the operator's credential of 8.2, whose rules it keeps. The rules are in `email.md`.
 
+Contract version 0.13.0 (site administration, milestone 8: the owner's answers to `M8A-review.md` of 2026-12-05) changes this document in the places marked **[0.13.0]**: the permission `categories.manage` in 1.2, the two permissions of super administration returned from now on, the name rule for display names in 2.1, and the audit events of 10.1. The rules are in `site-administration.md`.
+
 Status: technically accepted at `b5ea149fb3e33380dd622ad734117a15051b4bfd`; owner policy decisions approved on 2026-11-25 (see `../docs/decisions.md`). This is an accepted design, not runtime evidence.
 
 Rule labels:
@@ -56,8 +58,9 @@ An account is never required to give or to report a gift. **[Approved]**
 | `cases.review` (approve and publish, send back, change what the public sees of a published case) | No | No | No | No | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 5) |
 | `fund.manage` (the general fund's title, summary and story) | No | No | No | No | Yes | **[0.9.0]** Contract 0.9.0 (`case-administration.md` 11) |
 | `staff.manage` | No | No | No | No | Yes | **[0.12.0]** Contract 0.12.0 (`super-administration.md` 4): administrators only; super administrators stay with the operator commands |
-| `contact_messages.read` | No | No | No | No | Yes | Super administration |
-| `audit.read` | No | No | No | No | Yes | Super administration |
+| **[0.13.0]** `categories.manage` | No | No | No | No | Yes | Contract 0.13.0 (`site-administration.md` 2) |
+| `contact_messages.read` | No | No | No | No | Yes | **[0.13.0]** Contract 0.13.0 (`site-administration.md` 5): reading, marking answered, deleting |
+| `audit.read` | No | No | No | No | Yes | **[0.13.0]** Contract 0.13.0 (`site-administration.md` 3) |
 
 **[Approved]** boundaries; **[M1A design]** the permission names.
 
@@ -92,7 +95,7 @@ Minimal on purpose. **[M1A design]**
 | Identifier | Internal number, plus a public opaque identifier `acc_` and 22 random characters. Assigned once, never changed, never reused, not derived from the email. |
 | Email as typed | Shown back to its owner. |
 | Normalized email | Lower-cased. Unique. ASCII only in this version, at most 254 characters. Dots and "+tags" are kept: two addresses the mail provider treats as one are two accounts here, which is the safe direction. |
-| Display name | 1 to 80 characters, no white space at either end and no control character (a line break and a tab included, and the line and paragraph separators U+2028 and U+2029); otherwise 400 `invalid_format` on the field, never repaired. The screens and the operator commands trim what is typed; a value that still breaks the rule is refused, the operator commands with a message and no change. Not public in this milestone. **[0.12.1]** |
+| Display name | 1 to 80 characters, no white space at either end and no control character (a line break and a tab included, and the line and paragraph separators U+2028 and U+2029); otherwise 400 `invalid_format` on the field, never repaired. The screens and the operator commands trim what is typed; a value that still breaks the rule is refused, the operator commands with a message and no change. Not public in this milestone. **[0.12.1]** **[0.13.0]** Also the name rule of `site-administration.md` 6.1: no character that changes the direction of text or shows as nothing (DL 3.3), for every account, at sign-up and later; values already stored are kept. |
 | Locale | `en` or `fr`. |
 | Role, `can_disburse` | See 1.1. |
 | Email verified | False. See 2.3. |
@@ -666,6 +669,7 @@ Deliberate choices:
 | Account created, enabled, disabled | Account, operator |
 | Role or `can_disburse` changed | Account, old and new value, operator |
 | **[0.12.0]** Administrators changed in the browser; a refused re-check | As `super-administration.md` 7, with the account as actor |
+| **[0.13.0]** Categories changed; a search of the audit log; a contact message marked, deleted or expired; the contact form paused | As `site-administration.md` 9 |
 | Session ended by the security-version check | Account, reason |
 | Refused change that would leave no usable super administrator | Account, operator |
 | Site bootstrapped (first usable super administrator) | Account |

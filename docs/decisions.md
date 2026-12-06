@@ -331,3 +331,16 @@ After the milestone 7 review (F1: a NUL in either field answered 500; N1: the AP
 | The operator commands (backend review R1) | Like the screens, they trim the spaces at either end of what is typed; a value that still breaks the rule is refused with a message and nothing changes. |
 | Payment-method names | The contract now states the checks built since 0.12.0: Unicode NFC, and a name that is a payment card number refused with `card_number` (DL 3.3). |
 | The operator's definition file | A recipient label or value with a line break or another control character is refused, as through the screens. |
+
+## Approved on 2026-12-05: site administration (milestone 8, contract 0.13.0)
+
+The owner accepted every recommendation of the M8A questions. Messages of support and recurring giving are dropped for now; search stays as built.
+
+| Topic | Approved decision |
+|---|---|
+| Scope | One milestone: categories, the audit log, the contact form, and the milestone 7 open items. |
+| Categories | A new permission, `categories.manage`, for the super administrator only; no re-check; every change audited; no email. Add (identifier typed once), change the names, reorder, deactivate and reactivate; never delete. |
+| The audit log | `/admin/audit`: every event, newest first, 50 a page, filters by time, kind, person and outcome; reading needs the permission only; no export. Client addresses only when one event is opened. Each search is itself recorded (the filters, not the results). Events kept for good, to revisit before launch. |
+| The contact form | Anyone, on the contact page beside the address: name, an address to answer to, topic, optional gift reference, message; no attachment; card numbers refused; "Other" opens it. Stored and read on `/admin/messages`; also emailed to info@apv.life with the sender as Reply-To; nothing ever emailed to the sender. 3 an hour and 10 a day per client address, 100 a day for the site, a hidden field, no CAPTCHA. Deleted after 12 months, sooner by a super administrator, audited without the text. |
+| Milestone 7 open items | Recipient values keep refusing card numbers, now written down with NFC. Staff display names, identity checks, payment-method names, category labels and the contact name refuse invisible and direction characters, as payer and public names do; stored values unchanged. Recipient fields, instructions and the attestation show their own error. |
+
