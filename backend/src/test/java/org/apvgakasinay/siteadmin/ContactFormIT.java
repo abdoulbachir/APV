@@ -137,6 +137,27 @@ class ContactFormIT extends SiteAdminIntegration {
     }
 
     @Test
+    void a4_4c_aCodeRightAfterALetterOrDigitOutsideTheBmpDoesNotStandAlone() {
+        // The M8 re-check's R1 (SI 4.1, D11): a letter or digit outside the Basic Multilingual Plane
+        // counts like any other, so the code after it does not stand alone. Failures never show the text.
+        List<String> typed = new ArrayList<>();
+        for (int point : new int[] {0x1D400, 0x10437, 0x1D7CE}) {
+            typed.add("Item " + Character.toString(point) + TRACKING_CODE + ", printed on the box.");
+            sent(sender(), "message", typed.getLast());
+        }
+        List<String> stored = jdbc.sql("select message from contact_message").query(String.class).list();
+        assertThat(stored.size() == 3 && stored.containsAll(typed)).as("the three messages stored as typed").isTrue();
+        // Standing alone: after an astral letter and a space, or after a symbol outside the BMP.
+        for (String text : List.of("Item " + Character.toString(0x1D400) + " " + TRACKING_CODE + ", printed on the box.",
+                "Item " + Character.toString(0x1F30D) + TRACKING_CODE + ", printed on the box.")) {
+            Browser.Answer answer = contact(sender(), message("message", text));
+            assertFieldError(answer, "message", "tracking_code");
+            assertThat(answer.body().contains(TRACKING_CODE)).as("the code echoed").isFalse();
+        }
+        assertThat(storedMessages()).isEqualTo(3);
+    }
+
+    @Test
     void a4_5_lineBreaksAreKept() {
         sent(sender(), "message", "First line.\nSecond line.\n\nAfter a blank line.");
         assertThat((String) row().get("message")).isEqualTo("First line.\nSecond line.\n\nAfter a blank line.");

@@ -1,5 +1,6 @@
 package org.apvgakasinay.siteadmin.internal;
 
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.TextRules;
 
@@ -12,20 +13,47 @@ import org.apvgakasinay.shared.TextRules;
 public final class ContactText {
 
     /**
-     * A tracking code: five groups of four characters of the code's alphabet (DL 5), case ignored,
-     * separated by a dash, a space or nothing, standing alone: not preceded or followed by a
-     * letter or a digit, so a longer number or token is not one.
+     * A candidate tracking code: five groups of four characters of the code's alphabet (DL 5),
+     * case ignored, separated by a dash, a space or nothing. From a given start there is at most
+     * one way to read it.
      */
     private static final String SYMBOL = "[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]";
-    private static final Pattern TRACKING_CODE = Pattern.compile(
-            "(?<![\\p{L}\\p{N}])" + SYMBOL + "{4}(?:[- ]?" + SYMBOL + "{4}){4}(?![\\p{L}\\p{N}])");
+    private static final Pattern TRACKING_CODE = Pattern.compile(SYMBOL + "{4}(?:[- ]?" + SYMBOL + "{4}){4}");
+
+    /** A letter or a digit, whichever plane it is in. */
+    private static final Pattern LETTER_OR_DIGIT = Pattern.compile("[\\p{L}\\p{N}]");
 
     private ContactText() {
     }
 
-    /** Whether the text holds a whole tracking code anywhere. */
+    /**
+     * Whether the text holds a whole tracking code anywhere: a candidate standing alone, with no
+     * letter or digit right before or right after it (SI 4.1, D11), so a longer number or token is
+     * not one. The characters around it are read as whole code points: a regular expression's
+     * lookbehind sees one UTF-16 unit, half of a letter outside the Basic Multilingual Plane (the
+     * M8 re-check's R1). Every start is tried, so a candidate that does not stand alone never hides
+     * a code that starts inside it or after it.
+     */
     public static boolean holdsTrackingCode(String text) {
-        return TRACKING_CODE.matcher(text).find();
+        Matcher candidate = TRACKING_CODE.matcher(text);
+        int from = 0;
+        while (candidate.find(from)) {
+            if (standsAlone(text, candidate.start(), candidate.end())) {
+                return true;
+            }
+            from = candidate.start() + 1;
+        }
+        return false;
+    }
+
+    private static boolean standsAlone(String text, int start, int end) {
+        return (start == 0 || !letterOrDigit(text.codePointBefore(start)))
+                && (end == text.length() || !letterOrDigit(text.codePointAt(end)));
+    }
+
+    /** A lone surrogate is its own code point here, neither a letter nor a digit. */
+    private static boolean letterOrDigit(int point) {
+        return LETTER_OR_DIGIT.matcher(Character.toString(point)).matches();
     }
 
     /**
