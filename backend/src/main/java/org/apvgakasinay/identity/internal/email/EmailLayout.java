@@ -62,8 +62,15 @@ public final class EmailLayout {
         StringBuilder out = new StringBuilder();
         out.append(NAME).append("\n\n");
         out.append(message.heading()).append("\n\n");
-        for (String paragraph : message.paragraphs()) {
-            out.append(paragraph).append("\n\n");
+        for (int i = 0; i < message.paragraphs().size(); i++) {
+            out.append(message.paragraphs().get(i)).append("\n\n");
+            if (i == 0 && message.quote() != null) {
+                // Someone's own words, with their line breaks, set apart (site-administration.md 11).
+                for (String line : message.quote().split("\n", -1)) {
+                    out.append("> ").append(line).append('\n');
+                }
+                out.append('\n');
+            }
         }
         for (EmailMessage.Row row : message.panel()) {
             out.append(row.label()).append(separator(message.language())).append(row.value()).append('\n');
@@ -90,7 +97,9 @@ public final class EmailLayout {
         out.append(SLOGAN).append('\n');
         out.append(NAME).append('\n');
         out.append(mission(message.language())).append('\n');
-        out.append(contact(message.language(), replyTo)).append('\n');
+        if (replyTo != null) {
+            out.append(contact(message.language(), replyTo)).append('\n');
+        }
         if (message.footerNote() != null) {
             out.append(message.footerNote()).append('\n');
         }
@@ -165,10 +174,24 @@ public final class EmailLayout {
         out.append("<h1 class=\"apv-heading\" style=\"margin:0 0 16px 0;text-align:center;color:").append(NAVY)
                 .append(";font-size:26px;line-height:1.3;font-weight:700;font-family:").append(FONT).append(";\">")
                 .append(escape(message.heading())).append("</h1>\n");
-        for (String paragraph : message.paragraphs()) {
+        for (int i = 0; i < message.paragraphs().size(); i++) {
             out.append("<p style=\"margin:0 0 14px 0;text-align:center;color:").append(NAVY)
                     .append(";font-size:16px;line-height:1.6;font-family:").append(FONT).append(";\">")
-                    .append(escape(paragraph)).append("</p>\n");
+                    .append(escape(message.paragraphs().get(i))).append("</p>\n");
+            if (i == 0 && message.quote() != null) {
+                // Someone's own words as a block of their own: escaped line by line, never markup, the line breaks kept.
+                out.append("<div style=\"margin:0 0 18px 0;padding:14px 18px;text-align:left;background-color:").append(PANEL)
+                        .append(";border-radius:8px;color:").append(NAVY).append(";font-size:15px;line-height:1.6;font-family:").append(FONT)
+                        .append(";word-break:break-word;overflow-wrap:anywhere;\">");
+                String[] lines = message.quote().split("\n", -1);
+                for (int line = 0; line < lines.length; line++) {
+                    if (line > 0) {
+                        out.append("<br>");
+                    }
+                    out.append(escape(lines[line]));
+                }
+                out.append("</div>\n");
+            }
         }
 
         if (message.picture() != null) {
@@ -229,9 +252,11 @@ public final class EmailLayout {
                 .append(escape(SLOGAN)).append("</p>\n")
                 .append("<p style=\"margin:0 0 4px 0;color:").append(NAVY).append(";font-size:14px;font-weight:700;\">").append(NAME).append("</p>\n")
                 .append("<p style=\"margin:0 0 10px 0;color:").append(SECONDARY).append(";font-size:13px;line-height:1.5;\">")
-                .append(escape(mission(language))).append("</p>\n")
-                .append("<p style=\"margin:0 0 10px 0;color:").append(SECONDARY).append(";font-size:13px;line-height:1.5;\">")
-                .append(escape(contact(language, replyTo))).append("</p>\n");
+                .append(escape(mission(language))).append("</p>\n");
+        if (replyTo != null) {
+            out.append("<p style=\"margin:0 0 10px 0;color:").append(SECONDARY).append(";font-size:13px;line-height:1.5;\">")
+                    .append(escape(contact(language, replyTo))).append("</p>\n");
+        }
         if (message.footerNote() != null) {
             out.append("<p style=\"margin:0 0 6px 0;color:").append(SECONDARY).append(";font-size:13px;line-height:1.5;\">")
                     .append(escape(message.footerNote())).append("</p>\n");

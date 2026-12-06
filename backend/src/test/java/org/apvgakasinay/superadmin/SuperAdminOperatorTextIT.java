@@ -90,7 +90,9 @@ class SuperAdminOperatorTextIT {
         String recorded = one("select count(*)::text from audit_event");
         // A tab, a NUL or U+2028 in a display name, and a tab at either end, which is not trimmed away.
         for (String command : List.of("create-admin", "create-super-admin")) {
-            for (String name : List.of("Sample\tAdmin", "Sample\0Admin", "Sample\u2028Admin", "Sample Admin\t", "\tSample Admin", "Sample Admin\0")) {
+            // Contract 0.13.0 (SI 6.1): a character that changes the direction of text or shows as nothing, too.
+            for (String name : List.of("Sample\tAdmin", "Sample\0Admin", "Sample\u2028Admin", "Sample Admin\t", "\tSample Admin", "Sample Admin\0",
+                    "Sample\u202EAdmin", "Sample\u200BAdmin", "Sample\u00ADAdmin")) {
                 String printed = run(command, "sample.admin@example.org\n" + name + "\n");
                 assertThat(printed).as("%s %s", command, shown(name)).startsWith("1\n").contains("the display name has white space at either end")
                         .contains("nothing was changed");
@@ -110,7 +112,8 @@ class SuperAdminOperatorTextIT {
         String credentials = one("select count(*)::text from one_time_credential");
         String audit = one("select count(*)::text from audit_event");
         for (String command : List.of("issue-password-reset", "recover-staff-access")) {
-            for (String check : List.of("Phoned\tthem", "Phoned\0them", "Phoned\u2028them", "Phoned them\t", "\0Phoned them")) {
+            for (String check : List.of("Phoned\tthem", "Phoned\0them", "Phoned\u2028them", "Phoned them\t", "\0Phoned them", "Phoned\u202Ethem",
+                    "Phoned\u200Bthem", "Phoned\u00ADthem")) {
                 String printed = run(command, "sample.admin@example.org\n" + check + "\n");
                 assertThat(printed).as("%s %s", command, shown(check)).startsWith("1\n").contains("the identity check has white space at either end")
                         .contains("nothing was changed");
@@ -130,12 +133,15 @@ class SuperAdminOperatorTextIT {
     @Test
     void a3_3b_thePaymentMethodCommandsMakeTheChecksOfTheScreens(@TempDir Path folder) throws Exception {
         // payment-method-create: the checks of a name through the screens (SA 3.2).
-        for (String name : List.of("Wave\tMobile", "Wave\u2028Mobile", "Wave\0", "Cafe\u0301", "4111 1111 1111 1111")) {
+        for (String name : List.of("Wave\tMobile", "Wave\u2028Mobile", "Wave\0", "Cafe\u0301", "4111 1111 1111 1111", "Wave\u202EMobile",
+                "Wave\u200BMobile", "Wa\u00ADve")) {
             String printed = run("payment-method-create", "wave_money\n" + name + "\nWave\n1\nXOF\n");
             assertThat(printed).as(shown(name)).startsWith("1\n").contains("Refused: the English name");
         }
         assertThat(run("payment-method-create", "wave_money\n4111 1111 1111 1111\nWave\n1\nXOF\n")).contains("payment card number");
         assertThat(run("payment-method-create", "wave_money\nCafe\u0301\nWave\n1\nXOF\n")).contains("Unicode NFC");
+        assertThat(run("payment-method-create", "wave_money\nWave\nWa\u200Bve\n1\nXOF\n")).startsWith("1\n")
+                .contains("Refused: the French name has a character that changes the direction of text or shows as nothing");
         assertThat(one("select count(*)::text from payment_method")).isEqualTo("0");
         // Spaces at either end are trimmed.
         assertThat(run("payment-method-create", "wave_money\n  Wave \nWave\n1\nXOF\n")).startsWith("0\n");
@@ -164,6 +170,36 @@ class SuperAdminOperatorTextIT {
                 .contains("the value of a recipient field").contains("a line break or another control character");
         assertThat(run("payment-method-publish-details", "wave_money\n" + tab + "\nwave_money\n")).startsWith("1\n")
                 .contains("the French label of a recipient field");
+        // Contract 0.13.0 (SI 6.1, B3): a recipient label or value with a character that changes the direction of text or
+        // shows as nothing; a value that is a card number or not in Unicode NFC (scenarios 6.3b and 6.5).
+        Path direction = folder.resolve("direction.json");
+        Files.writeString(direction, """
+                {"instructions": {"en": "Send your gift with Wave.", "fr": "Envoyez votre don avec Wave."},
+                 "recipient": [{"labels": {"en": "Send\u202E to", "fr": "Envoyer à"}, "value": "+227 90 00 00 01", "format": "text"}]}
+                """);
+        Path invisible = folder.resolve("invisible.json");
+        Files.writeString(invisible, """
+                {"instructions": {"en": "Send your gift with Wave.", "fr": "Envoyez votre don avec Wave."},
+                 "recipient": [{"labels": {"en": "Send to", "fr": "Envoyer à"}, "value": "+227 90\u200B00 00 01", "format": "text"}]}
+                """);
+        Path card = folder.resolve("card.json");
+        Files.writeString(card, """
+                {"instructions": {"en": "Send your gift with Wave.", "fr": "Envoyez votre don avec Wave."},
+                 "recipient": [{"labels": {"en": "Send to", "fr": "Envoyer à"}, "value": "4111 1111 1111 1111", "format": "text"}]}
+                """);
+        Path decomposed = folder.resolve("decomposed.json");
+        Files.writeString(decomposed, """
+                {"instructions": {"en": "Send your gift with Wave.", "fr": "Envoyez votre don avec Wave."},
+                 "recipient": [{"labels": {"en": "Send to", "fr": "Envoyer à"}, "value": "Cafe\u0301 Wave", "format": "text"}]}
+                """);
+        assertThat(run("payment-method-publish-details", "wave_money\n" + direction + "\nwave_money\n")).startsWith("1\n")
+                .contains("the English label of a recipient field has a character that changes the direction of text or shows as nothing");
+        assertThat(run("payment-method-publish-details", "wave_money\n" + invisible + "\nwave_money\n")).startsWith("1\n")
+                .contains("the value of a recipient field has a character that changes the direction of text or shows as nothing");
+        assertThat(run("payment-method-publish-details", "wave_money\n" + card + "\nwave_money\n")).startsWith("1\n")
+                .contains("payment card number");
+        assertThat(run("payment-method-publish-details", "wave_money\n" + decomposed + "\nwave_money\n")).startsWith("1\n")
+                .contains("Unicode NFC");
         // A path with a NUL in it, which the system cannot name: refused like a file that cannot be read, never a stack trace.
         assertThat(run("payment-method-publish-details", "wave_money\n" + folder + "/good\0.json" + "\n")).startsWith("1\n")
                 .contains("that file cannot be read").doesNotContain("Exception");

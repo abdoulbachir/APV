@@ -49,6 +49,25 @@ class ArchitectureTest {
     static final ArchRule caseAdministrationInternalsArePrivate = internalsOf("caseadmin");
 
     @ArchTest
+    static final ArchRule siteAdministrationInternalsArePrivate = internalsOf("siteadmin");
+
+    @ArchTest
+    static final ArchRule noOtherModuleKnowsSiteAdministration = noClasses()
+            .that().resideOutsideOfPackage("org.apvgakasinay.siteadmin..")
+            .should().dependOnClassesThat().resideInAPackage("org.apvgakasinay.siteadmin..")
+            .because("site administration builds on the others; they publish what it needs (AccountDirectory, ContactMail, AuditReader) and never call it");
+
+    @ArchTest
+    static final ArchRule everySiteAdministrationOperationRunsThroughTheOrderOfChecks = com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods()
+            .that().areDeclaredInClassesThat().resideInAPackage("org.apvgakasinay.siteadmin..")
+            .and().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
+            .and().areAnnotatedWith(org.springframework.web.bind.annotation.GetMapping.class)
+            .or().areAnnotatedWith(PostMapping.class)
+            .and().areDeclaredInClassesThat().resideInAPackage("org.apvgakasinay.siteadmin..")
+            .should().beAnnotatedWith(org.apvgakasinay.shared.ApiOperation.class)
+            .because("a site administration operation outside the pipeline of identity-and-security.md 4.3 would skip its checks");
+
+    @ArchTest
     static final ArchRule noOtherModuleKnowsCaseAdministration = noClasses()
             .that().resideOutsideOfPackage("org.apvgakasinay.caseadmin..")
             .should().dependOnClassesThat().resideInAPackage("org.apvgakasinay.caseadmin..")
@@ -112,12 +131,13 @@ class ArchitectureTest {
     static final ArchRule noMutationEndpoints = noMethods()
             .that().areDeclaredInClassesThat().areAnnotatedWith(RestController.class)
             .and().areDeclaredInClassesThat().resideOutsideOfPackages("org.apvgakasinay.identity..", "org.apvgakasinay.donations..",
-                    "org.apvgakasinay.team..", "org.apvgakasinay.caseadmin..")
+                    "org.apvgakasinay.team..", "org.apvgakasinay.caseadmin..", "org.apvgakasinay.siteadmin..")
             .should().beAnnotatedWith(PostMapping.class)
             .orShould().beAnnotatedWith(PutMapping.class)
             .orShould().beAnnotatedWith(PatchMapping.class)
             .orShould().beAnnotatedWith(DeleteMapping.class)
-            .because("only the identity, donations, team and case administration modules have operations that change something; every other module is read-only");
+            .because("only the identity, donations, team, case administration and site administration modules have operations that change "
+                    + "something; every other module is read-only");
 
     @ArchTest
     static final ArchRule everyCaseAdministrationOperationRunsThroughTheOrderOfChecks = com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods()

@@ -50,6 +50,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         int money = 0;
         int currencies = 0;
         int superAdministration = 0;
+        int siteAdministration = 0;
         int own = 0;
         for (Map.Entry<RequestMappingInfo, HandlerMethod> entry : mappings.getHandlerMethods().entrySet()) {
             boolean declaredIdentity = Arrays.stream(entry.getValue().getMethod().getAnnotations())
@@ -102,6 +103,19 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
                     boolean change = entry.getKey().getMethodsCondition().getMethods().toString().equals("[POST]");
                     assertThat(declared.needsEmail()).as(pattern).isEqualTo(change);
                     assertThat(declared.limit()).as(pattern).isEqualTo(change ? "protected" : "");
+                } else if (declared != null && (pattern.startsWith("/api/admin/categor") || pattern.startsWith("/api/admin/audit/")
+                        || pattern.startsWith("/api/admin/contact-messages") || pattern.equals("/api/contact"))) {
+                    // Contract 0.13.0 (site-administration.md 8): the super administrator's screens, one permission each, no
+                    // re-check and no email needed; the contact form, open to everyone, behind its own per-address counters.
+                    siteAdministration++;
+                    boolean form = pattern.equals("/api/contact");
+                    assertThat(declared.access()).as(pattern).isEqualTo(form
+                            ? org.apvgakasinay.shared.ApiOperation.Access.ANY : org.apvgakasinay.shared.ApiOperation.Access.SIGNED_IN);
+                    String permission = form ? "" : pattern.startsWith("/api/admin/categor") ? "categories.manage"
+                            : pattern.startsWith("/api/admin/audit/") ? "audit.read" : "contact_messages.read";
+                    assertThat(declared.permission()).as(pattern).isEqualTo(permission);
+                    assertThat(declared.needsEmail()).as(pattern).isFalse();
+                    assertThat(declared.limit()).as(pattern).isEqualTo(form ? "contact" : "");
                 } else if (declared != null && (pattern.equals("/api/currencies") || pattern.startsWith("/api/admin/exchange-rates/"))) {
                     // Contract 0.11.0 (currencies.md 3): the public read, and the owner setting a rate.
                     currencies++;
@@ -138,6 +152,8 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         assertThat(currencies).as("the currencies' read and the setting of a rate").isEqualTo(2);
         // Seventeen: three reads and fourteen changes; two reads share their path with a change.
         assertThat(superAdministration).as("the payment-method and staff screens").isEqualTo(17);
+        // Twelve: six category operations, two of the audit log, three of the messages screen, and the contact form.
+        assertThat(siteAdministration).as("the site administration screens and the contact form").isEqualTo(12);
     }
 
     @Test
@@ -160,7 +176,7 @@ class AuthorizationAndHeadersIT extends IdentityIntegration {
         Browser.Answer ownerAccount = owner.browser().get("/api/me");
         assertValid("Account", ownerAccount);
         assertThat(ownerAccount.json().get("permissions").toString())
-                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\",\"cases.manage\",\"case_updates.post\",\"cases.review\",\"fund.manage\",\"disbursements.record\",\"funds.transfer\",\"exchange_rates.manage\",\"disbursements.correct\",\"payment_methods.manage\",\"staff.manage\"]");
+                .isEqualTo("[\"account.read_own\",\"account.change_password\",\"account.change_email\",\"account.picture\",\"donations.read_own\",\"donations.confirm\",\"team.manage\",\"cases.manage\",\"case_updates.post\",\"cases.review\",\"fund.manage\",\"disbursements.record\",\"funds.transfer\",\"exchange_rates.manage\",\"disbursements.correct\",\"payment_methods.manage\",\"staff.manage\",\"categories.manage\",\"audit.read\",\"contact_messages.read\"]");
         assertThat(admin.browser().get("/api/me").json().at("/mfa/required").asBoolean()).isTrue();
         assertThat(admin.browser().get("/api/me").json().at("/mfa/recoveryCodesRemaining").asInt()).isEqualTo(10);
         assertThat(owner.browser().get("/api/me").json().get("role").asText()).isEqualTo("super_admin");

@@ -79,8 +79,9 @@ public class PictureSweep extends GuardedSweep {
             details.put("override", "true");
         }
         try {
-            audit.record(AuditEvent.of("account.picture_sweep", result.refusal() == null ? Outcome.SUCCESS : Outcome.REFUSED)
-                    .operator(operator == null ? TASK : operator).details(details));
+            // A scheduled run names its task; a run started by the operator command is that command (B2).
+            AuditEvent event = AuditEvent.of("account.picture_sweep", result.refusal() == null ? Outcome.SUCCESS : Outcome.REFUSED).details(details);
+            audit.record(operator == null ? event.task(TASK) : event.operator(operator));
         } catch (RuntimeException failure) {
             LOG.error("Profile picture sweep: its audit record could not be written: {}", DatabaseUnavailable.describe(failure));
         }

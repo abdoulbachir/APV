@@ -60,7 +60,7 @@ class CaseAdminAudit {
 
     /** A change made by the site itself (the deadline sweep), in the caller's transaction. */
     void byTheSite(String type, String task, Details details) {
-        audit.recordWithin(AuditEvent.of(type, Outcome.SUCCESS).operator(task).details(details.values()));
+        audit.recordWithin(AuditEvent.of(type, Outcome.SUCCESS).details(details.values()).task(task));
     }
 
     /** A refusal, recorded in a transaction of its own. Called only once no transaction is open. */

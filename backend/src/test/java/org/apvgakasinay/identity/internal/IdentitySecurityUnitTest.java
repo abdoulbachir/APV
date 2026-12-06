@@ -195,7 +195,8 @@ class IdentitySecurityUnitTest {
         List<String> own = List.of("account.read_own", "account.change_password", "account.change_email", "account.picture", "donations.read_own");
         List<String> staff = List.of("cases.manage", "case_updates.post", "donation_reports.read");
         List<String> owner = List.of("donations.confirm", "funds.transfer", "payment_methods.manage", "staff.manage",
-                "contact_messages.read", "audit.read", "team.manage", "cases.review", "fund.manage", "exchange_rates.manage", "disbursements.correct");
+                "contact_messages.read", "audit.read", "team.manage", "cases.review", "fund.manage", "exchange_rates.manage", "disbursements.correct",
+                "categories.manage");
         assertThat(Permissions.planned(null, false)).isEmpty();
         List<String> donor = new ArrayList<>(own);
         // Staff cannot delete themselves (donor-accounts.md 5).
@@ -228,9 +229,11 @@ class IdentitySecurityUnitTest {
                 .containsExactly("account.read_own", "account.change_password", "account.change_email", "account.picture", "donations.read_own",
                         "donations.confirm", "team.manage", "cases.manage", "case_updates.post", "cases.review", "fund.manage",
                         "disbursements.record", "funds.transfer", "exchange_rates.manage", "disbursements.correct", "payment_methods.manage",
-                        "staff.manage");
+                        "staff.manage", "categories.manage", "audit.read", "contact_messages.read");
         // Contract 0.11.0 (currencies.md 3.2): exchange_rates.manage for the owner only, in the order of the contract's list.
         // Contract 0.12.0 (super-administration.md 1): payment_methods.manage and staff.manage for the owner only, last.
+        // Contract 0.13.0 (site-administration.md 7): categories.manage, audit.read and contact_messages.read for the owner
+        // only, after them.
         assertThat(Permissions.operational(null, false)).isEmpty();
     }
 

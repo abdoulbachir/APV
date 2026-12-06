@@ -81,7 +81,7 @@ class RetentionIT extends DonationIntegration {
         assertThat(detail.at("/history/3/by").isNull()).isTrue();
         assertThat(count("select count(*) from donation_evidence where deleted_at is not null")).isEqualTo(2);
         assertError(again.get("/api/admin/donations/" + giftId(rejected.reference()) + "/evidence"), 404, "evidence_not_found");
-        assertThat(count("select count(*) from audit_event where event_type = 'donation.evidence_deleted' and actor_operator = 'retention-task'"
+        assertThat(count("select count(*) from audit_event where event_type = 'donation.evidence_deleted' and actor_operator is null and details ->> 'task' = 'retention-task'"
                 + " and actor_account_id is null and details ->> 'reason' = 'retention'")).isEqualTo(2);
     }
 
@@ -161,7 +161,8 @@ class RetentionIT extends DonationIntegration {
                 body(map("amount", 100, "refundedOn", today(), "note", "Returned later.")), key()).status()).isEqualTo(200);
 
         // 12.5: one audit record for each erasure, naming which fields held something; nothing was removed from the audit log.
-        assertThat(count("select count(*) from audit_event where event_type = 'donation.private_details_erased' and actor_operator = 'retention-task'")).isEqualTo(3);
+        assertThat(count("select count(*) from audit_event where event_type = 'donation.private_details_erased' and actor_operator is null"
+                + " and details ->> 'task' = 'retention-task'")).isEqualTo(3);
         assertThat(count("select count(*) from audit_event where event_type = 'donation.private_details_erased' and details ->> 'gift' = '" + confirmedId
                 + "' and details ->> 'fields' = 'payer_name,payment_reference,contact,note,correction_notes'")).isEqualTo(1);
         assertThat(count("select count(*) from audit_event")).isGreaterThan(audits);

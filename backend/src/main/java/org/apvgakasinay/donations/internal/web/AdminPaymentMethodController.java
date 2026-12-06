@@ -130,8 +130,9 @@ class AdminPaymentMethodController {
         List<RecipientField> recipient = new ArrayList<>();
         for (JsonRequest field : body.objects("recipient", Set.of("labels", "value", "format"), 1, 6)) {
             JsonRequest labels = field.object("labels", BOTH, true);
-            Localized label = new Localized(labels.text("en", 1, 60, true), labels.text("fr", 1, 60, true));
-            String value = field.text("value", 1, 200, true);
+            // The name rule (site-administration.md 6.1, owner answer B3).
+            Localized label = new Localized(labels.name("en", 1, 60, true), labels.name("fr", 1, 60, true));
+            String value = field.name("value", 1, 200, true);
             String format = field.oneOf("format", Set.of("text", "link"));
             if (format.equals("link")) {
                 link(field, value);
@@ -174,10 +175,13 @@ class AdminPaymentMethodController {
         return value;
     }
 
-    /** A method's names (3.2): 1 to 40 characters each, no white space at either end, no control character. */
+    /**
+     * A method's names (3.2): 1 to 40 characters each, no white space at either end, no control
+     * character, and from 0.13.0 the name rule (site-administration.md 6.1).
+     */
     private static Localized names(JsonRequest body) {
         JsonRequest labels = body.object("labels", BOTH, true);
-        return new Localized(labels.text("en", 1, 40, true), labels.text("fr", 1, 40, true));
+        return new Localized(labels.name("en", 1, 40, true), labels.name("fr", 1, 40, true));
     }
 
     /** A link value is an https address without a user name or a password (DL 2.1). */

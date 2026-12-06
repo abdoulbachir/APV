@@ -25,3 +25,7 @@ apv:
     worker-interval: PT24H
     gift-initial-delay: PT24H
     gift-interval: PT24H
+  # The contact form's daily task never runs by itself: its test drives it.
+  contact:
+    expiry-initial-delay: PT24H
+    expiry-interval: PT24H

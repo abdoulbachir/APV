@@ -53,6 +53,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class OutboxWorker {
 
     private static final Logger LOG = LoggerFactory.getLogger(OutboxWorker.class);
+    /** The worker's name in the audit records it writes (site-administration.md 3.1). */
+    static final String TASK = "email-outbox";
+
     static final Duration TOO_OLD = Duration.ofHours(72);
     /** A class 4 row waits up to 14 days, so a large announcement is delivered over several days (CA 12.9, 4). */
     static final Duration ANNOUNCEMENT_TOO_OLD = Duration.ofDays(14);
@@ -362,7 +365,8 @@ public class OutboxWorker {
                 details.put("gift", name);
             }
         }
-        AuditService.AuditEvent event = AuditService.AuditEvent.of("email.abandoned", AuditService.Outcome.FAILURE).details(details);
+        // The worker is a scheduled task: no actor, its name as the task detail (site-administration.md 3.1, R2).
+        AuditService.AuditEvent event = AuditService.AuditEvent.of("email.abandoned", AuditService.Outcome.FAILURE).details(details).task(TASK);
         if (row.accountId() != null) {
             event = event.target(row.accountId());
         }

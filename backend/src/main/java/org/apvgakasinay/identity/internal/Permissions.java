@@ -29,12 +29,14 @@ public final class Permissions {
      * operational: {@code exchange_rates.manage}, the super administrator's (contract/currencies.md
      * 3.2). Contract 0.12.0 made two more operational, the super administrator's alone:
      * {@code payment_methods.manage} and {@code staff.manage} (contract/super-administration.md 1).
-     * The order is the contract's {@code Permission} list.
+     * Contract 0.13.0 made three more operational, the super administrator's alone: the new
+     * {@code categories.manage}, {@code audit.read} and {@code contact_messages.read}
+     * (contract/site-administration.md 7). The order is the contract's {@code Permission} list.
      */
     public static final List<String> OPERATIONAL = List.of("account.read_own", "account.change_password", "account.change_email",
             "account.delete_own", "account.picture", "donations.read_own", "donations.confirm", "team.manage", "cases.manage", "case_updates.post",
             "cases.review", "fund.manage", "disbursements.record", "funds.transfer", "exchange_rates.manage", "disbursements.correct",
-            "payment_methods.manage", "staff.manage");
+            "payment_methods.manage", "staff.manage", "categories.manage", "audit.read", "contact_messages.read");
 
     /** Contract 0.8.0 adds {@code account.change_email} for every role (contract/email.md 7). */
     private static final List<String> EVERY_ACCOUNT = List.of("account.read_own", "account.change_password", "account.change_email",
@@ -44,7 +46,7 @@ public final class Permissions {
     private static final List<String> STAFF = List.of("cases.manage", "case_updates.post", "donation_reports.read");
     private static final List<String> SUPER_ADMIN = List.of("donations.confirm", "funds.transfer", "payment_methods.manage",
             "staff.manage", "contact_messages.read", "audit.read", "team.manage", "cases.review", "fund.manage", "exchange_rates.manage",
-            "disbursements.correct");
+            "disbursements.correct", "categories.manage");
 
     private Permissions() {
     }

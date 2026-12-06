@@ -275,9 +275,18 @@ class CaseAdminRepository {
         jdbc.sql("delete from aid_case where id = :id").param("id", id).update();
     }
 
+    /**
+     * An active category, or the one the case already has, which it keeps (CA 2.1). A case that
+     * takes a category, new or changed to it, reads its row {@code FOR SHARE}
+     * (contract/site-administration.md 8.1): a deactivation running at the same instant holds it
+     * {@code FOR NO KEY UPDATE}, so one waits for the other and the case never takes a category
+     * that is being deactivated.
+     */
     boolean categoryUsable(String id, String current) {
-        return jdbc.sql("select exists (select 1 from category where id = :id and (active or id = cast(:current as text)))")
-                .param("id", id).param("current", current).query(Boolean.class).single();
+        if (id.equals(current)) {
+            return true;
+        }
+        return jdbc.sql("select active from category where id = :id for share").param("id", id).query(Boolean.class).optional().orElse(false);
     }
 
     // ------------------------------------------------------------------ review comments

@@ -18,6 +18,7 @@ import org.apvgakasinay.donations.internal.PaymentMethodRepository.Localized;
 import org.apvgakasinay.donations.internal.PaymentMethodRepository.Method;
 import org.apvgakasinay.donations.internal.PaymentMethodRepository.RecipientField;
 import org.apvgakasinay.identity.SuperAdminMail;
+import org.apvgakasinay.shared.NameCharacters;
 import org.apvgakasinay.shared.TextRules;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -430,9 +431,10 @@ public class PaymentMethodAdministration {
             throw new Refused("a method shows one to six recipient fields");
         }
         for (RecipientField field : definition.recipient()) {
-            text(field.labels().en(), 60, "the English label of a recipient field", false);
-            text(field.labels().fr(), 60, "the French label of a recipient field", false);
-            text(field.value(), 200, "the value of a recipient field", false);
+            // The name rule too (contract 0.13.0, site-administration.md 6.1, owner answer B3).
+            text(field.labels().en(), 60, "the English label of a recipient field", false, true);
+            text(field.labels().fr(), 60, "the French label of a recipient field", false, true);
+            text(field.value(), 200, "the value of a recipient field", false, true);
             if (field.format().equals("link")) {
                 link(field.value());
             } else if (!field.format().equals("text")) {
@@ -454,17 +456,23 @@ public class PaymentMethodAdministration {
         }
     }
 
+    /** A method's name: also the name rule of site-administration.md 6.1 (contract 0.13.0). */
     static void name(String value, String what) {
-        text(value, 40, what, false);
+        text(value, 40, what, false, true);
     }
 
     /**
      * The checks the screens make of the same text (JsonRequest, DL 3.3, SA 3.2 and 3.5), so the
      * operator command never accepts what the screens refuse (contract 0.12.1): never a card number,
      * no white space at either end, Unicode NFC, and no control character, a line break allowed in
-     * the instructions only.
+     * the instructions only. {@code aName}: also no character that changes the direction of text
+     * or shows as nothing (site-administration.md 6.1).
      */
     private static void text(String value, int max, String what, boolean lines) {
+        text(value, max, what, lines, false);
+    }
+
+    private static void text(String value, int max, String what, boolean lines, boolean aName) {
         if (value == null || value.isBlank()) {
             throw new Refused(what + " is missing");
         }
@@ -474,6 +482,9 @@ public class PaymentMethodAdministration {
         if (!value.equals(value.strip()) || !Normalizer.isNormalized(value, Normalizer.Form.NFC) || TextRules.hasControl(value, lines)) {
             throw new Refused(what + " has white space at either end, " + (lines ? "a control character other than a line break" : "a line break or another control character")
                     + ", or is not in Unicode NFC");
+        }
+        if (aName && NameCharacters.refused(value)) {
+            throw new Refused(what + " has a character that changes the direction of text or shows as nothing");
         }
         if (value.codePointCount(0, value.length()) > max) {
             throw new Refused(what + " is longer than " + max + " characters");

@@ -146,7 +146,8 @@ public class StaffAdministration {
             throw new Refused(what + " must be 1 to " + max + " characters");
         }
         if (!TextRules.plainLine(value)) {
-            throw new Refused(what + " has white space at either end, a tab, a line break or another control character; nothing was changed");
+            throw new Refused(what + " has white space at either end, a tab, a line break, another control character, or a character that "
+                    + "changes the direction of text or shows as nothing; nothing was changed");
         }
     }
 

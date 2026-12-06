@@ -212,6 +212,12 @@ class IdentitySecurityConfiguration {
                         // super administrator's; the permission is the operation's.
                         .requestMatchers("/api/admin/payment-methods", "/api/admin/payment-methods/**", "/api/admin/payment-method-order",
                                 "/api/admin/staff", "/api/admin/staff/**").access(fullySignedIn)
+                        // Contract 0.13.0, site administration (site-administration.md 8): categories, the audit log and the
+                        // contact messages, the super administrator's; the permission is the operation's.
+                        .requestMatchers("/api/admin/categories", "/api/admin/categories/**", "/api/admin/category-order", "/api/admin/audit/**",
+                                "/api/admin/contact-messages", "/api/admin/contact-messages/**").access(fullySignedIn)
+                        // The contact form is open to every session state (site-administration.md 4.1).
+                        .requestMatchers(HttpMethod.POST, "/api/contact").permitAll()
                         // Deny by default: a path with no rule above is refused.
                         .anyRequest().denyAll())
                 .formLogin(form -> form.disable())

@@ -175,7 +175,7 @@ public class IdentityService {
             return new Checked(locked, hasFactor, false);
         });
         if (checked == null || checked.windowClosed()) {
-            audit.event("session.sign_in", Outcome.FAILURE, account == null ? null : account.id(), caller, Map.of("email_hash", attempted));
+            audit.about("session.sign_in", Outcome.FAILURE, account == null ? null : account.id(), caller, Map.of("email_hash", attempted));
             throw invalidCredentials();
         }
 
@@ -390,7 +390,7 @@ public class IdentityService {
         AccountRepository.Redeemed pending = accounts.peekCredential(credentialHash, now).orElse(null);
         Account account = pending == null ? null : accounts.findById(pending.accountId()).orElse(null);
         if (account == null || !account.enabled()) {
-            audit.event("credential.redeem", Outcome.REFUSED, account == null ? null : account.id(), caller);
+            audit.about("credential.redeem", Outcome.REFUSED, account == null ? null : account.id(), caller);
             throw credentialInvalid();
         }
         String normalized = policy.accept("newPassword", newPassword, context(account.email(), account.displayName()));
@@ -413,7 +413,7 @@ public class IdentityService {
             return true;
         }));
         if (!redeemed) {
-            audit.event("credential.redeem", Outcome.REFUSED, account.id(), caller);
+            audit.about("credential.redeem", Outcome.REFUSED, account.id(), caller);
             throw credentialInvalid();
         }
     }
@@ -426,7 +426,7 @@ public class IdentityService {
     private void setPasswordByLink(EmailRows.Link link, String newPassword, Caller caller) {
         Account account = accounts.findById(link.accountId()).orElse(null);
         if (account == null || !account.enabled() || account.isStaff() || account.email() == null) {
-            audit.event("credential.redeem", Outcome.REFUSED, account == null ? null : account.id(), caller, Map.of("purpose", "email_reset"));
+            audit.about("credential.redeem", Outcome.REFUSED, account == null ? null : account.id(), caller, Map.of("purpose", "email_reset"));
             throw credentialInvalid();
         }
         String normalized = policy.accept("newPassword", newPassword, context(account.email(), account.displayName()));
@@ -444,7 +444,7 @@ public class IdentityService {
             return true;
         }));
         if (!redeemed) {
-            audit.event("credential.redeem", Outcome.REFUSED, account.id(), caller, Map.of("purpose", "email_reset"));
+            audit.about("credential.redeem", Outcome.REFUSED, account.id(), caller, Map.of("purpose", "email_reset"));
             throw credentialInvalid();
         }
     }

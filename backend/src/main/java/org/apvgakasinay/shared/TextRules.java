@@ -72,14 +72,19 @@ public final class TextRules {
      * 2.1, super-administration.md 4.7): no white space at either end, and no control character, a
      * line break and a tab included, nor the line and paragraph separators U+2028 and U+2029. A lone
      * surrogate is not text and cannot be stored, so it is refused too. Unlike {@link #name}, no
-     * Unicode NFC and no card-number check: the contract gives neither to these two fields. The
-     * length is the caller's to check.
+     * Unicode NFC and no card-number check: the contract gives neither to these two fields. From
+     * contract 0.13.0 also the name rule (site-administration.md 6.1): no character that changes
+     * the direction of text or shows as nothing ({@link NameCharacters}). The length is the
+     * caller's to check.
      */
     public static boolean plainLine(String text) {
         if (text.isEmpty()) {
             return true;
         }
         if (whiteSpace(text.codePointAt(0)) || whiteSpace(text.codePointBefore(text.length()))) {
+            return false;
+        }
+        if (NameCharacters.refused(text)) {
             return false;
         }
         return text.codePoints().noneMatch(point -> {

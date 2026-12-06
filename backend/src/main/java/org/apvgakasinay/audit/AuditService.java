@@ -44,6 +44,12 @@ public class AuditService {
         repository.insert(event);
     }
 
+    /** As {@link #recordWithin}, returning the event's number. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long recordWithinNumbered(AuditEvent event) {
+        return repository.insert(event);
+    }
+
     /** One security event. Use {@link #of} and the with-methods. */
     public record AuditEvent(
             String type,
@@ -59,9 +65,25 @@ public class AuditService {
             return new AuditEvent(type, outcome, null, null, null, null, null, Map.of());
         }
 
-        /** The account that acted, which is also the account acted on unless a target is set. */
+        /**
+         * The account that acted: the request proved to be its holder, by a session signed in as
+         * it (fully, or past its password) or by its right password or one of its valid links in
+         * the request itself (contract/site-administration.md 3.1, owner answer B2). An event on
+         * one's own account has no target: set one only for another account.
+         */
         public AuditEvent account(Long accountId) {
-            return new AuditEvent(type, outcome, accountId, actorOperator, targetAccountId == null ? accountId : targetAccountId, clientAddress, requestId, details);
+            return new AuditEvent(type, outcome, accountId, actorOperator, targetAccountId, clientAddress, requestId, details);
+        }
+
+        /**
+         * A scheduled task: no actor and no operator, its name in the {@code task} detail
+         * (site-administration.md 3.1). A task started by its operator command is recorded with
+         * {@link #operator} instead.
+         */
+        public AuditEvent task(String name) {
+            Map<String, String> values = new java.util.HashMap<>(details);
+            values.put("task", name);
+            return new AuditEvent(type, outcome, actorAccountId, null, targetAccountId, clientAddress, requestId, Map.copyOf(values));
         }
 
         public AuditEvent operator(String operator) {
@@ -76,8 +98,13 @@ public class AuditService {
             return new AuditEvent(type, outcome, actorAccountId, actorOperator, targetAccountId, address, id, details);
         }
 
+        /** Replaces the details; a {@code task} detail set before is kept. */
         public AuditEvent details(Map<String, String> values) {
-            return new AuditEvent(type, outcome, actorAccountId, actorOperator, targetAccountId, clientAddress, requestId, Map.copyOf(values));
+            Map<String, String> all = new java.util.HashMap<>(values);
+            if (details.containsKey("task")) {
+                all.put("task", details.get("task"));
+            }
+            return new AuditEvent(type, outcome, actorAccountId, actorOperator, targetAccountId, clientAddress, requestId, Map.copyOf(all));
         }
     }
 }

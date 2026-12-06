@@ -75,7 +75,7 @@ class DonationAudit {
 
     /** A change the daily retention task made. There is no account and no request behind it. */
     void retention(String type, Details details) {
-        audit.recordWithin(AuditEvent.of(type, Outcome.SUCCESS).operator("retention-task").details(details.values));
+        audit.recordWithin(AuditEvent.of(type, Outcome.SUCCESS).details(details.values).task(EvidenceSweep.TASK));
     }
 
     private static AuditEvent event(String type, Outcome outcome, ApiCaller caller, Long actorAccountId, Details details) {

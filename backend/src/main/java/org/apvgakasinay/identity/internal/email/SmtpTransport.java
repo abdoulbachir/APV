@@ -140,7 +140,9 @@ public class SmtpTransport {
         } catch (UnsupportedEncodingException impossible) {
             throw new IllegalStateException(impossible);
         }
-        message.setReplyTo(new InternetAddress[] {new InternetAddress(settings.replyTo())});
+        // The configured Reply-To, except for a message that carries its own: the organisers' copy of a
+        // contact message, answered to its sender (contract/site-administration.md 4.5).
+        message.setReplyTo(new InternetAddress[] {new InternetAddress(rendered.replyTo() == null ? settings.replyTo() : rendered.replyTo())});
         message.setRecipient(Message.RecipientType.TO, new InternetAddress(recipient));
         message.setSubject(rendered.subject(), "UTF-8");
         message.setSentDate(Date.from(date));
