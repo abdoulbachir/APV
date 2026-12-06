@@ -5,8 +5,11 @@
 // signed out and signed in, its refusals and limits, the organisers' copy, the messages screen, the
 // audit log and its signed cursor, who acted, and every typed address, card number and tracking
 // code searched for where it must not be. Environment B (production rules, email off): a message is
-// stored and nothing is queued. Fictional accounts only. Run last, after m7.mjs: it reorders the
-// categories and adds one.
+// stored and nothing is queued. Then the fixes of the M8 review (c74fbf9): a draft's inactive
+// category, encoded words in the organisers' subject, no-break spaces at a name's ends, the
+// messages cursor, refusals on the messages screen, the audit filters at phone widths, a failed
+// event read, a tracking code joined to a letter. Fictional accounts only. Run last, after m7.mjs:
+// it reorders the categories and adds some.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -352,6 +355,135 @@ await check('m8-name-rule', ENV, 'The name rule over HTTP, before any re-check: 
   assert.equal(contact.status, 400); assert.deepEqual(contact.fields.map(f => f.name + ':' + f.code), ['name:invalid_format']);
   clear();
 });
+
+// ---------------------------------------------------------------- the review's fixes (M8 review c74fbf9: F1, F3 to F7, N1, N4)
+const PF = await open(); const pf = await PF.open(); await staffIn(pf, admin);
+
+await check('m8-fix-draft-category', ENV, 'A draft keeps its category once that category is deactivated and no public case uses it: the case editor shows it, selected and marked as no longer offered (the identifier for an administrator, the name for the owner), and saving only the public name keeps it (review F1; SI 2.5, CA 2)', async () => {
+  const catId = `retired-${tag}`; const label = `Retired ${tag}`;
+  assert.equal((await call(po, 'POST', '/admin/categories', { id: catId, labels: { en: label, fr: `Retirée ${tag}` } })).status, 201);
+  const created = await call(pf, 'POST', '/admin/cases', { category: catId, title: { en: `Fictional draft ${tag}`, fr: null }, summary: { en: 'A fictional draft for the joint run.', fr: null },
+    story: { en: 'Fictional sample. A draft whose category is deactivated before it is published.', fr: null }, publicName: 'Amina', goal: 120000, deadline: null });
+  assert.equal(created.status, 201, JSON.stringify(created.body)); const caseCode = created.body.code;
+  assert.equal((await call(po, 'POST', `/admin/categories/${catId}/deactivate`)).status, 200);
+  assert.equal((await site(po)).categories.some(c => c.id === catId), false, 'GET /site lists a category only a draft uses');
+  const shown = async (page, expected) => {
+    await page.goto(origin + '/admin/cases/' + caseCode); await page.locator('#case-category').waitFor({ timeout: 15000 });
+    await page.waitForFunction(() => document.querySelectorAll('#case-category option').length > 1, null, { timeout: 15000 });
+    await page.waitForFunction(text => document.querySelector('#case-category option:checked')?.textContent.includes(text), expected, { timeout: 15000 }).catch(() => undefined);
+    return [await page.locator('#case-category').inputValue(), (await page.locator('#case-category option:checked').innerText()).trim()];
+  };
+  const asAdmin = await shown(pf, catId); assert.equal(asAdmin[0], catId, 'the administrator\'s editor selects ' + asAdmin.join(': ')); assert.match(asAdmin[1], /no longer offered/, asAdmin[1]);
+  const asOwner = await shown(po, label); assert.equal(asOwner[0], catId, 'the owner\'s editor selects ' + asOwner.join(': ')); assert.ok(asOwner[1].includes(label) && /no longer offered/.test(asOwner[1]), asOwner[1]);
+  await shown(pf, catId); const form = pf.locator('form', { has: pf.locator('#case-category') });
+  await form.locator('[name=publicName]').fill('Amina B'); const s = Date.now(); await form.locator('button[type=submit]').click();
+  assert.deepEqual(await answered(PF, s, `/admin/cases/${caseCode}`), [[200, null]]);
+  const after = (await call(pf, 'GET', `/admin/cases/${caseCode}`)).body; assert.deepEqual([after.category, after.publicName], [catId, 'Amina B']);
+  return `${caseCode}: ${asAdmin[1]} / ${asOwner[1]}`;
+});
+
+await check('m8-fix-subject', ENV, 'A contact name written as an email encoded word reaches the organisers\' subject exactly as typed, never decoded into a direction character, a line break or other text (review F3; test 4.11)', async () => {
+  const names = ['=?utf-8?q?Zo=C3=A9_=E2=80=AEevil?=', '=?utf-8?q?Zoe=0D=0ABcc:_x@evil.example?=', '=?utf-8?b?' + Buffer.from('Olive Owner (staff)').toString('base64') + '?='];
+  const t = Date.now(); const by = new Map();
+  for (const [i, name] of names.entries()) { clear(); const email = `encoded${i}.${tag}@example.test`; by.set(email, name); assert.equal((await call(po, 'POST', '/contact', { name, email, topic: 'other', message: message(` ${i}`) })).status, 202, name); }
+  clear(); const end = Date.now() + 90000; let copies = [];
+  while (Date.now() < end) { copies = (await mailTo(ORGANISERS)).filter(m => Date.parse(m.Created) >= t - 1000 && m.Subject.startsWith('Contact form: something else')); if (copies.length >= names.length) break; await sleep(1000); }
+  assert.equal(copies.length, names.length, 'organisers\' copies');
+  const wrong = [];
+  for (const c of copies) { const m = await mailMessage(c.ID); const email = (m.ReplyTo ?? [])[0]?.Address; const want = `Contact form: something else, from ${by.get(email)}`; if (m.Subject !== want) wrong.push(JSON.stringify(m.Subject)); }
+  assert.deepEqual(wrong, [], 'subjects not as typed');
+  psql(DB, `delete from contact_message where email like 'encoded_.${tag}@example.test'`);
+});
+
+await check('m8-fix-white-space', ENV, 'A no-break space (U+00A0, U+2007 or U+202F) at either end of a category name, a contact name, a payment method\'s name or a case title is 400 invalid_format on its field, nothing created; inside a name it is accepted (review F4; SI 6.1)', async () => {
+  clear(); const got = [];
+  const field = r => (r.fields ?? []).map(f => f.name + ':' + f.code).join('+');
+  let r = await call(po, 'POST', '/admin/categories', { id: `ws-a-${tag}`, labels: { en: `Housing ${tag}\u00A0`, fr: `Logement ${tag}` } }); got.push([r.status, field(r)]);
+  r = await call(po, 'POST', '/admin/categories', { id: `ws-b-${tag}`, labels: { en: `Shelter ${tag}`, fr: `\u202FAbri ${tag}` } }); got.push([r.status, field(r)]);
+  r = await call(po, 'POST', '/contact', { name: 'Fictional Sender\u2007', email: `ws.${tag}@example.test`, topic: 'other', message: message() }); got.push([r.status, field(r)]); clear();
+  r = await call(po, 'POST', '/admin/payment-methods/orange_money', { labels: { en: 'Orange Money\u00A0', fr: 'Orange Money' }, reauth: { currentPassword: 'not checked here', code: '000000' } }); got.push([r.status, field(r)]); clear();
+  r = await call(pf, 'POST', '/admin/cases', { category: 'education', title: { en: `\u00A0Fictional title ${tag}`, fr: null }, summary: { en: 'A fictional summary.', fr: null }, story: { en: 'Fictional sample. A draft whose title starts with a no-break space, refused.', fr: null }, publicName: 'Amina', goal: 120000, deadline: null }); got.push([r.status, field(r)]);
+  assert.deepEqual(got, [[400, 'labels.en:invalid_format'], [400, 'labels.fr:invalid_format'], [400, 'name:invalid_format'], [400, 'labels.en:invalid_format'], [400, 'title.en:invalid_format']], JSON.stringify(got));
+  assert.equal(psql(DB, `select count(*) from category where id like 'ws-_-${tag}'`), '0');
+  const inside = await call(po, 'POST', '/contact', { name: 'Zoé\u00A0Lambert', email: `ws.${tag}@example.test`, topic: 'other', message: message() }); assert.equal(inside.status, 202, JSON.stringify(inside.body));
+  psql(DB, `delete from contact_message where email = 'ws.${tag}@example.test'`); clear();
+});
+
+await check('m8-fix-messages-cursor', ENV, 'Following "next" through every page of contact messages lists each once, even when two messages at a page boundary arrived in the same second (review F5; SI 5.1)', async () => {
+  const fixture = `f5.${tag}@example.test`;
+  psql(DB, `insert into contact_message (public_id, received_at, name, email, topic, message, locale) select 'cmsg_' || substr(md5(random()::text) || md5(random()::text), 1, 22), now() - interval '2 hours' - n * interval '10 seconds', 'Fictional Sender', '${fixture}', 'other', 'A message of the page test.', 'en' from generate_series(1, 60) n`);
+  const at = psql(DB, "select public_id || ' ' || email from contact_message where answered_at is null order by received_at desc, public_id desc offset 49 limit 2").split('\n').map(l => l.split(' '));
+  assert.ok(at.length === 2 && at.every(([, e]) => e === fixture), 'messages 50 and 51 are the fixture\'s: ' + JSON.stringify(at));
+  const [[fiftieth], [fiftyFirst]] = at;
+  psql(DB, `update contact_message set received_at = date_trunc('second', (select received_at from contact_message where public_id = '${fiftieth}')) + interval '700 milliseconds' where public_id = '${fiftieth}'`);
+  psql(DB, `update contact_message set received_at = date_trunc('second', (select received_at from contact_message where public_id = '${fiftieth}')) + interval '300 milliseconds' where public_id = '${fiftyFirst}'`);
+  const results = [];
+  for (const state of ['open', 'all']) {
+    const seen = []; let before = null; let pages = 0;
+    do { const r = await call(po, 'GET', `/admin/contact-messages?state=${state}` + (before ? `&before=${encodeURIComponent(before)}` : '')); assert.equal(r.status, 200); seen.push(...r.body.messages.map(m => m.id)); before = r.body.next; pages++; } while (before && pages < 20);
+    const total = Number(psql(DB, `select count(*) from contact_message${state === 'open' ? ' where answered_at is null' : ''}`));
+    assert.equal(new Set(seen).size, seen.length, state + ': a message listed twice'); assert.equal(seen.length, total, `${state}: ${seen.length} listed of ${total}`);
+    assert.ok(seen.includes(fiftieth) && seen.includes(fiftyFirst), state + ': the same-second pair'); results.push(`${state} ${seen.length}/${total} in ${pages} pages`);
+  }
+  psql(DB, `delete from contact_message where email = '${fixture}'`);
+  return results.join(', ');
+});
+
+await check('m8-fix-messages-refused', ENV, 'On the messages screen, "Mark answered" on a message another super administrator already marked (409), or deleted (404): the page is read again, the refusal is said at the top in words, and focus is not lost to the page (review F6; SI 10)', async () => {
+  const results = [];
+  for (const [what, change, status, errorCode] of [['answered elsewhere', id => psql(DB, `update contact_message set answered_at = now(), answered_by_account_id = ${ownerId} where public_id = '${id}'`), 409, 'contact_message_state_conflict'], ['deleted elsewhere', id => psql(DB, `delete from contact_message where public_id = '${id}'`), 404, 'contact_message_not_found']]) {
+    const email = `f6.${results.length}.${tag}@example.test`;
+    psql(DB, `insert into contact_message (public_id, received_at, name, email, topic, message, locale) values ('cmsg_' || substr(md5(random()::text) || md5(random()::text), 1, 22), now() - interval '90 minutes', 'Fictional Sender', '${email}', 'other', 'A message of the refusal test.', 'en')`);
+    const id = psql(DB, `select public_id from contact_message where email = '${email}'`);
+    await po.goto(origin + '/admin/messages'); const item = po.locator('ol.sa-messages > li', { has: po.locator(`a[href="mailto:${email}"]`) }); await item.waitFor({ timeout: 15000 });
+    // Changed in the database, as another super administrator's request would: a request from this page would be logged with the click's answer.
+    change(id);
+    const s = Date.now(); await item.locator('button', { hasText: 'Mark answered' }).click(); assert.deepEqual(await answered(PO, s, `/admin/contact-messages/${id}/answered`), [[status, errorCode]]);
+    const said = await po.waitForFunction(() => {
+      const line = [...document.querySelectorAll('main [role=alert]')].find(e => !e.closest('ol.sa-messages') && e.textContent.trim() && e.getClientRects().length);
+      const focus = document.activeElement; return line && focus && focus !== document.body ? line.textContent.trim() + ' | focus: ' + focus.tagName + (focus.id ? '#' + focus.id : '') : null;
+    }, null, { timeout: 10000 }).then(h => h.jsonValue()).catch(async () => `nothing said, or focus lost (active: ${await po.evaluate(() => document.activeElement?.tagName)})`);
+    assert.ok(!said.startsWith('nothing said'), what + ': ' + said); results.push(`${what}: ${said}`);
+    psql(DB, `delete from contact_message where email = '${email}'`);
+  }
+  return results.join(' / ');
+});
+
+await check('m8-fix-audit-filters', ENV, 'The audit filters fit inside their card at 360, 375 and 390 px: no field, button or hint runs past the card\'s edge (review F7; SI 10)', async () => {
+  const size = po.viewportSize(); const out = [];
+  try {
+    for (const width of [360, 375, 390]) {
+      await po.setViewportSize({ width, height: 800 }); await po.goto(origin + '/admin/audit'); await po.locator('form.audit-filters #audit-from').waitFor({ timeout: 15000 }); await sleep(300);
+      out.push(...await po.evaluate(w => { const form = document.querySelector('form.audit-filters'); const edge = form.getBoundingClientRect().right;
+        return [...form.querySelectorAll('input, select, button, label, p')].filter(e => e.getClientRects().length && e.getBoundingClientRect().right > edge + 0.5).map(e => `${w}px ${e.tagName}${e.id ? '#' + e.id : ''} ends at ${Math.round(e.getBoundingClientRect().right)}, the card at ${Math.round(edge)}`); }, width));
+    }
+  } finally { if (size) await po.setViewportSize(size); }
+  assert.deepEqual(out, []);
+});
+
+await check('m8-fix-event-read', ENV, 'On the audit screen, when an event\'s first read fails, closing its line reads nothing and records nothing (review N1)', async () => {
+  await po.goto(origin + '/admin/audit'); const line = po.locator('ol.audit-list > li').first(); await line.waitFor({ timeout: 15000 });
+  const openButton = line.locator('button[id$="-open"]'); const eventId = (await openButton.getAttribute('id')).match(/^audit-(\d+)-open$/)[1];
+  await po.route(`**/api/admin/audit/events/${eventId}`, route => route.abort(), { times: 1 });
+  await openButton.click(); await sleep(1500);
+  const s = Date.now(); await openButton.click(); await sleep(2500);
+  const reads = PO.log.requests.filter(r => r.at >= s && r.path === `/api/admin/audit/events/${eventId}`).length;
+  assert.equal(reads, 0, 'reads after closing'); assert.equal(auditSince(s, 'audit.event_opened').length, 0, 'audit.event_opened after closing');
+  await po.unroute(`**/api/admin/audit/events/${eventId}`);
+});
+
+await check('m8-fix-code-alone', ENV, 'The screen and the server agree on a tracking code standing alone: one joined to a letter such as "é" is no whole code, so the screen sends the message and the server stores it (review N4; SI 4.1, D11)', async () => {
+  clear(); const PS = await open(); const ps = await PS.open(); await ps.goto(origin + '/contact'); await ps.locator('#contact-name').waitFor({ timeout: 15000 });
+  const email = `alone.${tag}@example.test`;
+  await ps.locator('#contact-name').fill('Fictional Sender'); await ps.locator('#contact-email').fill(email); await ps.locator('#contact-topic').selectOption('other');
+  await ps.locator('#contact-message').fill('Ma note dit éDCBA-5432-HGFE-9876-NMKJ pour le virement.'); const s = Date.now(); await ps.locator('.contact-form button[type=submit]').click();
+  const refusal = await ps.locator('#contact-message-error').waitFor({ timeout: 5000 }).then(() => ps.locator('#contact-message-error').innerText(), () => null);
+  assert.equal(refusal, null, 'the screen refused it: ' + refusal);
+  assert.deepEqual(await answered(PS, s, '/contact'), [[202, null]]); await PS.close();
+  assert.equal(psql(DB, `select count(*) from contact_message where email = '${email}'`), '1'); psql(DB, `delete from contact_message where email = '${email}'`); clear();
+});
+
+await PF.close();
 
 // ---------------------------------------------------------------- leaks (3.10, 4.4)
 await check('m8-leaks', ENV, 'No card number, tracking code, password, authenticator secret or audit person filter in any URL, referrer, console line, storage, backend log line written by this script, audit record or outbox-free email of this run; no content-policy violation or page error', async () => {
