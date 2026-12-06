@@ -1,6 +1,6 @@
 # Site administration: categories, the audit log and the contact form
 
-Rules behind contract 0.13.0 (milestone 8): the category screen, the audit log screen, the public contact form and the screen where its messages are read, and three rules carried over from milestone 7. Tags: **[Approved]** is an owner decision (the M8A answers of 2026-12-05, `docs/decisions.md`); **[M8 design]** is a design choice of `M8A-review.md` (D1 to D17), accepted by the owner on 2026-12-05. Untagged rules carry over from the contracts they cite.
+Rules behind contract 0.13.0 (milestone 8): the category screen, the audit log screen, the public contact form and the screen where its messages are read, and three rules carried over from milestone 7. Tags: **[Approved]** is an owner decision (the M8A answers of 2026-12-05, `docs/decisions.md`); **[M8 design]** is a design choice of `M8A-review.md` (D1 to D17), accepted by the owner on 2026-12-05 and refined after the backend review of c73d7d2; **[Approved, M8A B1]** to **B4** are the owner's answers of 2026-12-05 to the questions of that review. Untagged rules carry over from the contracts they cite.
 
 Abbreviations: DL `donation-lifecycle.md`, I&S `identity-and-security.md`, EM `email.md`, SA `super-administration.md`, CA `case-administration.md`, TM `team-members.md`.
 
@@ -36,7 +36,7 @@ Each case has one category (CA 2). The public pages show its name on the case ca
 
 - `id`: 2 to 32 lower-case letters, digits or hyphens, starting with a letter (`CategoryId`). An identifier that exists, active or not, is 409 `category_exists`.
 - `labels`: English and French, 1 to 40 characters each, with the name rule of section 6.1. Otherwise 400 `invalid_format` (or `card_number`), never repaired.
-- **[M8 design, D1]** A label equal to another category's label in the same language, compared after NFC and ignoring case, is 409 `category_label_taken`: two categories with one name could not be told apart in the filter.
+- **[M8 design, D1]** A label equal to another category's label in the same language, compared after NFC and ignoring case, is 409 `category_label_taken`: two categories with one name could not be told apart in the filter. The comparison is made by the application under the locks of 8.1, with Unicode lower case and no locale rules, not by a database index, whose collation may fold ASCII only.
 - **[M8 design, D4]** The category is created **active**, last in the order. It shows in the public filter at once, with no case until one is given it. At most 100 categories, active or not: the 101st is 409 `category_limit_reached`.
 
 ### 2.3 Names
@@ -74,7 +74,7 @@ Activating and deactivating take no body. Every change answers the category as 2
 | `kind` | One kind of section 3.2 |
 | `person` | An email address: events where the account that now has this address acted or was acted on. An address that has no account finds nothing. |
 | `outcome` | `success`, `failure` or `refused` |
-| `before` | **[M8 design, D7]** For "Older": the `id` of the last event of the previous page, with the same filters. The answer's `next` is that value when more events match, otherwise null. |
+| `before` | **[M8 design, D7]** For "Older": the previous answer's `next`, with the same filters. `next` is an opaque value the server issues for a recorded search: it holds the number of the search's `audit.searched` record, a hash of the filters and the last event shown, signed with a server key. A `before` that is not such a value, or that does not match the filters sent, is 400. `next` is null when no older event matches. So "Older" always follows a recorded first page (3.4). |
 
 Each event in the list:
 
@@ -85,9 +85,11 @@ Each event in the list:
 | `type` | The event type as recorded, such as `payment_method.details_published` |
 | `kind` | Its kind (3.2) |
 | `outcome` | `success`, `failure` or `refused` |
-| `actor` | Who acted: an account (`accountId`, `displayName`, `email`), the operator (`operator`: the operating-system user of the command), or nobody (`system`: a scheduled task, or a visitor who is not signed in). **[M8 design, D7]** An account deleted since then is shown as `deleted`, with no name or address. |
-| `target` | The account acted on, in the same form, or null |
+| `actor` | Who acted: the account the request was fully signed in as (`accountId`, `displayName`, `email`); `operator`, with the operating-system user, for an operator command; or `system`, for a visitor who is not signed in and for a scheduled task, whose name is then the `task` detail. **[M8 design, D7]** An account deleted since then is shown as `deleted`, with no name or address. |
+| `target` | The account the event is about, in the same form, when it is not the actor; otherwise null. A failed sign-in with someone's address has `system` as actor and that account as target. |
 | `details` | The event's details as recorded: a list of `name` and `value` texts, by name, with a fixed set of names per event type (I&S 10.1). Never a password, code, link, token or session identifier; none is ever recorded. A keyed hash of an address (`email_hash`, I&S 7) is shown as recorded: it cannot be turned back into the address. |
+
+**[Approved, M8A B2]** What is recorded changes from 0.13.0 to match these fields (I&S 10.1). The attempts made before sign-in (`session.sign_in` and `session.throttled`, a refused link of `credential.redeem` or `account.email_confirmation`, `account.reset_requested`) are recorded with no actor and the account as target. Scheduled tasks (the retention task and the evidence, picture, team-photo and case sweeps) are recorded with no operator and their name in a `task` detail. An event on one's own account while signed in has the account as actor and no target. There is no production data yet; events written before 0.13.0 are shown as recorded.
 
 The screen shows each type in words, in English and French; a type it does not know is shown as recorded. Reading needs `audit.read` only: no re-check, **[Approved, M8A A1]** no export.
 
@@ -97,7 +99,8 @@ The screen shows each type in words, in English and French; a type it does not k
 
 | `kind` | Shown as | Event types |
 |---|---|---|
-| `access` | Sign-ins and accounts | `session.*`, `mfa.*`, `email.*`, `credential.redeem`, and every `account.*` not listed under `staff` |
+| `access` | Sign-ins and accounts | `session.*`, `mfa.*`, `credential.redeem`, and every `account.*` not listed under `staff` |
+| `email` | Email | `email.*`: a message the outbox gave up, a gift-email opt-out, the operator's email commands |
 | `staff` | Staff | `account.created`, `account.enabled`, `account.disabled`, `account.can_disburse_changed`, `account.staff_recovery`, `account.last_super_administrator_refused`, `credential.issued`, `reauth.*`, `staff.*`, `site.bootstrapped` |
 | `cases` | Cases | `case.*`, `fund.*` |
 | `money` | Gifts and money | `donation.*`, `money.*` |
@@ -110,11 +113,11 @@ The screen shows each type in words, in English and French; a type it does not k
 
 ### 3.3 One event
 
-`GET /admin/audit/events/{eventId}` answers one event: the fields of 3.1, and also `clientAddress` (the client address recorded, or null) and `requestId`. **[Approved, M8A A2]** The client address is shown only here, when one event is opened: never in the list and never as a filter. An unknown identifier is 404 `audit_event_not_found`.
+`GET /admin/audit/events/{eventId}` answers one event: the fields of 3.1, and also `clientAddress` (the client address recorded, or null) and `requestId`. **[Approved, M8A A2]** The client address is shown only here, when one event is opened: never in the list and never as a filter. An unknown identifier is 404 `audit_event_not_found`. **[Approved, M8A B4]** Opening an event is recorded: `audit.event_opened`, with the event's number and its kind, never the address shown.
 
 ### 3.4 Reading the log is recorded
 
-**[Approved, M8A A3]** **[M8 design, D8]** Each search is an event of its own, `audit.searched`: a search without `before` (its first page) writes one, with the filters used. The `person` filter is recorded as the account it matched, or as "no account", never as the text typed. "Older" pages and opening one event (3.3) write nothing.
+**[Approved, M8A A3]** **[M8 design, D8]** Each search is an event of its own, `audit.searched`: a search without `before` (its first page) writes one, with the filters used. The `person` filter is recorded as the event's target, the account it matched, so a later search for that person shows who searched for them; an address that matched no account is recorded as "no account", never as the text typed. The search reads first and records after, in one transaction: its own record is not on its first page. "Older" pages write nothing; they can only follow a recorded first page (3.1). Opening one event writes `audit.event_opened` (3.3, B4).
 
 ### 3.5 Kept for good
 
@@ -130,12 +133,12 @@ The screen shows each type in words, in English and French; a type it does not k
 
 | Field | Rule |
 |---|---|
-| `name` | 1 to 80 characters, the name rule of 6.1 |
+| `name` | 1 to 80 characters, in Unicode NFC, the text rule of DL 3.3 and the name rule of 6.1; a name that is a payment card number is `card_number` |
 | `email` | The address to answer to: 6 to 254 characters, the address rule of I&S 2.1 (as `POST /admin/staff`) |
 | `topic` | `gift` (a gift), `case` (a case), `giving` (giving another way), `other` (something else) |
 | `giftReference` | Optional. A gift's reference, the first two groups of its tracking code (`DonationReference`, such as `ABCD-2345`). **[M8 design, D10]** A whole tracking code is 400 with field code `tracking_code`: it is the secret that shows a gift's status (DL 5), and the organisers never need it. |
-| `message` | 10 to 2,000 characters. The text rule of DL 3.3, except that line breaks are allowed. **[M8 design, D11]** A message that contains a payment card number (13 to 19 digits once spaces and dashes are removed, with a valid check digit) is 400 `card_number`, and one that contains a whole tracking code is 400 `tracking_code`; neither is stored or logged. |
-| `website` | **[M8 design, D9]** The hidden field of 4.4. People leave it empty or leave it out. |
+| `message` | 10 to 2,000 characters, in Unicode NFC. The text rule of DL 3.3, except that line breaks are allowed: U+000A only; a carriage return, U+2028 and U+2029 are `invalid_format`, never converted. **[M8 design, D11]** A message that contains a payment card number is 400 `card_number`, and one that contains a whole tracking code is 400 `tracking_code`; neither is stored or logged. The rules, which err toward refusing (the page says why): **a card number** is any 13 to 19 digits in a row, single spaces or dashes between digits ignored, with a valid check digit, looked for from every starting digit and at every length; **a tracking code** is five groups of four characters of the code's alphabet (DL 5), case ignored, separated by a dash, a space or nothing. |
+| `website` | **[M8 design, D9]** The hidden field of 4.4. People leave it empty or leave it out. Any text is accepted there, of any length within the body's 16 KiB. |
 
 Accepted: 202, with no body. The message is stored with the instant, the language of the page (`Accept-Language`, `en` or `fr`) and, **[M8 design, D17]** when the session is fully signed in, the account. No other request of this contract creates a message.
 
@@ -154,23 +157,26 @@ A signed-in person finds their display name and their account's address filled i
 
 | Counter | Limit | When exceeded |
 |---|---|---|
-| Messages per client address | 3 in 1 hour, and 10 in 1 day | 429 with `Retry-After` until the window ends, at most 60 minutes (DL 12.2) |
-| Messages stored, whole site | 100 in 1 day | 503 `contact_paused` with `Retry-After`, at most 60 minutes. One audit record each time it starts to hold, as the brakes of DL 12.3. |
+| Messages per client address | 3 in 1 hour | 429 with `Retry-After` until the hour's window ends, at most 60 minutes (DL 12.2) |
+| Messages per client address | **[Approved, M8A B1]** 10 in 1 day: the UTC day, a fixed window of the counters | 429 until the day ends, with `Retry-After` still at most 60 minutes, so the page says to try later or write to info@apv.life. The one counter that refuses for longer than DL 12.2's 60 minutes, by the owner's choice; it concerns one client address only. |
+| Messages stored, whole site | **[Approved, M8A B1]** 20 in the last 60 minutes | 503 `contact_paused` with `Retry-After` until the oldest of them is 60 minutes old. One audit record per hour while it holds, as the brakes of DL 12.3. |
 
-**[M8 design, D12]** The per-address counters are taken at step 5, before the body is read, so every attempt counts, a refused one included. The site counter counts stored messages only, so robots caught by the hidden field (4.4) cannot close the form for everyone. No CAPTCHA (**[Approved, M8A F4]**: a third-party service that tracks visitors).
+**[M8 design, D12]** The per-address counters are taken at step 5, before the body is read, so every attempt counts, a refused one included. Their rows are kept at least 25 hours, not 2 hours as the other counters of DL 12.2: a keyed hash of a client address, never the address, is then kept for a day. The site bound counts the stored messages themselves, in the transaction that would store one, under a lock, as the report brake of DL 12.3 does: robots caught by the hidden field (4.4) cannot close the form, and the form closes for at most an hour. No CAPTCHA (**[Approved, M8A F4]**: a third-party service that tracks visitors).
 
 ### 4.4 The hidden field
 
-**[Approved, M8A F4]** **[M8 design, D9]** The form has a field named `website` that people do not see and is not offered to screen readers or the keyboard. A request where it holds anything is answered 202 like a real one, and nothing is stored, emailed or audited. It still counts toward the per-address counters.
+**[Approved, M8A F4]** **[M8 design, D9]** The form has a field named `website` that people do not see and is not offered to screen readers or the keyboard. A request where it holds anything, of any length, is answered 202 like a real one, and nothing is stored, emailed or audited. It still counts toward the per-address counters.
 
 ### 4.5 The organisers' copy
 
-**[Approved, M8A F2]** **[M8 design, D13]** Each stored message is also emailed, in the transaction that stores it, to the organisers' address `apv.contact.to-address` (configuration; by default the site's `apv.email.reply-to`, info@apv.life in production). It is sent:
+**[Approved, M8A F2]** **[M8 design, D13]** Each stored message is also emailed, in the transaction that stores it, to the organisers' address `apv.contact.to-address` (configuration; by default the value of `apv.email.reply-to`, info@apv.life in production). It is sent:
 
-- from the site's address, as every email (EM 2.1), with **`Reply-To` set to the sender's address**, so the organisers answer from their own mailbox;
+- from the site's address, as every email (EM 2.1), with **`Reply-To` set to the sender's address**, so the organisers answer from their own mailbox. The outbox row carries its own `Reply-To`, encrypted with the recipient and the content (EM 2.2); every other email keeps `apv.email.reply-to`;
 - in the site's default language (`en`);
-- in class 3 of EM 2.3, with the sign-up emails and within their share: anyone can trigger it, so it must never delay a reset link, a security notice or a gift email;
-- with every value escaped in the HTML part (EM 2.5), and the sender's name stripped of control characters in the subject.
+- as an outbox kind of its own, placed in class 3 of EM 2.3 for the pace only, with the sign-up emails and within their share: anyone can trigger it, so it must never delay a reset link, a security notice or a gift email;
+- outside EM 9's per-recipient limit on emails asked for by someone else: the organisers' address receives up to the site bound of 4.3, and neither these copies nor a sign-up email to that address is held back by the other;
+- with every value escaped in the HTML part (EM 2.5), and the sender's name stripped of control characters in the subject;
+- with a footer that has no contact line (EM 2.5), the mission line only: a reply goes to the sender.
 
 Its text is in section 11. With email off, nothing is sent: the message is stored and read on the screen of section 5. The copy in the organisers' mailbox is outside the site: the deletion of 5.3 and 5.4 does not reach it.
 
@@ -192,9 +198,9 @@ Its text is in section 11. With email off, nothing is sent: the message is store
 | `name`, `email`, `topic`, `giftReference`, `message`, `locale` | As sent (4.1) |
 | `account` | The account that was signed in when it was sent (`accountId`, `displayName`, `email`), `deleted` if it no longer exists, or null |
 | `answeredAt`, `answeredBy` | When it was marked answered and by whom (display name), or null |
-| `expiresAt` | When it will be deleted (5.4) |
+| `expiresAt` | From when it is deleted: the first daily run after it deletes it (5.4) |
 
-The answer also carries `counts`: how many messages are open and how many answered. Reading is not recorded in the audit log, as no other staff read is.
+The answer also carries `counts`: how many messages are open and how many answered. Reading is not recorded in the audit log, as no other staff list is.
 
 ### 5.2 Answered
 
@@ -206,7 +212,7 @@ The answer also carries `counts`: how many messages are open and how many answer
 
 ### 5.4 After 12 months
 
-**[Approved, M8A F5]** **[M8 design, D15]** A daily task deletes every message received more than 365 days before. Each run that deletes any writes one audit record with the count. The number of days is configuration, never below one.
+**[Approved, M8A F5]** **[M8 design, D15]** A daily task deletes every message received more than 365 days before. Each run that deletes any writes one audit record with the count (actor `system`, the task named, 3.1). `receivedAt` comes from the application's clock, so tests can move it. The number of days is configuration, never below one.
 
 ## 6. Text rules
 
@@ -214,13 +220,25 @@ The answer also carries `counts`: how many messages are open and how many answer
 
 **[Approved, M8A O2]** The name rule of DL 3.3 (no character that changes the direction of text, U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069; no character that shows as nothing, U+200B, U+FEFF, U+00AD, U+2060 to U+2064, U+180E, U+034F, U+115F, U+1160, U+3164, U+FFA0; ZWNJ, ZWJ and the variation selectors allowed) now also applies to:
 
-- **[M8 design, D16]** every account's display name (I&S 2.1): staff, set in `POST /admin/staff` and the operator commands, and donors, at sign-up and when they change it, since I&S 2.1 is one rule;
-- an identity check (SA 4.6, 4.7);
-- a payment method's names (SA 3.2, 3.3) and the operator commands and definition file that set them;
+- **[M8 design, D16]** every account's display name (I&S 2.1), wherever it is set: sign-up (`POST /auth/verify-email`), `POST /admin/staff`, `create-admin` and `create-super-admin`, and any later operation that sets it; I&S 2.1 is one rule for staff and donors;
+- an identity check (SA 4.6, 4.7), on the screens and in `issue-password-reset` and `recover-staff-access`;
+- a payment method's names (SA 3.2, 3.3) and `payment-method-create`;
+- **[Approved, M8A B3]** a payment method's recipient labels and values (SA 3.5), on the screen, over HTTP and in the definition file of `payment-method-publish-details`: a direction mark can make a number read differently from what must be typed. Details already published stay as they are until replaced;
 - a category's labels (2.2, 2.3);
 - the contact form's `name` (4.1).
 
 Such a value is 400 `invalid_format` on the field, never stripped or repaired; the operator commands refuse it with a message and change nothing. Values already stored are not changed.
+
+Each field's whole rule, so nothing is left to guess:
+
+| Field | Unicode NFC | No white space at either end; no control character, U+2028 or U+2029 | The list above | A payment card number refused |
+|---|---|---|---|---|
+| Display name, identity check | Not required (0.12.1) | Yes | Yes | No (0.12.1) |
+| Payment method names | Yes | Yes | Yes | Yes |
+| Recipient labels and values | Yes | Yes | Yes | Values (6.2) |
+| Category labels | Yes | Yes | Yes | Yes |
+| Contact name | Yes | Yes | Yes | Yes |
+| Contact message | Yes | Yes, line breaks (U+000A) allowed | No | Anywhere inside it (4.1) |
 
 ### 6.2 Recipient values
 
@@ -249,9 +267,9 @@ The steps of I&S 4.3 apply unchanged. Staff reads and writes use the account's c
 | `POST /admin/categories/{categoryId}` | Signed in | `categories.manage` | The path; `labels` | Write counter; locks; the category (404 `category_not_found`); the current labels (409 `category_state_conflict`); `category_label_taken` |
 | `POST /admin/category-order` | Signed in | `categories.manage` | `categoryIds` (no repeat) | Write counter; locks; the list is the current categories and not the current order (409 `category_state_conflict`) |
 | `POST /admin/categories/{categoryId}/activate`, `/deactivate` | Signed in | `categories.manage` | The path | Write counter; locks; the category (404); its state (409 `category_state_conflict`); the last active one (409 `category_last_active`) |
-| `POST /admin/audit/search` | Signed in | `audit.read` | The body: `from`, `to`, `kind`, `person`, `outcome`, `before` | Read counter (a search counts as a read) |
-| `GET /admin/audit/events/{eventId}` | Signed in | `audit.read` | The path | Read counter; the event (404 `audit_event_not_found`) |
-| `POST /contact` | Any | None | The body (4.1) | Step 5: the per-address counters (429). Step 8: the hidden field (4.4: 202, nothing more); the site counter (503 `contact_paused`) |
+| `POST /admin/audit/search` | Signed in | `audit.read` | The body: `from`, `to`, `kind`, `person`, `outcome`, `before` (a cursor of this search with these filters, 3.1) | Read counter (a search counts as a read); the search; without `before`, `audit.searched` |
+| `GET /admin/audit/events/{eventId}` | Signed in | `audit.read` | The path | Read counter; the event (404 `audit_event_not_found`); `audit.event_opened` |
+| `POST /contact` | Any | None | The body (4.1) | Step 5: the per-address counters (429). Step 8: the hidden field (4.4: 202, nothing more); in the storing transaction, the site bound (503 `contact_paused`) |
 | `GET /admin/contact-messages` | Signed in | `contact_messages.read` | `state`, `before` | Read counter |
 | `POST /admin/contact-messages/{messageId}/answered` | Signed in | `contact_messages.read` | The path; `answered` | Write counter; the message (404 `contact_message_not_found`); its state (409 `contact_message_state_conflict`) |
 | `POST /admin/contact-messages/{messageId}/delete` | Signed in | `contact_messages.read` | The path | Write counter; the message (404) |
@@ -260,7 +278,7 @@ The permission is checked at step 6, before the path's identifier is looked at (
 
 ### 8.1 Locks
 
-**[M8 design, D3]** A category change takes every category's row, in identifier order, before it reads anything: there are few, and the label (D1), order and last-active (D2) checks need them all. So two category changes run one after the other, and the checks of step 8 are made under the locks. A contact message's change takes its row.
+**[M8 design, D3]** A category change takes every category's row `FOR NO KEY UPDATE`, in identifier order, before it reads anything: there are few, and the label (D1), order and last-active (D2) checks need them all. So two category changes run one after the other, and the checks of step 8 are made under the locks. `FOR NO KEY UPDATE`, not `FOR UPDATE`, so that a case write's foreign-key lock (`KEY SHARE`) never waits for it. A case write that checks that its category is active (CA 2) takes that row `FOR SHARE`, so a case cannot take a category while it is being deactivated. A contact message's change takes its row.
 
 ## 9. Audit
 
@@ -270,13 +288,14 @@ The permission is checked at step 6, before the path's identifier is looked at (
 | `category.renamed` | Category, previous and new labels, actor |
 | `category.order_set` | Previous and new order, actor |
 | `category.activated`, `category.deactivated` | Category, actor |
-| `audit.searched` | The filters (3.4), actor |
+| `audit.searched` | The filters (3.4), actor; the account the person filter matched as target |
+| `audit.event_opened` | The event's number and kind, actor; never its client address (3.3) |
 | `contact.paused` | The site counter started to hold (4.3) |
 | `contact_message.answered`, `contact_message.reopened` | Message identifier, actor |
 | `contact_message.deleted` | Message identifier, topic, when it arrived, actor (5.3) |
-| `contact_message.expired` | How many were deleted (5.4) |
+| `contact_message.expired` | How many were deleted, actor `system`, the task named (5.4) |
 
-A stored contact message is not itself an audit event: it is its own record (section 5). No audit record holds a message's text, its sender's name or address.
+From 0.13.0 the actor and target of every event, earlier contracts' included, are recorded as 3.1 says (B2). A stored contact message is not itself an audit event: it is its own record (section 5). No audit record holds a message's text, its sender's name or address.
 
 ## 10. Screens
 
@@ -290,12 +309,14 @@ Both languages, both themes, phone and desktop widths, keyboard use and screen-r
 
 ## 11. Wording of the organisers' copy
 
-In the site's default language (4.5). `{topic}` is "a gift", "a case", "giving another way" or "something else" / « un don », « un cas », « donner autrement », « autre chose ».
+In the site's default language (4.5). `{topic}` is "a gift", "a case", "giving another way" or "something else" / « un don », « un cas », « donner autrement », « autre chose ». `{language}` is the page's language: "English" or "French" / « anglais » ou « français ». The message is its own block, after the opening sentence, with its line breaks. The footer has the slogan, the name and the mission line, and no contact line (4.5).
 
 | | English | French |
 |---|---|---|
 | Subject | Contact form: {topic}, from {name} | Formulaire de contact : {topic}, de {name} |
-| Body | {name} ({email}) wrote through the contact form about {topic}{, gift reference {giftReference}}{, while signed in as {account}}, in {language}: {message}. Reply to this email to answer them. The message is also on the site: {link to /admin/messages}. | {name} ({email}) a écrit par le formulaire de contact au sujet de {topic}{, référence du don {giftReference}}{, connecté en tant que {account}}, en {language} : {message}. Répondez à cet e-mail pour lui répondre. Le message est aussi sur le site : {link to /admin/messages}. |
+| Opening | {name} ({email}) wrote through the contact form about {topic}{, gift reference {giftReference}}{, while signed in as {account}}, in {language}: | {name} ({email}) a écrit par le formulaire de contact au sujet de {topic}{, référence du don {giftReference}}{, connecté en tant que {account}}, en {language} : |
+| Then | {message}, as its own block | {message}, en bloc séparé |
+| Closing | Reply to this email to answer them. The message is also on the site: {link to /admin/messages}. | Répondez à cet e-mail pour lui répondre. Le message est aussi sur le site : {link to /admin/messages}. |
 
 The form's own texts are the frontend's. Every text goes to the final wording review.
 

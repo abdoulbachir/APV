@@ -117,5 +117,6 @@
   {"name": "category with an upper-case identifier", "operationId": "createCategory", "patch": [{"op": "replace", "path": "/id", "value": "Food"}]},
   {"name": "category name too long", "operationId": "createCategory", "patch": [{"op": "replace", "path": "/labels/en", "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}]},
   {"name": "audit search for an unknown kind", "operationId": "searchAuditEvents", "patch": [{"op": "replace", "path": "/kind", "value": "secrets"}]},
-  {"name": "audit search with a re-check", "operationId": "searchAuditEvents", "patch": [{"op": "add", "path": "/reauth", "value": {"currentPassword": "x", "code": "123456"}}]}
+  {"name": "audit search with a re-check", "operationId": "searchAuditEvents", "patch": [{"op": "add", "path": "/reauth", "value": {"currentPassword": "x", "code": "123456"}}]},
+  {"name": "audit search with an event number as cursor", "operationId": "searchAuditEvents", "patch": [{"op": "add", "path": "/before", "value": 9007199254740991}]}
 ]

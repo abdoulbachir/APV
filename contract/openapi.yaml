@@ -8909,8 +8909,11 @@ paths:
       description: |
         A `POST` because the person filter is an email address, which never goes in a URL, and
         because the first page of a search is itself recorded (`audit.searched`, with the
-        filters; site-administration.md 3.4). "Older" sends the same filters with `before`:
-        those pages record nothing. No client address in the list (3.3).
+        filters; site-administration.md 3.4), after the read: it is not on its own first page.
+        "Older" sends the same filters with `before`, the previous answer's `next`: an opaque
+        cursor the server signs for that recorded search and its filters. A `before` that is not
+        one, or does not match the filters, is 400. Those pages record nothing. No client
+        address in the list (3.3).
       security:
         - sessionCookie: []
       parameters:
@@ -8943,7 +8946,7 @@ paths:
                     target: null
                     details:
                       - { name: method, value: orange_money }
-                next: 48190
+                next: c2VhcmNoOjQ4MjE0OjQ4MTkw.Hq3Zr8Kd5Wm2Xt7Lp9Vb4N
         '400': { $ref: '#/components/responses/GivingValidationError' }
         '401': { $ref: '#/components/responses/SiteAdminUnauthenticated' }
         '403': { $ref: '#/components/responses/SiteAdminForbidden' }
@@ -8960,7 +8963,9 @@ paths:
       x-session-state: [authenticated]
       x-permission: audit.read
       summary: One audit event, with its client address and request identifier.
-      description: The only place the client address is shown (site-administration.md 3.3). Not recorded as a search.
+      description: |
+        The only place the client address is shown (site-administration.md 3.3). Recorded as
+        `audit.event_opened`, with the event's number and kind, never the address shown.
       security:
         - sessionCookie: []
       parameters:
@@ -9007,8 +9012,8 @@ paths:
 
         Refusals: 400 for an invalid body (a whole tracking code is `tracking_code`, a card
         number in the message `card_number`); 429 past the per-address limits, counted before
-        the body is read; 503 `contact_paused` when the site has taken its daily number of
-        messages. A request whose `website` field holds anything is answered 202 and dropped.
+        the body is read (3 an hour and 10 a UTC day per client address); 503 `contact_paused`
+        when the site has taken 20 messages in the last 60 minutes. A request whose `website` field holds anything is answered 202 and dropped.
       parameters:
         - $ref: '#/components/parameters/CsrfHeader'
       requestBody:
@@ -10346,8 +10351,8 @@ components:
             error: { code: contact_message_state_conflict, message: The message is already marked so, requestId: 5f0c1c9e2b7a4d1f }
     ContactUnavailable:
       description: |
-        `contact_paused`: the site has taken its number of messages for the day; write to the
-        organisers' address shown on the page. `unavailable`: temporarily unavailable. Nothing
+        `contact_paused`: the site has taken 20 messages in the last 60 minutes; write to the
+        organisers' address shown on the page, or try again after `Retry-After`. `unavailable`: temporarily unavailable. Nothing
         was stored or sent.
       headers:
         Cache-Control: { $ref: '#/components/headers/NoStore' }
@@ -12277,7 +12282,7 @@ components:
       pattern: '^[A-Za-z0-9.!#$%&''*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$'
     DisplayName:
       x-audience: account
-      description: The name the person chose for their account. 1 to 80 characters, no white space at either end, no control character, not U+2028 or U+2029 (identity-and-security.md 2.1). Not shown publicly by this milestone.
+      description: The name the person chose for their account. 1 to 80 characters, no white space at either end, no control character, not U+2028 or U+2029, and from 0.13.0 no character that changes the direction of text or shows as nothing (identity-and-security.md 2.1, site-administration.md 6.1). Not shown publicly by this milestone.
       type: string
       minLength: 1
       maxLength: 80
@@ -14299,7 +14304,7 @@ components:
       x-audience: account
       description: The group an event type belongs to, by the table of site-administration.md 3.2. A type no contract has placed is `other`.
       type: string
-      enum: [access, staff, cases, money, payment_methods, team, categories, contact, audit, other]
+      enum: [access, email, staff, cases, money, payment_methods, team, categories, contact, audit, other]
     AuditOutcome:
       x-audience: account
       type: string
@@ -14324,7 +14329,7 @@ components:
           description: Events where the account that now has this address acted or was acted on. An address with no account finds nothing. Recorded as the account matched, never as typed.
           $ref: '#/components/schemas/EmailAddress'
         outcome: { $ref: '#/components/schemas/AuditOutcome' }
-        before: { $ref: '#/components/schemas/AuditEventId' }
+        before: { $ref: '#/components/schemas/AuditCursor' }
     StaffViewOfAccount:
       x-audience: account
       description: |
@@ -14347,8 +14352,9 @@ components:
     AuditActor:
       x-audience: account
       description: |
-        Who acted: an account; the operator, with the operating-system user that ran the
-        command; or `system` (a scheduled task, or a visitor who was not signed in).
+        Who acted (site-administration.md 3.1): the account the request was fully signed in as;
+        the operator, with the operating-system user that ran the command; or `system`, for a
+        visitor who was not signed in and for a scheduled task, named in a `task` detail.
       oneOf:
         - $ref: '#/components/schemas/StaffViewOfAccount'
         - type: object
@@ -14388,7 +14394,7 @@ components:
         outcome: { $ref: '#/components/schemas/AuditOutcome' }
         actor: { $ref: '#/components/schemas/AuditActor' }
         target:
-          description: The account acted on, or null.
+          description: The account the event is about when it is not the actor, or null. A failed sign-in with someone's address has `system` as actor and that account as target.
           oneOf:
             - $ref: '#/components/schemas/StaffViewOfAccount'
             - { type: 'null' }
@@ -14439,8 +14445,13 @@ components:
         next:
           description: The `before` of the next page, or null when no older event matches.
           oneOf:
-            - $ref: '#/components/schemas/AuditEventId'
+            - $ref: '#/components/schemas/AuditCursor'
             - { type: 'null' }
+    AuditCursor:
+      x-audience: account
+      description: Where the next page of a recorded search starts, as `next` gives it. Opaque and signed by the server (site-administration.md 3.1).
+      type: string
+      pattern: '^[A-Za-z0-9._-]{1,256}$'
     ContactMessageId:
       x-audience: account
       description: Opaque identifier of a contact message.
@@ -14460,9 +14471,10 @@ components:
       x-audience: request
       description: |
         The contact form (site-administration.md 4.1). At most 16 KiB. Every text in Unicode
-        NFC. `name` follows the name rule of 6.1. `message` follows the text rule of
-        donation-lifecycle.md 3.3, line breaks allowed; one that contains a payment card number
-        is `card_number`, one that contains a whole tracking code `tracking_code`.
+        NFC. `name` follows the text rule of donation-lifecycle.md 3.3 and the name rule of
+        6.1; a card number is `card_number`. `message` follows the text rule, line breaks
+        allowed (U+000A only); one that contains a payment card number is `card_number`, one
+        that contains a whole tracking code `tracking_code`, by the rules of 4.1.
       type: object
       additionalProperties: false
       required: [name, email, topic, message]
@@ -14477,9 +14489,8 @@ components:
           $ref: '#/components/schemas/DonationReference'
         message: { type: string, minLength: 10, maxLength: 2000 }
         website:
-          description: The hidden field (site-administration.md 4.4). People leave it empty or out.
+          description: The hidden field (site-administration.md 4.4). People leave it empty or out. Any text, of any length within the body.
           type: string
-          maxLength: 200
     ContactMessage:
       x-audience: account
       description: A contact message as the super administrator reads it (site-administration.md 5.1).
@@ -14513,7 +14524,7 @@ components:
             - $ref: '#/components/schemas/DisplayName'
             - { type: 'null' }
         expiresAt:
-          description: When it will be deleted (site-administration.md 5.4).
+          description: From when it is deleted; the first daily run after it deletes it (site-administration.md 5.4).
           $ref: '#/components/schemas/Timestamp'
     ContactMessagePage:
       x-audience: account
