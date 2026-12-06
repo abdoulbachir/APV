@@ -33,6 +33,21 @@ test('a whole tracking code in a message (test 4.4b)', () => {
   assert.equal(containsTrackingCode('3f9a0c1e7b2d4a6f8e0c1a3b5d7f9e1c3a5b7d9f1e3c5a7b9d1f3e5c7a9b1d3f'), false, 'a longer token');
 });
 
+test('a tracking code stands alone against letters and digits of any script, as the server checks (N4)', () => {
+  const code = 'ABCD-2345-EFGH-6789-JKMN';
+  // Next to a letter or a digit of another script, it is part of a longer word: not a code.
+  for (const [before, after, what] of [['\u00e9', '', 'e acute before'], ['', '\u00e9', 'e acute after'], ['\u03bb', '', 'Greek letter'],
+    ['', '\u0663', 'Arabic-Indic digit'], ['\u6f22', '', 'CJK ideograph'], ['', '\u0915', 'Devanagari letter'], ['\u00bd', '', 'vulgar fraction (No)']])
+    assert.equal(containsTrackingCode(before + code + after), false, what);
+  // Next to punctuation, a space or a symbol, it stands alone.
+  for (const [before, after, what] of [['\u00ab\u00a0', '\u00a0\u00bb', 'French quotes'], ['\u00e9 ', '', 'a word, then a space'], ['(', ')', 'brackets'], ['\u2014', '!', 'dash and !']])
+    assert.equal(containsTrackingCode(before + code + after), true, what);
+  // Only the code's own letters count, in either case: not the Kelvin sign or the long s that a case-insensitive Unicode match would take.
+  assert.equal(containsTrackingCode('ABCD-2345-EFGH-6789-J\u212aMN'), false, 'Kelvin sign');
+  assert.equal(containsTrackingCode('ABCD-2345-EFGH-6789-JK\u017fN'), false, 'long s');
+  assert.equal(containsTrackingCode('abcd-2345-efgh-6789-jkmn'), true, 'lower case');
+});
+
 test('a gift reference and the message line rule', () => {
   assert.ok(GIFT_REFERENCE.test('ABCD-2345'));
   for (const bad of ['ABCD-234', 'ABCD-2345-EFGH', 'abcd-2345', 'ABCI-2345']) assert.ok(!GIFT_REFERENCE.test(bad), bad);

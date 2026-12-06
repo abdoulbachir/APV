@@ -44,6 +44,8 @@
 /* Site administration (contract/site-administration.md 10): categories, the audit log, messages. */
 .sa-categories, .sa-messages { list-style: none; padding: 0; margin: 0; }
 .si-form fieldset, .audit-filters fieldset { display: grid; gap: var(--space-4); border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+/* One column no wider than the card: an automatic column would take the date input's own minimum width (F7, 360 to 390 px). */
+.si-form fieldset, .audit-filters fieldset { grid-template-columns: minmax(0, 1fr); }
 .si-form legend { font-weight: 700; padding: 0; margin-block-end: var(--space-2); }
 .audit-filters .identity-field, .audit-days { max-inline-size: 36rem; }
 .audit-days { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }

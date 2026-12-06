@@ -42,12 +42,15 @@ export function containsCardNumber(text: string): boolean {
 
 /** The tracking code's alphabet (DL 5): digits and capitals without I, L, O and U. */
 const CODE = '[0-9A-HJKMNP-TV-Z]';
-const WHOLE_CODE = new RegExp(`(?<![0-9A-Za-z])${CODE}{4}(?:[- ]?${CODE}{4}){4}(?![0-9A-Za-z])`, 'i');
+/** The same in either case, spelled out: a case-insensitive Unicode pattern would also take the Kelvin sign and the long s. */
+const EITHER_CASE = '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]';
+/** As the server writes it: "standing alone" means next to no letter and no digit of any script. */
+const WHOLE_CODE = new RegExp(`(?<![\\p{L}\\p{N}])${EITHER_CASE}{4}(?:[- ]?${EITHER_CASE}{4}){4}(?![\\p{L}\\p{N}])`, 'u');
 
 /**
  * SI 4.1, D11: a whole tracking code in a text. Five groups of four characters of the code's
  * alphabet, case ignored, separated by a dash, a space or nothing, standing alone: not preceded or
- * followed by a letter or a digit.
+ * followed by a letter or a digit of any script (\p{L}, \p{N}), as the server checks (N4).
  */
 export function containsTrackingCode(text: string): boolean {
   // One separator kind between groups is not required by the rule: each gap may be a dash, a space or nothing.

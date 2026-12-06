@@ -68,7 +68,9 @@ function MessageView({ s, locale }: { s: SiteAdminCopy; locale: Locale }) {
   async function mark(message: ContactMessage, answered: boolean) {
     said.clear();
     const outcome = await run(token => siteAdmin.setAnswered(message.id, answered, token, locale));
-    if (!outcome.ok) { refused(outcome.error, message.id); return; }
+    // When the page is read again the message may leave the view, and its card with it: the line then
+    // goes at the top, where it stays and takes focus (as remove() does).
+    if (!outcome.ok) { refused(outcome.error, readAgain(outcome.error) ? 'top' : message.id); return; }
     const stays = belongs(outcome.value, state);
     applied(message, outcome.value);
     said.say(fill(answered ? m.markedAnswered : m.markedOpen, { name: message.name }), 'ok', stays ? message.id : 'top');

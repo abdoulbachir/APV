@@ -9,6 +9,10 @@
 // (states, counts, answered and open, delete with its confirmation, "Older"); the contact form (the
 // screen's checks, the answers of SI 4.2, the hidden field, prefilled when signed in, ?topic=giving).
 // Both languages, both themes, 360 and 1440 pixels; focus after each change; keyboard steps.
+// The M8 review's fixes: F1 (the case editor keeps a category no longer offered, as a super
+// administrator and as an administrator), F6 (a refusal of "Mark answered" or "Mark open" that reads
+// the page again is said at the top and takes focus), F7 (every field and hint inside its card, the
+// audit filters at 360, 375 and 390 pixels), N1 (closing an event's line never reads it).
 // Chromium by default; APV_TEST_BROWSER=webkit or firefox runs it in that engine. APV_TEST_BROWSER_WS
 // connects to a Playwright browser server instead of launching (it must reach 127.0.0.1:4187).
 import assert from 'node:assert/strict';
@@ -36,6 +40,10 @@ const owner = { id: 'acc_FictOwner00000000000001', email: 'owner@example.invalid
 const helperSession = { ...owner, id: 'acc_FictHelper0000000000001', email: 'helper@example.invalid', displayName: 'Browser Helper', role: 'admin', permissions: ['account.read_own', 'account.change_password', 'donations.confirm'] };
 const donor = { ...owner, id: 'acc_FictDonor00000000000001', email: 'donor@example.invalid', displayName: 'Fictional Donor', role: 'donor', permissions: ['account.read_own', 'account.change_password'],
   mfa: { required: false, enrolled: false, recoveryCodesRemaining: 0 } };
+// F1: the case editor as a super administrator (with categories.manage) and as an administrator (without).
+const caseOwner = { ...owner, permissions: [...owner.permissions, 'cases.manage', 'cases.review', 'case_updates.post'] };
+const caseWriter = { ...owner, id: 'acc_FictWriter0000000000001', email: 'writer@example.invalid', displayName: 'Browser Writer', role: 'admin',
+  permissions: ['account.read_own', 'account.change_password', 'cases.manage', 'cases.review', 'case_updates.post', 'donations.confirm'] };
 const view = a => ({ kind: 'account', accountId: a.id, displayName: a.displayName, email: a.email });
 const stamp = ms => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
 
@@ -48,6 +56,13 @@ function backend() {
   const sorted = () => categories.slice().sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1));
   const listOf = () => ({ categories: structuredClone(sorted()) });
   const fold = text => text.normalize('NFC').toLowerCase();
+  // SI 2.5: GET /site leaves out an inactive category that no public case uses (named here by the test).
+  const offSite = new Set();
+  const cases = new Map(); const now = '2026-12-05T09:00:00Z';
+  const draft = (code, category) => ({ code, state: 'draft', author: { id: 'acc_FictAuthor0000000000001', displayName: 'Fictional Author' }, category,
+    title: { en: 'Fictional sample ' + code, fr: null }, summary: { en: null, fr: null }, story: { en: 'Fictional sample. A story long enough for a draft of this case, ' + code + '.', fr: null },
+    publicName: '', goal: null, deadline: null, deadlineTimezone: null, paused: false, acceptingDonations: false, collectionEndedAt: null, collectionGoalReached: null,
+    withdrawnAt: null, reviewFlag: false, featuredRank: null, publishedAt: null, cover: null, gallery: [], consent: null, reviewComments: [], received: 0, delivered: 0, createdAt: now, updatedAt: now });
   const taken = (labels, except) => categories.some(c => c.id !== except && ['en', 'fr'].some(l => fold(c.labels[l]) === fold(labels[l])));
 
   // Twelve events, oldest first, six hours apart; newest first in every answer, five a page.
@@ -106,10 +121,17 @@ function backend() {
       counts: { open: messages.filter(m => !m.answeredAt).length, answered: messages.filter(m => m.answeredAt).length } }];
   }
 
-  return { flags, searches, contacts, detailReads, categories, set session(a) { account = a; },
+  return { flags, searches, contacts, detailReads, categories, offSite, cases, set session(a) { account = a; },
+    draft(code, category) { cases.set(code, draft(code, category)); },
+    /** Another super administrator answers, reopens or deletes message n meanwhile. */
+    elsewhere(n, what) {
+      const m = messages.find(x => x.id === 'cm_Fict' + String(n).padStart(18, '0'));
+      if (what === 'deleted') messages.splice(messages.indexOf(m), 1);
+      else Object.assign(m, what === 'answered' ? { answeredAt: '2026-12-05T09:30:00Z', answeredBy: 'Another Owner' } : { answeredAt: null, answeredBy: null });
+    },
     hide(id, en, fr) { categories.push({ id, labels: { en, fr }, position: categories.length + 1, active: true, cases: 0 }); },
     async handle(path, method, query, body) {
-      if (path === '/api/site') return [200, { ...model.site(), timezone: 'Africa/Niamey', categories: sorted().map(({ cases, ...c }) => structuredClone(c)) }];
+      if (path === '/api/site') return [200, { ...model.site(), timezone: 'Africa/Niamey', categories: sorted().filter(c => !offSite.has(c.id)).map(({ cases, ...c }) => structuredClone(c)) }];
       if (path === '/api/stats') return [200, model.stats()];
       if (path === '/api/currencies') return [200, { kept: 'XOF', currencies: [{ code: 'XOF', minorUnit: 0, xofPerUnit: null, setAt: null }] }];
       if (path === '/api/giving/methods') return [200, { methods: [] }];
@@ -121,6 +143,20 @@ function backend() {
         contacts.push(structuredClone(body));
         if (flags.contact) { const answer = flags.contact; delete flags.contact; return answer; }
         return [202, null];
+      }
+      const kase = /^\/api\/admin\/cases\/([^/]+)(\/consent|\/private)?$/.exec(path);
+      if (kase) {
+        if (!account?.permissions.includes('cases.manage')) return fail(403, 'forbidden');
+        const c = cases.get(decodeURIComponent(kase[1])); if (!c) return fail(404, 'case_not_found');
+        if (kase[2] === '/consent') return [200, { attestations: [] }];
+        if (kase[2] === '/private') return [200, { fullName: '', contact: '', notes: '' }];
+        if (method === 'POST') {
+          // CA 2 and SI 2.5: a case keeps its inactive category; no case can choose one anew.
+          const k = categories.find(x => x.id === body.category);
+          if (!k || (!k.active && body.category !== c.category)) return fail(400, 'validation_error', [{ name: 'category', code: 'invalid_value' }]);
+          Object.assign(c, body, { updatedAt: stamp(Date.now()) });
+        }
+        return [200, structuredClone(c)];
       }
       const need = path.startsWith('/api/admin/categor') ? 'categories.manage' : path.startsWith('/api/admin/audit') ? 'audit.read' : path.startsWith('/api/admin/contact-messages') ? 'contact_messages.read' : null;
       if (need && !account?.permissions.includes(need)) return fail(403, 'forbidden');
@@ -205,9 +241,22 @@ async function open(browser, { locale, theme, width, api }) {
     const found = await page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map(e => e.id);
       return { repeated: ids.filter((id, i) => ids.indexOf(id) !== i), unlabelled: [...document.querySelectorAll('input, select, textarea')].filter(e => e.type !== 'hidden' && e.labels.length === 0 && !e.getAttribute('aria-label')).map(e => e.name || e.id) }; });
     assert.deepEqual(found, { repeated: [], unlabelled: [] }, page.url());
+    await insideCards();
+  }
+  /** F7: every field, hint, label and button inside its card's content box, so nothing is clipped. */
+  async function insideCards() {
+    const outside = await page.evaluate(() => [...document.querySelectorAll('main :is(input:not([type=hidden]), select, textarea, small, label, button)')]
+      .filter(e => e.closest('.staff-card, .donation-action, .contact-form') && !e.closest('.contact-website') && e.getClientRects().length > 0)
+      .flatMap(e => {
+        const card = e.closest('.staff-card, .donation-action, .contact-form'); const c = card.getBoundingClientRect(); const cs = getComputedStyle(card);
+        const left = c.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft) - 1; const right = c.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight) + 1;
+        const r = e.getBoundingClientRect();
+        return r.left < left || r.right > right ? [`${e.tagName.toLowerCase()} ${e.id || e.getAttribute('for') || e.name || e.textContent.slice(0, 30)}: ${Math.round(r.left)} to ${Math.round(r.right)}, card ${Math.round(left)} to ${Math.round(right)}`] : [];
+      }));
+    assert.deepEqual(outside, [], `outside its card at ${page.viewportSize().width} px, ${page.url()}`);
   }
   const focused = async (test, what) => { await page.waitForFunction(test, null, { timeout: 5000 }).catch(async () => { throw new Error(`focus is not on ${what} but on ${await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 160))}`); }); };
-  return { context, page, calls, violations, drop, go, checks, focused,
+  return { context, page, calls, violations, drop, go, checks, insideCards, focused,
     posts: p => calls.filter(c => c.method === 'POST' && c.path === p), gets: p => calls.filter(c => c.method === 'GET' && c.path === p), close: () => context.close() };
 }
 const t = (locale, en, fr) => locale === 'fr' ? fr : en;
@@ -409,9 +458,12 @@ async function messageScreens(browser, locale, theme, width) {
     assert.equal(await item(1).count(), 0); assert.equal(await counts(), t(locale, '4 open, 2 answered.', '4 ouverts, 2 répondus.'));
     const reads = s.gets('/api/admin/contact-messages').length; api.flags.messageConflict = true;
     await item(2).locator('button', { hasText: t(locale, 'Mark answered', 'Marquer comme répondu') }).click();
-    await item(2).locator('.identity-error[role=alert]').waitFor();
-    assert.match(await item(2).locator('.identity-error').innerText(), t(locale, /already as asked/, /déjà comme demandé/));
-    await page.waitForFunction(n => true, reads); await sleep(200); assert.ok(s.gets('/api/admin/contact-messages').length > reads, 'not read again after a 409');
+    // The page is read again, so the line goes at the top (F6), where it stays and takes focus.
+    const topError = page.locator('.identity-error[role=alert]:not(.sa-messages *)');
+    await topError.waitFor(); assert.match(await topError.innerText(), t(locale, /already as asked/, /déjà comme demandé/));
+    await s.focused(() => document.activeElement?.matches('.identity-error[role=alert]:not(.sa-messages *)'), 'the refusal');
+    await sleep(200); assert.ok(s.gets('/api/admin/contact-messages').length > reads, 'not read again after a 409');
+    assert.equal(await page.locator('.sa-messages .identity-error').count(), 0, 'a line left in the card');
     await page.locator('main [role=group] button', { hasText: t(locale, 'Answered', 'Répondus') }).click();
     await item(1).waitFor(); assert.equal(s.gets('/api/admin/contact-messages').at(-1).search, '?state=answered');
     assert.equal(await page.locator('main [role=group] button[aria-pressed=true]').innerText(), t(locale, 'Answered (2)', 'Répondus (2)'));
@@ -542,6 +594,119 @@ async function contactScreens(browser, locale, theme, width) {
   } finally { await s.close(); }
 }
 
+/**
+ * F6: "Mark answered" or "Mark open" refused with a 409 or a 404, or whose answer was lost after the
+ * change applied: the page is read again and the message leaves the view. The refusal is said at the
+ * top, in words, and takes focus (never BODY).
+ */
+async function messageRefusals(browser, locale, theme, width) {
+  const api = backend(); const s = await open(browser, { locale, theme, width, api }); const { page } = s;
+  const item = n => page.locator('ol.sa-messages > li', { has: page.locator(`a[href="mailto:sender${n}@example.invalid"]`) });
+  const top = page.locator('.identity-error[role=alert]:not(.sa-messages *)');
+  async function refused(n, button, words, what) {
+    const reads = s.gets('/api/admin/contact-messages').length;
+    await item(n).locator('button', { hasText: button }).click();
+    await item(n).waitFor({ state: 'detached' });
+    await top.waitFor(); assert.match(await top.innerText(), words, what);
+    await s.focused(() => document.activeElement?.matches('.identity-error[role=alert]:not(.sa-messages *)'), `the refusal (${what})`);
+    assert.ok(s.gets('/api/admin/contact-messages').length > reads, 'not read again: ' + what);
+    assert.equal(await page.evaluate(() => document.activeElement?.tagName), 'P');
+  }
+  const answer = t(locale, 'Mark answered', 'Marquer comme répondu');
+  try {
+    await s.go('/admin/messages', 'ol.sa-messages > li');
+    api.elsewhere(1, 'answered');
+    await refused(1, answer, t(locale, /already as asked/, /déjà comme demandé/), '409, answered meanwhile');
+    api.elsewhere(2, 'deleted');
+    await refused(2, answer, t(locale, /no longer exists/, /n’existe plus/), '404, deleted meanwhile');
+    s.drop.add('/api/admin/contact-messages/cm_Fict000000000000000003/answered');
+    await refused(3, answer, t(locale, /answer was lost/, /réponse a été perdue/), 'a lost answer after the change applied');
+    assert.equal(await page.locator('main .staff-count').innerText(), t(locale, '2 open, 3 answered.', '2 ouverts, 3 répondus.'));
+    await page.locator('main [role=group] button', { hasText: t(locale, 'Answered', 'Répondus') }).click();
+    await item(6).waitFor(); api.elsewhere(6, 'open');
+    await refused(6, t(locale, 'Mark open', 'Marquer comme ouvert'), t(locale, /already as asked/, /déjà comme demandé/), '409 on Mark open, reopened meanwhile');
+    await s.checks();
+    assert.deepEqual(s.violations, [], 'CSP violations');
+  } finally { await s.close(); }
+}
+
+/** F7: the audit filters inside their card at phone widths, with the hints and with refusals shown. */
+async function auditWidths(browser, locale) {
+  for (const width of [360, 375, 390]) {
+    const api = backend(); const s = await open(browser, { locale, theme: width === 375 ? 'dark' : 'light', width, api }); const { page } = s;
+    try {
+      await s.go('/admin/audit', 'ol.audit-list > li');
+      await s.checks();
+      const filters = await page.locator('form.audit-filters').evaluate(f => { const c = f.getBoundingClientRect();
+        return [...f.querySelectorAll('input, select, small')].map(e => e.getBoundingClientRect().right <= c.right - parseFloat(getComputedStyle(f).paddingRight) + 1); });
+      assert.ok(filters.length >= 7 && filters.every(Boolean), `audit filters at ${width} px`);
+      await page.locator('#audit-from').fill('2026-12-07'); await page.locator('#audit-to').fill('2026-12-04'); await page.locator('#audit-person').fill('not-an-address');
+      await page.locator('form.audit-filters button[type=submit]').click(); await page.locator('#audit-person-error').waitFor();
+      await s.insideCards(); await shot(page, `audit-filters-${locale}-${width}`);
+      // N1: an event whose first read failed is read again only when its line is opened again, never on closing.
+      api.flags.goneEvent = true;
+      await page.locator('#audit-12-open').click(); await page.locator('#audit-12-details [role=alert]').waitFor();
+      await page.locator('#audit-12-open').click(); assert.equal(await page.locator('#audit-12-details').isHidden(), true);
+      await sleep(300); assert.deepEqual(api.detailReads, [12], 'closing the line read the event');
+      await page.locator('#audit-12-open').click(); await page.locator('#audit-12-details dl').waitFor();
+      assert.deepEqual(api.detailReads, [12, 12]);
+      assert.deepEqual(s.violations, [], 'CSP violations');
+    } finally { await s.close(); }
+  }
+}
+
+/**
+ * F1: a draft whose category is inactive and left out of GET /site keeps it. The list adds it, chosen
+ * and marked as no longer offered, named from GET /admin/categories for a super administrator and by
+ * its identifier for an administrator. Saving without touching the list sends it; any other choice is
+ * among the active categories only.
+ */
+async function caseCategory(browser, locale, theme, width) {
+  const retired = t(locale, 'no longer offered', 'n’est plus proposée');
+  for (const session of [caseOwner, caseWriter]) {
+    const api = backend(); api.session = session;
+    api.categories.push({ id: 'retired', labels: { en: 'Former sample', fr: 'Ancien exemple' }, position: 7, active: false, cases: 2 }); api.offSite.add('retired');
+    api.categories.find(c => c.id === 'housing').active = false; // inactive, but a public case keeps it on GET /site
+    api.draft('HELP-902', 'retired'); api.draft('HELP-903', 'housing');
+    const s = await open(browser, { locale, theme, width, api }); const { page } = s;
+    const super_ = session === caseOwner;
+    const options = () => page.locator('#case-category option').evaluateAll(o => o.map(x => [x.value, x.textContent]));
+    const chosen = () => page.locator('#case-category').evaluate(e => [e.value, e.selectedOptions[0]?.textContent]);
+    // Saved once the answer to this POST has come back (the line may still say an earlier "Saved.").
+    const save = async code => {
+      await Promise.all([page.waitForResponse(r => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/admin/cases/' + code), page.locator('form:has(#case-category) button[type=submit]').click()]);
+      await page.locator('form:has(#case-category) .donation-ok', { hasText: t(locale, 'Saved.', 'Enregistré.') }).waitFor(); };
+    try {
+      await s.go('/admin/cases/HELP-902', '#case-category'); await page.locator('#case-category option[value=retired]').waitFor({ state: 'attached' });
+      const name = super_ ? t(locale, 'Former sample', 'Ancien exemple') : 'retired';
+      await page.waitForFunction(text => document.querySelector('#case-category')?.selectedOptions[0]?.textContent === text, `${name} (${retired})`);
+      assert.deepEqual(await chosen(), ['retired', `${name} (${retired})`]);
+      const active = t(locale, ['Education', 'Medical', 'Family', 'Emergency', 'Other'], ['Éducation', 'Santé', 'Famille', 'Urgence', 'Autre']);
+      assert.deepEqual(await options(), [['retired', `${name} (${retired})`], ...['education', 'medical', 'family', 'emergency', 'other'].map((id, i) => [id, active[i]])]);
+      assert.equal(s.gets('/api/admin/categories').length, super_ ? 1 : 0, 'the administrators\' list read only with categories.manage');
+      await s.checks(); await shot(page, `case-category-${super_ ? 'super' : 'admin'}-${locale}-${theme}-${width}`);
+      // Only the public name changes: the case's own category is sent.
+      await page.locator('[name=publicName]').fill('Fictional Name');
+      await save('HELP-902');
+      const kept = s.posts('/api/admin/cases/HELP-902').at(-1).body; assert.deepEqual([kept.category, kept.publicName], ['retired', 'Fictional Name']);
+      assert.equal(api.cases.get('HELP-902').category, 'retired');
+      if (super_) {
+        // Another choice: an active one only; once saved, the inactive category is no longer offered.
+        await page.locator('#case-category').selectOption('medical'); await save('HELP-902');
+        assert.equal(s.posts('/api/admin/cases/HELP-902').at(-1).body.category, 'medical');
+        await page.waitForFunction(() => !document.querySelector('#case-category option[value=retired]'));
+        assert.deepEqual(await chosen(), ['medical', t(locale, 'Medical', 'Santé')]);
+      }
+      // An inactive category still on GET /site (a public case keeps it): chosen and marked, named from GET /site.
+      await s.go('/admin/cases/HELP-903', '#case-category'); await page.locator('#case-category option[value=housing]').waitFor({ state: 'attached' });
+      assert.deepEqual(await chosen(), ['housing', `${t(locale, 'Housing', 'Logement')} (${retired})`]);
+      assert.equal((await options()).filter(([id]) => id === 'housing').length, 1);
+      await save('HELP-903'); assert.equal(s.posts('/api/admin/cases/HELP-903').at(-1).body.category, 'housing');
+      assert.deepEqual(s.violations, [], 'CSP violations');
+    } finally { await s.close(); }
+  }
+}
+
 /** Test 5.5: an administrator without the permissions sees neither the cards nor the screens. */
 async function permissions(browser, locale) {
   const api = backend(); api.session = helperSession; const s = await open(browser, { locale, theme: 'light', width: 1024, api }); const { page } = s;
@@ -562,8 +727,11 @@ try {
       await categoryScreens(browser, locale, theme, width); console.log(`PASS intercepted dashboard and categories: ${locale} ${theme} ${width}`);
       await auditScreens(browser, locale, theme, width); console.log(`PASS intercepted audit log: ${locale} ${theme} ${width}`);
       await messageScreens(browser, locale, theme, width); console.log(`PASS intercepted messages: ${locale} ${theme} ${width}`);
+      await messageRefusals(browser, locale, theme, width); console.log(`PASS intercepted message refusals said at the top (F6): ${locale} ${theme} ${width}`);
+      await caseCategory(browser, locale, theme, width); console.log(`PASS intercepted case editor keeps a category no longer offered (F1): ${locale} ${theme} ${width}`);
       await contactScreens(browser, locale, theme, width); console.log(`PASS intercepted contact form: ${locale} ${theme} ${width}`);
     }
+    await auditWidths(browser, locale); console.log(`PASS intercepted audit filters inside the card at 360, 375 and 390 px (F7, N1): ${locale}`);
     await permissions(browser, locale); console.log(`PASS intercepted permissions: ${locale}`);
   }
   assert.deepEqual(errors, []); console.log(`PASS site administration screens (${engine}, ${loads} page loads); intercepted responses only`);

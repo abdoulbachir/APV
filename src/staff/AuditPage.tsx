@@ -154,9 +154,11 @@ function EventLine({ event, s, locale, zone }: { event: AuditEvent; s: SiteAdmin
   const [detail, setDetail] = useState<AuditEventDetail | null>(null); const [problem, setProblem] = useState<SiteAdminError | null>(null);
   const reading = useRef(false);
   function toggle() {
-    setOpen(o => !o);
-    // Read once per line: each reading is recorded (SI 3.3, B4).
-    if (detail || reading.current) return;
+    const opening = !open;
+    setOpen(opening);
+    // Read only when the line is opened, and once per line: each reading is recorded (SI 3.3, B4).
+    // A first read that failed is tried again on the next opening, never on closing.
+    if (!opening || detail || reading.current) return;
     reading.current = true; setProblem(null);
     siteAdmin.auditEvent(event.id, locale).then(setDetail, caught => setProblem(caught as SiteAdminError)).finally(() => { reading.current = false; });
   }
