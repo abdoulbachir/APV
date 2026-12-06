@@ -44,17 +44,42 @@ export function containsCardNumber(text: string): boolean {
 const CODE = '[0-9A-HJKMNP-TV-Z]';
 /** The same in either case, spelled out: a case-insensitive Unicode pattern would also take the Kelvin sign and the long s. */
 const EITHER_CASE = '[0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]';
-/** As the server writes it: "standing alone" means next to no letter and no digit of any script. */
-const WHOLE_CODE = new RegExp(`(?<![\\p{L}\\p{N}])${EITHER_CASE}{4}(?:[- ]?${EITHER_CASE}{4}){4}(?![\\p{L}\\p{N}])`, 'u');
+/** A candidate: five groups of the code's alphabet, each gap a dash, a space or nothing (ASCII only). */
+const CANDIDATE = new RegExp(`${EITHER_CASE}{4}(?:[- ]?${EITHER_CASE}{4}){4}`, 'g');
+/** A letter or a digit of any script (\p{L}, \p{N}), tested on one whole code point. */
+const LETTER_OR_DIGIT = /^[\p{L}\p{N}]$/u;
+
+/** The whole code point that ends right before `at`: both halves of a surrogate pair, a lone surrogate as itself. */
+function codePointBefore(text: string, at: number): string {
+  if (at <= 0) return '';
+  const last = text.charCodeAt(at - 1);
+  if (last >= 0xdc00 && last <= 0xdfff && at >= 2) {
+    const first = text.charCodeAt(at - 2);
+    if (first >= 0xd800 && first <= 0xdbff) return text.slice(at - 2, at);
+  }
+  return text.charAt(at - 1);
+}
+/** The whole code point that starts at `at` (a lone surrogate as itself). */
+const codePointAt = (text: string, at: number) => { const point = text.codePointAt(at); return point === undefined ? '' : String.fromCodePoint(point); };
 
 /**
  * SI 4.1, D11: a whole tracking code in a text. Five groups of four characters of the code's
  * alphabet, case ignored, separated by a dash, a space or nothing, standing alone: not preceded or
  * followed by a letter or a digit of any script (\p{L}, \p{N}), as the server checks (N4).
+ *
+ * The characters right before and right after are read as whole code points here, not through the
+ * regular expression's lookbehind: WebKit's engine reads one UTF-16 unit there, so a letter or digit
+ * outside the Basic Multilingual Plane (U+1D400) was not seen (R1). Every start position is tried,
+ * so a candidate that does not stand alone never hides a code that starts later.
  */
 export function containsTrackingCode(text: string): boolean {
-  // One separator kind between groups is not required by the rule: each gap may be a dash, a space or nothing.
-  return WHOLE_CODE.test(text);
+  CANDIDATE.lastIndex = 0;
+  for (let found = CANDIDATE.exec(text); found; found = CANDIDATE.exec(text)) {
+    const start = found.index; const end = start + found[0].length;
+    if (!LETTER_OR_DIGIT.test(codePointBefore(text, start)) && !LETTER_OR_DIGIT.test(codePointAt(text, end))) return true;
+    CANDIDATE.lastIndex = start + 1;
+  }
+  return false;
 }
 
 /** A gift's reference, the first two groups of its tracking code (DonationReference). */

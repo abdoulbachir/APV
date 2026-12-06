@@ -12,7 +12,8 @@
 // The M8 review's fixes: F1 (the case editor keeps a category no longer offered, as a super
 // administrator and as an administrator), F6 (a refusal of "Mark answered" or "Mark open" that reads
 // the page again is said at the top and takes focus), F7 (every field and hint inside its card, the
-// audit filters at 360, 375 and 390 pixels), N1 (closing an event's line never reads it).
+// audit filters at 360, 375 and 390 pixels), N1 (closing an event's line never reads it). The re-check's R1:
+// a tracking code next to a letter or digit outside the BMP is sent, in every engine.
 // Chromium by default; APV_TEST_BROWSER=webkit or firefox runs it in that engine. APV_TEST_BROWSER_WS
 // connects to a Playwright browser server instead of launching (it must reach 127.0.0.1:4187).
 import assert from 'node:assert/strict';
@@ -560,6 +561,31 @@ async function contactScreens(browser, locale, theme, width) {
       'contact-message': 'Call 0612345678. Gift ABCD-2345. Number 1234.5678.9012.3456.7890. Hash ' + 'deadbeef'.repeat(8) + '.' });
     await send.click(); await page.waitForFunction(() => document.querySelector('#contact-message').value === '');
     assert.equal(s.posts('/api/contact').length, 2);
+
+    // R1: a code right before or after a letter or digit outside the BMP does not stand alone (SI 4.1), so
+    // the screen sends it, in every engine (WebKit's lookbehind read one UTF-16 unit there). The stand-in
+    // answers 202 as the backend's fix does, then 400 as 7035aa9 did, shown on the field with the advice.
+    const astral = { 'contact-name': 'Fictional Sender', 'contact-email': 'sender@example.invalid', 'contact-topic': 'gift' };
+    for (const mark of ['\u{1D400}', '\u{10437}', '\u{1D7CE}']) {
+      const message = `Sample ${mark}ABCD-2345-EFGH-6789-JKMN, and ABCD-2345-EFGH-6789-JKMN${mark}.`; const before = s.posts('/api/contact').length;
+      await fill({ ...astral, 'contact-message': message }); await send.click();
+      await page.waitForFunction(() => document.querySelector('#contact-message').value === '');
+      assert.equal(s.posts('/api/contact').length, before + 1, 'not sent: ' + mark.codePointAt(0).toString(16));
+      assert.equal(s.posts('/api/contact').at(-1).body.message, message);
+      assert.equal(await page.locator('#contact-message-error').count(), 0);
+    }
+    api.flags.contact = [400, { error: { code: 'validation_error', message: 'x', fields: [{ name: 'message', code: 'tracking_code' }] } }];
+    const sentBefore = s.posts('/api/contact').length;
+    await fill({ ...astral, 'contact-message': 'Sample \u{1D400}ABCD-2345-EFGH-6789-JKMN.' }); await send.click(); await page.locator('#contact-message-error').waitFor();
+    assert.equal(s.posts('/api/contact').length, sentBefore + 1, 'the refusal came from the screen, not the server');
+    assert.ok((await fieldSays('contact-message')).endsWith(advice));
+    // A code standing alone, next to an astral symbol that is neither a letter nor a digit, is still refused on the screen.
+    // (From another refusal first, so the advice that follows is this message's.)
+    await page.locator('#contact-message').fill('Too short'); await send.click();
+    await page.waitForFunction(() => !document.querySelector('#contact-message-error')?.textContent.includes('ABCD') && /10/.test(document.querySelector('#contact-message-error')?.textContent ?? ''));
+    await page.locator('#contact-message').fill('Sample \u{1F30D}ABCD-2345-EFGH-6789-JKMN\u{1F30D}.'); await send.click();
+    await page.waitForFunction(advice => document.querySelector('#contact-message-error')?.textContent.endsWith(advice), advice);
+    await sleep(300); assert.equal(s.posts('/api/contact').length, sentBefore + 1, 'a code standing alone was sent');
 
     // A field the server refuses (400) shows on its field, with the advice; 429 and 503 say SI 4.2's texts.
     const ready = { 'contact-name': 'Fictional Sender', 'contact-email': 'sender@example.invalid', 'contact-topic': 'case', 'contact-message': 'A fictional message about a case.' };

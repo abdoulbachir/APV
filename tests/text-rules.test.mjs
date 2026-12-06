@@ -48,6 +48,28 @@ test('a tracking code stands alone against letters and digits of any script, as 
   assert.equal(containsTrackingCode('abcd-2345-efgh-6789-jkmn'), true, 'lower case');
 });
 
+test('letters and digits outside the BMP count as whole code points, in every engine (R1)', () => {
+  const code = 'ABCD-2345-EFGH-6789-JKMN';
+  // An astral letter or digit right before or right after: the code does not stand alone, so it is not one.
+  for (const [mark, what] of [['\u{1D400}', 'mathematical bold capital A'], ['\u{10437}', 'Deseret small letter yee'], ['\u{1D7CE}', 'mathematical bold digit zero']]) {
+    assert.equal(containsTrackingCode(mark + code), false, what + ' before');
+    assert.equal(containsTrackingCode(code + mark + '.'), false, what + ' after');
+    assert.equal(containsTrackingCode('Sample ' + mark + code + '.'), false, what + ' before, in a sentence');
+  }
+  // A lone surrogate is neither a letter nor a digit: the code stands alone.
+  for (const [lone, what] of [['\uDC00', 'lone low surrogate'], ['\uD835', 'lone high surrogate']]) {
+    assert.equal(containsTrackingCode(lone + code), true, what + ' before');
+    assert.equal(containsTrackingCode(code + lone), true, what + ' after');
+  }
+  // An astral symbol that is neither (an emoji): the code stands alone.
+  assert.equal(containsTrackingCode('\u{1F30D}' + code), true, 'emoji before');
+  assert.equal(containsTrackingCode(code + '\u{1F30D}'), true, 'emoji after');
+  // A candidate that does not stand alone never hides a code found later, even one that starts inside it.
+  assert.equal(containsTrackingCode('\u{1D400}' + code + ', then ' + code + '.'), true, 'a refused candidate, then a code');
+  assert.equal(containsTrackingCode('QABCD 2345 EFGH 6789 JKMN 2345'), true, 'a code starting inside a refused candidate');
+  assert.equal(containsTrackingCode('ZABCD2345EFGH6789JKMN'), false, 'one run of 21: no start stands alone');
+});
+
 test('a gift reference and the message line rule', () => {
   assert.ok(GIFT_REFERENCE.test('ABCD-2345'));
   for (const bad of ['ABCD-234', 'ABCD-2345-EFGH', 'abcd-2345', 'ABCI-2345']) assert.ok(!GIFT_REFERENCE.test(bad), bad);
