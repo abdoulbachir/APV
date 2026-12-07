@@ -55,5 +55,9 @@ jobs:
         env:
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/apv-browser/node_modules/playwright/index.mjs
         run: node --experimental-strip-types tests/super-admin-browser.mjs
+      - name: Intercepted site administration screens (categories, audit log, messages, contact form)
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/apv-browser/node_modules/playwright/index.mjs
+        run: node --experimental-strip-types tests/site-admin-browser.mjs
       - run: npm audit
       - run: npm audit --omit=dev
