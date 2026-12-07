@@ -360,5 +360,5 @@ The owner also confirmed the design choices refined by the backend review and it
 
 | Topic | Decision |
 |---|---|
-| Card numbers and tracking codes in the contact form (F2) | Kept as written: found with a single space or dash between groups; no-break spaces, double spaces and " - " do not join them. |
+| Card numbers and tracking codes in the contact form (F2) | Kept as written: found with a single space or dash between digits (card numbers) or groups (tracking codes); no-break spaces, double spaces and " - " do not join them. |
 | White space at either end (F4) | Every Unicode white space is refused at either end of a text, the no-break spaces U+00A0, U+2007 and U+202F included; values already stored are not changed. Labels differing only by ZWNJ or ZWJ stay possible. |

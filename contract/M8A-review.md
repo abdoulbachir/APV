@@ -114,7 +114,7 @@ Additions, and two narrowings. `Permission` gains `categories.manage`; `audit.re
 
 ## After the independent review: wording as built
 
-The independent review (vault, "M8 Independent Acceptance Report (c74fbf9)") and its re-checks found no contract defect. Three points are written down as built and decided; no operation, schema or version changes.
+The independent review (vault, "M8 Independent Acceptance Report (c74fbf9)") and its re-checks found no contract defect beyond F2 and F4, which the owner decided. Three points are written down as built and decided; no operation, schema or version changes.
 
 | Point | Where |
 |---|---|
@@ -122,7 +122,9 @@ The independent review (vault, "M8 Independent Acceptance Report (c74fbf9)") and
 | A recipient label and the instructions that are a payment card number are refused like a value, as the server has done since 0.12.0 | SI 6.1, 6.2; SA 3.5; test 6.5 |
 | The letter or digit beside a tracking code is a whole character of Unicode's L or N categories, in any script (re-check R1) | SI 4.1; test 4.4c |
 
-The owner kept F2 as written: card numbers and tracking codes are found with a single space or dash between groups (SI 4.1, D11).
+The owner kept F2 as written: card numbers and tracking codes are found with a single space or dash between digits (card numbers) or groups (tracking codes) (SI 4.1, D11).
+
+The backend agent reviewed dc27013 (vault, "Contract M8 Wording Backend Review (dc27013)"): OK to merge. Taken: L1, what the operator commands trim (DL 3.3); N2 and N3, this section's wording; "no surrounding white space" added to DL 3.3's scope. N1 (a card number with white space at an end is refused as `card_number` or `invalid_format` depending on the character) needs no change: both refuse, nothing is stored.
 
 ## For the backend build
 
