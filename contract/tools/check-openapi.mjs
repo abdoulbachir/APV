@@ -404,6 +404,18 @@ for (const { name, patch, example, schema } of negatives) {
   if (check(schema, applyPatch(example, patch)).length === 0) fail(`negative case "${name}" was accepted but must be rejected`);
 }
 
+// 3b. The address rule (I&S 2.1, since 0.13.1): one list of addresses to accept and refuse, which the
+//     backend and the frontend test too.
+const addresses = readJson('tests/email-addresses.json');
+if (!(addresses.accepted?.length > 0 && addresses.refused?.length > 0)) fail('tests/email-addresses.json: needs accepted and refused addresses');
+for (const { address, why } of addresses.accepted ?? []) {
+  const errors = check({ $ref: '#/components/schemas/EmailAddress' }, address);
+  if (errors.length > 0) fail(`EmailAddress refuses "${address}" (${why}), which it must accept: ${errors[0]}`);
+}
+for (const { address, why } of addresses.refused ?? []) {
+  if (check({ $ref: '#/components/schemas/EmailAddress' }, address).length === 0) fail(`EmailAddress accepts "${address}" (${why}), which it must refuse`);
+}
+
 // 4. Wrong contracts are rejected by the structural rules. Each case damages a copy of the
 //    contract; the rules must then report a failure containing the expected text. This is
 //    what proves the rules above actually bite.
@@ -428,4 +440,5 @@ if (failures.length > 0) {
 }
 console.log(`openapi: ok (${counts.references} references, ${examples} examples, ${counts.objectSchemas} closed object schemas, `
   + `${counts.publicOperations} public and ${counts.identityOperations} identity operations, ${negatives.length} wrong responses and requests rejected, `
+  + `${addresses.accepted.length} addresses accepted and ${addresses.refused.length} refused, `
   + `${mutations.length} wrong contracts rejected)`);

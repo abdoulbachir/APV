@@ -1,0 +1,159 @@
+{
+  "description": "Addresses the EmailAddress rule (openapi.yaml, I&S 2.1, since 0.13.1) must accept and refuse. One list for the contract's check, the backend and the frontend. Every accepted address must also be one the backend's mail library takes as a recipient. All are fictional.",
+  "accepted": [
+    {
+      "address": "sample.donor@example.org",
+      "why": "an ordinary address"
+    },
+    {
+      "address": "a@b.co",
+      "why": "six characters, the shortest"
+    },
+    {
+      "address": "First.Last+gifts@Example.ORG",
+      "why": "upper case, a dot and a +tag, kept as written"
+    },
+    {
+      "address": "o'brien@example.org",
+      "why": "an apostrophe"
+    },
+    {
+      "address": "a!#$%&'*+/=?^_`{|}~-z@example.org",
+      "why": "every special character a dot-atom allows"
+    },
+    {
+      "address": "1234@example.org",
+      "why": "digits only before the @"
+    },
+    {
+      "address": "x_y-z@mail.example-site.org",
+      "why": "underscore and hyphen before the @, a hyphen inside a label"
+    },
+    {
+      "address": "a.b.c.d@example.org",
+      "why": "single dots between parts"
+    },
+    {
+      "address": "donor@xn--bcher-kva.example",
+      "why": "an internationalised domain in its ASCII form"
+    },
+    {
+      "address": "donor@123.example",
+      "why": "a label of digits that is not the last"
+    },
+    {
+      "address": "donor@example.x1",
+      "why": "a last label with a digit, not all digits"
+    },
+    {
+      "address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.org",
+      "why": "64 characters before the @"
+    },
+    {
+      "address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.org",
+      "why": "254 characters, the longest"
+    }
+  ],
+  "refused": [
+    {
+      "address": ".sample@example.org",
+      "why": "a dot first"
+    },
+    {
+      "address": "sample.@example.org",
+      "why": "a dot last before the @ (the M8 cleanup check's P1)"
+    },
+    {
+      "address": "sam..ple@example.org",
+      "why": "two dots in a row"
+    },
+    {
+      "address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.org",
+      "why": "65 characters before the @"
+    },
+    {
+      "address": "donor@example.123",
+      "why": "a last label of digits only"
+    },
+    {
+      "address": "donor@192.168.0.1",
+      "why": "a numeric address without brackets"
+    },
+    {
+      "address": "donor@[192.168.0.1]",
+      "why": "an address literal"
+    },
+    {
+      "address": "\"sample donor\"@example.org",
+      "why": "a quoted part"
+    },
+    {
+      "address": "Sample Donor <sample.donor@example.org>",
+      "why": "a display name"
+    },
+    {
+      "address": "sample donor@example.org",
+      "why": "a space"
+    },
+    {
+      "address": " sample.donor@example.org",
+      "why": "a space first (never trimmed)"
+    },
+    {
+      "address": "sample.donor@example.org\t",
+      "why": "a tab last (never trimmed)"
+    },
+    {
+      "address": "sample.donor",
+      "why": "no @"
+    },
+    {
+      "address": "a@b@example.org",
+      "why": "two @"
+    },
+    {
+      "address": "@example.org",
+      "why": "nothing before the @"
+    },
+    {
+      "address": "sample.donor@example",
+      "why": "a single label after the @"
+    },
+    {
+      "address": "sample.donor@example.org.",
+      "why": "a dot last after the @"
+    },
+    {
+      "address": "sample.donor@example..org",
+      "why": "an empty label"
+    },
+    {
+      "address": "sample.donor@-example.org",
+      "why": "a hyphen first in a label"
+    },
+    {
+      "address": "sample.donor@example-.org",
+      "why": "a hyphen last in a label"
+    },
+    {
+      "address": "sample.donor@exam_ple.org",
+      "why": "an underscore after the @"
+    },
+    {
+      "address": "donor@dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.org",
+      "why": "a label of 64 characters"
+    },
+    {
+      "address": "d\u00e9sir\u00e9@example.org",
+      "why": "not ASCII"
+    },
+    {
+      "address": "a@b.c",
+      "why": "five characters"
+    },
+    {
+      "address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.org",
+      "why": "255 characters"
+    }
+  ]
+}

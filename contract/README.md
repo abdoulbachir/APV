@@ -65,6 +65,7 @@ What it checks:
 | OpenAPI | Every example validates against its schema |
 | Privacy | Every object schema is closed; no property name suggests private data; picture addresses use `MediaPath`; `draft` is not a public status; categories are not a fixed list |
 | Privacy | 22 deliberately wrong responses are rejected (`tests/negative-responses.json`) |
+| Requests | **[0.13.1]** `EmailAddress` accepts every accepted address of `tests/email-addresses.json` and refuses every refused one |
 | Fixtures | `example.json` validates against `fixture.schema.json` |
 | Fixtures | Cross-record integrity: unique identifiers, category references, correction references and kinds, cumulative refund limits, transfer pairing, no money on drafts, no discretionary overspending, deadlines and timezones |
 | Fixtures | Financial reconciliation, using the invariants in `financial-terms.md` |
