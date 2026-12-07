@@ -43,15 +43,25 @@ class EmailAddressesTest {
     @Test
     void theLengthIsCountedInCodePointsAtItsEdges() {
         // I&S 2.1 "6 to 254 characters"; openapi.yaml minLength and maxLength are JSON Schema lengths, in code points.
-        assertThat(EmailAddresses.length(Character.toString(0x1F600) + "@b.c")).isEqualTo(5);
+        String astral = Character.toString(0x1F600);
+        assertThat(EmailAddresses.length(astral + "@b.c")).isEqualTo(5);
+        // The contract's list holds two edges since 0.13.2 (test 1.4d): fewer code points than UTF-16 units, at 5 and at 254.
+        assertThat(EmailAddressList.refused())
+                .anyMatch(entry -> codePoints(entry) == 5 && entry.address().length() == 6 && entry.code().equals("too_short"))
+                .anyMatch(entry -> codePoints(entry) == 254 && entry.address().length() == 255 && entry.code().equals("invalid_format"));
+        // Two more built here: 6 and 255 code points.
         for (EmailAddressList.Entry entry : EmailAddressList.lengthEdges()) {
             assertThat(EmailAddresses.refusal(entry.address()).map(EmailAddresses.Refusal::code)).as(entry.named()).contains(entry.code());
             assertThat(EmailAddresses.accepted(entry.address())).as(entry.named()).isFalse();
         }
-        // The same addresses with the character outside the BMP replaced by an ASCII letter are short, accepted, accepted, long.
+        // The same addresses with the character outside the BMP replaced by an ASCII letter: accepted, then too long.
         List<Boolean> plain = EmailAddressList.lengthEdges().stream()
-                .map(entry -> EmailAddresses.accepted(entry.address().replace(Character.toString(0x1F600), "x"))).toList();
-        assertThat(plain).containsExactly(false, true, true, false);
+                .map(entry -> EmailAddresses.accepted(entry.address().replace(astral, "x"))).toList();
+        assertThat(plain).containsExactly(true, false);
+    }
+
+    private static int codePoints(EmailAddressList.Entry entry) {
+        return entry.address().codePointCount(0, entry.address().length());
     }
 
     @Test

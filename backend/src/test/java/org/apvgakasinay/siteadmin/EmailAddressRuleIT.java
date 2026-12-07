@@ -21,7 +21,8 @@ import org.junit.jupiter.api.Test;
  * with the list's code ({@code too_short}, {@code too_long} or {@code invalid_format}), and
  * nothing is stored, sent or audited. The server never trims, so an entry's {@code trimmedBy}
  * (the screens, the operator commands) does not apply here: every refused entry is refused. The
- * length's edges in code points ({@link EmailAddressList#lengthEdges}) get the same code at every
+ * length's edges in code points (two in the list since 0.13.2, two more in {@link
+ * EmailAddressList#lengthEdges}) get the same code at every
  * place (1.4d). An empty address is {@code required} where the address is required, and
  * {@code too_short} at the two places where it is optional, a gift's address for updates and the
  * audit log's person filter (1.4d). The operator commands are in EmailAddressOperatorIT; the rule and the mail library,

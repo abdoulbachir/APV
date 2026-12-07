@@ -17,8 +17,8 @@ import java.util.Set;
  * first, and then taken: the operator commands trim the space separators (DL 3.3), the screens
  * as String.prototype.trim() does.
  *
- * <p>{@link #lengthEdges} is not the contract's list: it is built here, at the edges of the
- * length counted in code points.
+ * <p>{@link #lengthEdges} is not the contract's list: two more edges of the length counted in
+ * code points, built here.
  */
 public final class EmailAddressList {
 
@@ -62,20 +62,19 @@ public final class EmailAddressList {
 
     /**
      * The edges of the length, which I&S 2.1 and openapi.yaml count in code points (6 to 254
-     * characters; minLength and maxLength are JSON Schema lengths): a character outside the Basic
-     * Multilingual Plane is one code point but two UTF-16 units. All refused, each with the code
-     * every reader gives. Not in the contract's list.
+     * characters; minLength and maxLength are JSON Schema lengths), that the contract's list does
+     * not hold: a character outside the Basic Multilingual Plane is one code point but two UTF-16
+     * units. The list holds the other two since 0.13.2: "😀@b.c" ({@code too_short}) and 254 code
+     * points with an emoji ({@code invalid_format}). Both refused, each with the code every reader
+     * gives.
      */
     public static List<Entry> lengthEdges() {
         String astral = Character.toString(0x1F600);
         String labels = ("a".repeat(63) + ".").repeat(3);
         List<Entry> edges = List.of(
-                new Entry(astral + "@b.c", "5 code points and 6 UTF-16 units: too short", "too_short", List.of()),
                 new Entry(astral + "@b.co", "6 code points with a character outside the BMP: long enough, not the rule", "invalid_format", List.of()),
-                new Entry("d" + astral + "@" + labels + "a".repeat(59),
-                        "254 code points and 255 UTF-16 units: not too long, not the rule", "invalid_format", List.of()),
                 new Entry("d" + astral + "@" + labels + "a".repeat(60), "255 code points: too long", "too_long", List.of()));
-        int[] codePoints = {5, 6, 254, 255};
+        int[] codePoints = {6, 255};
         for (int i = 0; i < edges.size(); i++) {
             String address = edges.get(i).address();
             assertThat(address.codePointCount(0, address.length())).as(edges.get(i).named()).isEqualTo(codePoints[i]);
