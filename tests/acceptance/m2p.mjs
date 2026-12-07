@@ -35,7 +35,9 @@ await check('m2p-operator', ENV, 'The operator creates a method, publishes its r
   const created = await operator('payment-method-create', [id, 'Joint Pay', 'Joint Pay', '1', 'XOF']); assert.equal(created.code, 0, created.out.slice(-300));
   const early = await operator('payment-method-activate', [id, 'Harness', '2026-11-28', 'nothing yet']); assert.notEqual(early.code, 0, 'a method without details was activated');
   const published = await operator('payment-method-publish-details', [id, file, id]); assert.equal(published.code, 0, published.out.slice(-300));
-  const activated = await operator('payment-method-activate', [id, 'Joint run harness', new Date().toISOString().slice(0, 10), 'Fictional method for the acceptance run']); assert.equal(activated.code, 0, activated.out.slice(-300));
+  // The check's date is judged in the organization's time zone, not UTC (SA 3.6): from 18:00 in Chicago, UTC is already tomorrow.
+  const orgToday = new Intl.DateTimeFormat('en-CA', { timeZone: psql(DB, 'select timezone from organization_settings') }).format(new Date());
+  const activated = await operator('payment-method-activate', [id, 'Joint run harness', orgToday, 'Fictional method for the acceptance run']); assert.equal(activated.code, 0, activated.out.slice(-300));
   for (const run of [created, published, activated]) assert.ok(!run.argv.join(' ').includes(handle) && !run.argv.join(' ').includes(id));
   const events = psql(DB, "select count(*) from audit_event where event_type like 'payment_method%' or event_type like 'payment.method%'"); assert.ok(Number(events) >= 3, 'audit rows: ' + events);
   const listed = (await api('/giving/methods')).body.methods.find(m => m.id === id); assert.ok(listed); assert.equal(listed.recipient[0].value, handle);

@@ -1,6 +1,7 @@
 // The staff dashboard: where staff land after signing in, with what they can do today. Each section
 // appears only with the permission it needs; the server checks every request again. Payment methods
-// and staff are the super administrator's (contract/super-administration.md 8).
+// and staff are the super administrator's (contract/super-administration.md 8), and so are the categories,
+// the audit log and the contact messages (contract/site-administration.md 10).
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { donationAdmin } from '../api/donation-admin-client';
@@ -11,6 +12,8 @@ import '../donations/donations.css';
 import './staff.css';
 import { typeset } from '../i18n/typography';
 import { superAdminCopy } from './super-admin-copy';
+import { siteAdmin } from '../api/site-admin-client';
+import { siteAdminCopy, type SiteAdminCopy } from './site-admin-copy';
 
 const copy = {
   en: {
@@ -43,8 +46,21 @@ function Waiting({ locale, c }: { locale: Locale; c: typeof copy.en }) {
   return <p className="staff-count"><strong>{count}</strong> {c.waiting.replace('{count} ', '')}</p>;
 }
 
+/** How many contact messages are open (SI 10). */
+function OpenMessages({ locale, s }: { locale: Locale; s: SiteAdminCopy }) {
+  const [count, setCount] = useState<number | null | 'error'>(null);
+  useEffect(() => {
+    let alive = true;
+    siteAdmin.messages('open', null, locale).then(page => { if (alive) setCount(page.counts.open); }, () => { if (alive) setCount('error'); });
+    return () => { alive = false; };
+  }, [locale]);
+  if (count === null) return <p role="status">…</p>;
+  if (count === 'error') return <p>{s.dashboard.openUnknown}</p>;
+  return <p className="staff-count"><strong>{count}</strong> {count === 1 ? s.dashboard.openOne : s.dashboard.openMany}</p>;
+}
+
 export function DashboardPage() {
-  const { locale } = useI18n(); const c = copy[locale]; const sa = superAdminCopy(locale);
+  const { locale } = useI18n(); const c = copy[locale]; const sa = superAdminCopy(locale); const sd = siteAdminCopy(locale).dashboard;
   useEffect(() => { document.title = c.title; }, [c]);
   return <Guard allowed={['authenticated']}>{account => account && <section className="donation-admin-panel staff-dashboard">
     <p className="identity-eyebrow">{c.eyebrow}</p>
@@ -62,6 +78,13 @@ export function DashboardPage() {
         <p className="staff-actions"><Link className="identity-primary" to="/admin/payment-methods">{sa.methods.manage}</Link></p></section>}
       {account.permissions.includes('staff.manage') && <section className="staff-card"><h2>{sa.staff.title}</h2><p>{sa.staff.card}</p>
         <p className="staff-actions"><Link className="identity-primary" to="/admin/staff">{sa.staff.manage}</Link></p></section>}
+      {account.permissions.includes('contact_messages.read') && <section className="staff-card"><h2>{sd.messages}</h2>
+        <OpenMessages locale={locale} s={siteAdminCopy(locale)} />
+        <p className="staff-actions"><Link className="identity-primary" to="/admin/messages">{sd.readMessages}</Link></p></section>}
+      {account.permissions.includes('categories.manage') && <section className="staff-card"><h2>{sd.categories}</h2><p>{sd.categoriesBody}</p>
+        <p className="staff-actions"><Link className="identity-primary" to="/admin/categories">{sd.manageCategories}</Link></p></section>}
+      {account.permissions.includes('audit.read') && <section className="staff-card"><h2>{sd.audit}</h2><p>{sd.auditBody}</p>
+        <p className="staff-actions"><Link className="identity-primary" to="/admin/audit">{sd.readAudit}</Link></p></section>}
       {account.permissions.includes('team.manage') && <section className="staff-card"><h2>{c.team}</h2><p>{c.teamBody}</p>
         <p className="staff-actions"><Link className="identity-primary" to="/admin/team">{c.manageTeam}</Link></p></section>}
       <section className="staff-card"><h2>{c.account}</h2>

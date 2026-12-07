@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { breaksNameRule, containsCardNumber, containsTrackingCode, CONTROL_BUT_LINE_BREAK, GIFT_REFERENCE } from '../src/forms/text-rules.ts';
+
+// The examples of contract/site-administration.md 4.1 and 6.1 and contract/tests/site-admin-acceptance.md.
+test('the name rule refuses direction and invisible characters, keeps ZWNJ and ZWJ (SI 6.1, test 6.1)', () => {
+  for (const bad of ['Ab\u202ecd', 'Ab\u200bcd', 'Ab\u00adcd', 'Ab\u200ecd', 'Ab\u2066cd', 'Ab\ufeffcd', 'Ab\u3164cd', 'Ab\u0085cd', 'Ab\tcd', 'Ab\u2028cd'])
+    assert.equal(breaksNameRule(bad), true, JSON.stringify(bad));
+  for (const good of ['Aïcha Moussa', 'می\u200cخواهم', 'क्\u200dष', 'Zoë 😀\ufe0f', 'Food and water'])
+    assert.equal(breaksNameRule(good), false, JSON.stringify(good));
+});
+
+test('a card number anywhere in a message (test 4.4b)', () => {
+  assert.equal(containsCardNumber('I paid with 4111 1111 1111 1111 12/27 yesterday.'), true);
+  assert.equal(containsCardNumber('Card 4111-1111-1111-1111.'), true);
+  assert.equal(containsCardNumber('My card is 4111111111111111, please help.'), true);
+  assert.equal(containsCardNumber('Call me on 0612345678.'), false, 'a 10-digit phone number');
+  assert.equal(containsCardNumber('Account 1234.5678.9012.3456.7890 at the bank.'), false, '20 digits with dots between groups of four');
+  assert.equal(containsCardNumber('Hash 3f9a0c1e7b2d4a6f8e0c1a3b5d7f9e1c3a5b7d9f1e3c5a7b9d1f3e5c7a9b1d3f.'), false, 'a 64-character hexadecimal string');
+  assert.equal(containsCardNumber('Ref ABCD-2345, sent 12 Dec.'), false);
+  // Errs toward refusing: a valid check digit inside a longer run counts.
+  assert.equal(containsCardNumber('x 9 4111111111111111 9 x'), true);
+  assert.equal(containsCardNumber('4111  1111 1111 1111'), false, 'two spaces end a run');
+});
+
+test('a whole tracking code in a message (test 4.4b)', () => {
+  assert.equal(containsTrackingCode('My code is abcd 2345 efgh 6789 jkmn, is it right?'), true, 'lower case with spaces');
+  assert.equal(containsTrackingCode('ABCD-2345-EFGH-6789-JKMN'), true);
+  assert.equal(containsTrackingCode('ABCD2345EFGH6789JKMN.'), true, 'no separators');
+  assert.equal(containsTrackingCode('About my gift ABCD-2345.'), false, 'a reference alone');
+  assert.equal(containsTrackingCode('X ABCD-2345-EFGH-6789-JKMNP'), false, 'followed by a letter');
+  assert.equal(containsTrackingCode('ABCD-2345-EFGH-6789-JKMI'), false, 'I is not in the alphabet');
+  assert.equal(containsTrackingCode('3f9a0c1e7b2d4a6f8e0c1a3b5d7f9e1c3a5b7d9f1e3c5a7b9d1f3e5c7a9b1d3f'), false, 'a longer token');
+});
+
+test('a tracking code stands alone against letters and digits of any script, as the server checks (N4)', () => {
+  const code = 'ABCD-2345-EFGH-6789-JKMN';
+  // Next to a letter or a digit of another script, it is part of a longer word: not a code.
+  for (const [before, after, what] of [['\u00e9', '', 'e acute before'], ['', '\u00e9', 'e acute after'], ['\u03bb', '', 'Greek letter'],
+    ['', '\u0663', 'Arabic-Indic digit'], ['\u6f22', '', 'CJK ideograph'], ['', '\u0915', 'Devanagari letter'], ['\u00bd', '', 'vulgar fraction (No)']])
+    assert.equal(containsTrackingCode(before + code + after), false, what);
+  // Next to punctuation, a space or a symbol, it stands alone.
+  for (const [before, after, what] of [['\u00ab\u00a0', '\u00a0\u00bb', 'French quotes'], ['\u00e9 ', '', 'a word, then a space'], ['(', ')', 'brackets'], ['\u2014', '!', 'dash and !']])
+    assert.equal(containsTrackingCode(before + code + after), true, what);
+  // Only the code's own letters count, in either case: not the Kelvin sign or the long s that a case-insensitive Unicode match would take.
+  assert.equal(containsTrackingCode('ABCD-2345-EFGH-6789-J\u212aMN'), false, 'Kelvin sign');
+  assert.equal(containsTrackingCode('ABCD-2345-EFGH-6789-JK\u017fN'), false, 'long s');
+  assert.equal(containsTrackingCode('abcd-2345-efgh-6789-jkmn'), true, 'lower case');
+});
+
+test('letters and digits outside the BMP count as whole code points, in every engine (R1)', () => {
+  const code = 'ABCD-2345-EFGH-6789-JKMN';
+  // An astral letter or digit right before or right after: the code does not stand alone, so it is not one.
+  for (const [mark, what] of [['\u{1D400}', 'mathematical bold capital A'], ['\u{10437}', 'Deseret small letter yee'], ['\u{1D7CE}', 'mathematical bold digit zero']]) {
+    assert.equal(containsTrackingCode(mark + code), false, what + ' before');
+    assert.equal(containsTrackingCode(code + mark + '.'), false, what + ' after');
+    assert.equal(containsTrackingCode('Sample ' + mark + code + '.'), false, what + ' before, in a sentence');
+  }
+  // A lone surrogate is neither a letter nor a digit: the code stands alone.
+  for (const [lone, what] of [['\uDC00', 'lone low surrogate'], ['\uD835', 'lone high surrogate']]) {
+    assert.equal(containsTrackingCode(lone + code), true, what + ' before');
+    assert.equal(containsTrackingCode(code + lone), true, what + ' after');
+  }
+  // An astral symbol that is neither (an emoji): the code stands alone.
+  assert.equal(containsTrackingCode('\u{1F30D}' + code), true, 'emoji before');
+  assert.equal(containsTrackingCode(code + '\u{1F30D}'), true, 'emoji after');
+  // A candidate that does not stand alone never hides a code found later, even one that starts inside it.
+  assert.equal(containsTrackingCode('\u{1D400}' + code + ', then ' + code + '.'), true, 'a refused candidate, then a code');
+  assert.equal(containsTrackingCode('QABCD 2345 EFGH 6789 JKMN 2345'), true, 'a code starting inside a refused candidate');
+  assert.equal(containsTrackingCode('ZABCD2345EFGH6789JKMN'), false, 'one run of 21: no start stands alone');
+});
+
+test('a gift reference and the message line rule', () => {
+  assert.ok(GIFT_REFERENCE.test('ABCD-2345'));
+  for (const bad of ['ABCD-234', 'ABCD-2345-EFGH', 'abcd-2345', 'ABCI-2345']) assert.ok(!GIFT_REFERENCE.test(bad), bad);
+  assert.equal(CONTROL_BUT_LINE_BREAK.test('Line one\nline two'), false);
+  for (const bad of ['a\tb', 'a\rb', 'a\u2028b', 'a\u2029b', 'a\u0085b']) assert.equal(CONTROL_BUT_LINE_BREAK.test(bad), true, JSON.stringify(bad));
+});

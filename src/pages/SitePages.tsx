@@ -1,4 +1,5 @@
-// The About and Contact pages. About reads the published team (GET /team); Contact is fixed content. No form.
+// The About and Contact pages. About reads the published team (GET /team). Contact has the contact form
+// (contract/site-administration.md 4) above the address and advice.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SITE_NAME } from '../config';
@@ -7,6 +8,7 @@ import { imageSource } from '../api/media';
 import { listTeam, type PublicMember } from '../api/team-client';
 import { useAsync } from '../hooks/useAsync';
 import { CONTACT_EMAIL, siteCopy } from './site-copy';
+import { ContactForm } from './ContactForm';
 import './site-pages.css';
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => [...part][0]!.toUpperCase()).join('');
@@ -58,8 +60,9 @@ export function ContactPage() {
       <h1>{c.contact.title}</h1>
       <p className="site-page-lead">{c.contact.lead}</p>
     </header>
-    <section className="contact-card" aria-labelledby="contact-email">
-      <h2 id="contact-email">{c.contact.emailLabel}</h2>
+    <ContactForm />
+    <section className="contact-card" aria-labelledby="contact-address-title">
+      <h2 id="contact-address-title">{c.contact.emailLabel}</h2>
       <p><a className="contact-address" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></p>
       <button type="button" className="action action-outline" onClick={async () => {
         try { await navigator.clipboard.writeText(CONTACT_EMAIL); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* the address is on the page */ }

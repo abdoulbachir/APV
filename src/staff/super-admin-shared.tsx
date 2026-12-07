@@ -70,7 +70,7 @@ export function useEmailOn(): boolean | null {
 type Outcome<T> = { ok: true; value: T } | { ok: false; error: SuperAdminError };
 
 /** Sends one change at a time. A 401 about the session, or a token that is no longer live, makes the session read itself again. */
-function useChange() {
+export function useChange() {
   const { refresh } = useIdentitySession(); const token = useContext(TokenContext);
   const [busy, setBusy] = useState(false); const working = useRef(false);
   const [error, setError] = useState<SuperAdminError | null>(null);
@@ -203,6 +203,20 @@ export function Text({ id, name, label, hint, initial, max, problem, rows, type,
     {rows ? <textarea rows={rows} {...shared} /> : <input type={type ?? 'text'} inputMode={inputMode} {...shared} />}
     {hint && <small id={id + '-hint'}>{hint}</small>}
     {problem && <p className="identity-field-error" id={id + '-error'}>{problem}</p>}</div>;
+}
+
+/**
+ * After a refusal, focus the first refused field once the page shows its error (SI 6.3): in an effect
+ * after the render, never in a later frame that could land while the person types elsewhere. Call the
+ * returned function with the field ids, in order, when the problems are set.
+ */
+export function useFocusFirst(problems: unknown) {
+  const wanted = useRef<string[] | null>(null);
+  useEffect(() => {
+    const ids = wanted.current; wanted.current = null;
+    for (const id of ids ?? []) { const field = document.getElementById(id); if (field) { field.focus(); return; } }
+  }, [problems]);
+  return (ids: string[]) => { wanted.current = ids; };
 }
 
 /** Text as typed: trimmed, NFC, line endings as \n. */

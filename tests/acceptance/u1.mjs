@@ -203,7 +203,8 @@ await check('u-staff-dashboard', ENV, 'Staff land on the dashboard after signing
   await s.goto(origin + '/sign-in'); await signIn(s, staff.email, staff.password); await waitHeading(s, 'Verify your identity'); await waitForm(s);
 await s.locator('#code').fill(await freshTotp(staff.secret)); await s.locator('.identity-panel form button[type=submit]').click();
   await s.waitForFunction(() => location.pathname === '/admin' && !!document.querySelector('.staff-dashboard h1'), null, { timeout: 15000 });
-  await s.locator('.staff-count').waitFor(); const text = await s.locator('.staff-dashboard').innerText();
+  // Since 0.13.0 the super administrator's Messages card has a count too: the first is the gifts waiting.
+  await s.locator('.staff-count').first().waitFor(); const text = await s.locator('.staff-dashboard').innerText();
   for (const words of ['Review gifts', 'Record a gift by hand', 'Manage the team', 'Manage payment methods', 'Manage staff']) assert.ok(text.includes(words), words);
   assert.ok(!text.includes('Coming later'), 'Coming later');
   const waiting = text.split('\n').find(l => /waiting/.test(l));

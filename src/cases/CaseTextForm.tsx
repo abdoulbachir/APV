@@ -3,11 +3,12 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { caseAdmin, type CaseText, type StaffCase } from '../api/case-admin-client';
 import { api } from '../api/client';
 import type { Category } from '../api/generated/public-api';
+import { siteAdmin } from '../api/site-admin-client';
 import type { Locale } from '../api/public-types';
 import { useI18n } from '../i18n/I18nContext';
 import { RequiredNote } from '../forms/Required';
 import { caseCopy } from './copy';
-import { Field, Problem, problemsOf, textOf, useAction } from './shared';
+import { Field, fill, Problem, problemsOf, textOf, useAction } from './shared';
 
 export const titleOf = (t: { en: string | null; fr: string | null }, locale: Locale) => t[locale] ?? t[locale === 'en' ? 'fr' : 'en'] ?? '';
 
@@ -17,12 +18,40 @@ function useCategories() {
   return categories;
 }
 
+/**
+ * The name of a case's own category when `GET /site` leaves it out: an inactive category that no
+ * public case uses (SI 2.5), as for a draft or a case in review. Only the administrators' list
+ * (`categories.manage`) has its names; otherwise the identifier, the only thing the staff case carries.
+ */
+function useOwnCategoryName(id: string | null, canList: boolean) {
+  const { locale } = useI18n(); const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    setName(null);
+    if (!id || !canList) return;
+    let alive = true;
+    siteAdmin.categories(locale).then(list => { if (alive) setName(list.categories.find(k => k.id === id)?.labels[locale] ?? null); }, () => undefined);
+    return () => { alive = false; };
+  }, [id, canList, locale]);
+  return name ?? id ?? '';
+}
+
 // ---------------------------------------------------------------- texts
 
 const TEXT_FIELDS = ['title.en', 'title.fr', 'summary.en', 'summary.fr', 'story.en', 'story.fr'] as const;
 
-export function CaseTextForm({ item, onSaved }: { item: StaffCase | null; onSaved: (next: StaffCase) => void }) {
+/**
+ * `canListCategories`: the session may read the administrators' list of categories (`categories.manage`),
+ * where the name of a category no longer offered can be found.
+ */
+export function CaseTextForm({ item, onSaved, canListCategories = false }: { item: StaffCase | null; onSaved: (next: StaffCase) => void; canListCategories?: boolean }) {
   const { locale } = useI18n(); const c = caseCopy(locale); const categories = useCategories();
+  // The case keeps its category, offered or not (SI 2.5): when the list leaves it out it is added, chosen
+  // and marked as no longer offered, so saving without touching the list sends it unchanged. Any other
+  // choice is among the active categories only (CA 2); the server checks again. New cases are unchanged.
+  const own = item?.category ?? null;
+  const missing = own !== null && categories.length > 0 && !categories.some(k => k.id === own);
+  const ownName = useOwnCategoryName(missing ? own : null, canListCategories);
+  const retired = (name: string) => fill(c.form.categoryRetired, { name });
   const { busy, error, run } = useAction();
   const [local, setLocal] = useState<[string, string][]>([]); const [saved, setSaved] = useState(false);
   const problems = problemsOf(c, error, local);
@@ -49,9 +78,10 @@ export function CaseTextForm({ item, onSaved }: { item: StaffCase | null; onSave
     <RequiredNote />
     <p className="donation-note">{item && item.state !== 'draft' ? c.form.publicNow : c.form.oneLanguage}</p>
     <div className="identity-field"><label htmlFor="case-category">{c.form.category}</label>
-      <select id="case-category" name="category" defaultValue={item?.category ?? 'education'} key={categories.length}>
-        {categories.length === 0 && <option value={item?.category ?? 'education'}>{item?.category ?? 'education'}</option>}
-        {categories.filter(k => k.active || k.id === item?.category).map(k => <option key={k.id} value={k.id}>{k.labels[locale]}</option>)}</select></div>
+      <select id="case-category" name="category" defaultValue={own ?? categories.find(k => k.active)?.id ?? 'education'} key={categories.length}>
+        {categories.length === 0 && <option value={own ?? 'education'}>{own ?? 'education'}</option>}
+        {missing && <option value={own}>{retired(ownName)}</option>}
+        {categories.filter(k => k.active || k.id === own).map(k => <option key={k.id} value={k.id}>{k.active ? k.labels[locale] : retired(k.labels[locale])}</option>)}</select></div>
     {TEXT_FIELDS.map(name => {
       const [field, l] = name.split('.') as ['title' | 'summary' | 'story', 'en' | 'fr'];
       const label = c.form[`${field}${l === 'en' ? 'En' : 'Fr'}` as 'titleEn'];

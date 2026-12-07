@@ -40,3 +40,23 @@
 .sa-check { display: flex; gap: var(--space-2); align-items: center; }
 .sa-link { border-color: var(--accent); }
 .sa-link-value code { display: block; overflow-wrap: anywhere; font-family: var(--font-mono, monospace); padding: var(--space-3); background: var(--surface-soft); border-radius: var(--radius-xs); }
+
+/* Site administration (contract/site-administration.md 10): categories, the audit log, messages. */
+.sa-categories, .sa-messages { list-style: none; padding: 0; margin: 0; }
+.si-form fieldset, .audit-filters fieldset { display: grid; gap: var(--space-4); border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+/* One column no wider than the card: an automatic column would take the date input's own minimum width (F7, 360 to 390 px). */
+.si-form fieldset, .audit-filters fieldset { grid-template-columns: minmax(0, 1fr); }
+.si-form legend { font-weight: 700; padding: 0; margin-block-end: var(--space-2); }
+.audit-filters .identity-field, .audit-days { max-inline-size: 36rem; }
+.audit-days { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.staff-card select { width: 100%; min-height: var(--touch); padding: var(--space-3); font: inherit; border: 1px solid var(--control-border); border-radius: var(--radius-xs); background: var(--surface-page); color: var(--text-main); }
+.staff-card select[aria-invalid="true"] { border-color: var(--field-invalid); box-shadow: inset 0 0 0 1px var(--field-invalid); }
+.audit-list { display: grid; gap: var(--space-4); margin: 0; padding-inline-start: var(--space-6); }
+.audit-line { display: grid; gap: var(--space-2); justify-items: start; }
+.audit-line p { margin: 0; }
+.audit-head { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: baseline; }
+.audit-outcome { font-size: var(--font-size-sm); padding: 0 var(--space-2); border: 1px solid currentColor; border-radius: var(--radius-xs); }
+.audit-detail { justify-self: stretch; border-inline-start: 3px solid var(--border-soft); padding-inline-start: var(--space-4); }
+.audit-values { margin: 0; display: grid; gap: var(--space-2); }
+.audit-values div { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.audit-values dd, .audit-detail dd, .sa-message, .sa-facts dd { overflow-wrap: anywhere; }

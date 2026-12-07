@@ -174,7 +174,7 @@ export function GivingPage() {
 
   if (list.length === 0) return <div className="donation-wrap"><section className="identity-panel">
     <p className="identity-eyebrow">{c.give.title}</p><h1>{c.give.title}</h1><p>{c.give.notOpen}</p>
-    <p className="donation-other"><strong>{c.give.other}</strong> {c.give.otherNote} <Link to="/contact">{c.give.otherLink}</Link></p>
+    <p className="donation-other"><strong>{c.give.other}</strong> {c.give.otherNote} <Link to="/contact?topic=giving">{c.give.otherLink}</Link></p>
     <Link to="/cases">{t.nav.explore}</Link>
   </section></div>;
 
@@ -272,7 +272,7 @@ export function GivingPage() {
         </label>)}
       </fieldset>
       {/* "Another way" is not a payment method: it sends no report and leads to the contact page (lifecycle 2.3). */}
-      <p className="donation-other"><strong>{c.give.other}</strong> {c.give.otherNote} <Link to="/contact">{c.give.otherLink}</Link></p>
+      <p className="donation-other"><strong>{c.give.other}</strong> {c.give.otherNote} <Link to="/contact?topic=giving">{c.give.otherLink}</Link></p>
       {chosen && <Recipient method={chosen} readAt={fresh?.at ?? firstRead} />}
 
       <div className="identity-field"><label htmlFor="amount">{c.give.amount}<RequiredMark /></label>

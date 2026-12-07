@@ -246,7 +246,8 @@ await check('m7-activate', ENV, 'Activated with an attestation (who, when, what)
   await po.goto(origin + '/admin/payment-methods/wave_money'); await po.locator('h1').waitFor({ timeout: 15000 });
   const box = card(po, 'Offered to donors'); await box.locator('.sa-flow > button', { hasText: 'Activate' }).click();
   await box.locator('#attest-by').fill('Fictional Checker'); await box.locator('#attest-on').fill(dayIn(zone, 1)); await box.locator('#attest-notes').fill('Fictional provider terms read: personal transfers allowed.');
-  let t = Date.now(); await box.locator('form button[type=submit]').click(); await box.locator('form [role=alert]').waitFor();
+  // Since 0.13.0 (M8A O3) the attestation shows its own error on its field, not one alert for the form.
+  let t = Date.now(); await box.locator('form button[type=submit]').click(); await box.locator('#attest-on-error').waitFor();
   assert.equal(PO.sentPosts(t).length, 0, 'tomorrow sent');
   await box.locator('#attest-on').fill(dayIn(zone, -1)); await box.locator('form button[type=submit]').click();
   t = Date.now(); await confirmIn(box, owner); assert.deepEqual(await answered(PO, t, '/admin/payment-methods/wave_money/activate'), [[200, null]]); await box.locator('.donation-ok').waitFor();

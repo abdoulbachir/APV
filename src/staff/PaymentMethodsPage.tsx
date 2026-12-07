@@ -10,8 +10,10 @@ import { superAdmin, SuperAdminError, type AdminMethod, type AdminMethodList, ty
 import { Recipient } from '../donations/DonationPages';
 import { dayIn, useOrganizationZone } from '../forms/dates';
 import { useI18n } from '../i18n/I18nContext';
+import { looksLikeCardNumber } from '../forms/FieldErrors';
+import { breaksNameRule, CONTROL, CONTROL_BUT_LINE_BREAK, length } from '../forms/text-rules';
 import { formatDate } from '../utils/format';
-import { fill, Flow, formatTime, SuperAdmin, Text, typed, useEmailOn } from './super-admin-shared';
+import { fill, Flow, formatTime, SuperAdmin, Text, typed, useEmailOn, useFocusFirst } from './super-admin-shared';
 import { superAdminCopy, type SuperAdminCopy } from './super-admin-copy';
 import '../donations/donations.css';
 import './staff.css';
@@ -19,10 +21,23 @@ import './staff.css';
 const PERMISSION = 'payment_methods.manage';
 const CURRENCIES: MethodCurrency[] = ['XOF', 'USD', 'EUR'];
 const ID_PATTERN = /^[a-z][a-z0-9_]{1,31}$/;
-const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/; // contract 0.12.1: control characters (C0, DEL, C1), U+2028, U+2029
 const oneLine = (text: string) => text.trim().normalize('NFC');
-const fits = (text: string, max: number, min = 1) => text.length >= min && text.length <= max && !CONTROL.test(text);
-const fitsBlock = (text: string, max: number) => text.length >= 1 && text.length <= max && !/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029]/.test(text);
+/**
+ * A one-line text's own problem, or null when it may be sent: its length (code points, as the server
+ * counts), then the name rule of contract/site-administration.md 6.1 (control characters, U+2028,
+ * U+2029, and the characters that change the direction of text or show as nothing), then a card
+ * number where the field refuses one (6.2). Method names, recipient labels and values.
+ */
+function lineProblem(c: SuperAdminCopy, text: string, max: number, invalid: string, card: string | null = null): string | null {
+  if (length(text) < 1 || length(text) > max) return invalid;
+  if (breaksNameRule(text)) return c.chars;
+  return card && looksLikeCardNumber(text) ? card : null;
+}
+/** A text of several lines (instructions, notes): line breaks allowed, no other control character. */
+function blockProblem(c: SuperAdminCopy, text: string, max: number, invalid: string): string | null {
+  if (length(text) < 1 || length(text) > max) return invalid;
+  return CONTROL_BUT_LINE_BREAK.test(text) ? c.blockChars : null;
+}
 
 function safeLink(value: string): boolean {
   try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; }
@@ -79,17 +94,18 @@ function MethodList({ c, locale }: { c: SuperAdminCopy; locale: Locale }) {
 }
 
 function CreateForm({ c, submit }: { c: SuperAdminCopy; submit: (value: MethodCreate) => void }) {
-  const [problems, setProblems] = useState<Record<string, string>>({});
+  const [problems, setProblems] = useState<Record<string, string>>({}); const focusFirst = useFocusFirst(problems);
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget);
     const id = typed(data, 'id'); const en = oneLine(typed(data, 'nameEn')); const fr = oneLine(typed(data, 'nameFr'));
     const currency = String(data.get('currency')) as MethodCurrency;
     const found: Record<string, string> = {};
     if (!ID_PATTERN.test(id)) found.id = c.methods.idInvalid;
-    if (!fits(en, 40)) found.nameEn = c.methods.nameInvalid;
-    if (!fits(fr, 40)) found.nameFr = c.methods.nameInvalid;
+    const enProblem = lineProblem(c, en, 40, c.methods.nameInvalid, c.methods.nameCard); if (enProblem) found.nameEn = enProblem;
+    const frProblem = lineProblem(c, fr, 40, c.methods.nameInvalid, c.methods.nameCard); if (frProblem) found.nameFr = frProblem;
     setProblems(found);
     if (Object.keys(found).length === 0) submit({ id, labels: { en, fr }, currency });
+    else focusFirst([found.id && 'method-new-id', found.nameEn && 'method-new-en', found.nameFr && 'method-new-fr'].filter((x): x is string => !!x));
   }
   return <form onSubmit={onSubmit} noValidate>
     <Text id="method-new-id" name="id" label={c.methods.idLabel} hint={c.methods.idHint} max={32} problem={problems.id} />
@@ -204,16 +220,17 @@ function DetailsView({ details, c }: { details: Pick<DetailsBody, 'instructions'
 }
 
 function NamesForm({ method, c, submit }: { method: AdminMethod; c: SuperAdminCopy; submit: (value: MethodNames) => void }) {
-  const [problems, setProblems] = useState<Record<string, string>>({});
+  const [problems, setProblems] = useState<Record<string, string>>({}); const focusFirst = useFocusFirst(problems);
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget);
     const en = oneLine(typed(data, 'nameEn')); const fr = oneLine(typed(data, 'nameFr'));
     const found: Record<string, string> = {};
-    if (!fits(en, 40)) found.nameEn = c.methods.nameInvalid;
-    if (!fits(fr, 40)) found.nameFr = c.methods.nameInvalid;
+    const enProblem = lineProblem(c, en, 40, c.methods.nameInvalid, c.methods.nameCard); if (enProblem) found.nameEn = enProblem;
+    const frProblem = lineProblem(c, fr, 40, c.methods.nameInvalid, c.methods.nameCard); if (frProblem) found.nameFr = frProblem;
     if (!found.nameEn && !found.nameFr && en === method.labels.en && fr === method.labels.fr) found.nameEn = c.method.renameSame;
     setProblems(found);
     if (Object.keys(found).length === 0) submit({ en, fr });
+    else focusFirst([found.nameEn && 'method-name-en', found.nameFr && 'method-name-fr'].filter((x): x is string => !!x));
   }
   return <form onSubmit={onSubmit} noValidate>
     <Text id="method-name-en" name="nameEn" label={c.methods.nameEn} hint={c.methods.nameHint} initial={method.labels.en} max={40} lang="en" problem={problems.nameEn} />
@@ -236,19 +253,28 @@ function CurrencyForm({ method, c, submit }: { method: AdminMethod; c: SuperAdmi
 
 function AttestationForm({ c, locale, submit }: { c: SuperAdminCopy; locale: Locale; submit: (value: Attestation) => void }) {
   const zone = useOrganizationZone(locale); const today = dayIn(zone);
-  const [problem, setProblem] = useState<string | null>(null);
+  // Each field shows its own problem (SI 6.3): who checked, the day, what was checked.
+  const [problems, setProblems] = useState<Record<string, string>>({}); const focusFirst = useFocusFirst(problems);
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); const data = new FormData(event.currentTarget);
     const checkedBy = oneLine(typed(data, 'checkedBy')); const checkedOn = typed(data, 'checkedOn'); const notes = typed(data, 'notes');
-    if (!fits(checkedBy, 120) || !/^\d{4}-\d{2}-\d{2}$/.test(checkedOn) || checkedOn > today || !fitsBlock(notes, 1000)) { setProblem(c.method.attestInvalid); return; }
-    setProblem(null); submit({ checkedBy, checkedOn, notes });
+    const found: Record<string, string> = {};
+    if (length(checkedBy) < 1 || length(checkedBy) > 120) found['attest-by'] = c.method.byInvalid;
+    else if (CONTROL.test(checkedBy)) found['attest-by'] = c.controlChars;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(checkedOn) || checkedOn > today) found['attest-on'] = c.method.onInvalid;
+    const notesProblem = blockProblem(c, notes, 1000, c.method.notesInvalid); if (notesProblem) found['attest-notes'] = notesProblem;
+    setProblems(found);
+    if (Object.keys(found).length) { focusFirst(Object.keys(found)); return; }
+    submit({ checkedBy, checkedOn, notes });
   }
+  const on = problems['attest-on'];
   return <form onSubmit={onSubmit} noValidate>
     <p>{c.method.activateIntro}</p>
-    <Text id="attest-by" name="checkedBy" label={c.method.checkedBy} max={120} />
-    <div className="identity-field"><label htmlFor="attest-on">{c.method.checkedOn}</label><input id="attest-on" name="checkedOn" type="date" max={today} /></div>
-    <Text id="attest-notes" name="notes" label={c.method.notes} hint={c.method.notesHint} max={1000} rows={4} />
-    {problem && <p className="identity-error" role="alert">{problem}</p>}
+    <Text id="attest-by" name="checkedBy" label={c.method.checkedBy} max={120} problem={problems['attest-by']} />
+    <div className="identity-field"><label htmlFor="attest-on">{c.method.checkedOn}</label>
+      <input id="attest-on" name="checkedOn" type="date" max={today} aria-invalid={on ? true : undefined} aria-describedby={on ? 'attest-on-error' : undefined} />
+      {on && <p className="identity-field-error" id="attest-on-error">{on}</p>}</div>
+    <Text id="attest-notes" name="notes" label={c.method.notes} hint={c.method.notesHint} max={1000} rows={4} problem={problems['attest-notes']} />
     <button type="submit" className="identity-primary">{c.cont}</button>
   </form>;
 }
@@ -267,6 +293,8 @@ function draftOf(method: AdminMethod): Draft {
 function DetailsForm({ method, c, locale, submit }: { method: AdminMethod; c: SuperAdminCopy; locale: Locale; submit: (value: DetailsBody) => void }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(method));
   const [step, setStep] = useState<Step>('edit'); const [problem, setProblem] = useState<string | null>(null);
+  // Each field's own problem, by the id of its input (SI 6.3); cleared when fields are added or removed.
+  const [problems, setProblems] = useState<Record<string, string>>({}); const focusFirst = useFocusFirst(problems);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (step !== 'edit') heading.current?.focus(); }, [step]);
   const body = (): DetailsBody => ({
@@ -274,12 +302,21 @@ function DetailsForm({ method, c, locale, submit }: { method: AdminMethod; c: Su
     instructions: { en: draft.en.replace(/\r\n?/g, '\n').trim().normalize('NFC'), fr: draft.fr.replace(/\r\n?/g, '\n').trim().normalize('NFC') },
     recipient: draft.fields.map(f => ({ labels: { en: oneLine(f.en), fr: oneLine(f.fr) }, value: oneLine(f.value), format: f.format })),
   });
-  function check(): string | null {
-    const b = body();
-    if (!fitsBlock(b.instructions.en, 2000) || !fitsBlock(b.instructions.fr, 2000)) return c.method.instrInvalid;
-    const bad = b.recipient.findIndex(f => !fits(f.labels.en, 60) || !fits(f.labels.fr, 60) || !fits(f.value, 200) || (f.format === 'link' && !safeLink(f.value)));
-    return bad >= 0 ? fill(c.method.fieldInvalid, { n: String(bad + 1) }) : null;
+  function check(): Record<string, string> {
+    const b = body(); const found: Record<string, string> = {};
+    const note = (id: string, said: string | null) => { if (said) found[id] = said; };
+    note('details-en', blockProblem(c, b.instructions.en, 2000, c.method.instrOne));
+    note('details-fr', blockProblem(c, b.instructions.fr, 2000, c.method.instrOne));
+    b.recipient.forEach((f, i) => {
+      note(`details-${i}-en`, lineProblem(c, f.labels.en, 60, c.method.labelInvalid));
+      note(`details-${i}-fr`, lineProblem(c, f.labels.fr, 60, c.method.labelInvalid));
+      note(`details-${i}-value`, lineProblem(c, f.value, 200, c.method.valueInvalid, c.method.valueCard) ?? (f.format === 'link' && !safeLink(f.value) ? c.method.linkInvalid : null));
+    });
+    return found;
   }
+  /** Props that mark a field invalid and tie it to its own sentence, and that sentence. */
+  const invalid = (id: string, hint?: string) => ({ 'aria-invalid': problems[id] ? true : undefined, 'aria-describedby': [hint, problems[id] ? id + '-error' : null].filter(Boolean).join(' ') || undefined });
+  const said = (id: string) => problems[id] ? <p className="identity-field-error" id={id + '-error'}>{problems[id]}</p> : null;
   const setField = (index: number, change: Partial<DraftField>) => setDraft(d => ({ ...d, fields: d.fields.map((f, i) => i === index ? { ...f, ...change } : f) }));
   if (step === 'compare') return <div className="sa-steps">
     <h3 ref={heading} tabIndex={-1}>{c.method.step1}</h3>
@@ -307,31 +344,32 @@ function DetailsForm({ method, c, locale, submit }: { method: AdminMethod; c: Su
       <button type="button" className="donation-secondary" onClick={() => { setProblem(null); setStep('edit'); }}>{c.change}</button></p>
   </form>;
   return <form className="sa-steps" noValidate onSubmit={event => {
-    event.preventDefault(); const found = check(); setProblem(found); if (!found) setStep('compare');
+    event.preventDefault(); const found = check(); setProblems(found);
+    if (Object.keys(found).length) { focusFirst(Object.keys(found)); return; }
+    setStep('compare');
   }}>
     <div className="identity-field"><label htmlFor="details-en">{c.method.instrEn}</label>
-      <textarea id="details-en" rows={4} lang="en" dir="auto" maxLength={2000} value={draft.en} aria-describedby="details-instr-hint" onChange={e => setDraft(d => ({ ...d, en: e.target.value }))} /></div>
+      <textarea id="details-en" rows={4} lang="en" dir="auto" maxLength={2000} value={draft.en} {...invalid('details-en', 'details-instr-hint')} onChange={e => setDraft(d => ({ ...d, en: e.target.value }))} />{said('details-en')}</div>
     <div className="identity-field"><label htmlFor="details-fr">{c.method.instrFr}</label>
-      <textarea id="details-fr" rows={4} lang="fr" dir="auto" maxLength={2000} value={draft.fr} aria-describedby="details-instr-hint" onChange={e => setDraft(d => ({ ...d, fr: e.target.value }))} />
-      <small id="details-instr-hint">{c.method.instrHint}</small></div>
+      <textarea id="details-fr" rows={4} lang="fr" dir="auto" maxLength={2000} value={draft.fr} {...invalid('details-fr', 'details-instr-hint')} onChange={e => setDraft(d => ({ ...d, fr: e.target.value }))} />
+      <small id="details-instr-hint">{c.method.instrHint}</small>{said('details-fr')}</div>
     <p className="sa-hint">{c.method.fieldsHint}</p>
     {draft.fields.map((field, i) => <fieldset key={i} className="sa-field">
       <legend>{fill(c.method.field, { n: String(i + 1) })}</legend>
       <div className="identity-field"><label htmlFor={`details-${i}-en`}>{c.method.labelEn}</label>
-        <input id={`details-${i}-en`} lang="en" dir="auto" maxLength={60} value={field.en} aria-describedby="details-label-hint" onChange={e => setField(i, { en: e.target.value })} /></div>
+        <input id={`details-${i}-en`} lang="en" dir="auto" maxLength={60} value={field.en} {...invalid(`details-${i}-en`, 'details-label-hint')} onChange={e => setField(i, { en: e.target.value })} />{said(`details-${i}-en`)}</div>
       <div className="identity-field"><label htmlFor={`details-${i}-fr`}>{c.method.labelFr}</label>
-        <input id={`details-${i}-fr`} lang="fr" dir="auto" maxLength={60} value={field.fr} aria-describedby="details-label-hint" onChange={e => setField(i, { fr: e.target.value })} /></div>
+        <input id={`details-${i}-fr`} lang="fr" dir="auto" maxLength={60} value={field.fr} {...invalid(`details-${i}-fr`, 'details-label-hint')} onChange={e => setField(i, { fr: e.target.value })} />{said(`details-${i}-fr`)}</div>
       <div className="identity-field"><label htmlFor={`details-${i}-value`}>{c.method.value}</label>
-        <input id={`details-${i}-value`} dir="ltr" maxLength={200} autoComplete="off" value={field.value} aria-describedby={`details-${i}-value-hint`} onChange={e => setField(i, { value: e.target.value })} />
-        <small id={`details-${i}-value-hint`}>{c.method.valueHint}</small></div>
+        <input id={`details-${i}-value`} dir="ltr" maxLength={200} autoComplete="off" value={field.value} {...invalid(`details-${i}-value`, `details-${i}-value-hint`)} onChange={e => setField(i, { value: e.target.value })} />
+        <small id={`details-${i}-value-hint`}>{c.method.valueHint}</small>{said(`details-${i}-value`)}</div>
       <div className="identity-field"><label htmlFor={`details-${i}-format`}>{c.method.format}</label>
         <select id={`details-${i}-format`} value={field.format} onChange={e => setField(i, { format: e.target.value === 'link' ? 'link' : 'text' })}>
           <option value="text">{c.method.text}</option><option value="link">{c.method.link}</option></select></div>
-      {draft.fields.length > 1 && <button type="button" className="donation-secondary" onClick={() => setDraft(d => ({ ...d, fields: d.fields.filter((_, j) => j !== i) }))}>{c.method.removeField}</button>}
+      {draft.fields.length > 1 && <button type="button" className="donation-secondary" onClick={() => { setProblems({}); setDraft(d => ({ ...d, fields: d.fields.filter((_, j) => j !== i) })); }}>{c.method.removeField}</button>}
     </fieldset>)}
     <small id="details-label-hint" className="sa-hint">{c.method.labelHint}</small>
-    {draft.fields.length < 6 && <p><button type="button" className="donation-secondary" onClick={() => setDraft(d => ({ ...d, fields: [...d.fields, { en: '', fr: '', value: '', format: 'text' }] }))}>{c.method.addField}</button></p>}
-    {problem && <p className="identity-error" role="alert">{problem}</p>}
+    {draft.fields.length < 6 && <p><button type="button" className="donation-secondary" onClick={() => { setProblems({}); setDraft(d => ({ ...d, fields: [...d.fields, { en: '', fr: '', value: '', format: 'text' }] })); }}>{c.method.addField}</button></p>}
     <button type="submit" className="identity-primary">{c.cont}</button>
   </form>;
 }

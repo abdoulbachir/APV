@@ -120,7 +120,7 @@ function CaseView({ code, fund }: { code: string; fund: boolean }) {
         <Link className="back-link" to={returnTo ?? "/"}><span aria-hidden="true">←</span>{returnTo ? t.directory.back : fund ? f.back : t.casePage.back}</Link>
         {APP_CONFIG.sampleData && <p className="preview-label">{t.redesign.preview}</p>}
         <div className="case-hero-grid">
-          <div className="case-portrait-wrap"><Portrait name={item.publicName} photoUrl={item.photoUrl} photoAlt={item.photoAlt} photoAltLanguage={item.photoAltLanguage} artwork={getCaseArtwork(item.code)} />{!fund && <span className="case-code">{item.code}</span>}</div>
+          <div className="case-portrait-wrap"><Portrait name={item.publicName} photoUrl={item.photoUrl} photoAlt={item.photoAlt} photoAltLanguage={item.photoAltLanguage} artwork={getCaseArtwork(item.code, item.category ?? undefined)} />{!fund && <span className="case-code">{item.code}</span>}</div>
           <div className="case-identity">
             <p className="eyebrow"><span />{fund ? f.eyebrow : t.casePage.supportLabel}</p>
             <h1 ref={heading} tabIndex={-1}>{fund ? item.title : item.publicName || item.title}</h1>
