@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.13.1
+  version: 0.13.2
   summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3), email, case administration (milestone 4), money out (milestone 5), currencies (milestone 6), payment methods and staff in the browser (milestone 7) and categories, the audit log and the contact form (milestone 8).
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
@@ -12286,6 +12286,10 @@ components:
         `tests/email-addresses.json` lists addresses this rule must accept and refuse, with the
         field code of each refusal: `too_short` or `too_long` for the length, `invalid_format`
         for the form. The server never trims; the screens and the operator commands do (I&S 2.1).
+        Since 0.13.2, lengths count Unicode code points, as `minLength` and `maxLength` do. An
+        empty string is refused with `required` where the address is required, and with
+        `too_short` where it is optional (a gift's `updatesEmail`, the audit log's `person`).
+        A required address that is absent is `required`, as before.
       type: string
       minLength: 6
       maxLength: 254

@@ -1,5 +1,5 @@
 {
-  "description": "Addresses the EmailAddress rule (openapi.yaml, I&S 2.1, since 0.13.1) must accept and refuse. One list for the contract's check, the backend and the frontend. Each refused address has the field code the server answers with 400: too_short or too_long for the length (6 to 254), invalid_format for the form. trimmedBy names where the address is taken once what is typed is trimmed: the screens trim as the browser's String.prototype.trim() does, the operator commands the space separators (DL 3.3). Every accepted address must also be one the backend's mail library takes as a recipient or a Reply-To. All are fictional.",
+  "description": "Addresses the EmailAddress rule (openapi.yaml, I&S 2.1, since 0.13.1) must accept and refuse. One list for the contract's check, the backend and the frontend. Each refused address has the field code the server answers with 400: too_short or too_long for the length (6 to 254 code points, since 0.13.2), invalid_format for the form. trimmedBy names where the address is taken once what is typed is trimmed: the screens trim as the browser's String.prototype.trim() does, the operator commands the space separators (DL 3.3). Every accepted address must also be one the backend's mail library takes as a recipient or a Reply-To. All are fictional.",
   "accepted": [
     {
       "address": "sample.donor@example.org",
@@ -199,6 +199,16 @@
       "address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.org",
       "code": "too_long",
       "why": "255 characters"
+    },
+    {
+      "address": "😀@b.c",
+      "code": "too_short",
+      "why": "5 code points, 6 UTF-16 units: the length counts code points (since 0.13.2)"
+    },
+    {
+      "address": "😀aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "code": "invalid_format",
+      "why": "254 code points with an emoji, 255 UTF-16 units: not too long, but outside ASCII (since 0.13.2)"
     }
   ]
 }
