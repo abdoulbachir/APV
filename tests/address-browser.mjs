@@ -110,7 +110,10 @@ const SCREENS = [
     prepare: async page => {
       await page.locator('input[name=method][value=orange_money]').check(); await page.locator('#amount').fill('5000');
       await page.locator('#paidOn').fill(day(-2)); await page.locator('#payerName').fill('Fictional Payer');
-      await page.locator('input[aria-describedby="updates-hint"]').check(); await page.locator('#updatesEmail').waitFor();
+      // WebKit sometimes loses a click while the page settles: tick the box until it is ticked.
+      const box = page.locator('input[aria-describedby="updates-hint"]');
+      for (let i = 0; i < 5 && !(await box.isChecked()); i++) await box.check().catch(() => sleep(200));
+      await page.locator('#updatesEmail').waitFor();
     } },
   { key: 'contact', path: '/contact', ready: '#contact-name', field: '#contact-email', sentPath: '/api/contact', sentName: 'email',
     words: { invalid: ['Write an email address, such as name@example.org.', 'Écrivez une adresse e-mail, comme nom@exemple.org.'] },
@@ -183,7 +186,7 @@ async function check(browser, item, screen, locale, typed, expect) {
     await field.fill(typed);
     if (item === 'F6') assert.equal((await field.inputValue()).length, typed.length, `the field cut the address to ${(await field.inputValue()).length} characters`);
     if (expect.emptyPassword) await page.locator('#password').fill('');
-    await formOf(page, screen.field).locator('button[type=submit]').click();
+    await formOf(page, screen.field).locator('button[type=submit]').click({ timeout: 10000 });
     if (expect.sent !== undefined) {
       for (let i = 0; i < 50 && (await sentOf(s, screen, before)) === null; i++) await sleep(100);
       const sent = await sentOf(s, screen, before);
@@ -204,7 +207,12 @@ async function check(browser, item, screen, locale, typed, expect) {
     }
     assert.deepEqual(s.violations, [], 'CSP violations');
   } catch (caught) {
-    failures.push(`${label}: ${String(caught.message ?? caught).split('\n')[0]}`);
+    // On a timeout, what the page showed, to tell a slow test machine from the screen.
+    const seen = /Timeout/.test(String(caught.message)) && s ? await s.page.evaluate(field => {
+      const button = document.querySelector('form button[type=submit]');
+      return ` [at ${location.pathname}; field ${document.querySelector(field) ? 'present' : 'absent'}; button ${button ? (button.closest('fieldset')?.disabled ? 'in a disabled fieldset' : 'enabled') : 'absent'}; ${document.querySelector('main')?.innerText.replace(/\s+/g, ' ').slice(0, 160)}]`;
+    }, screen.field).catch(() => ' [page unreadable]') : '';
+    failures.push(`${label}: ${String(caught.message ?? caught).split('\n')[0]}${seen}`);
   } finally { await s?.context.close(); }
 }
 
