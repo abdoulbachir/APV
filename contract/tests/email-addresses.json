@@ -1,5 +1,5 @@
 {
-  "description": "Addresses the EmailAddress rule (openapi.yaml, I&S 2.1, since 0.13.1) must accept and refuse. One list for the contract's check, the backend and the frontend. Each refused address has the field code the server answers with 400: too_short or too_long for the length (6 to 254), invalid_format for the form. Every accepted address must also be one the backend's mail library takes as a recipient. All are fictional.",
+  "description": "Addresses the EmailAddress rule (openapi.yaml, I&S 2.1, since 0.13.1) must accept and refuse. One list for the contract's check, the backend and the frontend. Each refused address has the field code the server answers with 400: too_short or too_long for the length (6 to 254), invalid_format for the form. trimmedBy names where the address is taken once what is typed is trimmed: the screens trim every white space at either end, the operator commands the space separators (DL 3.3). Every accepted address must also be one the backend's mail library takes as a recipient or a Reply-To. All are fictional.",
   "accepted": [
     {
       "address": "sample.donor@example.org",
@@ -108,12 +108,27 @@
     {
       "address": " sample.donor@example.org",
       "code": "invalid_format",
-      "why": "a space first (never trimmed)"
+      "trimmedBy": [
+        "operator",
+        "screens"
+      ],
+      "why": "a space first (the server never trims)"
     },
     {
       "address": "sample.donor@example.org\t",
       "code": "invalid_format",
-      "why": "a tab last (never trimmed)"
+      "trimmedBy": [
+        "screens"
+      ],
+      "why": "a tab last (the server never trims; the operator commands keep it)"
+    },
+    {
+      "address": "sample.donor@example.org\n",
+      "code": "invalid_format",
+      "trimmedBy": [
+        "screens"
+      ],
+      "why": "a line break last (Java's $ matches before it; an operator command reads one line per answer, so it cannot be typed there)"
     },
     {
       "address": "sample.donor",
@@ -169,6 +184,11 @@
       "address": "d\u00e9sir\u00e9@example.org",
       "code": "invalid_format",
       "why": "not ASCII"
+    },
+    {
+      "address": "donor@b\u00fccher.example",
+      "code": "invalid_format",
+      "why": "a domain not in ASCII (its ASCII form, accepted above, is xn--bcher-kva)"
     },
     {
       "address": "a@b.c",
