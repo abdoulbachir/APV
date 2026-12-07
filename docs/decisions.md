@@ -368,3 +368,12 @@ The owner also confirmed the design choices refined by the backend review and it
 | Topic | Decision |
 |---|---|
 | Address rule (P1 of the M8 cleanup check) | Tightened: only an address mail can be sent to. Before the "@" a dot-atom of at most 64 characters (no dot first, last or two in a row); after it a domain name whose last label is not all digits; no quoted part, address literal or display name. Wherever an address is accepted, the two operator commands that create an account included; otherwise 400 `invalid_format` on the field (`too_short` or `too_long` for the length, as before). One list of addresses to accept and refuse (`contract/tests/email-addresses.json`) is tested by the contract, the backend and the frontend, and every accepted address must be one the mail library can send to, or use as a Reply-To. Addresses already stored are not changed. |
+
+## Decided on 2026-12-07: the email address check (contract 0.13.2)
+
+| Topic | Decision |
+|---|---|
+| Reviewer's check of 0.13.1 | The rule held at every place. Its findings F1 to F7 (the screens and one server length count) are fixed before the PRs. |
+| A domain outside ASCII on the screens (F3) | Refused. The screens read the address exactly as typed, so a browser that turns "bücher" into "xn--bcher-kva" no longer sends it. Nor do Unicode normalization or a length limit that cuts a paste change it. The browser's own address check is off, so every refusal is the site's. |
+| Length (F7) | Counted in Unicode code points at every place, as JSON Schema's `minLength` and `maxLength` do. |
+| An empty address | `required` where the address is required; `too_short` where it is optional (a gift's address for updates, the audit log's person filter). |
