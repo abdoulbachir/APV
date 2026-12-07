@@ -18,9 +18,9 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
 /**
- * The organisers' copy's subject, always in RFC 2047 encoded words (the M8 review's F3): a name
- * that looks like an encoded word shows as typed once a mail program decodes the header, and the
- * header keeps to RFC 2047's lengths.
+ * The subject in RFC 2047 encoded words, first for the organisers' copy (the M8 review's F3), since
+ * the M8 cleanup for every message: a name that looks like an encoded word shows as typed once a
+ * mail program decodes the header, and the header keeps to RFC 2047's lengths.
  */
 class EncodedWordsTest {
 
@@ -88,7 +88,7 @@ class EncodedWordsTest {
     }
 
     @Test
-    void theOrganisersCopyIsBuiltWithTheEncodedSubjectAndOtherMessagesAsBefore() throws MessagingException, IOException {
+    void theOrganisersCopyAndOtherMessagesAreBuiltWithTheEncodedSubject() throws MessagingException, IOException {
         SmtpTransport transport = new SmtpTransport(new EmailSettings(EmailSettingsTest.production()));
         for (String name : TRICKS) {
             String subject = "Contact form: something else, from " + name;
@@ -104,13 +104,18 @@ class EncodedWordsTest {
             assertThat(raw.substring(0, raw.indexOf("\r\n\r\n"))).doesNotContain(name);
             assertThat(header(raw, "Reply-To")).isEqualTo("sample.sender@example.org");
         }
-        // A message without its own Reply-To: as before, an ASCII subject left as it is.
+        // A message without its own Reply-To: the same path since the M8 cleanup, a plain ASCII subject
+        // in encoded words too, decoded to itself (every kind in EverySubjectTest).
         MimeMessage other = transport.build("someone@example.org", "<other@apv.life>",
                 new OutboxCipher.Rendered("en", "Confirm your email address", "text", "<p>html</p>", ""), Instant.parse("2026-12-01T12:00:00Z"));
-        assertThat(header(raw(other), "Subject")).isEqualTo("Confirm your email address");
+        String plain = header(raw(other), "Subject");
+        assertThat(plain).isEqualTo("=?UTF-8?Q?Confirm_your_email_address?=");
+        wellFormed("Subject", plain);
+        assertThat(decodedOnce(plain)).isEqualTo("Confirm your email address");
+        assertThat(other.getSubject()).isEqualTo("Confirm your email address");
     }
 
-    private static String raw(MimeMessage message) throws MessagingException, IOException {
+    static String raw(MimeMessage message) throws MessagingException, IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         message.writeTo(out);
         return out.toString(StandardCharsets.US_ASCII);

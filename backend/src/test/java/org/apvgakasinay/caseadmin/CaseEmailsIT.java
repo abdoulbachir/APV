@@ -20,6 +20,7 @@ import org.apvgakasinay.identity.internal.email.OutboxWorker;
 import org.apvgakasinay.identity.internal.email.SmtpTransport;
 import org.apvgakasinay.shared.Language;
 import org.apvgakasinay.support.MailCatcher;
+import org.apvgakasinay.support.SentSubject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -250,6 +251,50 @@ class CaseEmailsIT extends CaseAdminIntegration {
         assertThat(mail.text()).contains("The fees were paid today with the family.").contains(org.apvgakasinay.support.Xof.en("4,000"));
         assertThat(mail.html()).contains("cid:case-picture@apv-gakasinay").contains("School supplies on a table");
         assertThat(mail.text()).contains("/email/opt-out#");
+    }
+
+    @Test
+    void ca7_26_aTitleTypedAsAnEncodedWordReadsAsTypedInEveryCaseEmailsSubject() {
+        // The M8 cleanup: every subject in RFC 2047 encoded words, so a title that looks like one is
+        // shown as typed, never what it hides (a direction override, other words).
+        String hidden = "Olive Owner (staff)";
+        String titleEn = "=?UTF-8?B?" + java.util.Base64.getEncoder().encodeToString(hidden.getBytes(java.nio.charset.StandardCharsets.UTF_8)) + "?=";
+        String titleFr = "=?utf-8?q?Frais_=E2=80=AE_pay=C3=A9s?=";
+        String french = "lea.abonnee@example.org";
+        Browser hazel = subscriber(SUBSCRIBER);
+        Browser lea = subscriber(french);
+        jdbc.sql("update account set locale = 'fr' where email = :email").param("email", french).update();
+        String code = draft(admin(), texts(titleEn, titleFr, SUMMARY_EN, SUMMARY_FR, STORY_EN, STORY_FR));
+        assertThat(postEmpty(admin(), path(code, "/submit")).status()).isEqualTo(200);
+        assertThat(consent(theOwner(), code, true, false, false, false).status()).isEqualTo(200);
+        assertThat(postEmpty(theOwner(), path(code, "/approve")).status()).isEqualTo(200);
+        accountGift(hazel, code, 60000);
+        accountGift(lea, code, 70000);
+        afterTheHold();
+        signInAgain();
+        assertThat(postEmpty(admin(), path(code, "/end-collection")).status()).isEqualTo(200);
+        afterTheHold();
+        signInAgain();
+        Browser.Answer delivered = admin().browser().post(path(code, "/deliver"),
+                body(map("handoverText", null, "useHandoverPhoto", false, "handoverPhotoAlt", null)));
+        assertThat(delivered.status()).as(delivered.body()).isEqualTo(200);
+        afterTheHold();
+        Map<String, List<String>> expected = Map.of(
+                SUBSCRIBER, List.of("A new family needs our support · " + titleEn, "Thank you: " + titleEn + " reached its goal",
+                        "The help has reached the family · " + titleEn),
+                french, List.of("Une nouvelle famille a besoin de notre soutien · " + titleFr, "Merci : " + titleFr + " a atteint son objectif",
+                        "L'aide est arrivée à la famille · " + titleFr));
+        for (Map.Entry<String, List<String>> each : expected.entrySet()) {
+            String title = each.getKey().equals(french) ? titleFr : titleEn;
+            List<MailCatcher.Mail> about = MailCatcher.to(each.getKey()).stream().filter(mail -> mail.subject().contains(title)).toList();
+            assertThat(about.stream().map(MailCatcher.Mail::subject).toList()).containsExactlyInAnyOrderElementsOf(each.getValue());
+            for (MailCatcher.Mail mail : about) {
+                // Decoded once, as a mail program does: the title as typed, the =?...?= text included.
+                String shown = SentSubject.shown(mail.id());
+                assertThat(shown).isEqualTo(mail.subject()).contains(title).doesNotContain(hidden).doesNotContain(Character.toString(0x202E));
+                assertThat(SentSubject.headers(mail.id()).contains(title)).as("the title in a header as it is").isFalse();
+            }
+        }
     }
 
     @Test
