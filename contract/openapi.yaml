@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: APV-GAKASINAY API
-  version: 0.13.0
+  version: 0.13.1
   summary: Public read endpoints (milestone 0), identity (milestone 1), the donation lifecycle (milestone 2), the team of the About page, donor accounts (milestone 3), email, case administration (milestone 4), money out (milestone 5), currencies (milestone 6), payment methods and staff in the browser (milestone 7) and categories, the audit log and the contact form (milestone 8).
   description: |
     Single source of truth for the API between the APV-GAKASINAY frontend and backend.
@@ -12278,10 +12278,16 @@ components:
         without surrounding white space: the server does not trim, and refuses it with
         `invalid_format`. The server lower-cases it; two addresses that are equal after that
         are the same account. Nothing else is folded: dots and "+tags" are kept as written.
+        Since 0.13.1, only an address mail can be sent to (I&S 2.1): before the "@", at most
+        64 characters, letters, digits and ! # $ % & ' * + / = ? ^ _ ` { | } ~ -, with single
+        dots between them, never first, last or two in a row; after it, two or more labels of
+        letters, digits and hyphens, each 1 to 63 characters with no hyphen first or last, the
+        last label not all digits. No quoted part, no address literal, no display name.
+        `tests/email-addresses.json` lists addresses this rule must accept and refuse.
       type: string
       minLength: 6
       maxLength: 254
-      pattern: '^[A-Za-z0-9.!#$%&''*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$'
+      pattern: '^(?=[^@]{1,64}@)[A-Za-z0-9!#$%&''*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&''*+/=?^_`{|}~-]+)*@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+(?![0-9]+$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$'
     DisplayName:
       x-audience: account
       description: The name the person chose for their account. 1 to 80 characters, no white space at either end, no control character, not U+2028 or U+2029, and from 0.13.0 no character that changes the direction of text or shows as nothing (identity-and-security.md 2.1, site-administration.md 6.1). Not shown publicly by this milestone.
