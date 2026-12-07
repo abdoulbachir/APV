@@ -415,7 +415,7 @@ for (const { address, why } of addresses.accepted ?? []) {
 for (const { address, why, code } of addresses.refused ?? []) {
   const expected = address.length < 6 ? 'too_short' : address.length > 254 ? 'too_long' : 'invalid_format';
   if (code !== expected) fail(`tests/email-addresses.json: "${address}" (${why}) must name the field code ${expected}, not ${code}`);
-  // Where it is typed and trimmed first: the screens trim every white space, the operator commands the space separators (DL 3.3).
+  // Where it is typed and trimmed first: the screens as String.prototype.trim() does (I&S 2.1), the operator commands the space separators (DL 3.3).
   const trimmed = { screens: address.trim(), operator: address.replace(/^\p{Zs}+|\p{Zs}+$/gu, '') };
   for (const [side, value] of Object.entries(trimmed)) {
     const taken = check({ $ref: '#/components/schemas/EmailAddress' }, value).length === 0;
