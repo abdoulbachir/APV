@@ -298,6 +298,8 @@ async function methodScreens(browser, locale, theme, width) {
     await details.locator('.sa-steps .identity-primary').click();
     await details.locator('#details-confirm-id').fill('wave'); await details.locator('.sa-steps button[type=submit]').click();
     await details.locator('#details-confirm-id-error').waitFor();
+    // Address check report F4, in Flow: focus goes to the refused field, its words tied to it.
+    await page.waitForFunction(() => document.activeElement?.id === 'details-confirm-id', null, { timeout: 3000 });
     assert.equal(s.posts('/api/admin/payment-methods/wave_money/details').length, 0, 'nothing sent before the three looks');
     await details.locator('#details-confirm-id').fill('wave_money'); await details.locator('.sa-steps button[type=submit]').click();
     await recheck(details, PASSWORD, '333333'); await details.locator('.donation-ok').waitFor();

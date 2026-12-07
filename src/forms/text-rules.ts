@@ -97,7 +97,17 @@ export const length = (text: string) => [...text].length;
  */
 export const EMAIL_ADDRESS = /^(?=[^@]{1,64}@)[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+(?![0-9]+$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
 /**
- * The one address check of every form that takes an address, after the form's usual trim: 6 to 254
- * characters and EMAIL_ADDRESS (contract/tests/email-addresses.json is its list of examples).
+ * The one address check of every form that takes an address, on the value addressAsTyped gives: 6 to
+ * 254 characters, counted in code points as the server counts them, and EMAIL_ADDRESS
+ * (contract/tests/email-addresses.json is its list of examples).
  */
-export const isEmailAddress = (text: string) => text.length >= 6 && text.length <= 254 && EMAIL_ADDRESS.test(text);
+export const isEmailAddress = (text: string) => { const size = length(text); return size >= 6 && size <= 254 && EMAIL_ADDRESS.test(text); };
+
+/**
+ * An address as the person typed it (I&S 2.1): String.prototype.trim() and nothing else. No NFC and no
+ * line-ending change, so a character outside ASCII stays as typed and the rule refuses it, as the
+ * server does (a Kelvin sign is not a "K"). Every screen that takes an address reads it with this,
+ * from a text field (type="text", inputMode="email"): an email field lets the browser change the
+ * value before the screen reads it (an ASCII form for the domain, white space removed).
+ */
+export const addressAsTyped = (value: unknown): string => typeof value === 'string' ? value.trim() : '';

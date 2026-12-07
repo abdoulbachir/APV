@@ -12,7 +12,7 @@ import { createIdentityClient, readIdentitySession } from '../api/identity-clien
 import { donations } from '../api/donation-client';
 import { siteAdmin, type ContactRequest, type ContactTopic, type SiteAdminError } from '../api/site-admin-client';
 import { ErrorSummary, FieldError, invalidProps, looksLikeCardNumber, noProblems, type FieldErrors, type Problems } from '../forms/FieldErrors';
-import { breaksNameRule, containsCardNumber, containsTrackingCode, CONTROL_BUT_LINE_BREAK, GIFT_REFERENCE, isEmailAddress, length } from '../forms/text-rules';
+import { breaksNameRule, containsCardNumber, containsTrackingCode, CONTROL_BUT_LINE_BREAK, GIFT_REFERENCE, addressAsTyped, isEmailAddress, length } from '../forms/text-rules';
 import { readSignedIn, subscribeSignedIn } from '../identity/signed-in-signal';
 import { useI18n } from '../i18n/I18nContext';
 import { siteCopy } from './site-copy';
@@ -83,7 +83,7 @@ export function ContactForm() {
     event.preventDefault();
     if (sending.current) return;
     const name = fields.name.normalize('NFC').trim();
-    const email = fields.email.trim();
+    const email = addressAsTyped(fields.email);
     const reference = fields.reference.trim().toUpperCase();
     const message = fields.message.normalize('NFC').trim();
     const found: FieldErrors = {};
@@ -143,7 +143,7 @@ export function ContactForm() {
       </div>
       <div className="identity-field">
         <label htmlFor="contact-email">{f.email}</label>
-        <input id="contact-email" name="email" type="email" inputMode="email" autoComplete="email" spellCheck={false} dir="ltr" value={fields.email} onChange={set('email')}
+        <input id="contact-email" name="email" type="text" inputMode="email" autoComplete="email" spellCheck={false} autoCapitalize="none" dir="ltr" value={fields.email} onChange={set('email')}
           {...invalidProps('contact-email', p, 'contact-email-hint')} />
         <small id="contact-email-hint">{f.emailHint}</small>
         <FieldError id="contact-email" fields={p} />

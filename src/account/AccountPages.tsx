@@ -14,7 +14,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { formatDate } from '../utils/format';
 import { useMoney } from '../money/CurrencyContext';
 import { RequiredMark, RequiredNote } from '../forms/Required';
-import { isEmailAddress } from '../forms/text-rules';
+import { addressAsTyped, isEmailAddress } from '../forms/text-rules';
 import { accountCopy, type AccountCopy } from './copy';
 import './account.css';
 
@@ -422,7 +422,7 @@ function ChangeAddress() {
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSent(false);
     const form = event.currentTarget; const data = new FormData(form);
-    const newEmail = String(data.get('newEmail') ?? '').trim(); const typed = String(data.get('currentPassword') ?? '');
+    const newEmail = addressAsTyped(data.get('newEmail')); const typed = String(data.get('currentPassword') ?? '');
     const empty = [!newEmail ? 'newEmail' : null, !typed ? 'currentPassword' : null].filter((x): x is string => !!x);
     setMissing(empty); setBadEmail(false);
     if (empty.length) { form.querySelector<HTMLElement>('#' + empty[0])?.focus(); return; }
@@ -441,7 +441,7 @@ function ChangeAddress() {
     {sent && <p className="identity-notice" role="status">{e.changeSent}</p>}
     <form onSubmit={onSubmit} noValidate><fieldset disabled={busy}><RequiredNote />
       <div className="identity-field"><label htmlFor="newEmail">{e.newEmail}<RequiredMark /></label>
-        <input id="newEmail" name="newEmail" type="email" autoComplete="email" required spellCheck={false} autoCapitalize="none"
+        <input id="newEmail" name="newEmail" type="text" inputMode="email" autoComplete="email" required spellCheck={false} autoCapitalize="none" dir="ltr"
           aria-invalid={emailError || missing.includes('newEmail') || badEmail ? true : undefined} aria-describedby={describe('newEmail', emailError) ?? (badEmail ? 'newEmail-error' : undefined)} />
         {required('newEmail')}
         {badEmail && <p className="identity-field-error" id="newEmail-error" role="alert">{c.fields.invalid_format}</p>}

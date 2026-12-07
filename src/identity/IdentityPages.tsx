@@ -9,7 +9,7 @@ import type { FormLease, SessionSnapshot } from './session-store';
 import { identityCopy } from './copy';
 import { makeAuthenticatorQr } from './local-qr';
 import { RequiredMark, RequiredNote } from '../forms/Required';
-import { isEmailAddress } from '../forms/text-rules';
+import { addressAsTyped, isEmailAddress } from '../forms/text-rules';
 import { accountCopy } from '../account/copy';
 import { emailCopy } from './email-copy';
 import { linkTokenFor, forgetLinkToken, type LinkPath } from './link-token';
@@ -96,7 +96,7 @@ function FormError({error,secretOnField=false}:{error:IdentityError|null;secretO
 // The contract counts a password in Unicode code points after NFC normalization (identity-and-security 3).
 const MIN_PASSWORD_LENGTH=15;
 const passwordLength=(value:string)=>[...value.normalize('NFC')].length;
-function Field({name,label,type='text',autoComplete,hint,inputMode,error,minLength,marked=true,secretText,reveal,problem}:{name:string;label:string;type?:string;autoComplete?:string;hint?:string;inputMode?:'numeric'|'email';error:IdentityError|null;minLength?:number;marked?:boolean;secretText?:string;reveal?:{show:string;hide:string};problem?:string|null}){
+function Field({name,label,type='text',autoComplete,hint,inputMode,dir,error,minLength,marked=true,secretText,reveal,problem}:{name:string;label:string;type?:string;autoComplete?:string;hint?:string;inputMode?:'numeric'|'email';dir?:'ltr';error:IdentityError|null;minLength?:number;marked?:boolean;secretText?:string;reveal?:{show:string;hide:string};problem?:string|null}){
  const t=useCopy();const field=error?.fields.find(x=>x.name===name);
  // A password can be shown while typed; the choice is not kept.
  const [shown,setShown]=useState(false);
@@ -107,7 +107,7 @@ function Field({name,label,type='text',autoComplete,hint,inputMode,error,minLeng
  const secretError=((name==='password'||name==='currentPassword')&&error?.code==='invalid_credentials')||(name==='credential'&&error?.code==='credential_invalid')||(name==='code'&&error?.code==='mfa_code_invalid');
  const message=problem??(field?(t.fields[field.code as keyof typeof t.fields]??t.fields.invalid_value):secretError&&error?secretText??errorText(t,error.code):null);
  const desc=[hint?name+'-hint':null,short?name+'-length':null,message?name+'-error':null].filter(Boolean).join(' ')||undefined;
- return <div className="identity-field"><label htmlFor={name}>{label}{marked&&<RequiredMark/>}</label>{(()=>{const box=<input ref={input} id={name} name={name} type={reveal&&shown?'text':type} autoComplete={autoComplete} inputMode={inputMode} required aria-invalid={message||short?true:undefined} aria-describedby={desc} autoCapitalize="none" spellCheck={false} onInput={minLength?e=>setLength(passwordLength(e.currentTarget.value)):undefined}/>;
+ return <div className="identity-field"><label htmlFor={name}>{label}{marked&&<RequiredMark/>}</label>{(()=>{const box=<input ref={input} id={name} name={name} type={reveal&&shown?'text':type} autoComplete={autoComplete} inputMode={inputMode} dir={dir} required aria-invalid={message||short?true:undefined} aria-describedby={desc} autoCapitalize="none" spellCheck={false} onInput={minLength?e=>setLength(passwordLength(e.currentTarget.value)):undefined}/>;
   return reveal?<div className="identity-reveal">{box}<button type="button" className="identity-reveal-button" aria-label={shown?reveal.hide:reveal.show} aria-pressed={shown} aria-controls={name} onClick={()=>setShown(v=>!v)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>{shown&&<path d="M4 4l16 16"/>}</svg></button></div>:box;})()}{hint&&<small id={name+'-hint'}>{hint}</small>}{short&&<p className="identity-field-length" id={name+'-length'}>{t.passwordTooShort.replace('{count}',String(length)).replace('{min}',String(minLength))}</p>}{message&&<p className="identity-field-error" id={name+'-error'} role={secretError?'alert':undefined}>{message}</p>}</div>;
 }
 // Each screen owns its token lease. Revalidation remounts the guarded screen;
@@ -156,11 +156,19 @@ function useSubmission(lease:FormLease){
    }else setError(result.error);
   }finally{store.endSubmission();inFlight.current=false;if(alive.current)setBusy(false);}
  }
- // A field the screen refuses before sending (the address rule, I&S 2.1): shown as the server's 400 would be, nothing sent.
- function refuse(name:string){if(!inFlight.current)setError(new IdentityError('validation_error',400,[{name,code:'invalid_format'}]));}
+ // Fields the screen refuses before sending (an empty field, the address rule of I&S 2.1): shown as the
+ // server's 400 would be, on each field, with focus on the first; nothing sent. These forms turn the
+ // browser's own checks off (noValidate), so every check is the site's, in the page's language.
+ function refuse(fields:{name:string;code:string}[]){if(!inFlight.current)setError(new IdentityError('validation_error',400,fields));}
  return {busy,error,submit,refuse};
 }
 function textValue(data:FormData,name:string){return String(data.get(name)??'');}
+/** The address field's refusal, if any: empty, or outside the rule (I&S 2.1). The address is read as typed (addressAsTyped). */
+function addressRefusal(address:string):{name:string;code:string}[]{return !address?[{name:'email',code:'required'}]:isEmailAddress(address)?[]:[{name:'email',code:'invalid_format'}];}
+/** The address field of these forms: a text field, so the browser never changes what was typed (F3). */
+function AddressField({label,autoComplete,error,marked}:{label:string;autoComplete:'username'|'email';error:IdentityError|null;marked?:boolean}){
+ return <Field name="email" label={label} type="text" inputMode="email" dir="ltr" autoComplete={autoComplete} marked={marked} error={error}/>;
+}
 function clearSecret(form:HTMLFormElement,name:string){
  const field=form.elements.namedItem(name);
  if(field instanceof HTMLInputElement)field.value='';
@@ -183,12 +191,13 @@ function LoginForm({lease}:{lease:FormLease}){
  function onSubmit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();const form=e.currentTarget;const data=new FormData(form);
   // Stay signed in has an effect for donors only; the server decides (donor-accounts 4).
-  const body={email:textValue(data,'email').trim(),password:textValue(data,'password'),...(data.get('staySignedIn')==='on'?{staySignedIn:true}:{})};
-  if(!isEmailAddress(body.email)){refuse('email');return;}
+  const body={email:addressAsTyped(data.get('email')),password:textValue(data,'password'),...(data.get('staySignedIn')==='on'?{staySignedIn:true}:{})};
+  const refused=[...addressRefusal(body.email),...(body.password?[]:[{name:'password',code:'required'}])];
+  if(refused.length){refuse(refused);return;}
   clearSecret(form,'password');
   void submit('login',body,async()=>{setNotice(null);await refresh(true);});
  }
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><Field name="password" label={t.password} type="password" autoComplete="current-password" error={error} secretText={emailCopy(useI18n().locale).loginFailed}/><label className="identity-check"><input type="checkbox" name="staySignedIn" aria-describedby="staySignedIn-hint"/><span>{a.stay.label}</span></label><small className="identity-check-hint" id="staySignedIn-hint">{a.stay.hint}</small><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:t.submitLogin}</button></fieldset></form>;
+ return <form ref={ref} onSubmit={onSubmit} noValidate><fieldset disabled={busy}><RequiredNote/><AddressField label={t.email} autoComplete="username" error={error}/><Field name="password" label={t.password} type="password" autoComplete="current-password" error={error} secretText={emailCopy(useI18n().locale).loginFailed}/><label className="identity-check"><input type="checkbox" name="staySignedIn" aria-describedby="staySignedIn-hint"/><span>{a.stay.label}</span></label><small className="identity-check-hint" id="staySignedIn-hint">{a.stay.hint}</small><FormError error={error} secretOnField/><button className="identity-primary" type="submit">{busy?t.busy:t.submitLogin}</button></fieldset></form>;
 }
 function LoginScreen(){
  const t=useCopy();const e=emailCopy(useI18n().locale);const options=useOptions();
@@ -206,13 +215,13 @@ function RegisterForm({lease,onAccepted}:{lease:FormLease;onAccepted:(email:stri
  const t=useCopy();const e=emailCopy(useI18n().locale);const {locale}=useI18n();const {setNotice}=useIdentitySession();
  const {busy,error,submit,refuse}=useSubmission(lease);const ref=useErrorFocus(error);
  function onSubmit(ev:FormEvent<HTMLFormElement>){
-  ev.preventDefault();const body={email:textValue(new FormData(ev.currentTarget),'email').trim(),locale};
-  if(!isEmailAddress(body.email)){refuse('email');return;}
+  ev.preventDefault();const body={email:addressAsTyped(new FormData(ev.currentTarget).get('email')),locale};
+  const refused=addressRefusal(body.email);if(refused.length){refuse(refused);return;}
   // The same answer for every address.
   void submit('register',body,()=>{setNotice(null);onAccepted(body.email);});
  }
  if(error?.code==='registration_closed')return <p role="status">{t.closed}</p>;
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><Field name="email" label={t.email} type="email" autoComplete="email" marked={false} error={error}/><FormError error={error}/><button className="identity-primary identity-wide" type="submit">{busy?t.busy:<>{e.joinSubmit} <span aria-hidden="true">→</span></>}</button></fieldset></form>;
+ return <form ref={ref} onSubmit={onSubmit} noValidate><fieldset disabled={busy}><AddressField label={t.email} autoComplete="email" marked={false} error={error}/><FormError error={error}/><button className="identity-primary identity-wide" type="submit">{busy?t.busy:<>{e.joinSubmit} <span aria-hidden="true">→</span></>}</button></fieldset></form>;
 }
 function RegisterScreen(){
  const t=useCopy();const e=emailCopy(useI18n().locale);const options=useOptions();
@@ -232,12 +241,12 @@ function ResendForm({lease,email}:{lease:FormLease;email?:string}){
  const {busy,error,submit,refuse}=useSubmission(lease);const ref=useErrorFocus(error);
  const [sent,setSent]=useState(false);
  function onSubmit(ev:FormEvent<HTMLFormElement>){
-  ev.preventDefault();const typed=email??textValue(new FormData(ev.currentTarget),'email').trim();
+  ev.preventDefault();const typed=email??addressAsTyped(new FormData(ev.currentTarget).get('email'));
   setSent(false);
-  if(!isEmailAddress(typed)){refuse('email');return;}
+  const refused=addressRefusal(typed);if(refused.length){refuse(refused);return;}
   void submit('resendSignUpLink',{email:typed},()=>{setSent(true);});
  }
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}>{email===undefined&&<><p>{e.resendIntro}</p><Field name="email" label={t.email} type="email" autoComplete="email" error={error}/></>}<FormError error={error}/>{sent&&<p className="identity-notice" role="status">{e.resent}</p>}<button className={email===undefined?'identity-primary':'identity-secondary identity-wide'} type="submit">{busy?t.busy:e.resend}</button></fieldset></form>;
+ return <form ref={ref} onSubmit={onSubmit} noValidate><fieldset disabled={busy}>{email===undefined&&<><p>{e.resendIntro}</p><AddressField label={t.email} autoComplete="email" error={error}/></>}<FormError error={error}/>{sent&&<p className="identity-notice" role="status">{e.resent}</p>}<button className={email===undefined?'identity-primary':'identity-secondary identity-wide'} type="submit">{busy?t.busy:e.resend}</button></fieldset></form>;
 }
 export function SignUpPage(){return <Guard allowed={['anonymous']}>{()=> <RegisterScreen/>}</Guard>;}
 function ChallengeForm({lease}:{lease:FormLease}){
@@ -384,12 +393,12 @@ function ForgotForm({lease}:{lease:FormLease}){
  const {busy,error,submit,refuse}=useSubmission(lease);const ref=useErrorFocus(error);
  const [sent,setSent]=useState(false);
  function onSubmit(ev:FormEvent<HTMLFormElement>){
-  ev.preventDefault();const email=textValue(new FormData(ev.currentTarget),'email').trim();
+  ev.preventDefault();const email=addressAsTyped(new FormData(ev.currentTarget).get('email'));
   setSent(false);
-  if(!isEmailAddress(email)){refuse('email');return;}
+  const refused=addressRefusal(email);if(refused.length){refuse(refused);return;}
   void submit('requestPasswordReset',{email},()=>{setSent(true);});
  }
- return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><FormError error={error}/>{sent&&<p className="identity-notice" role="status">{e.forgotSent}</p>}<button className="identity-primary" type="submit">{busy?t.busy:sent?e.forgotAgain:e.forgotSubmit}</button></fieldset></form>;
+ return <form ref={ref} onSubmit={onSubmit} noValidate><fieldset disabled={busy}><RequiredNote/><AddressField label={t.email} autoComplete="username" error={error}/><FormError error={error}/>{sent&&<p className="identity-notice" role="status">{e.forgotSent}</p>}<button className="identity-primary" type="submit">{busy?t.busy:sent?e.forgotAgain:e.forgotSubmit}</button></fieldset></form>;
 }
 export function ForgotPasswordPage(){
  const t=useCopy();const e=emailCopy(useI18n().locale);

@@ -8,7 +8,7 @@ import { Link } from 'react-router-dom';
 import type { Locale } from '../api/public-types';
 import { siteAdmin, type AuditActor, type AuditEvent, type AuditEventDetail, type AuditFilters, type AuditKind, type AuditOutcome, type AuditTarget, type SiteAdminError } from '../api/site-admin-client';
 import { useOrganizationZone } from '../forms/dates';
-import { isEmailAddress } from '../forms/text-rules';
+import { addressAsTyped, isEmailAddress } from '../forms/text-rules';
 import { useI18n } from '../i18n/I18nContext';
 import { colon } from '../i18n/typography';
 import { superAdminCopy } from './super-admin-copy';
@@ -34,7 +34,7 @@ export function AuditPage() {
 function filtersOf(draft: Draft): AuditFilters {
   return {
     ...(draft.from ? { from: draft.from } : {}), ...(draft.to ? { to: draft.to } : {}),
-    ...(draft.kind ? { kind: draft.kind as AuditKind } : {}), ...(draft.person.trim() ? { person: draft.person.trim() } : {}),
+    ...(draft.kind ? { kind: draft.kind as AuditKind } : {}), ...(addressAsTyped(draft.person) ? { person: addressAsTyped(draft.person) } : {}),
     ...(draft.outcome ? { outcome: draft.outcome as AuditOutcome } : {}),
   };
 }
@@ -85,7 +85,8 @@ function AuditView({ s, locale }: { s: SiteAdminCopy; locale: Locale }) {
     if (draft.from && !DAY.test(draft.from)) found.from = a.dayInvalid;
     if (draft.to && !DAY.test(draft.to)) found.to = a.dayInvalid;
     if (!found.from && !found.to && draft.from && draft.to && draft.from > draft.to) found.from = a.fromAfterTo;
-    if (draft.person.trim() && !isEmailAddress(draft.person.trim())) found.person = a.personInvalid;
+    const person = addressAsTyped(draft.person);
+    if (person && !isEmailAddress(person)) found.person = a.personInvalid;
     setProblems(found);
     if (Object.keys(found).length) { focusFirst(Object.keys(found).map(key => 'audit-' + key)); return; }
     void search(filtersOf(draft), true);
@@ -129,7 +130,7 @@ function AuditView({ s, locale }: { s: SiteAdminCopy; locale: Locale }) {
         <div className="identity-field"><label htmlFor="audit-kind">{a.kind}</label>
           <select {...field('kind')}><option value="">{a.anyKind}</option>{KINDS.map(kind => <option key={kind} value={kind}>{a.kinds[kind]}</option>)}</select></div>
         <div className="identity-field"><label htmlFor="audit-person">{a.person}</label>
-          <input type="email" inputMode="email" autoComplete="off" spellCheck={false} maxLength={254} dir="ltr" {...field('person')} />
+          <input type="text" inputMode="email" autoComplete="off" spellCheck={false} autoCapitalize="none" dir="ltr" {...field('person')} />
           <small id="audit-person-hint">{a.personHint}</small>{error('person')}</div>
         <div className="identity-field"><label htmlFor="audit-outcome">{a.outcome}</label>
           <select {...field('outcome')}><option value="">{a.anyOutcome}</option>{OUTCOMES.map(o => <option key={o} value={o}>{a.outcomes[o]}</option>)}</select></div>

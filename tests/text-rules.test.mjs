@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { breaksNameRule, containsCardNumber, containsTrackingCode, CONTROL_BUT_LINE_BREAK, EMAIL_ADDRESS, GIFT_REFERENCE, isEmailAddress } from '../src/forms/text-rules.ts';
+import { addressAsTyped, breaksNameRule, containsCardNumber, containsTrackingCode, CONTROL_BUT_LINE_BREAK, EMAIL_ADDRESS, GIFT_REFERENCE, isEmailAddress } from '../src/forms/text-rules.ts';
 
 // The examples of contract/site-administration.md 4.1 and 6.1 and contract/tests/site-admin-acceptance.md.
 test('the name rule refuses direction and invisible characters, keeps ZWNJ and ZWJ (SI 6.1, test 6.1)', () => {
@@ -93,4 +93,48 @@ test('EMAIL_ADDRESS is openapi.yaml EmailAddress\'s pattern, with its length bou
   assert.equal(EMAIL_ADDRESS.source, new RegExp(schema[3].replaceAll("''", "'")).source);
   assert.deepEqual([Number(schema[1]), Number(schema[2])], [6, 254]);
   assert.equal(isEmailAddress('a@b.co'), true); assert.equal(isEmailAddress('a@b.c'), false, 'five characters');
+});
+
+test('every screen reads an address with trim() only: the list\'s "screens" entries are trimmed and then accepted (F1)', () => {
+  const list = JSON.parse(readFileSync(new URL('../contract/tests/email-addresses.json', import.meta.url), 'utf8'));
+  const trimmed = list.refused.filter(entry => entry.trimmedBy?.includes('screens'));
+  assert.ok(trimmed.length >= 3);
+  for (const { address } of trimmed) {
+    assert.equal(addressAsTyped(address), address.trim(), JSON.stringify(address));
+    assert.equal(isEmailAddress(addressAsTyped(address)), true, JSON.stringify(address));
+  }
+  // Every other refused entry stays refused once read as typed.
+  for (const { address, trimmedBy } of list.refused) if (!trimmedBy?.includes('screens')) assert.equal(isEmailAddress(addressAsTyped(address)), false, JSON.stringify(address));
+});
+
+test('white space at either end is trimmed as String.prototype.trim() does, Unicode spaces included (F2)', () => {
+  const address = 'sample.donor@example.org';
+  for (const space of [' ', '\t', '\n', '\r\n', '\u000b', '\f', '\u00a0', '\u202f', '\u3000', '\u2028', '\u2029', '\ufeff', '\u1680', '\u2000']) {
+    assert.equal(addressAsTyped(space + address), address, JSON.stringify(space) + ' first');
+    assert.equal(addressAsTyped(address + space), address, JSON.stringify(space) + ' last');
+  }
+  // What trim() leaves (NEL, the Mongolian vowel separator, a zero-width space) stays, and the rule refuses it.
+  for (const other of ['\u0085', '\u180e', '\u200b']) {
+    assert.equal(addressAsTyped(address + other), address + other); assert.equal(isEmailAddress(addressAsTyped(address + other)), false);
+  }
+});
+
+test('an address is never normalized or rewritten, so what is outside ASCII is refused (F3, F5)', () => {
+  for (const address of ['\u212Aelvin@example.org', 'o\u1FEFbrien@example.org', 'donor@b\u00fccher.example', 'a@ex\u00e4mple.org', 'd\u00e9sir\u00e9@example.org']) {
+    assert.equal(addressAsTyped(address), address, JSON.stringify(address));
+    assert.equal(isEmailAddress(addressAsTyped(address)), false, JSON.stringify(address));
+  }
+  // NFC would make these ASCII ("Kelvin@example.org", "o`brien@example.org"), which the rule would take.
+  assert.equal(isEmailAddress('\u212Aelvin@example.org'.normalize('NFC')), true);
+  assert.equal(isEmailAddress('o\u1FEFbrien@example.org'.normalize('NFC')), true);
+  // No line-ending change inside, and nothing but a string is an address.
+  assert.equal(addressAsTyped(' a\r\nb '), 'a\r\nb');
+  assert.equal(addressAsTyped(null), ''); assert.equal(addressAsTyped(undefined), ''); assert.equal(addressAsTyped(new File([], 'a@b.co')), '');
+});
+
+test('an address over 254 characters is refused, not cut (F6)', () => {
+  const long = 'a'.repeat(64) + '@' + 'b'.repeat(63) + '.' + 'c'.repeat(63) + '.' + 'd'.repeat(59) + '.org';
+  assert.equal(long.length, 256);
+  assert.equal(isEmailAddress(addressAsTyped(long)), false);
+  assert.equal(isEmailAddress(long.slice(0, 250) + '.org'), true, 'the same address at 254 characters');
 });
