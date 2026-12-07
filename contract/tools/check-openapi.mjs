@@ -413,7 +413,8 @@ for (const { address, why } of addresses.accepted ?? []) {
   if (errors.length > 0) fail(`EmailAddress refuses "${address}" (${why}), which it must accept: ${errors[0]}`);
 }
 for (const { address, why, code } of addresses.refused ?? []) {
-  const expected = address.length < 6 ? 'too_short' : address.length > 254 ? 'too_long' : 'invalid_format';
+  const length = [...address].length; // code points, as minLength and maxLength count (I&S 2.1, since 0.13.2)
+  const expected = length < 6 ? 'too_short' : length > 254 ? 'too_long' : 'invalid_format';
   if (code !== expected) fail(`tests/email-addresses.json: "${address}" (${why}) must name the field code ${expected}, not ${code}`);
   // Where it is typed and trimmed first: the screens as String.prototype.trim() does (I&S 2.1), the operator commands the space separators (DL 3.3).
   const trimmed = { screens: address.trim(), operator: address.replace(/^\p{Zs}+|\p{Zs}+$/gu, '') };
