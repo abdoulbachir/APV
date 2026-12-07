@@ -67,6 +67,9 @@ export function useEmailOn(): boolean | null {
   return on;
 }
 
+/** A change the server refused with a 400 that its form shows on its own fields, and the value as sent. */
+export type Refused<T> = { v: T; error: SuperAdminError };
+
 type Outcome<T> = { ok: true; value: T } | { ok: false; error: SuperAdminError };
 
 /** Sends one change at a time. A 401 about the session, or a token that is no longer live, makes the session read itself again. */
@@ -133,15 +136,18 @@ function Recheck({ summary, c, busy, error, onConfirm, onCancel }: {
  * One change: a button opens its form (or goes straight to the re-check when there is nothing to
  * fill), the form prepares the value, the re-check sends it. After a wrong secret or a 429 the
  * re-check stays; after a 400 the form comes back; after anything else (404, 409, 403, a lost or
- * unknown answer) the flow closes and `onDone(null)` makes the page read what is true now.
+ * unknown answer) the flow closes and `onDone(null)` makes the page read what is true now. A 400
+ * that `onFields` says the form shows on its own fields (SI 6.3) is given back to the form with the
+ * value as sent, instead of the general line.
  */
-export function Flow<T, R>({ label, c, form, immediate, summary, send, okText, onDone, primary }: {
+export function Flow<T, R>({ label, c, form, immediate, summary, send, okText, onDone, primary, onFields }: {
   label: string; c: SuperAdminCopy; primary?: boolean;
-  form?: (submit: (value: T) => void) => ReactNode; immediate?: T;
+  form?: (submit: (value: T) => void, refused: Refused<T> | null) => ReactNode; immediate?: T;
   summary: (value: T) => string; send: (value: T, reauth: Reauth, token: string) => Promise<R>;
-  okText?: string; onDone: (result: R | null, value: T | null) => void;
+  okText?: string; onDone: (result: R | null, value: T | null) => void; onFields?: (error: SuperAdminError) => boolean;
 }) {
   const [open, setOpen] = useState(false); const [value, setValue] = useState<{ v: T } | null>(null); const [ok, setOk] = useState<string | null>(null);
+  const [refused, setRefused] = useState<Refused<T> | null>(null);
   const { busy, error, run, clear } = useChange();
   // When the re-check closes, the control that had focus is gone and focus would fall to the top of
   // the page (SA 8, test 7.7): it goes to the line that says what happened, unless something else
@@ -159,21 +165,22 @@ export function Flow<T, R>({ label, c, form, immediate, summary, send, okText, o
     const problem = outcome.error;
     if ((problem.status === 401 && SECRET_CODES.includes(problem.code)) || problem.status === 429 || problem.code === 'busy') return;
     setValue(null); setSettled(n => n + 1);
+    if (problem.status === 400 && onFields?.(problem)) setRefused({ v: value.v, error: problem });
     if (problem.status !== 400) { setOpen(false); onDone(null, null); }
   }
   function start() {
-    setOk(null); clear();
+    setOk(null); clear(); setRefused(null);
     if (form) setOpen(true); else { setOpen(true); setValue({ v: immediate as T }); }
   }
-  function close() { setOpen(false); setValue(null); clear(); }
+  function close() { setOpen(false); setValue(null); setRefused(null); clear(); }
   return <div className="sa-flow">
     {!open && <button type="button" className={primary ? 'identity-primary' : 'donation-secondary'} onClick={start}>{label}</button>}
     {open && !value && form && <div className="sa-form">
-      {form(v => { clear(); setValue({ v }); })}
+      {form(v => { clear(); setRefused(null); setValue({ v }); }, refused)}
       <button type="button" className="donation-secondary" onClick={close}>{c.cancel}</button>
     </div>}
     {open && value && <Recheck summary={summary(value.v)} c={c} busy={busy} error={error} onConfirm={confirm} onCancel={() => { if (form) { setValue(null); clear(); } else close(); }} />}
-    {error && !(open && value) && <p ref={said} tabIndex={-1} className="identity-error" role="alert">{errorText(c, error)}</p>}
+    {error && !(open && value) && !refused && <p ref={said} tabIndex={-1} className="identity-error" role="alert">{errorText(c, error)}</p>}
     {ok && <p ref={said} tabIndex={-1} className="donation-ok" role="status">{ok}</p>}
   </div>;
 }
