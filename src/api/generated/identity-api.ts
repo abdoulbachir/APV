@@ -1,4 +1,4 @@
-// Generated from contract/openapi.yaml (v0.13.1). Do not edit.
+// Generated from contract/openapi.yaml (v0.13.2). Do not edit.
 // Run: cd contract && npm run generate:types
 // Private to the signed-in account. Never use these types in a public page's data.
 
