@@ -12285,7 +12285,7 @@ components:
         last label not all digits. No quoted part, no address literal, no display name.
         `tests/email-addresses.json` lists addresses this rule must accept and refuse, with the
         field code of each refusal: `too_short` or `too_long` for the length, `invalid_format`
-        for the form.
+        for the form. The server never trims; the screens and the operator commands do (I&S 2.1).
       type: string
       minLength: 6
       maxLength: 254
