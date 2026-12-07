@@ -2,6 +2,7 @@ package org.apvgakasinay.identity.internal.web;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
@@ -104,14 +105,20 @@ final class JsonBody {
     }
 
     /**
-     * An address (I&S 2.1): 6 to 254 characters ({@code too_short}, {@code too_long}), then the
-     * address rule ({@link EmailAddresses}), {@code invalid_format}. The server does not trim: an
-     * address with surrounding white space breaks the rule.
+     * An address (I&S 2.1): present and not empty ({@code required}), then {@link
+     * EmailAddresses#refusal}: 6 to 254 code points ({@code too_short}, {@code too_long}), then the
+     * address rule ({@code invalid_format}). The server does not trim: an address with surrounding
+     * white space breaks the rule.
      */
     String email(String name) {
-        String text = text(name, EmailAddresses.MIN_LENGTH, EmailAddresses.MAX_LENGTH);
-        if (!EmailAddresses.wellFormed(text)) {
-            throw ApiException.invalid(name, "invalid_format", name + " has the wrong format");
+        String text = text(name, 1, Integer.MAX_VALUE);
+        Optional<EmailAddresses.Refusal> refusal = EmailAddresses.refusal(text);
+        if (refusal.isPresent()) {
+            throw ApiException.invalid(name, refusal.get().code(), name + switch (refusal.get()) {
+                case TOO_SHORT -> " is too short";
+                case TOO_LONG -> " is too long";
+                case INVALID_FORMAT -> " has the wrong format";
+            });
         }
         return text;
     }

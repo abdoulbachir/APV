@@ -19,8 +19,10 @@ import org.junit.jupiter.api.Test;
  * taken, or answered as any address the site does not know; a refused one is 400 on the field
  * with the list's code ({@code too_short}, {@code too_long} or {@code invalid_format}), and
  * nothing is stored, sent or audited. The server never trims, so an entry's {@code trimmedBy}
- * (the screens, the operator commands) does not apply here: every refused entry is refused. The operator commands are in EmailAddressOperatorIT; the
- * rule and the mail library, address by address, in AddressRuleAndSenderTest.
+ * (the screens, the operator commands) does not apply here: every refused entry is refused. The
+ * length's edges in code points ({@link EmailAddressList#lengthEdges}) get the same code at every
+ * place. The operator commands are in EmailAddressOperatorIT; the rule and the mail library,
+ * address by address, in AddressRuleAndSenderTest.
  *
  * <p>The limits are not what is measured here: each request comes from a client address of its
  * own, and the counters are emptied before it.
@@ -139,7 +141,10 @@ class EmailAddressRuleIT extends SiteAdminIntegration {
         });
     }
 
-    /** Every address of the list at one place: accepted ones taken, refused ones refused with the list's code and nothing kept. */
+    /**
+     * Every address of the list at one place, and the length's edges in code points: accepted ones
+     * taken, refused ones refused with their code and nothing kept.
+     */
     private void everyAddressAt(Place place) {
         for (EmailAddressList.Entry entry : EmailAddressList.accepted()) {
             noLimits();
@@ -147,7 +152,9 @@ class EmailAddressRuleIT extends SiteAdminIntegration {
             // Never the body in a message: an answer here can hold a one-time link.
             assertThat(answer.status()).as(place.name() + " takes " + entry.named()).isEqualTo(place.acceptedStatus());
         }
-        for (EmailAddressList.Entry entry : EmailAddressList.refused()) {
+        List<EmailAddressList.Entry> refused = new ArrayList<>(EmailAddressList.refused());
+        refused.addAll(EmailAddressList.lengthEdges());
+        for (EmailAddressList.Entry entry : refused) {
             noLimits();
             handleEmailRequests();
             String before = state();

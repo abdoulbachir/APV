@@ -27,7 +27,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * <p>The commands trim the space separators at either end of what is typed (I&S 2.1, DL 3.3)
  * before the rule is applied: a refused entry whose {@code trimmedBy} names the operator is taken
  * there without them; a tab at an end stays and is refused; the line break last cannot be typed
- * into a command, which reads one line per answer, and is skipped. Each command and each half of
+ * into a command, which reads one line per answer, and is skipped. The length's edges in code
+ * points ({@link EmailAddressList#lengthEdges}) are refused too. Each command and each half of
  * the list runs on a database of its own, so that every accepted address is new where it is typed. The commands as the operator starts them, under
  * production rules; email is off, as it is by default.
  */
@@ -59,9 +60,10 @@ class EmailAddressOperatorIT {
 
     @Test
     void a1_4b_theCommandsThatCreateAnAccountRefuseEveryRefusedAddressWithAMessage() throws Exception {
-        List<EmailAddressList.Entry> typable = EmailAddressList.refused().stream().filter(EmailAddressList.Entry::typable).toList();
+        List<EmailAddressList.Entry> typable = new ArrayList<>(EmailAddressList.refused().stream().filter(EmailAddressList.Entry::typable).toList());
         // The line break last cannot be typed into a command, which reads one line per answer (1.4b).
         assertThat(typable).hasSizeLessThan(EmailAddressList.refused().size());
+        typable.addAll(EmailAddressList.lengthEdges());
         long marked = typable.stream().filter(EmailAddressList.Entry::takenByTheOperatorTrimmed).count();
         assertThat(marked).as("refused entries the commands take once trimmed").isPositive();
         for (String command : List.of("create-super-admin", "create-admin")) {

@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
@@ -180,7 +181,7 @@ final class JsonRequest {
         return text;
     }
 
-    /** An optional email address (contract/email.md 6.1): 6 to 254 characters and the address rule ({@link EmailAddresses}). Null when absent. */
+    /** An optional email address (contract/email.md 6.1): 6 to 254 code points and the address rule ({@link EmailAddresses#refusal}). Null when absent. */
     String email(String name) {
         String field = prefix + name;
         Object value = values.get(name);
@@ -190,14 +191,13 @@ final class JsonRequest {
         if (!(value instanceof String text)) {
             throw ApiException.invalid(field, "invalid_type", field + " must be text");
         }
-        if (text.length() < EmailAddresses.MIN_LENGTH) {
-            throw ApiException.invalid(field, "too_short", field + " is too short");
-        }
-        if (text.length() > EmailAddresses.MAX_LENGTH) {
-            throw ApiException.invalid(field, "too_long", field + " is too long");
-        }
-        if (!EmailAddresses.wellFormed(text)) {
-            throw ApiException.invalid(field, "invalid_format", field + " is not an email address");
+        Optional<EmailAddresses.Refusal> refusal = EmailAddresses.refusal(text);
+        if (refusal.isPresent()) {
+            throw ApiException.invalid(field, refusal.get().code(), field + switch (refusal.get()) {
+                case TOO_SHORT -> " is too short";
+                case TOO_LONG -> " is too long";
+                case INVALID_FORMAT -> " is not an email address";
+            });
         }
         return text;
     }

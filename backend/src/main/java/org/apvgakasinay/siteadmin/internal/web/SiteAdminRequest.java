@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
@@ -187,7 +188,7 @@ final class SiteAdminRequest {
         return ids;
     }
 
-    /** An email address (EmailAddress): 6 to 254 characters and the address rule ({@link EmailAddresses}); null when absent and {@code optional}. */
+    /** An email address (EmailAddress): 6 to 254 code points and the address rule ({@link EmailAddresses#refusal}); null when absent and {@code optional}. */
     String email(String name, boolean optional) {
         String field = prefix + name;
         Object value = values.get(name);
@@ -200,14 +201,16 @@ final class SiteAdminRequest {
         if (!(value instanceof String text)) {
             throw ApiException.invalid(field, "invalid_type", field + " must be text");
         }
-        if (text.length() < EmailAddresses.MIN_LENGTH) {
-            throw ApiException.invalid(field, text.isEmpty() ? "required" : "too_short", field + " is too short");
+        if (text.isEmpty()) {
+            throw ApiException.invalid(field, "required", field + " is too short");
         }
-        if (text.length() > EmailAddresses.MAX_LENGTH) {
-            throw ApiException.invalid(field, "too_long", field + " is too long");
-        }
-        if (!EmailAddresses.wellFormed(text)) {
-            throw ApiException.invalid(field, "invalid_format", field + " is not an email address this site accepts");
+        Optional<EmailAddresses.Refusal> refusal = EmailAddresses.refusal(text);
+        if (refusal.isPresent()) {
+            throw ApiException.invalid(field, refusal.get().code(), field + switch (refusal.get()) {
+                case TOO_SHORT -> " is too short";
+                case TOO_LONG -> " is too long";
+                case INVALID_FORMAT -> " is not an email address this site accepts";
+            });
         }
         return text;
     }

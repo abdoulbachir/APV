@@ -3,6 +3,7 @@ package org.apvgakasinay.shared;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.List;
 import org.apvgakasinay.support.Contract;
 import org.apvgakasinay.support.EmailAddressList;
 import org.junit.jupiter.api.Test;
@@ -10,7 +11,8 @@ import org.junit.jupiter.api.Test;
 /**
  * The one address rule (I&S 2.1, contract 0.13.1) against the contract's own list,
  * {@code contract/tests/email-addresses.json}, read from the repository: every accepted address
- * passes, every refused one fails, and for the reason its code names.
+ * passes, every refused one fails, and for the reason its code names. The length is counted in
+ * code points, as the contract counts it.
  */
 class EmailAddressesTest {
 
@@ -27,14 +29,29 @@ class EmailAddressesTest {
         for (EmailAddressList.Entry entry : EmailAddressList.refused()) {
             String address = entry.address();
             assertThat(EmailAddresses.accepted(address)).as(entry.named()).isFalse();
-            // The readers check the length first: too_short and too_long, then the form, invalid_format.
-            String code = address.length() < EmailAddresses.MIN_LENGTH ? "too_short"
-                    : address.length() > EmailAddresses.MAX_LENGTH ? "too_long" : "invalid_format";
-            assertThat(code).as(entry.named()).isEqualTo(entry.code());
-            if (code.equals("invalid_format")) {
+            // The length first: too_short and too_long, then the form, invalid_format.
+            assertThat(EmailAddresses.refusal(address).map(EmailAddresses.Refusal::code)).as(entry.named()).contains(entry.code());
+            if (entry.code().equals("invalid_format")) {
                 assertThat(EmailAddresses.wellFormed(address)).as(entry.named()).isFalse();
             }
         }
+        for (EmailAddressList.Entry entry : EmailAddressList.accepted()) {
+            assertThat(EmailAddresses.refusal(entry.address())).as(entry.named()).isEmpty();
+        }
+    }
+
+    @Test
+    void theLengthIsCountedInCodePointsAtItsEdges() {
+        // I&S 2.1 "6 to 254 characters"; openapi.yaml minLength and maxLength are JSON Schema lengths, in code points.
+        assertThat(EmailAddresses.length(Character.toString(0x1F600) + "@b.c")).isEqualTo(5);
+        for (EmailAddressList.Entry entry : EmailAddressList.lengthEdges()) {
+            assertThat(EmailAddresses.refusal(entry.address()).map(EmailAddresses.Refusal::code)).as(entry.named()).contains(entry.code());
+            assertThat(EmailAddresses.accepted(entry.address())).as(entry.named()).isFalse();
+        }
+        // The same addresses with the character outside the BMP replaced by an ASCII letter are short, accepted, accepted, long.
+        List<Boolean> plain = EmailAddressList.lengthEdges().stream()
+                .map(entry -> EmailAddresses.accepted(entry.address().replace(Character.toString(0x1F600), "x"))).toList();
+        assertThat(plain).containsExactly(false, true, true, false);
     }
 
     @Test

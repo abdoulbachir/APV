@@ -98,7 +98,7 @@ public class StaffAdministration {
         if (!role.equals("admin") && !role.equals("super_admin")) {
             throw new Refused("the role must be admin or super_admin");
         }
-        // The address rule of every reader (I&S 2.1, EmailAddress: 6 to 254 characters and the rule).
+        // The address rule of every reader (I&S 2.1, EmailAddress: 6 to 254 code points and the rule).
         if (!EmailAddresses.accepted(email)) {
             throw new Refused("that is not an email address this site accepts");
         }
