@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.apvgakasinay.identity.Browser;
 import org.apvgakasinay.support.MailCatcher;
+import org.apvgakasinay.support.SentSubject;
 import org.junit.jupiter.api.Test;
 
 /** Section 5 of contract/tests/super-admin-acceptance.md: the emails of SA 5 and 9, read in the local mail catcher. */
@@ -183,12 +184,15 @@ class SuperAdminEmailsIT extends SuperAdminIntegration {
         assertThat(mailsTo("sample.admin@example.org")).isEmpty();
     }
 
-    @Test
-    void a5_5_a5_5b_a5_6_a5_7_everyStaffChangeIsEmailedAndThePersonIsToldOfWhatConcernsThem() {
-        Staff[] people = people();
-        Staff owner = people[0];
+    /**
+     * Every staff change of SA 4 by the owner, on the helper (an administrator added on the screen, who
+     * activates, gets a password reset and an access recovery, enrolls again, loses the permission to
+     * record help handed over, is disabled and enabled) and on an administrator added by the operator
+     * command and not activated (a new activation link); every email delivered. Returns the links shown.
+     */
+    private List<String> everyStaffChange(Staff owner, String helperName, String waitingName) {
         List<String> secrets = new ArrayList<>();
-        Browser.Answer added = applied(owner, "/api/admin/staff", "email", HELPER, "displayName", "Sample Helper", "canDisburse", true, "locale", "fr");
+        Browser.Answer added = applied(owner, "/api/admin/staff", "email", HELPER, "displayName", helperName, "canDisburse", true, "locale", "fr");
         secrets.add(added.json().get("link").asText());
         String helperId = accountId(HELPER);
         // 4.3: the helper activates; D12.
@@ -202,7 +206,7 @@ class SuperAdminEmailsIT extends SuperAdminIntegration {
         nextCode();
         deliver();
         // 4.5 on another administrator, not activated.
-        staffAdministration.createStaff("waiting.admin@example.org", "Waiting Admin", "admin", "test-operator");
+        staffAdministration.createStaff("waiting.admin@example.org", waitingName, "admin", "test-operator");
         secrets.add(applied(owner, "/api/admin/staff/" + accountId("waiting.admin@example.org") + "/activation").json().get("link").asText());
         secrets.add(applied(owner, "/api/admin/staff/" + helperId + "/password-reset", "identityCheck", "called the number on file")
                 .json().get("link").asText());
@@ -223,6 +227,14 @@ class SuperAdminEmailsIT extends SuperAdminIntegration {
         applied(owner, "/api/admin/staff/" + helperId + "/disable");
         applied(owner, "/api/admin/staff/" + helperId + "/enable");
         deliver();
+        return secrets;
+    }
+
+    @Test
+    void a5_5_a5_5b_a5_6_a5_7_everyStaffChangeIsEmailedAndThePersonIsToldOfWhatConcernsThem() {
+        Staff[] people = people();
+        Staff owner = people[0];
+        List<String> secrets = everyStaffChange(owner, "Sample Helper", "Waiting Admin");
 
         List<MailCatcher.Mail> mails = mailsTo(owner.email());
         assertThat(subjects(mails)).containsExactlyInAnyOrder("Administrator added: Sample Helper", "Sample Helper can now sign in",
@@ -244,6 +256,44 @@ class SuperAdminEmailsIT extends SuperAdminIntegration {
         assertThat(everything).doesNotContain("set-password").doesNotContain(PASSWORD).doesNotContain(OTHER_PASSWORD);
         for (String link : secrets) {
             assertThat(everything).doesNotContain(link.substring(link.indexOf('#') + 1));
+        }
+    }
+
+    @Test
+    void a5_9_aDisplayNameTypedAsAnEncodedWordReadsAsTypedInEveryStaffEmailsSubject() {
+        // The M8 cleanup: every subject in RFC 2047 encoded words, so a display name that looks like one
+        // is shown as typed, never what it hides (a direction override, another person's name).
+        Staff[] people = people();
+        Staff owner = people[0];
+        String hidden = "Olive Owner (staff)";
+        String helperName = "=?UTF-8?B?" + java.util.Base64.getEncoder().encodeToString(hidden.getBytes(java.nio.charset.StandardCharsets.UTF_8)) + "?=";
+        String waitingName = "=?utf-8?q?Waiting_=E2=80=AE_Admin?=";
+        String operatorOwner = "=?UTF-8?B?" + java.util.Base64.getEncoder().encodeToString("Sample Owner".getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                + "?=";
+        everyStaffChange(owner, helperName, waitingName);
+        staffAdministration.createStaff("op.owner@example.org", operatorOwner, "super_admin", "test-operator");
+        deliver();
+        List<String> english = List.of("Administrator added: " + helperName, helperName + " can now sign in", "New activation link for " + waitingName,
+                "Administrator added: " + waitingName, "Password reset for " + helperName, "Access recovery for " + helperName,
+                helperName + " can now sign in", helperName + " can no longer record help handed over", helperName + "'s account disabled",
+                helperName + "'s account enabled", "Super administrator added: " + operatorOwner);
+        List<String> french = List.of("Administrateur ajouté : " + helperName, helperName + " peut maintenant se connecter",
+                "Nouveau lien d'activation pour " + waitingName, "Administrateur ajouté : " + waitingName,
+                "Réinitialisation du mot de passe pour " + helperName, "Récupération de l'accès pour " + helperName,
+                helperName + " peut maintenant se connecter", helperName + " ne peut plus enregistrer l'aide remise", "Compte de " + helperName + " désactivé",
+                "Compte de " + helperName + " réactivé", "Super administrateur ajouté : " + operatorOwner);
+        for (String address : List.of(owner.email(), SECOND)) {
+            List<MailCatcher.Mail> mails = mailsTo(address);
+            assertThat(subjects(mails)).containsExactlyInAnyOrderElementsOf(address.equals(SECOND) ? french : english);
+            for (MailCatcher.Mail mail : mails) {
+                // Decoded once, as a mail program does: the name as typed, the =?...?= text included.
+                String shown = SentSubject.shown(mail.id());
+                assertThat(shown).isEqualTo(mail.subject()).doesNotContain(hidden).doesNotContain("Sample Owner")
+                        .doesNotContain(Character.toString(0x202E));
+                String headers = SentSubject.headers(mail.id());
+                assertThat(headers.contains(helperName) || headers.contains(waitingName) || headers.contains(operatorOwner))
+                        .as("a name in a header as it is").isFalse();
+            }
         }
     }
 }
