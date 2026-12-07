@@ -188,7 +188,11 @@ final class SiteAdminRequest {
         return ids;
     }
 
-    /** An email address (EmailAddress): 6 to 254 code points and the address rule ({@link EmailAddresses#refusal}); null when absent and {@code optional}. */
+    /**
+     * An email address (EmailAddress): 6 to 254 code points and the address rule ({@link
+     * EmailAddresses#refusal}); null when absent and {@code optional}. Empty is {@code required}
+     * where the address is required and {@code too_short} where it is optional (I&S 2.1, 0.13.2).
+     */
     String email(String name, boolean optional) {
         String field = prefix + name;
         Object value = values.get(name);
@@ -201,8 +205,8 @@ final class SiteAdminRequest {
         if (!(value instanceof String text)) {
             throw ApiException.invalid(field, "invalid_type", field + " must be text");
         }
-        if (text.isEmpty()) {
-            throw ApiException.invalid(field, "required", field + " is too short");
+        if (text.isEmpty() && !optional) {
+            throw ApiException.invalid(field, "required", field + " is required");
         }
         Optional<EmailAddresses.Refusal> refusal = EmailAddresses.refusal(text);
         if (refusal.isPresent()) {

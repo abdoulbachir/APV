@@ -28,7 +28,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * before the rule is applied: a refused entry whose {@code trimmedBy} names the operator is taken
  * there without them; a tab at an end stays and is refused; the line break last cannot be typed
  * into a command, which reads one line per answer, and is skipped. The length's edges in code
- * points ({@link EmailAddressList#lengthEdges}) are refused too. Each command and each half of
+ * points ({@link EmailAddressList#lengthEdges}) are refused too, and an empty answer is refused
+ * before the next question, as the commands are (1.4d is HTTP only). Each command and each half of
  * the list runs on a database of its own, so that every accepted address is new where it is typed. The commands as the operator starts them, under
  * production rules; email is off, as it is by default.
  */
@@ -86,6 +87,25 @@ class EmailAddressOperatorIT {
                 assertThat(one(database, "select count(*)::text from audit_event")).as(entry.named()).isEqualTo(events);
             }
             assertThat(one(database, "select count(*)::text from account")).isEqualTo(String.valueOf(marked));
+        }
+    }
+
+    @Test
+    void a1_4d_anEmptyAnswerToEmailIsRefusedWithAMessage() throws Exception {
+        // As the commands are: an empty or blank answer is refused before the next question, and nothing changes.
+        String[][] answers = {{"an empty line", "\nSample Staff\n"}, {"a line of spaces", "   \nSample Staff\n"}, {"nothing typed", ""}};
+        for (String command : List.of("create-super-admin", "create-admin")) {
+            String database = database(command.replace('-', '_') + "_empty");
+            for (String[] answer : answers) {
+                String what = command + " given " + answer[0];
+                String accounts = one(database, "select count(*)::text from account");
+                String events = one(database, "select count(*)::text from audit_event");
+                String printed = run(database, command, answer[1]);
+                assertThat(printed).as(what).startsWith("1\n").doesNotContain("Exception").contains("nothing was entered for: Email")
+                        .doesNotContain("Display name");
+                assertThat(one(database, "select count(*)::text from account")).as(what).isEqualTo(accounts).isEqualTo("0");
+                assertThat(one(database, "select count(*)::text from audit_event")).as(what).isEqualTo(events);
+            }
         }
     }
 

@@ -13,7 +13,8 @@ import org.apvgakasinay.support.MailCatcher;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests 1.4b and 1.4c of contract/tests/security-acceptance.md (contract 0.13.1, I&S 2.1): the one
+ * Tests 1.4b, 1.4c and 1.4d of contract/tests/security-acceptance.md (contracts 0.13.1 and 0.13.2,
+ * I&S 2.1): the one
  * address rule, over HTTP, at every place an address is accepted, with every address of
  * {@code contract/tests/email-addresses.json} read from the repository. An accepted address is
  * taken, or answered as any address the site does not know; a refused one is 400 on the field
@@ -21,7 +22,9 @@ import org.junit.jupiter.api.Test;
  * nothing is stored, sent or audited. The server never trims, so an entry's {@code trimmedBy}
  * (the screens, the operator commands) does not apply here: every refused entry is refused. The
  * length's edges in code points ({@link EmailAddressList#lengthEdges}) get the same code at every
- * place. The operator commands are in EmailAddressOperatorIT; the rule and the mail library,
+ * place (1.4d). An empty address is {@code required} where the address is required, and
+ * {@code too_short} at the two places where it is optional, a gift's address for updates and the
+ * audit log's person filter (1.4d). The operator commands are in EmailAddressOperatorIT; the rule and the mail library,
  * address by address, in AddressRuleAndSenderTest.
  *
  * <p>The limits are not what is measured here: each request comes from a client address of its
@@ -29,18 +32,22 @@ import org.junit.jupiter.api.Test;
  */
 class EmailAddressRuleIT extends SiteAdminIntegration {
 
-    /** One request to a place, and the answer an accepted address gets there. */
-    private record Place(String name, String field, int acceptedStatus, Function<String, Browser.Answer> request) {
+    /** The code of an empty address where the address is required, and where it is optional (I&S 2.1, 0.13.2). */
+    private static final String REQUIRED = "required";
+    private static final String OPTIONAL = "too_short";
+
+    /** One request to a place, the answer an accepted address gets there and the code of an empty one. */
+    private record Place(String name, String field, int acceptedStatus, String emptyCode, Function<String, Browser.Answer> request) {
     }
 
     @Test
     void a1_4b_signUpSignInANewSignUpLinkAndAResetRequest() {
         for (Place place : List.of(
-                anonymous("sign-up", "/api/auth/register", 202, address -> map("email", address, "locale", "en")),
+                anonymous("sign-up", "/api/auth/register", 202, REQUIRED, address -> map("email", address, "locale", "en")),
                 // An address the site does not know: as any unknown address.
-                anonymous("sign-in", "/api/auth/login", 401, address -> map("email", address, "password", PASSWORD)),
-                anonymous("a new sign-up link", "/api/auth/verify-email/resend", 202, address -> map("email", address)),
-                anonymous("a reset request", "/api/auth/password-reset", 202, address -> map("email", address)))) {
+                anonymous("sign-in", "/api/auth/login", 401, REQUIRED, address -> map("email", address, "password", PASSWORD)),
+                anonymous("a new sign-up link", "/api/auth/verify-email/resend", 202, REQUIRED, address -> map("email", address)),
+                anonymous("a reset request", "/api/auth/password-reset", 202, REQUIRED, address -> map("email", address)))) {
             everyAddressAt(place);
         }
         handleEmailRequests();
@@ -51,7 +58,7 @@ class EmailAddressRuleIT extends SiteAdminIntegration {
     @Test
     void a1_4b_anAddressChange() {
         Browser donor = donor("address.changer@example.org");
-        everyAddressAt(new Place("an address change", "newEmail", 202,
+        everyAddressAt(new Place("an address change", "newEmail", 202, REQUIRED,
                 address -> donor.post("/api/me/email/change", body(map("currentPassword", PASSWORD, "newEmail", address)))));
         assertThat(count("select count(*) from email_link where purpose = 'change'")).isEqualTo(EmailAddressList.accepted().size());
     }
@@ -60,7 +67,7 @@ class EmailAddressRuleIT extends SiteAdminIntegration {
     void a1_4b_aGuestGiftsAddressForUpdates() {
         String details = zelle();
         int[] amount = {5000};
-        everyAddressAt(new Place("a guest gift's address for updates", "updatesEmail", 201, address -> {
+        everyAddressAt(new Place("a guest gift's address for updates", "updatesEmail", 201, OPTIONAL, address -> {
             Browser guest = browser();
             guest.csrf();
             Map<String, Object> report = new LinkedHashMap<>(reportOf("HELP-901", amount[0]++, details));
@@ -72,14 +79,14 @@ class EmailAddressRuleIT extends SiteAdminIntegration {
 
     @Test
     void a1_4b_theContactForm() {
-        everyAddressAt(new Place("the contact form", "email", 202, address -> contact(sender(), message("email", address))));
+        everyAddressAt(new Place("the contact form", "email", 202, REQUIRED, address -> contact(sender(), message("email", address))));
         assertThat(storedMessages()).isEqualTo(EmailAddressList.accepted().size());
     }
 
     @Test
     void a1_4b_aStaffAccountAddedOnTheScreens() {
         Staff owner = owner();
-        everyAddressAt(new Place("POST /admin/staff", "email", 201, address -> change(owner, "/api/admin/staff",
+        everyAddressAt(new Place("POST /admin/staff", "email", 201, REQUIRED, address -> change(owner, "/api/admin/staff",
                 "email", address, "displayName", "Sample Staff", "canDisburse", false, "locale", "en")));
         assertThat(count("select count(*) from account where role = 'admin'")).isEqualTo(EmailAddressList.accepted().size());
     }
@@ -88,7 +95,7 @@ class EmailAddressRuleIT extends SiteAdminIntegration {
     void a1_4b_theAuditLogsPersonFilter() {
         Staff owner = owner();
         long searches = audited("audit.searched");
-        everyAddressAt(new Place("the audit log's person filter", "person", 200, address -> search(owner, "person", address)));
+        everyAddressAt(new Place("the audit log's person filter", "person", 200, OPTIONAL, address -> search(owner, "person", address)));
         assertThat(audited("audit.searched")).isEqualTo(searches + EmailAddressList.accepted().size());
     }
 
@@ -133,8 +140,8 @@ class EmailAddressRuleIT extends SiteAdminIntegration {
 
     // ------------------------------------------------------------------ the places
 
-    private Place anonymous(String name, String path, int acceptedStatus, Function<String, Map<String, Object>> values) {
-        return new Place(name, "email", acceptedStatus, address -> {
+    private Place anonymous(String name, String path, int acceptedStatus, String emptyCode, Function<String, Map<String, Object>> values) {
+        return new Place(name, "email", acceptedStatus, emptyCode, address -> {
             Browser browser = browser();
             browser.csrf();
             return browser.post(path, body(values.apply(address)));
@@ -142,8 +149,8 @@ class EmailAddressRuleIT extends SiteAdminIntegration {
     }
 
     /**
-     * Every address of the list at one place, and the length's edges in code points: accepted ones
-     * taken, refused ones refused with their code and nothing kept.
+     * Every address of the list at one place, the length's edges in code points and an empty
+     * address (1.4d): accepted ones taken, refused ones refused with their code and nothing kept.
      */
     private void everyAddressAt(Place place) {
         for (EmailAddressList.Entry entry : EmailAddressList.accepted()) {
@@ -154,6 +161,7 @@ class EmailAddressRuleIT extends SiteAdminIntegration {
         }
         List<EmailAddressList.Entry> refused = new ArrayList<>(EmailAddressList.refused());
         refused.addAll(EmailAddressList.lengthEdges());
+        refused.add(new EmailAddressList.Entry("", "empty", place.emptyCode(), List.of()));
         for (EmailAddressList.Entry entry : refused) {
             noLimits();
             handleEmailRequests();
