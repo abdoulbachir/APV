@@ -92,6 +92,28 @@ class NameRuleIT extends SiteAdminIntegration {
     }
 
     @Test
+    void a6_5_aCardNumberAsARecipientLabelOrTheInstructionsIsRefused() {
+        // Test 6.5 as worded after M8 (SI 6.2, SA 3.5): a recipient label and the instructions that are a payment card
+        // number are refused with card_number on that field, like a value, each in turn; nothing is published.
+        Staff owner = owner();
+        String detailsId = waveWithDetails(owner);
+        String card = "4111 1111 1111 1111";
+        for (String field : List.of("recipient[0].labels.en", "recipient[0].labels.fr", "instructions.en", "instructions.fr")) {
+            Map<String, Object> labels = map("en", "Send to", "fr", "Envoyer à");
+            Map<String, Object> instructions = map("en", "Send your gift, then report it.", "fr", "Envoyez votre don, puis déclarez-le.");
+            String language = field.substring(field.length() - 2);
+            (field.startsWith("instructions") ? instructions : labels).put(language, card);
+            Map<String, Object> body = map("replaces", detailsId, "instructions", instructions,
+                    "recipient", List.of(map("labels", labels, "value", "+227 90 00 00 02", "format", "text")));
+            Browser.Answer refused = change(owner, "/api/admin/payment-methods/wave_money/details", flat(body));
+            assertFieldError(refused, field, "card_number");
+            assertThat(refused.body().contains("4111")).as("the number echoed").isFalse();
+        }
+        assertThat(currentDetails("wave_money")).as("nothing published").isEqualTo(detailsId);
+        assertThat(count("select count(*) from payment_method_details where method_id = 'wave_money'")).isEqualTo(1);
+    }
+
+    @Test
     void a6_4_anAccountWhoseStoredNameHasSuchACharacterStillWorks() {
         Staff owner = owner();
         Staff admin = staff("sample.admin@example.org", "admin");

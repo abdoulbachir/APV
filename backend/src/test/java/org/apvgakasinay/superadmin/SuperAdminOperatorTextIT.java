@@ -213,6 +213,23 @@ class SuperAdminOperatorTextIT {
             assertThat(run("payment-method-publish-details", "wave_money\n" + file + "\nwave_money\n")).as(shown(spaced[0] + spaced[1]))
                     .startsWith("1\n").contains("has white space at either end");
         }
+        // Test 6.5 as worded after M8 (SI 6.2, SA 3.5): a recipient label or the instructions that is a payment card
+        // number, each in turn, refused like a value; nothing is published (counted below).
+        String cardNumber = "4111 1111 1111 1111";
+        for (String[] carded : List.of(
+                new String[] {cardNumber, "Envoyer à", "Send your gift with Wave.", "Envoyez votre don avec Wave.", "the English label of a recipient field"},
+                new String[] {"Send to", cardNumber, "Send your gift with Wave.", "Envoyez votre don avec Wave.", "the French label of a recipient field"},
+                new String[] {"Send to", "Envoyer à", cardNumber, "Envoyez votre don avec Wave.", "the English instructions"},
+                new String[] {"Send to", "Envoyer à", "Send your gift with Wave.", cardNumber, "the French instructions"})) {
+            Path file = folder.resolve("carded.json");
+            Files.writeString(file, """
+                    {"instructions": {"en": "%s", "fr": "%s"},
+                     "recipient": [{"labels": {"en": "%s", "fr": "%s"}, "value": "+227 90 00 00 01", "format": "text"}]}
+                    """.formatted(carded[2], carded[3], carded[0], carded[1]));
+            String answer = run("payment-method-publish-details", "wave_money\n" + file + "\nwave_money\n");
+            assertThat(answer.startsWith("1\n") && answer.contains(carded[4] + " looks like a payment card number")).as(carded[4]).isTrue();
+            assertThat(answer.contains("4111")).as("the number echoed").isFalse();
+        }
         // A path with a NUL in it, which the system cannot name: refused like a file that cannot be read, never a stack trace.
         assertThat(run("payment-method-publish-details", "wave_money\n" + folder + "/good\0.json" + "\n")).startsWith("1\n")
                 .contains("that file cannot be read").doesNotContain("Exception");

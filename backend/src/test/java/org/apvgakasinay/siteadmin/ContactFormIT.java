@@ -145,8 +145,11 @@ class ContactFormIT extends SiteAdminIntegration {
             typed.add("Item " + Character.toString(point) + TRACKING_CODE + ", printed on the box.");
             sent(sender(), "message", typed.getLast());
         }
+        // Right after the code: U+1D7CE, a digit outside the BMP.
+        typed.add("Item " + TRACKING_CODE + Character.toString(0x1D7CE) + ", printed on the box.");
+        sent(sender(), "message", typed.getLast());
         List<String> stored = jdbc.sql("select message from contact_message").query(String.class).list();
-        assertThat(stored.size() == 3 && stored.containsAll(typed)).as("the three messages stored as typed").isTrue();
+        assertThat(stored.size() == 4 && stored.containsAll(typed)).as("the four messages stored as typed").isTrue();
         // Standing alone: after an astral letter and a space, or after a symbol outside the BMP.
         for (String text : List.of("Item " + Character.toString(0x1D400) + " " + TRACKING_CODE + ", printed on the box.",
                 "Item " + Character.toString(0x1F30D) + TRACKING_CODE + ", printed on the box.")) {
@@ -154,7 +157,7 @@ class ContactFormIT extends SiteAdminIntegration {
             assertFieldError(answer, "message", "tracking_code");
             assertThat(answer.body().contains(TRACKING_CODE)).as("the code echoed").isFalse();
         }
-        assertThat(storedMessages()).isEqualTo(3);
+        assertThat(storedMessages()).isEqualTo(4);
     }
 
     @Test
