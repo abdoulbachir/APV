@@ -26,6 +26,8 @@ const model = createMockModel(JSON.parse(readFileSync(new URL('../src/api/datase
 const token = 'fictional-super-admin-browser-token-0001';
 const PASSWORD = 'fictional-owner-password-0001';
 const LINK = 'http://127.0.0.1:4187/auth/set-password#' + 'Fict1onalCredentialValue0000000000000000001';
+// A value's card refusal (SI 6.2), also said on a label and the instructions.
+const VALUE_CARD = { en: 'A value cannot be a card number. Bank details are not shown in this version.', fr: 'Une valeur ne peut pas être un numéro de carte. Les coordonnées bancaires ne sont pas affichées dans cette version.' };
 const errors = []; let loads = 0;
 // Optional evidence: SA_SCREENSHOTS=<directory> saves a picture of the main steps.
 const shot = async (page, name) => { if (process.env.SA_SCREENSHOTS) await page.screenshot({ path: `${process.env.SA_SCREENSHOTS}/${name}.png`, fullPage: true }); };
@@ -36,7 +38,7 @@ const helperSession = { ...owner, id: 'acc_FictHelper0000000000001', displayName
 
 function backend({ emailOn = true } = {}) {
   const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  const used = new Set(); let serial = 0; let staleOnce = false; let account = owner;
+  const used = new Set(); let serial = 0; let staleOnce = false; let cardOnce = null; let account = owner;
   const version = (n, value, by = null) => ({ detailsId: 'pmd_FictDetails' + String(++serial).padStart(11, '0'), revision: n, publishedAt: now(), publishedBy: by, supersededAt: null,
     instructions: { en: 'Fictional instructions.', fr: 'Instructions fictives.' }, recipient: [{ labels: { en: 'Number', fr: 'Numéro' }, value, format: 'text' }] });
   const methods = [
@@ -61,7 +63,7 @@ function backend({ emailOn = true } = {}) {
     if (used.has(body.reauth.code) || body.reauth.code === '000000') return fail(401, 'mfa_code_invalid');
     used.add(body.reauth.code); return null;
   }
-  return { methods, staff, used, set session(a) { account = a; }, staleNext() { staleOnce = true; }, async handle(path, method, query, body, locale) {
+  return { methods, staff, used, set session(a) { account = a; }, staleNext() { staleOnce = true; }, cardNext(name) { cardOnce = name; }, async handle(path, method, query, body, locale) {
     if (path === '/api/site') return [200, { ...model.site(), currency: 'XOF' }];
     if (path === '/api/stats') return [200, model.stats()];
     if (path === '/api/currencies') return [200, { kept: 'XOF', currencies: [{ code: 'XOF', minorUnit: 0, xofPerUnit: null, setAt: null }, { code: 'USD', minorUnit: 2, xofPerUnit: '600', setAt: '2026-12-03T15:00:00Z' }, { code: 'EUR', minorUnit: 2, xofPerUnit: '655.957', setAt: '2026-12-03T15:00:00Z' }] }];
@@ -93,6 +95,8 @@ function backend({ emailOn = true } = {}) {
     if (one) {
       if (!m) return fail(404, 'payment_method_not_found');
       if (one[2] === '/details') {
+        // A card number the screen let through (SI 6.2): refused at step 7, before the re-check.
+        if (cardOnce) { const name = cardOnce; cardOnce = null; return fail(400, 'validation_error', [{ name, code: 'card_number' }]); }
         if (staleOnce) { staleOnce = false; m.current = version((m.current?.revision ?? 0) + 1, '+227 99 99 99 99', 'Second Owner'); m.history.unshift(m.current); return fail(409, 'payment_details_stale'); }
         if (body.replaces !== (m.current?.detailsId ?? null)) return fail(409, 'payment_details_stale');
         const refused = recheck(body); if (refused) return refused;
@@ -264,6 +268,19 @@ async function methodScreens(browser, locale, theme, width) {
     assert.equal(await details.locator('.sa-steps [role=alert]').count(), 0, 'a general message instead of the fields\' own');
     await page.waitForFunction(() => document.activeElement?.id === 'details-en', null, { timeout: 5000 });
     assert.equal(await details.locator('.sa-compare').count(), 0, 'went on with refused fields');
+    // Test 6.5 (SI 6.2, SA 3.5): the instructions and a label that are a card number (16 digits, valid check
+    // digit, with spaces, dashes or neither) are refused on the screen, on their own fields, in a value's words.
+    await details.locator('#details-fr').fill(' 4111 1111 1111 1111 '); await details.locator('#details-0-en').fill('4111-1111-1111-1111'); await details.locator('#details-1-fr').fill('4111111111111111');
+    await details.locator('.sa-steps button[type=submit]').click();
+    for (const id of ['details-fr', 'details-0-en', 'details-1-fr']) {
+      await details.locator(`#${id}-error`).waitFor();
+      assert.equal(await details.locator(`#${id}-error`).innerText(), VALUE_CARD[locale], id);
+      assert.equal(await details.locator('#' + id).getAttribute('aria-invalid'), 'true', id);
+      assert.match(await details.locator('#' + id).getAttribute('aria-describedby'), new RegExp(`\\b${id}-error\\b`), id);
+    }
+    assert.equal(await details.locator('.sa-compare').count(), 0, 'went on with a card number');
+    assert.equal(s.posts('/api/admin/payment-methods/wave_money/details').length, 0, 'a card number sent');
+    await details.locator('#details-fr').fill('Envoyez le don à ce numéro Wave fictif.'); await details.locator('#details-0-en').fill('Number'); await details.locator('#details-1-fr').fill('Page');
     await details.locator('#details-en').fill('Send the gift to this fictional Wave number.'); await details.locator('#details-0-fr').fill('Numéro');
     await details.locator('#details-0-value').fill('+227 11 22 33 44'); await details.locator('#details-1-en').fill('Page');
     await details.locator('.sa-steps button[type=submit]').click(); await details.locator('#details-1-value-error').waitFor(); // http is refused, on its field
@@ -302,6 +319,30 @@ async function methodScreens(browser, locale, theme, width) {
     await details.locator('.sa-details', { hasText: '+227 99 99 99 99' }).first().waitFor();
     assert.ok(s.gets('/api/admin/payment-methods/wave_money') > gets, 'the method is read again');
     assert.equal(api.used.has('444444'), false, 'a refused publication uses no code');
+
+    // Test 6.5 (SI 6.2, 6.3): a server card_number on a label, the instructions or a value shows on that
+    // field, in a value's words, with the details as sent (a label changed before sending); no general line.
+    for (const [name, id] of [['recipient[0].labels.en', 'details-0-en'], ['instructions.fr', 'details-fr'], ['recipient[0].value', 'details-0-value']]) {
+      const sent = s.posts('/api/admin/payment-methods/wave_money/details').length;
+      api.cardNext(name);
+      if (!(await details.locator('#details-0-en').count())) await details.locator('.sa-flow > button').click();
+      await details.locator('#details-0-en').fill('Phone');
+      await details.locator('.sa-steps button[type=submit]').click(); await details.locator('.sa-steps .identity-primary').click();
+      await details.locator('.sa-steps .identity-primary').click();
+      await details.locator('#details-confirm-id').fill('wave_money'); await details.locator('.sa-steps button[type=submit]').click();
+      await recheck(details, PASSWORD, '777777');
+      await details.locator(`#${id}-error`).waitFor();
+      assert.equal(s.posts('/api/admin/payment-methods/wave_money/details').length, sent + 1, name);
+      assert.equal(await details.locator(`#${id}-error`).innerText(), VALUE_CARD[locale], name);
+      assert.equal(await details.locator('#' + id).getAttribute('aria-invalid'), 'true', name);
+      assert.match(await details.locator('#' + id).getAttribute('aria-describedby'), new RegExp(`\\b${id}-error\\b`), name);
+      await page.waitForFunction(id => document.activeElement?.id === id, id, { timeout: 5000 });
+      assert.equal(await details.locator('#details-0-en').inputValue(), 'Phone', 'the details as sent');
+      assert.equal(await details.locator('[role=alert]').count(), 0, 'a general line instead of the field\'s own');
+      if (id === 'details-0-en') await s.checks();
+    }
+    assert.equal(api.used.has('777777'), false, 'a refused publication uses no code');
+    await details.locator('.sa-flow > .sa-form > button.donation-secondary').click(); // Cancel
 
     // Activating asks for the attestation; a date after today is refused before sending (D6).
     const status = page.locator('.staff-card').filter({ has: page.locator('h2', { hasText: t(locale, 'Offered to donors', 'Proposé aux donateurs') }) });
