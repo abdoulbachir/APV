@@ -355,3 +355,10 @@ After the backend review of the contract (same day), the owner chose:
 | Whose event was opened | Recording the opening of one audit event also names the account that event was about, so a search for that person shows who saw their address. |
 
 The owner also confirmed the design choices refined by the backend review and its re-check (who acted is defined by what each request proved; a signed audit cursor tied to the account; the contact message rules for long numbers and tracking codes).
+
+## Decided on 2026-12-06: after the milestone 8 review
+
+| Topic | Decision |
+|---|---|
+| Card numbers and tracking codes in the contact form (F2) | Kept as written: found with a single space or dash between digits (card numbers) or groups (tracking codes); no-break spaces, double spaces and " - " do not join them. |
+| White space at either end (F4) | Every Unicode white space is refused at either end of a text, the no-break spaces U+00A0, U+2007 and U+202F included; values already stored are not changed. Labels differing only by ZWNJ or ZWJ stay possible. |

@@ -15,7 +15,7 @@
 | `money-out.md` | Money out (version 0.10.0, approved on 2026-12-02): disbursements and their private proof, transfers between cases and the general fund, corrections, the confirmation step. |
 | `currencies.md` | Currencies (version 0.11.2, approved on 2026-12-03): FCFA as the kept currency, written after the number, USD and EUR gifts counted at the super administrator's rates, each visitor's currency, rounding. |
 | `super-administration.md` | Super administration (version 0.12.1, approved on 2026-12-04): payment methods and administrators managed in the browser by the super administrator, the re-check of the password and code on every change, the links shown once, the emails to every super administrator. |
-| `site-administration.md` | Site administration (version 0.13.0, proposed on 2026-12-05): categories managed by the super administrator, the audit log screen, the public contact form and its messages, and the name rule for display names, identity checks and payment-method names. |
+| `site-administration.md` | Site administration (version 0.13.0, approved on 2026-12-05): categories managed by the super administrator, the audit log screen, the public contact form and its messages, and the name rule for display names, identity checks and payment-method names. |
 | `case-administration.md` | Case administration (version 0.9.0, approved on 2026-12-01): drafts, publication, consent and private details, pictures, updates, featured cases, the fund's text, the three case emails. |
 | `fixtures/` | The shared bilingual test dataset: format, example, expected values, public projection. |
 | `tools/`, `tests/` | The validation scripts and the deliberately wrong inputs they must reject. |
