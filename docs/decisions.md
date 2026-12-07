@@ -362,3 +362,9 @@ The owner also confirmed the design choices refined by the backend review and it
 |---|---|
 | Card numbers and tracking codes in the contact form (F2) | Kept as written: found with a single space or dash between digits (card numbers) or groups (tracking codes); no-break spaces, double spaces and " - " do not join them. |
 | White space at either end (F4) | Every Unicode white space is refused at either end of a text, the no-break spaces U+00A0, U+2007 and U+202F included; values already stored are not changed. Labels differing only by ZWNJ or ZWJ stay possible. |
+
+## Decided on 2026-12-07: email addresses (contract 0.13.1)
+
+| Topic | Decision |
+|---|---|
+| Address rule (P1 of the M8 cleanup check) | Tightened: only an address mail can be sent to. Before the "@" a dot-atom of at most 64 characters (no dot first, last or two in a row); after it a domain name whose last label is not all digits; no quoted part, address literal or display name. Wherever an address is accepted, the operator commands included; 400 `invalid_format` otherwise. One list of addresses to accept and refuse (`contract/tests/email-addresses.json`) is tested by the contract, the backend and the frontend, and every accepted address must be one the mail library can send to. Addresses already stored are not changed. |
