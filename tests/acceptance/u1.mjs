@@ -19,7 +19,10 @@ const setLocale = async (page, locale) => { await page.evaluate(l => localStorag
 const P = await profile(origin); const page = await P.context.newPage();
 
 // ---------------------------------------------------------------- scroll
-await check('u-scroll-top', ENV, 'A link inside the site opens the next page at its top; Back returns to where the previous page was', async () => {
+// The site scrolls smoothly (`scroll-behavior: smooth`, off for reduced motion). A check that scrolls
+// and then clicks asks for reduced motion, so a slow browser cannot click while the page still moves.
+const calm = async fn => { await page.emulateMedia({ reducedMotion: 'reduce' }); try { return await fn(); } finally { await page.emulateMedia({ reducedMotion: null }); } };
+await check('u-scroll-top', ENV, 'A link inside the site opens the next page at its top; Back returns to where the previous page was', () => calm(async () => {
   await page.goto(origin + '/'); await page.waitForLoadState('networkidle'); await page.mouse.wheel(0, 2500); await sleep(400);
   const before = await page.evaluate(() => scrollY); assert.ok(before > 800, 'home did not scroll: ' + before);
   await page.locator('.site-footer a[href="/about"]').click(); await page.waitForFunction(() => location.pathname === '/about'); await sleep(300);
@@ -27,12 +30,12 @@ await check('u-scroll-top', ENV, 'A link inside the site opens the next page at 
   await page.locator('.site-footer').scrollIntoViewIfNeeded(); await page.locator('.site-footer a[href="/contact"]').click(); await page.waitForFunction(() => location.pathname === '/contact'); await sleep(300);
   assert.equal(await page.evaluate(() => scrollY), 0);
   return `home scrolled to ${Math.round(before)}; About and Contact opened at 0`;
-});
+}));
 
 // ---------------------------------------------------------------- giving form
 const openGive = async (locale = 'en') => { await setLocale(page, locale); psql(DB, 'delete from donation_throttle'); await page.goto(origin + '/give'); await page.locator('.donation-recipient').waitFor({ timeout: 15000 }); };
 for (const locale of ['en', 'fr']) {
-  await check(`u-give-all-at-once-${locale}`, ENV, `Giving form (${locale}): amount 0, a date after tomorrow, a card number as payer name and an empty public name are all reported at once, on their fields and in a summary that takes the focus; nothing is sent`, async () => {
+  await check(`u-give-all-at-once-${locale}`, ENV, `Giving form (${locale}): amount 0, a date after tomorrow, a card number as payer name and an empty public name are all reported at once, on their fields and in a summary that takes the focus; nothing is sent`, () => calm(async () => {
     await openGive(locale);
     await page.locator('#amount').fill('0'); await page.locator('#paidOn').fill('2099-01-01'); await page.locator('#payerName').fill('4111 1111 1111 1111');
     await page.locator('#display').check(); await page.locator('#publicName').waitFor();
@@ -49,7 +52,7 @@ for (const locale of ['en', 'fr']) {
     assert.notEqual(colours.error, colours.body, 'the summary has the colour of ordinary text');
     const card = await page.locator('#payerName-error').innerText(); assert.match(card, locale === 'en' ? /card number/ : /carte bancaire/);
     return `4 fields marked, 4 lines in the summary, focus on it, error colour ${colours.error}`;
-  });
+  }));
 }
 await check('u-give-server-field', ENV, 'A refusal the page cannot foresee (an invisible character in the payer name) is shown on its field, in words', async () => {
   await openGive('en'); await page.locator('#amount').fill('5'); await page.locator('#payerName').fill('Ama​Diallo');

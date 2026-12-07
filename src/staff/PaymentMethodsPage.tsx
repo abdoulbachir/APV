@@ -13,7 +13,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { looksLikeCardNumber } from '../forms/FieldErrors';
 import { breaksNameRule, CONTROL, CONTROL_BUT_LINE_BREAK, length } from '../forms/text-rules';
 import { formatDate } from '../utils/format';
-import { fill, Flow, formatTime, SuperAdmin, Text, typed, useEmailOn, useFocusFirst } from './super-admin-shared';
+import { fill, Flow, formatTime, SuperAdmin, Text, typed, useEmailOn, useFocusFirst, type Refused } from './super-admin-shared';
 import { superAdminCopy, type SuperAdminCopy } from './super-admin-copy';
 import '../donations/donations.css';
 import './staff.css';
@@ -33,11 +33,23 @@ function lineProblem(c: SuperAdminCopy, text: string, max: number, invalid: stri
   if (breaksNameRule(text)) return c.chars;
   return card && looksLikeCardNumber(text) ? card : null;
 }
-/** A text of several lines (instructions, notes): line breaks allowed, no other control character. */
-function blockProblem(c: SuperAdminCopy, text: string, max: number, invalid: string): string | null {
+/** A text of several lines (instructions, notes): line breaks allowed, no other control character; then a card number where the field refuses one (6.2). */
+function blockProblem(c: SuperAdminCopy, text: string, max: number, invalid: string, card: string | null = null): string | null {
   if (length(text) < 1 || length(text) > max) return invalid;
-  return CONTROL_BUT_LINE_BREAK.test(text) ? c.blockChars : null;
+  if (CONTROL_BUT_LINE_BREAK.test(text)) return c.blockChars;
+  return card && looksLikeCardNumber(text) ? card : null;
 }
+
+/** The input a server refusal of the recipient details names: instructions.en, recipient[0].labels.fr, recipient[0].value. */
+function detailsInput(name: string): string | null {
+  const instructions = /^instructions\.(en|fr)$/.exec(name);
+  if (instructions) return `details-${instructions[1]}`;
+  const field = /^recipient\[([0-5])\]\.(?:labels\.(en|fr)|value)$/.exec(name);
+  return field ? `details-${field[1]}-${field[2] ?? 'value'}` : null;
+}
+/** A server card_number on the instructions, a label or a value (SI 6.2): shown on that field, with the details as sent (SI 6.3). */
+const cardRefusal = (error: SuperAdminError) => error.status === 400 && error.fields.length > 0
+  && error.fields.every(f => f.code === 'card_number' && detailsInput(f.name) !== null);
 
 function safeLink(value: string): boolean {
   try { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password; } catch { return false; }
@@ -192,8 +204,8 @@ function MethodView({ methodId, c, locale }: { methodId: string; c: SuperAdminCo
       {method.current
         ? <><p className="sa-hint">{fill(c.method.published, { n: String(method.current.revision), date: formatTime(method.current.publishedAt, locale), who: method.current.publishedBy ?? c.operator })}</p><DetailsView details={method.current} c={c} /></>
         : <p>{c.method.noDetails}</p>}
-      {emailOn && <Flow<DetailsBody, AdminMethod> label={c.method.publish} primary c={c}
-        form={submit => <DetailsForm method={method} c={c} locale={locale} submit={submit} />}
+      {emailOn && <Flow<DetailsBody, AdminMethod> label={c.method.publish} primary c={c} onFields={cardRefusal}
+        form={(submit, refused) => <DetailsForm method={method} c={c} locale={locale} submit={submit} refused={refused} />}
         summary={() => fill(c.method.publishSummary, { name })}
         send={(body, reauth, token) => superAdmin.publish(method.id, body, reauth, token, locale)} okText={c.method.publishedOk} onDone={reload} />}
     </section>
@@ -283,20 +295,26 @@ type DraftField = { en: string; fr: string; value: string; format: 'text' | 'lin
 type Draft = { en: string; fr: string; fields: DraftField[] };
 type Step = 'edit' | 'compare' | 'preview' | 'confirm';
 
-function draftOf(method: AdminMethod): Draft {
-  const current = method.current;
-  if (!current) return { en: '', fr: '', fields: [{ en: '', fr: '', value: '', format: 'text' }] };
-  return { en: current.instructions.en, fr: current.instructions.fr, fields: current.recipient.map(f => ({ en: f.labels.en, fr: f.labels.fr, value: f.value, format: f.format })) };
+function draftOf(details: Pick<DetailsBody, 'instructions' | 'recipient'> | null): Draft {
+  if (!details) return { en: '', fr: '', fields: [{ en: '', fr: '', value: '', format: 'text' }] };
+  return { en: details.instructions.en, fr: details.instructions.fr, fields: details.recipient.map(f => ({ en: f.labels.en, fr: f.labels.fr, value: f.value, format: f.format })) };
 }
 
-/** The three looks before the re-check (SA 3.5, D5). The new version names the one it replaces. */
-function DetailsForm({ method, c, locale, submit }: { method: AdminMethod; c: SuperAdminCopy; locale: Locale; submit: (value: DetailsBody) => void }) {
-  const [draft, setDraft] = useState<Draft>(() => draftOf(method));
+/**
+ * The three looks before the re-check (SA 3.5, D5). The new version names the one it replaces. After
+ * a server card_number (SI 6.2) the form comes back with the details as sent, the refusal on its field.
+ */
+function DetailsForm({ method, c, locale, submit, refused }: { method: AdminMethod; c: SuperAdminCopy; locale: Locale; submit: (value: DetailsBody) => void; refused: Refused<DetailsBody> | null }) {
+  const [draft, setDraft] = useState<Draft>(() => draftOf(refused?.v ?? method.current));
   const [step, setStep] = useState<Step>('edit'); const [problem, setProblem] = useState<string | null>(null);
   // Each field's own problem, by the id of its input (SI 6.3); cleared when fields are added or removed.
-  const [problems, setProblems] = useState<Record<string, string>>({}); const focusFirst = useFocusFirst(problems);
+  const [problems, setProblems] = useState<Record<string, string>>(() => Object.fromEntries((refused?.error.fields ?? [])
+    .map(f => [detailsInput(f.name), c.method.valueCard] as const).filter((entry): entry is [string, string] => entry[0] !== null)));
+  const focusFirst = useFocusFirst(problems);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (step !== 'edit') heading.current?.focus(); }, [step]);
+  // The server's refusal: its first field takes focus once shown.
+  useEffect(() => { const first = Object.keys(problems)[0]; if (refused && first) document.getElementById(first)?.focus(); }, []); // once, when the form comes back
   const body = (): DetailsBody => ({
     replaces: method.current?.detailsId ?? null,
     instructions: { en: draft.en.replace(/\r\n?/g, '\n').trim().normalize('NFC'), fr: draft.fr.replace(/\r\n?/g, '\n').trim().normalize('NFC') },
@@ -305,11 +323,12 @@ function DetailsForm({ method, c, locale, submit }: { method: AdminMethod; c: Su
   function check(): Record<string, string> {
     const b = body(); const found: Record<string, string> = {};
     const note = (id: string, said: string | null) => { if (said) found[id] = said; };
-    note('details-en', blockProblem(c, b.instructions.en, 2000, c.method.instrOne));
-    note('details-fr', blockProblem(c, b.instructions.fr, 2000, c.method.instrOne));
+    // A card number is refused in the instructions and the labels as in a value, in the same words (SI 6.2).
+    note('details-en', blockProblem(c, b.instructions.en, 2000, c.method.instrOne, c.method.valueCard));
+    note('details-fr', blockProblem(c, b.instructions.fr, 2000, c.method.instrOne, c.method.valueCard));
     b.recipient.forEach((f, i) => {
-      note(`details-${i}-en`, lineProblem(c, f.labels.en, 60, c.method.labelInvalid));
-      note(`details-${i}-fr`, lineProblem(c, f.labels.fr, 60, c.method.labelInvalid));
+      note(`details-${i}-en`, lineProblem(c, f.labels.en, 60, c.method.labelInvalid, c.method.valueCard));
+      note(`details-${i}-fr`, lineProblem(c, f.labels.fr, 60, c.method.labelInvalid, c.method.valueCard));
       note(`details-${i}-value`, lineProblem(c, f.value, 200, c.method.valueInvalid, c.method.valueCard) ?? (f.format === 'link' && !safeLink(f.value) ? c.method.linkInvalid : null));
     });
     return found;
