@@ -4,11 +4,12 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * A subject written entirely as RFC 2047 encoded words ({@code =?UTF-8?Q?...?=}), even when it is
- * plain ASCII. The organisers' copy of a contact message carries a name anyone can type, and a
- * name can itself look like an encoded word ({@code =?utf-8?q?...?=}): left as it is, a mail
- * program would decode it and show whatever it hides, a direction override, a line break, other
- * words. Inside an encoded word it is ordinary text, and a mail program decodes a header once, so
- * the name shows exactly as typed.
+ * plain ASCII; every message the site sends has its subject written so (SmtpTransport). A subject
+ * can carry typed text, a contact name anyone can type, a case title, a staff display name, a
+ * payment method's name, and such text can itself look like an encoded word
+ * ({@code =?utf-8?q?...?=}): left as it is, a mail program would decode it and show whatever it
+ * hides, a direction override, a line break, other words. Inside an encoded word it is ordinary
+ * text, and a mail program decodes a header once, so the text shows exactly as typed.
  *
  * <p>Each encoded word holds whole characters (never part of one, never half of a surrogate pair)
  * and is at most 75 characters long; the words are folded one to a line, so no line of the header,
