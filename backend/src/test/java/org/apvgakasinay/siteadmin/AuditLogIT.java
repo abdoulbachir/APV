@@ -95,15 +95,32 @@ class AuditLogIT extends SiteAdminIntegration {
         String refusedNext = search(owner, "kind", "other").json().get("next").asText();
         String othersNext = search(other).json().get("next").asText();
         long searches = audited("audit.searched");
-        char last = next.charAt(next.length() - 1);
-        String changed = next.substring(0, next.length() - 1) + (last == 'A' ? 'B' : 'A');
-        for (Browser.Answer refused : List.of(
+        // Only the cursor exactly as issued. The signature is 43 base64url characters, whose last holds 2 bits
+        // that no byte uses: all 4 spellings of it decode to the same signature, and the 3 not issued are
+        // refused, as a changed character in the middle is. (The test of PR #64 changed the last character
+        // once, to A or B, which sometimes left the signature as it was.)
+        String alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        int last = alphabet.indexOf(next.charAt(next.length() - 1));
+        List<String> changed = new ArrayList<>();
+        for (int spelling = last & ~3; spelling < (last & ~3) + 4; spelling++) {
+            if (spelling != last) {
+                changed.add(next.substring(0, next.length() - 1) + alphabet.charAt(spelling));
+            }
+        }
+        int middle = next.indexOf('.') + 22;
+        changed.add(next.substring(0, middle) + alphabet.charAt((alphabet.indexOf(next.charAt(middle)) + 1) % 64) + next.substring(middle + 1));
+        assertThat(changed).hasSize(4).doesNotContain(next);
+        List<Browser.Answer> answers = new ArrayList<>();
+        for (String cursor : changed) {
+            answers.add(search(owner, "before", cursor));
+        }
+        answers.addAll(List.of(
                 search(owner, "before", "48213"),
-                search(owner, "before", changed),
                 search(owner, "before", refusedNext),
                 search(owner, "before", next, "outcome", "refused"),
                 search(owner, "before", othersNext),
-                search(owner, "before", "not a cursor!"))) {
+                search(owner, "before", "not a cursor!")));
+        for (Browser.Answer refused : answers) {
             assertFieldError(refused, "before", "invalid_value");
         }
         assertThat(search(owner, "before", 48213).status()).isEqualTo(400);
