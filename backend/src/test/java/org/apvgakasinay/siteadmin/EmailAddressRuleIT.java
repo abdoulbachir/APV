@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
  * {@code contract/tests/email-addresses.json} read from the repository. An accepted address is
  * taken, or answered as any address the site does not know; a refused one is 400 on the field
  * with the list's code ({@code too_short}, {@code too_long} or {@code invalid_format}), and
- * nothing is stored, sent or audited. The operator commands are in EmailAddressOperatorIT; the
+ * nothing is stored, sent or audited. The server never trims, so an entry's {@code trimmedBy}
+ * (the screens, the operator commands) does not apply here: every refused entry is refused. The operator commands are in EmailAddressOperatorIT; the
  * rule and the mail library, address by address, in AddressRuleAndSenderTest.
  *
  * <p>The limits are not what is measured here: each request comes from a client address of its

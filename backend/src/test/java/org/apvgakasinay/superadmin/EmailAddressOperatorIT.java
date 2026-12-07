@@ -24,11 +24,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * {@code contract/tests/email-addresses.json}, as the operator types it. An accepted address is
  * taken; a refused one is refused with a message and changes nothing.
  *
- * <p>The commands trim the space separators at either end of what is typed (DL 3.3, contract
- * 0.12.1) before the rule is applied, so the refused entry whose only fault is a space at an end
- * is taken there without it, as the accepted address it then is; a tab at an end stays and is
- * refused. Each command and each half of the list runs on a database of its own, so that every
- * accepted address is new where it is typed. The commands as the operator starts them, under
+ * <p>The commands trim the space separators at either end of what is typed (I&S 2.1, DL 3.3)
+ * before the rule is applied: a refused entry whose {@code trimmedBy} names the operator is taken
+ * there without them; a tab at an end stays and is refused; the line break last cannot be typed
+ * into a command, which reads one line per answer, and is skipped. Each command and each half of
+ * the list runs on a database of its own, so that every accepted address is new where it is typed. The commands as the operator starts them, under
  * production rules; email is off, as it is by default.
  */
 @org.junit.jupiter.api.extension.ExtendWith(org.apvgakasinay.support.RestoreLogLevels.class)
@@ -59,20 +59,23 @@ class EmailAddressOperatorIT {
 
     @Test
     void a1_4b_theCommandsThatCreateAnAccountRefuseEveryRefusedAddressWithAMessage() throws Exception {
-        List<String> accepted = EmailAddressList.accepted().stream().map(EmailAddressList.Entry::address).toList();
+        List<EmailAddressList.Entry> typable = EmailAddressList.refused().stream().filter(EmailAddressList.Entry::typable).toList();
+        // The line break last cannot be typed into a command, which reads one line per answer (1.4b).
+        assertThat(typable).hasSizeLessThan(EmailAddressList.refused().size());
+        long marked = typable.stream().filter(EmailAddressList.Entry::takenByTheOperatorTrimmed).count();
+        assertThat(marked).as("refused entries the commands take once trimmed").isPositive();
         for (String command : List.of("create-super-admin", "create-admin")) {
             String database = database(command.replace('-', '_') + "_refused");
-            int taken = 0;
-            for (EmailAddressList.Entry entry : EmailAddressList.refused()) {
-                String trimmed = entry.address().replaceAll("^\\p{Zs}+|\\p{Zs}+$", "");
+            for (EmailAddressList.Entry entry : typable) {
                 String accounts = one(database, "select count(*)::text from account");
                 String events = one(database, "select count(*)::text from audit_event");
                 String printed = run(database, command, entry.address() + "\nSample Staff\n");
-                if (!trimmed.equals(entry.address()) && accepted.contains(trimmed)) {
-                    // Trimmed as typed (DL 3.3): the accepted address it then is, stored without the space.
+                if (entry.takenByTheOperatorTrimmed()) {
+                    // trimmedBy names the operator (I&S 2.1, DL 3.3): taken, and stored without the spaces at its ends.
+                    String trimmed = entry.address().replaceAll("^\\p{Zs}+|\\p{Zs}+$", "");
                     assertThat(printed.startsWith("0\n")).as(command + " takes " + entry.named() + " trimmed").isTrue();
-                    assertThat(one(database, "select count(*)::text from account where email = '" + trimmed + "'")).isEqualTo("1");
-                    taken++;
+                    assertThat(one(database, "select count(*)::text from account where email = '" + trimmed.replace("'", "''") + "'"))
+                            .as(command + " stores " + entry.named() + " trimmed").isEqualTo("1");
                     continue;
                 }
                 assertThat(printed).as(command + " refuses " + entry.named()).startsWith("1\n").doesNotContain("Exception")
@@ -80,8 +83,7 @@ class EmailAddressOperatorIT {
                 assertThat(one(database, "select count(*)::text from account")).as(entry.named()).isEqualTo(accounts);
                 assertThat(one(database, "select count(*)::text from audit_event")).as(entry.named()).isEqualTo(events);
             }
-            assertThat(taken).as("the one refused entry a command trims into an accepted address").isEqualTo(1);
-            assertThat(one(database, "select count(*)::text from account")).isEqualTo("1");
+            assertThat(one(database, "select count(*)::text from account")).isEqualTo(String.valueOf(marked));
         }
     }
 

@@ -38,6 +38,16 @@ class EmailAddressesTest {
     }
 
     @Test
+    void theOperatorCommandsTrimTakesExactlyTheEntriesMarkedOperator() {
+        // The commands trim the space separators of what is typed (TextRules.trimSpaces, DL 3.3), then apply
+        // the rule: what that takes of the refused entries is what the list's trimmedBy says, no more.
+        for (EmailAddressList.Entry entry : EmailAddressList.refused()) {
+            assertThat(EmailAddresses.accepted(TextRules.trimSpaces(entry.address()))).as(entry.named())
+                    .isEqualTo(entry.takenByTheOperatorTrimmed());
+        }
+    }
+
+    @Test
     void theRuleIsTheContractsPatternAndLengths() {
         JsonNode schema = Contract.get().schema("EmailAddress");
         assertThat(EmailAddresses.PATTERN).isEqualTo(schema.get("pattern").asText());
