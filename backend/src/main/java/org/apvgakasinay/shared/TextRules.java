@@ -34,7 +34,7 @@ public final class TextRules {
         if (length == 0) {
             throw ApiException.invalid(field, "required", field + " is required");
         }
-        if (!text.equals(text.strip()) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text) || NameCharacters.refused(text)) {
+        if (outerWhiteSpace(text) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text) || NameCharacters.refused(text)) {
             throw ApiException.invalid(field, "invalid_format", field + " has surrounding white space, control or invisible characters, or is not normalized");
         }
         if (length < min) {
@@ -72,14 +72,19 @@ public final class TextRules {
      * 2.1, super-administration.md 4.7): no white space at either end, and no control character, a
      * line break and a tab included, nor the line and paragraph separators U+2028 and U+2029. A lone
      * surrogate is not text and cannot be stored, so it is refused too. Unlike {@link #name}, no
-     * Unicode NFC and no card-number check: the contract gives neither to these two fields. The
-     * length is the caller's to check.
+     * Unicode NFC and no card-number check: the contract gives neither to these two fields. From
+     * contract 0.13.0 also the name rule (site-administration.md 6.1): no character that changes
+     * the direction of text or shows as nothing ({@link NameCharacters}). The length is the
+     * caller's to check.
      */
     public static boolean plainLine(String text) {
         if (text.isEmpty()) {
             return true;
         }
-        if (whiteSpace(text.codePointAt(0)) || whiteSpace(text.codePointBefore(text.length()))) {
+        if (outerWhiteSpace(text)) {
+            return false;
+        }
+        if (NameCharacters.refused(text)) {
             return false;
         }
         return text.codePoints().noneMatch(point -> {
@@ -87,6 +92,17 @@ public final class TextRules {
             return type == Character.CONTROL || type == Character.LINE_SEPARATOR || type == Character.PARAGRAPH_SEPARATOR
                     || type == Character.SURROGATE;
         });
+    }
+
+    /**
+     * Whether a text begins or ends with white space as Unicode counts it: the one test of every
+     * "no white space at either end" rule (the M8 review's F4, the owner's decision of 2026-12-06).
+     * Java's {@code String.strip()} misses the no-break spaces U+00A0, U+2007 and U+202F; this
+     * counts them, with every other space separator, U+2028 and U+2029, and the white-space
+     * control characters (a tab, a line break).
+     */
+    public static boolean outerWhiteSpace(String text) {
+        return !text.isEmpty() && (whiteSpace(text.codePointAt(0)) || whiteSpace(text.codePointBefore(text.length())));
     }
 
     /** White space as Unicode counts it: Java's, and every space separator, the no-break spaces included. */

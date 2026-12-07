@@ -90,7 +90,8 @@ final class JsonBody {
     String plainLine(String name, int min, int max) {
         String text = text(name, min, max);
         if (!TextRules.plainLine(text)) {
-            throw ApiException.invalid(name, "invalid_format", name + " has white space at either end or a control character");
+            throw ApiException.invalid(name, "invalid_format", name + " has white space at either end, a control character, or a character "
+                    + "that changes the direction of text or shows as nothing");
         }
         return text;
     }

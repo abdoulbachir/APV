@@ -143,6 +143,19 @@ apv:
     # The case sweep: deadline cutoffs, unused handover pictures, files of removed pictures (CA 6.3, 9.4, 16).
     sweep-initial-delay: ${APV_CASE_SWEEP_INITIAL_DELAY:PT1M}
     sweep-interval: ${APV_CASE_SWEEP_INTERVAL:PT5M}
+  contact:
+    # Where the organisers' copy of a contact message goes (contract/site-administration.md 4.5).
+    # Empty: the value of apv.email.reply-to.
+    to-address: ${APV_CONTACT_TO_ADDRESS:}
+    # The limits of the contact form (4.3). Never below one.
+    per-address-per-hour: ${APV_CONTACT_PER_ADDRESS_PER_HOUR:3}
+    per-address-per-day: ${APV_CONTACT_PER_ADDRESS_PER_DAY:10}
+    site-per-hour: ${APV_CONTACT_SITE_PER_HOUR:20}
+    # Days a message is kept before the daily task deletes it (5.4). Never below one.
+    retention-days: ${APV_CONTACT_RETENTION_DAYS:365}
+    # The daily task: expired messages, and counter rows older than 25 hours.
+    expiry-initial-delay: ${APV_CONTACT_EXPIRY_INITIAL_DELAY:PT10M}
+    expiry-interval: ${APV_CONTACT_EXPIRY_INTERVAL:PT24H}
   team:
     # The directory the photos of the team are stored in (contract/team-members.md, 6.4): a
     # directory of its own on the persistent files volume, apart from the evidence directory,

@@ -141,7 +141,7 @@ public class MfaService {
                 return IdentityService.unauthenticated();
             case REVOKED:
                 Sessions.end(request);
-                audit.event("session.revoked", Outcome.REFUSED, account.id(), caller, Map.of("during", event));
+                audit.about("session.revoked", Outcome.REFUSED, account.id(), caller, Map.of("during", event));
                 return IdentityService.unauthenticated();
             case FORBIDDEN:
                 return ApiException.of(HttpStatus.FORBIDDEN, "forbidden", "Not allowed in this session state");

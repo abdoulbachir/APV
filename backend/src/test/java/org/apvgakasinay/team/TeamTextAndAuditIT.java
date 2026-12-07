@@ -96,6 +96,27 @@ class TeamTextAndAuditIT extends TeamIntegration {
         assertThat(nfc.json().get("name").asText()).isEqualTo("Rémi Sample");
     }
 
+    /**
+     * The M8 review's F4 (the owner's decision of 2026-12-06): a no-break space (U+00A0, U+2007,
+     * U+202F) at either end is white space like any other, refused in every field; inside, it stays.
+     */
+    @Test
+    void noBreakSpacesAtEitherEndAreRefusedInEveryField() {
+        for (String space : List.of("\u00A0", "\u2007", "\u202F")) {
+            for (String text : List.of(space + "Abcd", "Abcd" + space)) {
+                assertFieldError(create(memberBody(text, text("Founder", "Fondatrice"), null, null)), "name", "invalid_format");
+                assertFieldError(create(memberBody("A Person", text("Founder", text), null, null)), "title.fr", "invalid_format");
+                assertFieldError(create(memberBody("A Person", text("Founder", "Fondatrice"), text(text, "Court."), null)), "bio.en", "invalid_format");
+                assertFieldError(create(memberBody("A Person", text("Founder", "Fondatrice"), null, text("Portrait.", text))), "photoAlt.fr",
+                        "invalid_format");
+            }
+        }
+        assertThat(count("select count(*) from team_member")).isZero();
+        Browser.Answer inside = create(memberBody("Ana\u00A0Sample", text("Founder", "Fondatrice\u202Fdu site"), null, null));
+        assertThat(inside.status()).as(inside.body()).isEqualTo(201);
+        assertThat(inside.json().get("name").asText()).isEqualTo("Ana\u00A0Sample");
+    }
+
     @Test
     void t8_9_namesInAnyScriptAreStoredAsTyped() {
         String arabic = "أمينة مثال";

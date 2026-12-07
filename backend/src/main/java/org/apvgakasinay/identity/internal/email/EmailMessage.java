@@ -22,15 +22,26 @@ import org.apvgakasinay.shared.Language;
  * @param picture     a case picture attached inline above the panel (contract/case-administration.md 12.5), or null
  * @param footerNote  why the email came, in the footer (CA 12.2), or null
  * @param footerExtra a second footer link, or null
+ * @param quote       someone's own words, shown as a block of their own after the first paragraph
+ *                    with their line breaks (the organisers' copy of a contact message,
+ *                    contract/site-administration.md 11), or null
  */
 public record EmailMessage(Language language, String subject, String preview, Mark mark, String heading, List<String> paragraphs,
                            List<Row> panel, Action primary, Action secondary, String notice, Action footerLink, String actionNote,
-                           Picture picture, String footerNote, Action footerExtra) {
+                           Picture picture, String footerNote, Action footerExtra, String quote) {
+
+    /** A message with no quoted block. */
+    public EmailMessage(Language language, String subject, String preview, Mark mark, String heading, List<String> paragraphs,
+                        List<Row> panel, Action primary, Action secondary, String notice, Action footerLink, String actionNote,
+                        Picture picture, String footerNote, Action footerExtra) {
+        this(language, subject, preview, mark, heading, paragraphs, panel, primary, secondary, notice, footerLink, actionNote, picture, footerNote,
+                footerExtra, null);
+    }
 
     /** A message with no case picture and no footer note. */
     public EmailMessage(Language language, String subject, String preview, Mark mark, String heading, List<String> paragraphs,
                         List<Row> panel, Action primary, Action secondary, String notice, Action footerLink, String actionNote) {
-        this(language, subject, preview, mark, heading, paragraphs, panel, primary, secondary, notice, footerLink, actionNote, null, null, null);
+        this(language, subject, preview, mark, heading, paragraphs, panel, primary, secondary, notice, footerLink, actionNote, null, null, null, null);
     }
 
     public EmailMessage {

@@ -90,7 +90,9 @@ class SuperAdminOperatorTextIT {
         String recorded = one("select count(*)::text from audit_event");
         // A tab, a NUL or U+2028 in a display name, and a tab at either end, which is not trimmed away.
         for (String command : List.of("create-admin", "create-super-admin")) {
-            for (String name : List.of("Sample\tAdmin", "Sample\0Admin", "Sample\u2028Admin", "Sample Admin\t", "\tSample Admin", "Sample Admin\0")) {
+            // Contract 0.13.0 (SI 6.1): a character that changes the direction of text or shows as nothing, too.
+            for (String name : List.of("Sample\tAdmin", "Sample\0Admin", "Sample\u2028Admin", "Sample Admin\t", "\tSample Admin", "Sample Admin\0",
+                    "Sample\u202EAdmin", "Sample\u200BAdmin", "Sample\u00ADAdmin")) {
                 String printed = run(command, "sample.admin@example.org\n" + name + "\n");
                 assertThat(printed).as("%s %s", command, shown(name)).startsWith("1\n").contains("the display name has white space at either end")
                         .contains("nothing was changed");
@@ -103,14 +105,16 @@ class SuperAdminOperatorTextIT {
 
         // The spaces at either end are trimmed, as the screens do; a no-break space is a space.
         assertThat(run("create-super-admin", "sample.owner@example.org\n  Sample Owner \u00a0\n")).startsWith("0\n");
-        assertThat(run("create-admin", "sample.admin@example.org\n Sample Admin  \n")).startsWith("0\n");
+        // Every space separator is trimmed, the no-break spaces U+2007 and U+202F too (the M8 review's F4).
+        assertThat(run("create-admin", "sample.admin@example.org\n\u202F Sample Admin \u2007\n")).startsWith("0\n");
         assertThat(one("select string_agg(display_name, '|' order by id) from account where email like 'sample.%'")).isEqualTo("Sample Owner|Sample Admin");
 
         // A tab, a NUL or U+2028 in an identity check, or a tab at an end, through both commands.
         String credentials = one("select count(*)::text from one_time_credential");
         String audit = one("select count(*)::text from audit_event");
         for (String command : List.of("issue-password-reset", "recover-staff-access")) {
-            for (String check : List.of("Phoned\tthem", "Phoned\0them", "Phoned\u2028them", "Phoned them\t", "\0Phoned them")) {
+            for (String check : List.of("Phoned\tthem", "Phoned\0them", "Phoned\u2028them", "Phoned them\t", "\0Phoned them", "Phoned\u202Ethem",
+                    "Phoned\u200Bthem", "Phoned\u00ADthem")) {
                 String printed = run(command, "sample.admin@example.org\n" + check + "\n");
                 assertThat(printed).as("%s %s", command, shown(check)).startsWith("1\n").contains("the identity check has white space at either end")
                         .contains("nothing was changed");
@@ -130,16 +134,19 @@ class SuperAdminOperatorTextIT {
     @Test
     void a3_3b_thePaymentMethodCommandsMakeTheChecksOfTheScreens(@TempDir Path folder) throws Exception {
         // payment-method-create: the checks of a name through the screens (SA 3.2).
-        for (String name : List.of("Wave\tMobile", "Wave\u2028Mobile", "Wave\0", "Cafe\u0301", "4111 1111 1111 1111")) {
+        for (String name : List.of("Wave\tMobile", "Wave\u2028Mobile", "Wave\0", "Cafe\u0301", "4111 1111 1111 1111", "Wave\u202EMobile",
+                "Wave\u200BMobile", "Wa\u00ADve")) {
             String printed = run("payment-method-create", "wave_money\n" + name + "\nWave\n1\nXOF\n");
             assertThat(printed).as(shown(name)).startsWith("1\n").contains("Refused: the English name");
         }
         assertThat(run("payment-method-create", "wave_money\n4111 1111 1111 1111\nWave\n1\nXOF\n")).contains("payment card number");
         assertThat(run("payment-method-create", "wave_money\nCafe\u0301\nWave\n1\nXOF\n")).contains("Unicode NFC");
+        assertThat(run("payment-method-create", "wave_money\nWave\nWa\u200Bve\n1\nXOF\n")).startsWith("1\n")
+                .contains("Refused: the French name has a character that changes the direction of text or shows as nothing");
         assertThat(one("select count(*)::text from payment_method")).isEqualTo("0");
-        // Spaces at either end are trimmed.
-        assertThat(run("payment-method-create", "wave_money\n  Wave \nWave\n1\nXOF\n")).startsWith("0\n");
-        assertThat(one("select name_en from payment_method where id = 'wave_money'")).isEqualTo("Wave");
+        // Spaces at either end are trimmed, the no-break spaces included (the M8 review's F4).
+        assertThat(run("payment-method-create", "wave_money\n  Wave \u00A0\n\u202FWave\u2007\n1\nXOF\n")).startsWith("0\n");
+        assertThat(one("select name_en || '|' || name_fr from payment_method where id = 'wave_money'")).isEqualTo("Wave|Wave");
 
         // The definition file: a line break in a recipient label, then in a value, is refused and nothing is published
         // (SA 3.5). A line break stays allowed in the instructions.
@@ -164,6 +171,48 @@ class SuperAdminOperatorTextIT {
                 .contains("the value of a recipient field").contains("a line break or another control character");
         assertThat(run("payment-method-publish-details", "wave_money\n" + tab + "\nwave_money\n")).startsWith("1\n")
                 .contains("the French label of a recipient field");
+        // Contract 0.13.0 (SI 6.1, B3): a recipient label or value with a character that changes the direction of text or
+        // shows as nothing; a value that is a card number or not in Unicode NFC (scenarios 6.3b and 6.5).
+        Path direction = folder.resolve("direction.json");
+        Files.writeString(direction, """
+                {"instructions": {"en": "Send your gift with Wave.", "fr": "Envoyez votre don avec Wave."},
+                 "recipient": [{"labels": {"en": "Send\u202E to", "fr": "Envoyer à"}, "value": "+227 90 00 00 01", "format": "text"}]}
+                """);
+        Path invisible = folder.resolve("invisible.json");
+        Files.writeString(invisible, """
+                {"instructions": {"en": "Send your gift with Wave.", "fr": "Envoyez votre don avec Wave."},
+                 "recipient": [{"labels": {"en": "Send to", "fr": "Envoyer à"}, "value": "+227 90\u200B00 00 01", "format": "text"}]}
+                """);
+        Path card = folder.resolve("card.json");
+        Files.writeString(card, """
+                {"instructions": {"en": "Send your gift with Wave.", "fr": "Envoyez votre don avec Wave."},
+                 "recipient": [{"labels": {"en": "Send to", "fr": "Envoyer à"}, "value": "4111 1111 1111 1111", "format": "text"}]}
+                """);
+        Path decomposed = folder.resolve("decomposed.json");
+        Files.writeString(decomposed, """
+                {"instructions": {"en": "Send your gift with Wave.", "fr": "Envoyez votre don avec Wave."},
+                 "recipient": [{"labels": {"en": "Send to", "fr": "Envoyer à"}, "value": "Cafe\u0301 Wave", "format": "text"}]}
+                """);
+        assertThat(run("payment-method-publish-details", "wave_money\n" + direction + "\nwave_money\n")).startsWith("1\n")
+                .contains("the English label of a recipient field has a character that changes the direction of text or shows as nothing");
+        assertThat(run("payment-method-publish-details", "wave_money\n" + invisible + "\nwave_money\n")).startsWith("1\n")
+                .contains("the value of a recipient field has a character that changes the direction of text or shows as nothing");
+        assertThat(run("payment-method-publish-details", "wave_money\n" + card + "\nwave_money\n")).startsWith("1\n")
+                .contains("payment card number");
+        assertThat(run("payment-method-publish-details", "wave_money\n" + decomposed + "\nwave_money\n")).startsWith("1\n")
+                .contains("Unicode NFC");
+        // The M8 review's F4: a no-break space at either end of a recipient label or value. The file is not
+        // typed, so nothing is trimmed: refused, as on the screens.
+        for (String[] spaced : List.of(new String[] {"Send to\u00A0", "+227 90 00 00 01"}, new String[] {"\u2007Send to", "+227 90 00 00 01"},
+                new String[] {"Send to", "\u202F+227 90 00 00 01"}, new String[] {"Send to", "+227 90 00 00 01\u00A0"})) {
+            Path file = folder.resolve("spaced.json");
+            Files.writeString(file, """
+                    {"instructions": {"en": "Send your gift with Wave.", "fr": "Envoyez votre don avec Wave."},
+                     "recipient": [{"labels": {"en": "%s", "fr": "Envoyer à"}, "value": "%s", "format": "text"}]}
+                    """.formatted(spaced[0], spaced[1]));
+            assertThat(run("payment-method-publish-details", "wave_money\n" + file + "\nwave_money\n")).as(shown(spaced[0] + spaced[1]))
+                    .startsWith("1\n").contains("has white space at either end");
+        }
         // A path with a NUL in it, which the system cannot name: refused like a file that cannot be read, never a stack trace.
         assertThat(run("payment-method-publish-details", "wave_money\n" + folder + "/good\0.json" + "\n")).startsWith("1\n")
                 .contains("that file cannot be read").doesNotContain("Exception");

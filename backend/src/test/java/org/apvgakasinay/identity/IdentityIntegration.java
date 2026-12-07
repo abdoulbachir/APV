@@ -107,7 +107,8 @@ public abstract class IdentityIntegration {
                                account_recovery_code, account_totp, account_password, account, identity_guard,
                                team_member_photo, team_member, team_photo_token, team_photo_discarded,
                                account_picture, account_picture_token, account_picture_discarded,
-                               email_outbox, email_link, pending_signup, email_suppression, email_request
+                               email_outbox, email_link, pending_signup, email_suppression, email_request,
+                               contact_message, contact_throttle
                 restart identity cascade
                 """).update();
         jdbc.sql("insert into identity_guard default values").update();

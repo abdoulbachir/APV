@@ -140,9 +140,19 @@ public class SmtpTransport {
         } catch (UnsupportedEncodingException impossible) {
             throw new IllegalStateException(impossible);
         }
-        message.setReplyTo(new InternetAddress[] {new InternetAddress(settings.replyTo())});
+        // The configured Reply-To, except for a message that carries its own: the organisers' copy of a
+        // contact message, answered to its sender (contract/site-administration.md 4.5).
+        message.setReplyTo(new InternetAddress[] {new InternetAddress(rendered.replyTo() == null ? settings.replyTo() : rendered.replyTo())});
         message.setRecipient(Message.RecipientType.TO, new InternetAddress(recipient));
-        message.setSubject(rendered.subject(), "UTF-8");
+        if (rendered.replyTo() == null) {
+            message.setSubject(rendered.subject(), "UTF-8");
+        } else {
+            // The organisers' copy (the only message with its own Reply-To): its subject holds a name
+            // anyone can type, which may look like an encoded word. Always in encoded words, so a mail
+            // program shows it as typed (EncodedWords). The Reply-To above is the sender's address alone,
+            // checked as identity-and-security.md 2.1 says (a dot-atom, no display name).
+            message.setHeader("Subject", EncodedWords.header("Subject", rendered.subject()));
+        }
         message.setSentDate(Date.from(date));
         message.setHeader("Auto-Submitted", "auto-generated");
         message.setHeader("Content-Language", rendered.language());

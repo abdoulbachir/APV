@@ -39,6 +39,11 @@ public class EmailOutbox {
         NOTICE,
         /** Asked for by the signed-in account itself: a change of address, a proof of the current one. */
         ACCOUNT,
+        /**
+         * The organisers' copy of a contact message (contract/site-administration.md 4.5): class 3
+         * for the pace, outside the per-recipient limits of email.md 9.
+         */
+        CONTACT,
         OPERATOR,
         /** The three emails about cases to subscribers and donors (contract/case-administration.md 12): class 4. */
         ANNOUNCEMENT,
@@ -50,14 +55,23 @@ public class EmailOutbox {
         }
     }
 
-    /** What to queue. {@code linkId} is the link the message carries; such a message is never sent once its link is dead. */
+    /**
+     * What to queue. {@code linkId} is the link the message carries; such a message is never sent
+     * once its link is dead. {@code replyTo} is the message's own Reply-To, or null for the
+     * configured one; a message with its own has no contact line in its footer (EM 2.5, 4.5).
+     */
     public record Queued(String kind, Category category, String recipient, Long accountId, Long giftId, Long linkId,
-                         EmailMessage message, String listUnsubscribe, Instant notBefore, Long caseId, Long pictureMediaId) {
+                         EmailMessage message, String listUnsubscribe, Instant notBefore, Long caseId, Long pictureMediaId, String replyTo) {
 
         /** A message that is not about a case. */
         public Queued(String kind, Category category, String recipient, Long accountId, Long giftId, Long linkId,
                       EmailMessage message, String listUnsubscribe, Instant notBefore) {
-            this(kind, category, recipient, accountId, giftId, linkId, message, listUnsubscribe, notBefore, null, null);
+            this(kind, category, recipient, accountId, giftId, linkId, message, listUnsubscribe, notBefore, null, null, null);
+        }
+
+        public Queued(String kind, Category category, String recipient, Long accountId, Long giftId, Long linkId,
+                      EmailMessage message, String listUnsubscribe, Instant notBefore, Long caseId, Long pictureMediaId) {
+            this(kind, category, recipient, accountId, giftId, linkId, message, listUnsubscribe, notBefore, caseId, pictureMediaId, null);
         }
 
         /** Never the recipient or the message. */
@@ -81,7 +95,7 @@ public class EmailOutbox {
      * oldest row of the highest class waiting.
      */
     static int priority(String kind, Category category) {
-        if (kind.equals("signup") || kind.equals("already_registered")) {
+        if (kind.equals("signup") || kind.equals("already_registered") || category == Category.CONTACT) {
             return SIGNUP_CLASS;
         }
         if (category == Category.ANNOUNCEMENT) {
@@ -120,10 +134,12 @@ public class EmailOutbox {
     public long queue(Queued queued, Instant now) {
         String origin = settings.publicOrigin();
         EmailMessage.Picture picture = queued.message().picture();
+        // A message with its own Reply-To has no contact line: a reply goes to its sender (site-administration.md 4.5).
+        String contactLine = queued.replyTo() == null ? settings.replyTo() : null;
         OutboxCipher.Rendered rendered = new OutboxCipher.Rendered(queued.message().language().tag(), queued.message().subject(),
-                EmailLayout.text(queued.message(), origin, settings.replyTo()), EmailLayout.html(queued.message(), origin, settings.replyTo()),
+                EmailLayout.text(queued.message(), origin, contactLine), EmailLayout.html(queued.message(), origin, contactLine),
                 queued.listUnsubscribe() == null ? "" : queued.listUnsubscribe(), picture == null ? null : picture.bytes(),
-                picture == null ? null : picture.contentType());
+                picture == null ? null : picture.contentType(), queued.replyTo());
         if (!rendered.listUnsubscribe().isEmpty() && !rendered.listUnsubscribe().startsWith(origin + "/")) {
             throw new IllegalStateException("a List-Unsubscribe address does not start with the configured public origin");
         }

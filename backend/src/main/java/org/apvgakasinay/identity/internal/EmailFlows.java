@@ -367,7 +367,7 @@ public class EmailFlows implements GiftMail {
                     wording().resetPassword(language(account.locale()), link("/auth/set-password", issued.token())), null, now), now);
             outcome = "sent";
         }
-        audit.eventWithin("account.reset_requested", AuditService.Outcome.SUCCESS, account == null ? null : account.id(), caller,
+        audit.aboutWithin("account.reset_requested", AuditService.Outcome.SUCCESS, account == null ? null : account.id(), caller,
                 details("outcome", outcome, "email_hash", addressHashHex(email)));
     }
 
@@ -527,7 +527,7 @@ public class EmailFlows implements GiftMail {
             done = false;
         }
         if (!Boolean.TRUE.equals(done)) {
-            audit.event("account.email_confirmation", AuditService.Outcome.REFUSED, link.accountId(), caller, details("reason", "link"));
+            audit.about("account.email_confirmation", AuditService.Outcome.REFUSED, link.accountId(), caller, details("reason", "link"));
             throw IdentityService.credentialInvalid();
         }
         if (link.purpose().equals("change")) {

@@ -15,11 +15,13 @@ public class AuditRepository {
         this.jdbc = jdbc;
     }
 
-    public void insert(AuditEvent event) {
-        jdbc.sql("""
+    /** Inserts one event and returns its number (contract/site-administration.md 3.1: a search's cursor names its record). */
+    public long insert(AuditEvent event) {
+        return jdbc.sql("""
                         insert into audit_event (event_type, outcome, actor_account_id, actor_operator, target_account_id,
                                                  client_address, request_id, details)
                         values (:type, :outcome, :actor, :operator, :target, :address, :requestId, :details::jsonb)
+                        returning id
                         """)
                 .param("type", event.type())
                 .param("outcome", event.outcome().name().toLowerCase())
@@ -29,7 +31,7 @@ public class AuditRepository {
                 .param("address", event.clientAddress())
                 .param("requestId", event.requestId())
                 .param("details", json(event.details()))
-                .update();
+                .query(Long.class).single();
     }
 
     /** A flat JSON object of text values, with keys in a stable order. */

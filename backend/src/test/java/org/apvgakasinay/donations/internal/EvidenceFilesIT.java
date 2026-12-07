@@ -463,8 +463,11 @@ class EvidenceFilesIT extends DonationIntegration {
         List<Map<String, Object>> records = sweepRecords();
         assertThat(records).hasSize(1);
         assertThat(records.get(0).get("outcome")).isEqualTo("success");
-        assertThat(records.get(0).get("actor_operator")).isEqualTo("retention-task");
+        // A scheduled task (contract/site-administration.md 3.1, B2): no actor and no operator, its name as the task detail.
+        assertThat(records.get(0).get("actor_operator")).isNull();
         com.fasterxml.jackson.databind.JsonNode written = org.apvgakasinay.support.Json.parse(String.valueOf(records.get(0).get("details")));
+        assertThat(written.get("task").asText()).isEqualTo("retention-task");
+        ((com.fasterxml.jackson.databind.node.ObjectNode) written).remove("task");
         List<String> names = new ArrayList<>();
         written.fieldNames().forEachRemaining(names::add);
         assertThat(names).containsExactlyInAnyOrder("stored", "bound", "held", "spared", "deleted_marked", "deleted_partial", "expired",

@@ -11,6 +11,7 @@ import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
 import org.apvgakasinay.shared.JsonBodies;
 import org.apvgakasinay.shared.NameCharacters;
+import org.apvgakasinay.shared.TextRules;
 import org.apvgakasinay.shared.ApiOperation;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -271,7 +272,7 @@ final class JsonRequest {
         if (length == 0 && required) {
             throw ApiException.invalid(field, "required", field + " is required");
         }
-        if (!text.equals(text.strip()) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text, lines)
+        if (TextRules.outerWhiteSpace(text) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text, lines)
                 || aName && NameCharacters.refused(text)) {
             throw ApiException.invalid(field, "invalid_format", field + " has surrounding white space, control characters or is not normalized");
         }
@@ -316,7 +317,7 @@ final class JsonRequest {
         if (length == 0) {
             throw ApiException.invalid(field, "required", field + " is required");
         }
-        if (!text.equals(text.strip()) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text, multiline)
+        if (TextRules.outerWhiteSpace(text) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || hasControl(text, multiline)
                 || NameCharacters.refused(text) || multiline && text.contains("\n\n\n")) {
             throw ApiException.invalid(field, "invalid_format", field + " has surrounding white space, a control or direction character, "
                     + "a line break where none is allowed, or is not normalized");

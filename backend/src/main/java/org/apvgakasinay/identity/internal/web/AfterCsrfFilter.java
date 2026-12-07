@@ -107,7 +107,8 @@ class AfterCsrfFilter extends OncePerRequestFilter {
                     || !identity.boundToThisIdentifier() || identity.staySignedIn() && account.isStaff();
             if (revoked) {
                 Sessions.end(request);
-                audit.record(AuditEvent.of("session.revoked", Outcome.REFUSED).account(identity.accountId())
+                // Ended by the server, not by its holder: the account as target (site-administration.md 3.1, B2).
+                audit.record(AuditEvent.of("session.revoked", Outcome.REFUSED).target(identity.accountId())
                         .request(caller.address(), caller.requestId()));
                 identity = null;
                 account = null;

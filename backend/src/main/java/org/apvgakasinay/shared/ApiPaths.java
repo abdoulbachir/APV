@@ -31,6 +31,11 @@ public final class ApiPaths {
      * {@code ETag}. Everything else under /api is public read.
      */
     public static boolean isNeverStored(String path) {
-        return isIdentity(path) || isDonations(path);
+        return isIdentity(path) || isDonations(path) || isContact(path);
+    }
+
+    /** The contact form (contract/site-administration.md 4.1): its answer is never stored. */
+    public static boolean isContact(String path) {
+        return path.equals("/api/contact");
     }
 }

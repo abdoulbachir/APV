@@ -14,6 +14,7 @@ import org.apvgakasinay.shared.ApiException;
 import org.apvgakasinay.shared.ApiOperation;
 import org.apvgakasinay.shared.JsonBodies;
 import org.apvgakasinay.shared.NameCharacters;
+import org.apvgakasinay.shared.TextRules;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -514,7 +515,7 @@ final class CaseAdminRequest {
         if (length == 0) {
             throw ApiException.invalid(field, "required", field + " is required");
         }
-        if (!text.equals(text.strip()) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || refused(text, multiline)) {
+        if (TextRules.outerWhiteSpace(text) || !Normalizer.isNormalized(text, Normalizer.Form.NFC) || refused(text, multiline)) {
             throw ApiException.invalid(field, "invalid_format", field + " has surrounding white space, a control or direction character, "
                     + "a line break where none is allowed, or is not normalized");
         }

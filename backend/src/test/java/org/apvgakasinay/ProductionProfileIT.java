@@ -126,7 +126,10 @@ class ProductionProfileIT {
                 .containsExactly("FUND/fund/active");
         assertThat(jdbc.sql("select count(*) from ledger_entry").query(Long.class).single()).isZero();
         assertThat(jdbc.sql("select version from flyway_schema_history order by installed_rank desc limit 1").query(String.class).single())
-                .isEqualTo("16");
+                .isEqualTo("17");
+        // Site administration (migration V17): no contact message and no counter row on a fresh database.
+        assertThat(jdbc.sql("select (select count(*) from contact_message) + (select count(*) from contact_throttle)").query(Long.class).single())
+                .isZero();
         // Super administration (migration V16): who published a version; no version, so nothing to name, on a fresh database.
         assertThat(jdbc.sql("select count(*) from information_schema.columns where table_name = 'payment_method_details' and column_name = 'published_by_account_id'")
                 .query(Long.class).single()).isEqualTo(1);
