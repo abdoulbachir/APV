@@ -7,10 +7,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.regex.Pattern;
 import org.apvgakasinay.audit.AuditService;
 import org.apvgakasinay.audit.AuditService.AuditEvent;
 import org.apvgakasinay.audit.AuditService.Outcome;
+import org.apvgakasinay.shared.EmailAddresses;
 import org.apvgakasinay.shared.TextRules;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,8 +33,6 @@ public class StaffAdministration {
 
     static final Duration ACTIVATION_VALIDITY = Duration.ofMinutes(60);
     static final Duration RESET_VALIDITY = Duration.ofMinutes(30);
-    private static final Pattern EMAIL = Pattern.compile(
-            "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$");
 
     /** A refusal the operator must read. Never contains a secret. */
     public static class Refused extends RuntimeException {
@@ -100,8 +98,8 @@ public class StaffAdministration {
         if (!role.equals("admin") && !role.equals("super_admin")) {
             throw new Refused("the role must be admin or super_admin");
         }
-        // The address rule of POST /admin/staff (EmailAddress: 6 to 254 characters and the pattern).
-        if (email == null || email.length() < 6 || email.length() > 254 || !EMAIL.matcher(email).matches()) {
+        // The address rule of every reader (I&S 2.1, EmailAddress: 6 to 254 characters and the rule).
+        if (!EmailAddresses.accepted(email)) {
             throw new Refused("that is not an email address this site accepts");
         }
         plainLine(displayName, 80, "the display name");

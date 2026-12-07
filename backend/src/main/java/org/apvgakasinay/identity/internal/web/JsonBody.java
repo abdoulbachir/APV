@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
+import org.apvgakasinay.shared.EmailAddresses;
 import org.apvgakasinay.shared.JsonBodies;
 import org.apvgakasinay.shared.TextRules;
 import tools.jackson.databind.json.JsonMapper;
@@ -16,8 +17,6 @@ import tools.jackson.databind.json.JsonMapper;
  */
 final class JsonBody {
 
-    static final Pattern EMAIL = Pattern.compile(
-            "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$");
     static final Pattern TOTP_CODE = Pattern.compile("^[0-9]{6}$");
     static final Pattern RECOVERY_CODE = Pattern.compile("^[A-Z2-7]{4}(-?[A-Z2-7]{4}){3}$");
 
@@ -104,9 +103,17 @@ final class JsonBody {
         return text;
     }
 
-    /** The server does not trim: an address with surrounding white space fails the pattern. */
+    /**
+     * An address (I&S 2.1): 6 to 254 characters ({@code too_short}, {@code too_long}), then the
+     * address rule ({@link EmailAddresses}), {@code invalid_format}. The server does not trim: an
+     * address with surrounding white space breaks the rule.
+     */
     String email(String name) {
-        return matching(name, 6, 254, EMAIL);
+        String text = text(name, EmailAddresses.MIN_LENGTH, EmailAddresses.MAX_LENGTH);
+        if (!EmailAddresses.wellFormed(text)) {
+            throw ApiException.invalid(name, "invalid_format", name + " has the wrong format");
+        }
+        return text;
     }
 
     /** A boolean property; absent is {@code fallback} when it is optional, refused with {@code required} when it is not. */
