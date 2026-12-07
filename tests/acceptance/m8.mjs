@@ -8,12 +8,14 @@
 // stored and nothing is queued. Then the fixes of the M8 review (c74fbf9): a draft's inactive
 // category, encoded words in the organisers' subject, no-break spaces at a name's ends, the
 // messages cursor, refusals on the messages screen, the audit filters at phone widths, a failed
-// event read, a tracking code joined to a letter. Fictional accounts only. Run last, after m7.mjs:
+// event read, a tracking code joined to a letter; the re-check's R1. Then the cleanup after M8: a
+// card number in a recipient label or the instructions, refused on the screen too, and every
+// subject written as encoded words. Fictional accounts only. Run last, after m7.mjs:
 // it reorders the categories and adds some.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, findSecrets, sleep, signIn, settle, waitHeading, waitForm, fill, submit, reachAccount, totpAt, mailTo, mailMessage, waitMail, donorByEmail } from './lib.mjs';
+import { assert, check, EVIDENCE, psql, profile, closeBrowser, secret, findSecrets, sleep, signIn, settle, waitHeading, waitForm, fill, submit, reachAccount, totpAt, mailTo, mailMessage, waitMail, donorByEmail, MAIL_API } from './lib.mjs';
 
 const ENV = 'A: dev profile, HTTP preview, local mail catcher', origin = 'http://127.0.0.1:4173', DB = 'apv-m1b-accept-dev';
 const ENV_B = 'B: production rules, HTTPS, email off', originB = 'https://localhost:8443', DB_B = 'apv-m1b-accept-prod';
@@ -512,6 +514,57 @@ await check('m8-fix-astral-letter', ENV, 'A tracking code right after or before 
 await PF.close();
 
 // ---------------------------------------------------------------- leaks (3.10, 4.4)
+// ---------------------------------------------------------------- cleanup after M8
+await check('m8-cleanup-recipient-card', ENV, 'A recipient label or the instructions holding a payment card number: refused over HTTP with card_number on that field, and on the details screen before anything is sent, each on its own field (aria-invalid); nothing published (cleanup; SI 6.2, SA 3.5, test 6.5)', async () => {
+  const method = 'orange_money', count = () => psql(DB, `select count(*) from payment_method_details where method_id = '${method}'`), before = count();
+  const fr = 'Envoyez le don à ce numéro fictif, puis signalez-le ici.';
+  const body = () => ({ replaces: null, instructions: { en: 'Send the gift to this fictional number, then report it here.', fr }, recipient: [{ labels: { en: 'Number', fr: 'Numéro' }, value: '+227 90 11 22 03', format: 'text' }], reauth: { currentPassword: 'not checked here', code: '000000' } });
+  const field = r => (r.fields ?? []).map(f => f.name + ':' + f.code).join('+'); const got = [];
+  for (const put of [b => { b.instructions.en = CARD; }, b => { b.instructions.fr = CARD; }, b => { b.recipient[0].labels.en = CARD; }, b => { b.recipient[0].labels.fr = CARD; }]) {
+    clear(); const b = body(); put(b); const r = await call(po, 'POST', `/admin/payment-methods/${method}/details`, b); got.push([r.status, field(r)]);
+  }
+  clear();
+  const want = [/^instructions\W*en:card_number$/, /^instructions\W*fr:card_number$/, /labels\W*en:card_number$/, /labels\W*fr:card_number$/];
+  assert.ok(got.every(([status, f], i) => status === 400 && want[i].test(f)), 'over HTTP: ' + JSON.stringify(got));
+  await po.goto(origin + `/admin/payment-methods/${method}`);
+  const box = po.locator('.staff-card').filter({ has: po.locator('h2', { hasText: /^Recipient details now$/ }) });
+  await box.locator('.sa-flow > button').click({ timeout: 15000 });
+  await box.locator('#details-en').fill(CARD); await box.locator('#details-fr').fill(fr);
+  await box.locator('#details-0-en').fill('Number'); await box.locator('#details-0-fr').fill(CARD); await box.locator('#details-0-value').fill('+227 90 11 22 03');
+  const t = Date.now(); await box.locator('.sa-steps button[type=submit]').click();
+  await box.locator('#details-0-fr[aria-invalid="true"]').waitFor({ timeout: 10000 });
+  const marked = (await box.locator('[aria-invalid="true"]').evaluateAll(es => es.map(e => e.id))).sort();
+  assert.deepEqual(marked, ['details-0-fr', 'details-en'], 'fields marked');
+  assert.equal(await box.locator('.sa-compare').count(), 0, 'went on to the comparison');
+  assert.equal(PO.sentPosts(t).filter(r => r.path.endsWith('/details')).length, 0, 'details sent');
+  assert.match(await box.innerText(), /card/i, 'no word about a card number');
+  assert.equal(count(), before, 'details published');
+  return `4 refused over HTTP (${got.map(g => g[1]).join(', ')}); on the screen ${marked.join(' and ')} marked, nothing sent`;
+});
+
+await check('m8-cleanup-subjects', ENV, 'A payment method name and an administrator\'s display name typed as email encoded words reach the owner\'s subjects exactly as typed, never decoded; each Subject header is written as UTF-8 encoded words only, every line within 76 characters (cleanup: every subject encoded, as F3 did for the organisers\' copy)', async () => {
+  const word = '=?utf-8?b?' + Buffer.from('Olive Owner').toString('base64') + '?=';
+  const id = `enc_${tag}`, person = `${word} Sample`, email = `encoded.${tag}@example.test`; const t = Date.now();
+  clear(); let r = await call(po, 'POST', '/admin/payment-methods', { id, labels: { en: word, fr: word }, currency: 'XOF', reauth: { currentPassword: owner.password, code: await code(owner) } });
+  assert.equal(r.status, 201, `method: ${r.status} ${r.code}`);
+  clear(); r = await call(po, 'POST', '/admin/staff', { email, displayName: person, canDisburse: false, locale: 'en', reauth: { currentPassword: owner.password, code: await code(owner) } });
+  assert.ok([200, 201].includes(r.status), `administrator: ${r.status} ${r.code}`); clear();
+  const end = Date.now() + 90000; let mails = [];
+  while (Date.now() < end) { mails = (await mailTo(owner.email)).filter(m => Date.parse(m.Created) >= t - 1000 && /^(Payment method .* created|Administrator added: )/.test(m.Subject)); if (mails.length >= 2) break; await sleep(1000); }
+  assert.equal(mails.length, 2, 'emails to the owner: ' + mails.map(m => m.Subject).join(' | '));
+  assert.deepEqual(mails.map(m => m.Subject).sort(), [`Administrator added: ${person}`, `Payment method ${word} created`], 'subjects not as typed');
+  const widths = [];
+  for (const m of mails) {
+    const raw = await (await fetch(`${MAIL_API}/message/${m.ID}/raw`)).text();
+    const lines = raw.split(/\r?\n\r?\n/)[0].split(/\r?\n/); const i = lines.findIndex(l => /^Subject:/i.test(l)); assert.ok(i >= 0, 'no Subject header');
+    const folded = [lines[i]]; for (let k = i + 1; k < lines.length && /^[ \t]/.test(lines[k]); k++) folded.push(lines[k]);
+    widths.push(...folded.map(l => l.length)); assert.ok(folded.every(l => l.length <= 76), 'a Subject line over 76 characters');
+    const words = folded.map((l, k) => (k ? l : l.replace(/^Subject:/i, '')).trim()).join(' ').split(/\s+/);
+    assert.ok(words.every(w => /^=\?UTF-8\?[QB]\?[^?\s]*\?=$/i.test(w)), 'a Subject not written as encoded words only: ' + m.Subject);
+  }
+  return `2 subjects as typed; ${widths.length} encoded lines, the longest ${Math.max(...widths)} characters`;
+});
+
 await check('m8-leaks', ENV, 'No card number, tracking code, password, authenticator secret or audit person filter in any URL, referrer, console line, storage, backend log line written by this script, audit record or outbox-free email of this run; no content-policy violation or page error', async () => {
   const hits = [];
   for (const P of every) {
