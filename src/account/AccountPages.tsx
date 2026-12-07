@@ -14,6 +14,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { formatDate } from '../utils/format';
 import { useMoney } from '../money/CurrencyContext';
 import { RequiredMark, RequiredNote } from '../forms/Required';
+import { isEmailAddress } from '../forms/text-rules';
 import { accountCopy, type AccountCopy } from './copy';
 import './account.css';
 
@@ -412,8 +413,8 @@ function GiftEmails() {
 /** Changing the address: the current password, then a link to the new one (email.md 7.1). */
 function ChangeAddress() {
   const { locale } = useI18n(); const c = accountCopy(locale); const e = emailCopy(locale);
-  const { busy, error, run } = useRun(); const [sent, setSent] = useState(false);
-  const [missing, setMissing] = useState<string[]>([]);
+  const { busy, error, setError, run } = useRun(); const [sent, setSent] = useState(false);
+  const [missing, setMissing] = useState<string[]>([]); const [badEmail, setBadEmail] = useState(false);
   const password = useRef<HTMLInputElement>(null);
   const passwordError = error?.code === 'invalid_credentials' ? message(c, error) : fieldMessage(c, error, 'currentPassword');
   const emailField = error?.fields.find(f => f.name === 'newEmail');
@@ -423,8 +424,10 @@ function ChangeAddress() {
     const form = event.currentTarget; const data = new FormData(form);
     const newEmail = String(data.get('newEmail') ?? '').trim(); const typed = String(data.get('currentPassword') ?? '');
     const empty = [!newEmail ? 'newEmail' : null, !typed ? 'currentPassword' : null].filter((x): x is string => !!x);
-    setMissing(empty);
+    setMissing(empty); setBadEmail(false);
     if (empty.length) { form.querySelector<HTMLElement>('#' + empty[0])?.focus(); return; }
+    // The address rule (I&S 2.1) before anything is sent, in the words of the server's refusal.
+    if (!isEmailAddress(newEmail)) { setError(null); setBadEmail(true); form.querySelector<HTMLElement>('#newEmail')?.focus(); return; }
     if (password.current) password.current.value = '';
     const result = await run(token => accountEmail.change(typed, newEmail, token, locale));
     if (result) { setSent(true); form.reset(); }
@@ -439,8 +442,9 @@ function ChangeAddress() {
     <form onSubmit={onSubmit} noValidate><fieldset disabled={busy}><RequiredNote />
       <div className="identity-field"><label htmlFor="newEmail">{e.newEmail}<RequiredMark /></label>
         <input id="newEmail" name="newEmail" type="email" autoComplete="email" required spellCheck={false} autoCapitalize="none"
-          aria-invalid={emailError || missing.includes('newEmail') ? true : undefined} aria-describedby={describe('newEmail', emailError)} />
+          aria-invalid={emailError || missing.includes('newEmail') || badEmail ? true : undefined} aria-describedby={describe('newEmail', emailError) ?? (badEmail ? 'newEmail-error' : undefined)} />
         {required('newEmail')}
+        {badEmail && <p className="identity-field-error" id="newEmail-error" role="alert">{c.fields.invalid_format}</p>}
         {emailError && <p className="identity-field-error" id="newEmail-server" role="alert">{emailError}</p>}</div>
       <div className="identity-field"><label htmlFor="currentPassword">{e.currentPassword}<RequiredMark /></label>
         <input ref={password} id="currentPassword" name="currentPassword" type="password" autoComplete="current-password" required

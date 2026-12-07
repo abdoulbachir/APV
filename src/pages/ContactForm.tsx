@@ -12,7 +12,7 @@ import { createIdentityClient, readIdentitySession } from '../api/identity-clien
 import { donations } from '../api/donation-client';
 import { siteAdmin, type ContactRequest, type ContactTopic, type SiteAdminError } from '../api/site-admin-client';
 import { ErrorSummary, FieldError, invalidProps, looksLikeCardNumber, noProblems, type FieldErrors, type Problems } from '../forms/FieldErrors';
-import { breaksNameRule, containsCardNumber, containsTrackingCode, CONTROL_BUT_LINE_BREAK, EMAIL_ADDRESS, GIFT_REFERENCE, length } from '../forms/text-rules';
+import { breaksNameRule, containsCardNumber, containsTrackingCode, CONTROL_BUT_LINE_BREAK, GIFT_REFERENCE, isEmailAddress, length } from '../forms/text-rules';
 import { readSignedIn, subscribeSignedIn } from '../identity/signed-in-signal';
 import { useI18n } from '../i18n/I18nContext';
 import { siteCopy } from './site-copy';
@@ -90,7 +90,7 @@ export function ContactForm() {
     if (length(name) < 1 || length(name) > 80) found['contact-name'] = f.nameInvalid;
     else if (breaksNameRule(name)) found['contact-name'] = f.nameChars;
     else if (looksLikeCardNumber(name)) found['contact-name'] = f.nameCard;
-    if (email.length < 6 || email.length > 254 || !EMAIL_ADDRESS.test(email)) found['contact-email'] = f.emailInvalid;
+    if (!isEmailAddress(email)) found['contact-email'] = f.emailInvalid;
     if (!isTopic(fields.topic)) found['contact-topic'] = f.topicInvalid;
     if (reference && containsTrackingCode(reference)) found['contact-reference'] = f.referenceWhole;
     else if (reference && !GIFT_REFERENCE.test(reference)) found['contact-reference'] = f.referenceInvalid;

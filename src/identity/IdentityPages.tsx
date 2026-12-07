@@ -9,6 +9,7 @@ import type { FormLease, SessionSnapshot } from './session-store';
 import { identityCopy } from './copy';
 import { makeAuthenticatorQr } from './local-qr';
 import { RequiredMark, RequiredNote } from '../forms/Required';
+import { isEmailAddress } from '../forms/text-rules';
 import { accountCopy } from '../account/copy';
 import { emailCopy } from './email-copy';
 import { linkTokenFor, forgetLinkToken, type LinkPath } from './link-token';
@@ -155,7 +156,9 @@ function useSubmission(lease:FormLease){
    }else setError(result.error);
   }finally{store.endSubmission();inFlight.current=false;if(alive.current)setBusy(false);}
  }
- return {busy,error,submit};
+ // A field the screen refuses before sending (the address rule, I&S 2.1): shown as the server's 400 would be, nothing sent.
+ function refuse(name:string){if(!inFlight.current)setError(new IdentityError('validation_error',400,[{name,code:'invalid_format'}]));}
+ return {busy,error,submit,refuse};
 }
 function textValue(data:FormData,name:string){return String(data.get(name)??'');}
 function clearSecret(form:HTMLFormElement,name:string){
@@ -176,11 +179,12 @@ function useErrorFocus(error:IdentityError|null){
 }
 function LoginForm({lease}:{lease:FormLease}){
  const t=useCopy();const a=accountCopy(useI18n().locale);const {refresh,setNotice}=useIdentitySession();
- const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
+ const {busy,error,submit,refuse}=useSubmission(lease);const ref=useErrorFocus(error);
  function onSubmit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();const form=e.currentTarget;const data=new FormData(form);
   // Stay signed in has an effect for donors only; the server decides (donor-accounts 4).
   const body={email:textValue(data,'email').trim(),password:textValue(data,'password'),...(data.get('staySignedIn')==='on'?{staySignedIn:true}:{})};
+  if(!isEmailAddress(body.email)){refuse('email');return;}
   clearSecret(form,'password');
   void submit('login',body,async()=>{setNotice(null);await refresh(true);});
  }
@@ -200,9 +204,10 @@ function Mark({kind}:{kind:'mail'|'check'}){
 // on the page the emailed link opens. No account exists until then.
 function RegisterForm({lease,onAccepted}:{lease:FormLease;onAccepted:(email:string)=>void}){
  const t=useCopy();const e=emailCopy(useI18n().locale);const {locale}=useI18n();const {setNotice}=useIdentitySession();
- const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
+ const {busy,error,submit,refuse}=useSubmission(lease);const ref=useErrorFocus(error);
  function onSubmit(ev:FormEvent<HTMLFormElement>){
   ev.preventDefault();const body={email:textValue(new FormData(ev.currentTarget),'email').trim(),locale};
+  if(!isEmailAddress(body.email)){refuse('email');return;}
   // The same answer for every address.
   void submit('register',body,()=>{setNotice(null);onAccepted(body.email);});
  }
@@ -224,11 +229,12 @@ function RegisterScreen(){
 /** "Resend email": one request per press, the same answer whatever the address (email.md 4.3). With no address known, it asks for one. */
 function ResendForm({lease,email}:{lease:FormLease;email?:string}){
  const t=useCopy();const e=emailCopy(useI18n().locale);
- const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
+ const {busy,error,submit,refuse}=useSubmission(lease);const ref=useErrorFocus(error);
  const [sent,setSent]=useState(false);
  function onSubmit(ev:FormEvent<HTMLFormElement>){
   ev.preventDefault();const typed=email??textValue(new FormData(ev.currentTarget),'email').trim();
   setSent(false);
+  if(!isEmailAddress(typed)){refuse('email');return;}
   void submit('resendSignUpLink',{email:typed},()=>{setSent(true);});
  }
  return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}>{email===undefined&&<><p>{e.resendIntro}</p><Field name="email" label={t.email} type="email" autoComplete="email" error={error}/></>}<FormError error={error}/>{sent&&<p className="identity-notice" role="status">{e.resent}</p>}<button className={email===undefined?'identity-primary':'identity-secondary identity-wide'} type="submit">{busy?t.busy:e.resend}</button></fieldset></form>;
@@ -375,11 +381,12 @@ export function AccountPage(){
 /** "Forgot your password?": always the same answer, whatever the address (email.md 5.1). */
 function ForgotForm({lease}:{lease:FormLease}){
  const t=useCopy();const e=emailCopy(useI18n().locale);
- const {busy,error,submit}=useSubmission(lease);const ref=useErrorFocus(error);
+ const {busy,error,submit,refuse}=useSubmission(lease);const ref=useErrorFocus(error);
  const [sent,setSent]=useState(false);
  function onSubmit(ev:FormEvent<HTMLFormElement>){
   ev.preventDefault();const email=textValue(new FormData(ev.currentTarget),'email').trim();
   setSent(false);
+  if(!isEmailAddress(email)){refuse('email');return;}
   void submit('requestPasswordReset',{email},()=>{setSent(true);});
  }
  return <form ref={ref} onSubmit={onSubmit}><fieldset disabled={busy}><RequiredNote/><Field name="email" label={t.email} type="email" autoComplete="username" error={error}/><FormError error={error}/>{sent&&<p className="identity-notice" role="status">{e.forgotSent}</p>}<button className="identity-primary" type="submit">{busy?t.busy:sent?e.forgotAgain:e.forgotSubmit}</button></fieldset></form>;

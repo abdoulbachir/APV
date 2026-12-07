@@ -4,6 +4,7 @@
 // correction screens are a later slice. No payment is ever taken here.
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { ErrorSummary, FieldError, invalidProps, length, looksLikeCardNumber, noProblems, type FieldErrors, type Problems } from '../forms/FieldErrors';
+import { isEmailAddress } from '../forms/text-rules';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
 import { donations, newIdempotencyKey, DonationError } from '../api/donation-client';
@@ -207,7 +208,7 @@ export function GivingPage() {
     if (offerEmail && wantsEmail) {
       const address = textOf('updatesEmail');
       if (!address) found.updatesEmail = k.emailRequired;
-      else if (address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) found.updatesEmail = k.emailFormat;
+      else if (!isEmailAddress(address)) found.updatesEmail = k.emailFormat;
     }
     if (mode === 'named') textRule('publicName', 2, 60, k.publicRequired);
     return found;

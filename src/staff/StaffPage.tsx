@@ -10,12 +10,11 @@ import { superAdmin, type StaffAccount, type StaffCreate, type StaffLink, type S
 import { useI18n } from '../i18n/I18nContext';
 import { fill, Flow, formatTime, LinkPanel, SuperAdmin, Text, typed, useEmailOn } from './super-admin-shared';
 import { superAdminCopy, type SuperAdminCopy } from './super-admin-copy';
-import { breaksNameRule, length } from '../forms/text-rules';
+import { breaksNameRule, isEmailAddress, length } from '../forms/text-rules';
 import '../donations/donations.css';
 import './staff.css';
 
 const PERMISSION = 'staff.manage';
-const EMAIL = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 // The name rule (contract/site-administration.md 6.1): control characters, U+2028, U+2029, and the
 // characters that change the direction of text or show as nothing; on the display name and the identity check.
 type Shown = { link: StaffLink; name: string; email: string };
@@ -127,7 +126,7 @@ function AddForm({ c, locale, submit }: { c: SuperAdminCopy; locale: Locale; sub
     event.preventDefault(); const data = new FormData(event.currentTarget);
     const email = typed(data, 'email'); const displayName = typed(data, 'displayName');
     const found: Record<string, string> = {};
-    if (email.length < 6 || email.length > 254 || !EMAIL.test(email)) found.email = c.staff.emailInvalid;
+    if (!isEmailAddress(email)) found.email = c.staff.emailInvalid;
     if (length(displayName) < 1 || length(displayName) > 80) found.displayName = c.staff.displayInvalid;
     else if (breaksNameRule(displayName)) found.displayName = c.chars;
     setProblems(found);

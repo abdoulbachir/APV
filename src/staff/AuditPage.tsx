@@ -8,7 +8,7 @@ import { Link } from 'react-router-dom';
 import type { Locale } from '../api/public-types';
 import { siteAdmin, type AuditActor, type AuditEvent, type AuditEventDetail, type AuditFilters, type AuditKind, type AuditOutcome, type AuditTarget, type SiteAdminError } from '../api/site-admin-client';
 import { useOrganizationZone } from '../forms/dates';
-import { EMAIL_ADDRESS as EMAIL } from '../forms/text-rules';
+import { isEmailAddress } from '../forms/text-rules';
 import { useI18n } from '../i18n/I18nContext';
 import { colon } from '../i18n/typography';
 import { superAdminCopy } from './super-admin-copy';
@@ -85,7 +85,7 @@ function AuditView({ s, locale }: { s: SiteAdminCopy; locale: Locale }) {
     if (draft.from && !DAY.test(draft.from)) found.from = a.dayInvalid;
     if (draft.to && !DAY.test(draft.to)) found.to = a.dayInvalid;
     if (!found.from && !found.to && draft.from && draft.to && draft.from > draft.to) found.from = a.fromAfterTo;
-    if (draft.person.trim() && (!EMAIL.test(draft.person.trim()) || draft.person.trim().length > 254)) found.person = a.personInvalid;
+    if (draft.person.trim() && !isEmailAddress(draft.person.trim())) found.person = a.personInvalid;
     setProblems(found);
     if (Object.keys(found).length) { focusFirst(Object.keys(found).map(key => 'audit-' + key)); return; }
     void search(filtersOf(draft), true);

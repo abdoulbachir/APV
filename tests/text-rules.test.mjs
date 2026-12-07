@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { breaksNameRule, containsCardNumber, containsTrackingCode, CONTROL_BUT_LINE_BREAK, GIFT_REFERENCE } from '../src/forms/text-rules.ts';
+import { readFileSync } from 'node:fs';
+import { breaksNameRule, containsCardNumber, containsTrackingCode, CONTROL_BUT_LINE_BREAK, EMAIL_ADDRESS, GIFT_REFERENCE, isEmailAddress } from '../src/forms/text-rules.ts';
 
 // The examples of contract/site-administration.md 4.1 and 6.1 and contract/tests/site-admin-acceptance.md.
 test('the name rule refuses direction and invisible characters, keeps ZWNJ and ZWJ (SI 6.1, test 6.1)', () => {
@@ -75,4 +76,21 @@ test('a gift reference and the message line rule', () => {
   for (const bad of ['ABCD-234', 'ABCD-2345-EFGH', 'abcd-2345', 'ABCI-2345']) assert.ok(!GIFT_REFERENCE.test(bad), bad);
   assert.equal(CONTROL_BUT_LINE_BREAK.test('Line one\nline two'), false);
   for (const bad of ['a\tb', 'a\rb', 'a\u2028b', 'a\u2029b', 'a\u0085b']) assert.equal(CONTROL_BUT_LINE_BREAK.test(bad), true, JSON.stringify(bad));
+});
+
+// Contract 0.13.1 (I&S 2.1): the one list of addresses to accept and refuse, read from the contract, not copied.
+test('every form\'s address rule takes the accepted addresses of contract/tests/email-addresses.json and refuses the others', () => {
+  const list = JSON.parse(readFileSync(new URL('../contract/tests/email-addresses.json', import.meta.url), 'utf8'));
+  assert.ok(list.accepted.length > 0 && list.refused.length > 0);
+  for (const { address, why } of list.accepted) assert.equal(isEmailAddress(address), true, `${JSON.stringify(address)}: ${why}`);
+  for (const { address, why } of list.refused) assert.equal(isEmailAddress(address), false, `${JSON.stringify(address)}: ${why}`);
+});
+
+test('EMAIL_ADDRESS is openapi.yaml EmailAddress\'s pattern, with its length bounds', () => {
+  const yaml = readFileSync(new URL('../contract/openapi.yaml', import.meta.url), 'utf8');
+  const schema = /\n    EmailAddress:\n[\s\S]*?\n      minLength: (\d+)\n      maxLength: (\d+)\n      pattern: '((?:[^']|'')*)'\n/.exec(yaml);
+  assert.ok(schema, 'EmailAddress not found in openapi.yaml');
+  assert.equal(EMAIL_ADDRESS.source, new RegExp(schema[3].replaceAll("''", "'")).source);
+  assert.deepEqual([Number(schema[1]), Number(schema[2])], [6, 254]);
+  assert.equal(isEmailAddress('a@b.co'), true); assert.equal(isEmailAddress('a@b.c'), false, 'five characters');
 });

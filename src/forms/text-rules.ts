@@ -88,5 +88,16 @@ export const GIFT_REFERENCE = new RegExp(`^${CODE}{4}-${CODE}{4}$`);
 /** Length in characters as the server counts them (code points). */
 export const length = (text: string) => [...text].length;
 
-/** The address rule of I&S 2.1 as the screens check it (6 to 254 characters is checked apart). */
-export const EMAIL_ADDRESS = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+/**
+ * The address rule of I&S 2.1, openapi.yaml EmailAddress's pattern (0.13.1): only an address mail can
+ * be sent to. Before the "@" a dot-atom of at most 64 characters, so no dot first, last or two in a
+ * row; after it two or more labels of letters, digits and hyphens (no hyphen first or last), the last
+ * not all digits. No quoted part, address literal or display name. Use isEmailAddress, which also
+ * checks the length.
+ */
+export const EMAIL_ADDRESS = /^(?=[^@]{1,64}@)[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+(?![0-9]+$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+/**
+ * The one address check of every form that takes an address, after the form's usual trim: 6 to 254
+ * characters and EMAIL_ADDRESS (contract/tests/email-addresses.json is its list of examples).
+ */
+export const isEmailAddress = (text: string) => text.length >= 6 && text.length <= 254 && EMAIL_ADDRESS.test(text);

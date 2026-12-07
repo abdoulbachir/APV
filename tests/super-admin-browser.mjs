@@ -366,6 +366,12 @@ async function staffScreens(browser, locale, theme, width) {
       assert.equal(await add.locator('#staff-new-name').getAttribute('aria-invalid'), 'true');
     }
     assert.equal(s.posts('/api/admin/staff').length, 0, 'a name with a direction or invisible character sent'); await add.locator('#staff-new-name').fill('Browser Added');
+    // Contract 0.13.1 (I&S 2.1): a dot last before the "@" is refused on the field; nothing sent.
+    await add.locator('#staff-new-email').fill('sample.@example.org'); await add.locator('form button[type=submit]').click();
+    await add.locator('#staff-new-name-error').waitFor({ state: 'detached' }); await add.locator('#staff-new-email-error').waitFor();
+    assert.equal(await add.locator('#staff-new-email-error').innerText(), t(locale, 'Write an email address.', '\u00c9crivez une adresse e-mail.'));
+    assert.equal(await add.locator('#staff-new-email').getAttribute('aria-invalid'), 'true'); assert.equal(await add.locator('.sa-recheck').count(), 0, 'went on with a refused address');
+    assert.equal(s.posts('/api/admin/staff').length, 0, 'a refused address was sent');
     await add.locator('#staff-new-email').fill('added@example.invalid'); await add.locator('#staff-new-disburse').check(); await add.locator('#staff-new-locale').selectOption('fr');
     await add.locator('form button[type=submit]').click();
     await recheck(add, PASSWORD, '121212');
