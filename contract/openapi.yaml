@@ -12283,7 +12283,9 @@ components:
         dots between them, never first, last or two in a row; after it, two or more labels of
         letters, digits and hyphens, each 1 to 63 characters with no hyphen first or last, the
         last label not all digits. No quoted part, no address literal, no display name.
-        `tests/email-addresses.json` lists addresses this rule must accept and refuse.
+        `tests/email-addresses.json` lists addresses this rule must accept and refuse, with the
+        field code of each refusal: `too_short` or `too_long` for the length, `invalid_format`
+        for the form.
       type: string
       minLength: 6
       maxLength: 254

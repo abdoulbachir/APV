@@ -412,7 +412,9 @@ for (const { address, why } of addresses.accepted ?? []) {
   const errors = check({ $ref: '#/components/schemas/EmailAddress' }, address);
   if (errors.length > 0) fail(`EmailAddress refuses "${address}" (${why}), which it must accept: ${errors[0]}`);
 }
-for (const { address, why } of addresses.refused ?? []) {
+for (const { address, why, code } of addresses.refused ?? []) {
+  const expected = address.length < 6 ? 'too_short' : address.length > 254 ? 'too_long' : 'invalid_format';
+  if (code !== expected) fail(`tests/email-addresses.json: "${address}" (${why}) must name the field code ${expected}, not ${code}`);
   if (check({ $ref: '#/components/schemas/EmailAddress' }, address).length === 0) fail(`EmailAddress accepts "${address}" (${why}), which it must refuse`);
 }
 

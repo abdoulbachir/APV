@@ -1,5 +1,5 @@
 {
-  "description": "Addresses the EmailAddress rule (openapi.yaml, I&S 2.1, since 0.13.1) must accept and refuse. One list for the contract's check, the backend and the frontend. Every accepted address must also be one the backend's mail library takes as a recipient. All are fictional.",
+  "description": "Addresses the EmailAddress rule (openapi.yaml, I&S 2.1, since 0.13.1) must accept and refuse. One list for the contract's check, the backend and the frontend. Each refused address has the field code the server answers with 400: too_short or too_long for the length (6 to 254), invalid_format for the form. Every accepted address must also be one the backend's mail library takes as a recipient. All are fictional.",
   "accepted": [
     {
       "address": "sample.donor@example.org",
@@ -57,102 +57,127 @@
   "refused": [
     {
       "address": ".sample@example.org",
+      "code": "invalid_format",
       "why": "a dot first"
     },
     {
       "address": "sample.@example.org",
+      "code": "invalid_format",
       "why": "a dot last before the @ (the M8 cleanup check's P1)"
     },
     {
       "address": "sam..ple@example.org",
+      "code": "invalid_format",
       "why": "two dots in a row"
     },
     {
       "address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.org",
+      "code": "invalid_format",
       "why": "65 characters before the @"
     },
     {
       "address": "donor@example.123",
+      "code": "invalid_format",
       "why": "a last label of digits only"
     },
     {
       "address": "donor@192.168.0.1",
+      "code": "invalid_format",
       "why": "a numeric address without brackets"
     },
     {
       "address": "donor@[192.168.0.1]",
+      "code": "invalid_format",
       "why": "an address literal"
     },
     {
       "address": "\"sample donor\"@example.org",
+      "code": "invalid_format",
       "why": "a quoted part"
     },
     {
       "address": "Sample Donor <sample.donor@example.org>",
+      "code": "invalid_format",
       "why": "a display name"
     },
     {
       "address": "sample donor@example.org",
+      "code": "invalid_format",
       "why": "a space"
     },
     {
       "address": " sample.donor@example.org",
+      "code": "invalid_format",
       "why": "a space first (never trimmed)"
     },
     {
       "address": "sample.donor@example.org\t",
+      "code": "invalid_format",
       "why": "a tab last (never trimmed)"
     },
     {
       "address": "sample.donor",
+      "code": "invalid_format",
       "why": "no @"
     },
     {
       "address": "a@b@example.org",
+      "code": "invalid_format",
       "why": "two @"
     },
     {
       "address": "@example.org",
+      "code": "invalid_format",
       "why": "nothing before the @"
     },
     {
       "address": "sample.donor@example",
+      "code": "invalid_format",
       "why": "a single label after the @"
     },
     {
       "address": "sample.donor@example.org.",
+      "code": "invalid_format",
       "why": "a dot last after the @"
     },
     {
       "address": "sample.donor@example..org",
+      "code": "invalid_format",
       "why": "an empty label"
     },
     {
       "address": "sample.donor@-example.org",
+      "code": "invalid_format",
       "why": "a hyphen first in a label"
     },
     {
       "address": "sample.donor@example-.org",
+      "code": "invalid_format",
       "why": "a hyphen last in a label"
     },
     {
       "address": "sample.donor@exam_ple.org",
+      "code": "invalid_format",
       "why": "an underscore after the @"
     },
     {
       "address": "donor@dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.org",
+      "code": "invalid_format",
       "why": "a label of 64 characters"
     },
     {
       "address": "d\u00e9sir\u00e9@example.org",
+      "code": "invalid_format",
       "why": "not ASCII"
     },
     {
       "address": "a@b.c",
+      "code": "too_short",
       "why": "five characters"
     },
     {
       "address": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.cccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.org",
+      "code": "too_long",
       "why": "255 characters"
     }
   ]
