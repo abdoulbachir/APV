@@ -122,7 +122,16 @@ await check('m3-picture', ENV, 'A picture uploaded is stored hidden; showing it 
   assert.ok(listed.avatarUrl, 'the picture is public'); assert.equal(listed.avatarAlt, description); assert.equal(listed.avatarAltLanguage, 'en');
   await guest.goto(origin + '/fund#donors'); const img = guest.locator('img.donor-dot[alt="' + description + '"]'); await img.waitFor({ timeout: 15000 });
   assert.equal(await img.getAttribute('lang'), 'en');
-  assert.equal(await img.evaluate(e => e.complete && e.naturalWidth > 0), true);
+  // The image is laid out before it has loaded: wait for its load (or error), then say what the picture's address answered.
+  const loaded = await img.evaluate(e => new Promise(resolve => {
+    const done = () => resolve({ complete: e.complete, width: e.naturalWidth });
+    if (e.complete && e.naturalWidth > 0) return done();
+    e.addEventListener('load', done, { once: true }); e.addEventListener('error', done, { once: true }); setTimeout(done, 15000);
+  }));
+  if (!(loaded.complete && loaded.width > 0)) {
+    const status = await guest.evaluate(async src => { try { const r = await fetch(src, { cache: 'no-store' }); return `${r.status} ${r.headers.get('content-type')}`; } catch (e) { return String(e); } }, await img.getAttribute('src'));
+    assert.fail(`the picture did not load within 15 s: complete ${loaded.complete}, width ${loaded.width}; its address answers ${status}`);
+  }
   return `shown at ${listed.avatarUrl} with its description`;
 });
 
