@@ -143,7 +143,7 @@ The screen shows each type in words, in English and French; a type it does not k
 | `email` | The address to answer to: 6 to 254 characters, the address rule of I&S 2.1 (as `POST /admin/staff`) |
 | `topic` | `gift` (a gift), `case` (a case), `giving` (giving another way), `other` (something else) |
 | `giftReference` | Optional. A gift's reference, the first two groups of its tracking code (`DonationReference`, such as `ABCD-2345`). **[M8 design, D10]** A whole tracking code is 400 with field code `tracking_code`: it is the secret that shows a gift's status (DL 5), and the organisers never need it. |
-| `message` | 10 to 2,000 characters, in Unicode NFC. The text rule of DL 3.3, except that line breaks are allowed: U+000A only; a carriage return, U+2028 and U+2029 are `invalid_format`, never converted. **[M8 design, D11]** A message that contains a payment card number is 400 `card_number`, and one that contains a whole tracking code is 400 `tracking_code`; neither is stored or logged. The rules, which err toward refusing (the page says why): **a card number** is any 13 to 19 digits in a row, single spaces or dashes between digits ignored, with a valid check digit, looked for from every starting digit and at every length; **a tracking code** is five groups of four characters of the code's alphabet (DL 5), case ignored, separated by a dash, a space or nothing, standing alone: not preceded or followed by a letter or a digit, so a longer number or token is not one. |
+| `message` | 10 to 2,000 characters, in Unicode NFC. The text rule of DL 3.3, except that line breaks are allowed: U+000A only; a carriage return, U+2028 and U+2029 are `invalid_format`, never converted. **[M8 design, D11]** A message that contains a payment card number is 400 `card_number`, and one that contains a whole tracking code is 400 `tracking_code`; neither is stored or logged. The rules, which err toward refusing (the page says why): **a card number** is any 13 to 19 digits in a row, single spaces or dashes between digits ignored, with a valid check digit, looked for from every starting digit and at every length; **a tracking code** is five groups of four characters of the code's alphabet (DL 5), case ignored, separated by a dash, a space or nothing, standing alone: not preceded or followed by a letter or a digit, so a longer number or token is not one. **[As built, written down after the M8 re-check R1]** A letter or a digit is any character of Unicode's letter or number categories (L, N), in any script, ½ included, read as one whole character: one outside the Basic Multilingual Plane (U+1D400, U+10437, U+1D7CE) counts like any other. A symbol, an emoji or a lone surrogate is neither. |
 | `website` | **[M8 design, D9]** The hidden field of 4.4. People leave it empty or leave it out. Any text is accepted there, of any length within the body's 16 KiB. |
 
 Accepted: 202, with no body. The message is stored with the instant, the language of the page (`Accept-Language`, `en` or `fr`) and, **[M8 design, D17]** when the session is fully signed in, the account. No other request of this contract creates a message.
@@ -241,14 +241,14 @@ Each field's whole rule, so nothing is left to guess:
 |---|---|---|---|---|
 | Display name, identity check | Not required (0.12.1) | Yes | Yes | No (0.12.1) |
 | Payment method names | Yes | Yes | Yes | Yes |
-| Recipient labels and values | Yes | Yes | Yes | Values (6.2) |
+| Recipient labels and values | Yes | Yes | Yes | Yes (6.2) |
 | Category labels | Yes | Yes | Yes | Yes |
 | Contact name | Yes | Yes | Yes | Yes |
 | Contact message | Yes | Yes, line breaks (U+000A) allowed | No | Anywhere inside it (4.1) |
 
 ### 6.2 Recipient values
 
-**[Approved, M8A O1]** Unchanged, and now written down in SA 3.5: every recipient value, label and instruction is in Unicode NFC, and a recipient value that is a payment card number is refused with `card_number`, on the screen, over HTTP and in the operator's definition file. A bank account number of that shape is refused too: bank details are not shown in this version (design doc, section 8).
+**[Approved, M8A O1]** Unchanged, and now written down in SA 3.5: every recipient value, label and instruction is in Unicode NFC, and a recipient value, a recipient label or the instructions in either language that is a payment card number is refused with `card_number`, on the screen, over HTTP and in the operator's definition file. **[As built since 0.12.0, written down after M8]** 0.13.0 named the values only; the server has always refused all three. A bank account number of that shape is refused too: bank details are not shown in this version (design doc, section 8).
 
 ### 6.3 Where errors show
 

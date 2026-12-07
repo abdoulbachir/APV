@@ -112,6 +112,18 @@ Additions, and two narrowings. `Permission` gains `categories.manage`; `audit.re
 | Nb | Test 2.15 wording | A new case, or one changing to `housing` |
 | Nc | `audit.event_opened`'s target; deletion frees places | Owner answer B5; SI 5.3 |
 
+## After the independent review: wording as built
+
+The independent review (vault, "M8 Independent Acceptance Report (c74fbf9)") and its re-checks found no contract defect. Three points are written down as built and decided; no operation, schema or version changes.
+
+| Point | Where |
+|---|---|
+| White space is every character with Unicode's White_Space property, the no-break spaces included (owner decision of 2026-12-06 on F4) | DL 3.3; test 6.6b |
+| A recipient label and the instructions that are a payment card number are refused like a value, as the server has done since 0.12.0 | SI 6.1, 6.2; SA 3.5; test 6.5 |
+| The letter or digit beside a tracking code is a whole character of Unicode's L or N categories, in any script (re-check R1) | SI 4.1; test 4.4c |
+
+The owner kept F2 as written: card numbers and tracking codes are found with a single space or dash between groups (SI 4.1, D11).
+
 ## For the backend build
 
 A category write path with locks (8.1) and the audit events of section 9; the audit read with its kinds table (3.2), page by `id`, and `audit.searched`; a `contact_message` table (identifier `cmsg_…`, the fields of 5.1, `account_id` nullable, `answered_at`, `answered_by_account_id`), its counters, brake and daily expiry; the organisers' email kind in class 3; the name rule of 6.1 wherever a display name, identity check, method name or recipient label or value is accepted. From the review: an index on `audit_event.actor_account_id` for the person filter; the `email_outbox` category check widened for the organisers' copy, with a per-row `Reply-To`; `Permissions.operational` returning the three permissions; the actor recording of 3.1 (B2, R1, R2), which changes `AuditEvent.account()` and the identity, task and sweep writers, and the integration tests that read the actor and target columns; the signed cursor of 3.1 (R3), with the audit insert returning the record's number; a scope-aware maintenance delete (or a table of their own) so the daily contact rows are kept 25 hours.
