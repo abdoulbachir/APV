@@ -1,6 +1,6 @@
 # Private test site under production rules
 
-Runs the whole application in Docker on one machine, the way production would behave: HTTPS, no development profile, no fictional data, staff accounts created with the operator command. Email is off and public sign-up closed unless you set them up (see "Email"). It is for testing by hand (`M1B Manual Test Checklist`) before any real deployment.
+Runs the whole application in Docker on one machine, the way production would behave: HTTPS, no development profile, no fictional data, staff accounts created with the operator command. Email is off and public sign-up closed unless you set them up (see "Email"). It is for testing by hand (the manual test rounds, the latest `Manual Test Round 3 (production order)`) before any real deployment.
 
 **It is not the production deployment.** Backups, monitoring, updates, a separate database role and hosting are not addressed here. Wipe it when testing is over.
 
@@ -59,9 +59,9 @@ The first operator command marks the database as real, for ever.
 
 ## What testers will see
 
-- **No cases**, only the general fund, which a migration creates on every database. This database holds no fictional data and none can be loaded into it. Cases appear when case administration exists (milestone 4).
+- **No fictional data**, and none can be loaded into this database. The migrations create only what every database has: the general fund, the six starting categories, the three currencies and the fixed euro rate. Cases, payment methods, the US dollar rate and the team are entered by hand, as on the real site.
 - **Gifts to the general fund** work as on the real site once a payment method is active: a visitor reports a gift with a screenshot, keeps the tracking code, and staff review it at `/admin/donations`. Staff can also record a gift by hand.
-- **Payment methods** are set with the operator commands of `backend/README.md` (`payment-method-create`, `payment-method-publish-details`, `payment-method-activate`), until their screens exist (milestone 5). On a test site use invented recipient details, and answer the eligibility questions of `payment-method-activate` with "test site".
+- **Payment methods** are set by the super administrator at `/admin/payment-methods`: created, their recipient details published, then activated with an attestation. On a test site use invented recipient details, and say "test site" in the attestation. The operator commands of `backend/README.md` (`payment-method-create`, `payment-method-publish-details`, `payment-method-activate`) still work.
 - **The team on the About page** is managed by staff at `/admin/team`, photos included. Screenshots and photos are kept in the `apv-test-evidence` and `apv-test-team-photos` volumes.
 - **Cases** are written by administrators and reviewed by the super administrator at `/admin/cases` (contract 0.9.0). Case pictures are kept in the `apv-test-case-pictures` volume. Emails about new cases go only to accounts that turned them on.
 - **"Create an account"** is closed while email is off (the default): sign-up works only by an emailed link, so without email no donor account can be created, and visitors give without one. With email set up and `APV_REGISTRATION_OPEN=true` it opens, together with "Forgot your password?", gift emails and change of address (see "Email").
