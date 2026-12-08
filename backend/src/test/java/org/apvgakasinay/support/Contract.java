@@ -1,5 +1,7 @@
 package org.apvgakasinay.support;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -44,6 +46,13 @@ public final class Contract {
 
     public String version() {
         return document.at("/info/version").asText();
+    }
+
+    /** A schema of {@code components/schemas} as written in the contract, for a test that reads its keywords. */
+    public JsonNode schema(String name) {
+        JsonNode schema = document.at("/components/schemas/" + name);
+        assertThat(schema.isMissingNode()).as("the contract's schema " + name).isFalse();
+        return schema;
     }
 
     /** Returns the violations of a response body against a named schema. Empty means valid. */

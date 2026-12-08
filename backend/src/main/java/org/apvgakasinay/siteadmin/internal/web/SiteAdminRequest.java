@@ -5,10 +5,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import org.apvgakasinay.shared.ApiException;
 import org.apvgakasinay.shared.ApiOperation;
+import org.apvgakasinay.shared.EmailAddresses;
 import org.apvgakasinay.shared.JsonBodies;
 import org.apvgakasinay.shared.TextRules;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,9 +28,6 @@ final class SiteAdminRequest {
     static final Pattern MESSAGE_ID = Pattern.compile("^cmsg_[A-Za-z0-9]{22}$");
     static final Pattern EVENT_ID = Pattern.compile("^[1-9][0-9]{0,17}$");
     static final Set<String> BOTH = Set.of("en", "fr");
-    /** The address rule of identity-and-security.md 2.1, as {@code POST /admin/staff} checks it. */
-    static final Pattern EMAIL = Pattern.compile(
-            "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$");
     static final Pattern DAY = Pattern.compile("^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$");
     static final Pattern AUDIT_CURSOR = Pattern.compile("^[A-Za-z0-9._-]{1,256}$");
 
@@ -189,7 +188,11 @@ final class SiteAdminRequest {
         return ids;
     }
 
-    /** An email address (EmailAddress): 6 to 254 characters and the address rule; null when absent and {@code optional}. */
+    /**
+     * An email address (EmailAddress): 6 to 254 code points and the address rule ({@link
+     * EmailAddresses#refusal}); null when absent and {@code optional}. Empty is {@code required}
+     * where the address is required and {@code too_short} where it is optional (I&S 2.1, 0.13.2).
+     */
     String email(String name, boolean optional) {
         String field = prefix + name;
         Object value = values.get(name);
@@ -202,14 +205,16 @@ final class SiteAdminRequest {
         if (!(value instanceof String text)) {
             throw ApiException.invalid(field, "invalid_type", field + " must be text");
         }
-        if (text.length() < 6) {
-            throw ApiException.invalid(field, text.isEmpty() ? "required" : "too_short", field + " is too short");
+        if (text.isEmpty() && !optional) {
+            throw ApiException.invalid(field, "required", field + " is required");
         }
-        if (text.length() > 254) {
-            throw ApiException.invalid(field, "too_long", field + " is too long");
-        }
-        if (!EMAIL.matcher(text).matches()) {
-            throw ApiException.invalid(field, "invalid_format", field + " is not an email address this site accepts");
+        Optional<EmailAddresses.Refusal> refusal = EmailAddresses.refusal(text);
+        if (refusal.isPresent()) {
+            throw ApiException.invalid(field, refusal.get().code(), field + switch (refusal.get()) {
+                case TOO_SHORT -> " is too short";
+                case TOO_LONG -> " is too long";
+                case INVALID_FORMAT -> " is not an email address this site accepts";
+            });
         }
         return text;
     }

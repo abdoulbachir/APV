@@ -35,7 +35,10 @@ public class AuditCursors {
     }
 
     public String issue(Position position, long account, String filters) {
-        String numbers = position.search() + ":" + position.lastShown();
+        return cursor(position.search() + ":" + position.lastShown(), account, filters);
+    }
+
+    private String cursor(String numbers, long account, String filters) {
         return ENCODER.encodeToString(numbers.getBytes(StandardCharsets.UTF_8)) + "." + ENCODER.encodeToString(signature(numbers, account, filters));
     }
 
@@ -46,15 +49,21 @@ public class AuditCursors {
             return Optional.empty();
         }
         String numbers;
-        byte[] given;
         try {
             numbers = new String(DECODER.decode(cursor.substring(0, dot)), StandardCharsets.UTF_8);
-            given = DECODER.decode(cursor.substring(dot + 1));
         } catch (IllegalArgumentException notBase64) {
             return Optional.empty();
         }
         var matched = NUMBERS.matcher(numbers);
-        if (!matched.matches() || !MessageDigest.isEqual(given, signature(numbers, account, filters))) {
+        if (!matched.matches()) {
+            return Optional.empty();
+        }
+        // Only the cursor exactly as issued (SI: a cursor this server did not give is refused). The
+        // last character of a part can carry bits that no byte uses, and the decoder ignores them, so
+        // one cursor has other spellings that decode alike: the numbers and the signature are issued
+        // again and the whole text compared, in constant time, never the decoded bytes alone.
+        byte[] issued = cursor(numbers, account, filters).getBytes(StandardCharsets.UTF_8);
+        if (!MessageDigest.isEqual(issued, cursor.getBytes(StandardCharsets.UTF_8))) {
             return Optional.empty();
         }
         return Optional.of(new Position(Long.parseLong(matched.group(1)), Long.parseLong(matched.group(2))));
