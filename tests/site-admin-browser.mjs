@@ -546,6 +546,14 @@ async function contactScreens(browser, locale, theme, width) {
     }
     assert.match(await fieldSays('contact-reference'), t(locale, /whole tracking code/, /code de suivi complet/));
     assert.equal(s.posts('/api/contact').length, 0, 'a refused message was sent');
+    // Contract 0.13.1 (I&S 2.1): a dot last before the "@" is refused on the field, every other field right; nothing sent.
+    await fill({ 'contact-email': 'sample.@example.org', 'contact-reference': 'abcd-2345', 'contact-message': 'Hello,\nI write about my gift.' });
+    await send.click(); await page.locator('#contact-message-error').waitFor({ state: 'detached' }); await page.locator('#contact-email-error').waitFor();
+    assert.equal(await fieldSays('contact-email'), t(locale, 'Write an email address, such as name@example.org.', '\u00c9crivez une adresse e-mail, comme nom@exemple.org.'));
+    assert.equal(await page.locator('#contact-email').getAttribute('aria-invalid'), 'true');
+    assert.equal(await page.locator('#contact-message').getAttribute('aria-invalid'), null);
+    assert.equal(s.posts('/api/contact').length, 0, 'a refused address was sent');
+    await fill({ 'contact-email': 'sender@example.invalid' });
 
     // Test 4.1: a gift with its reference (typed in lower case), in the page's language; 202 confirms and empties the form.
     await fill({ 'contact-reference': 'abcd-2345', 'contact-message': 'Hello,\nI write about my gift.' });

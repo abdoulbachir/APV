@@ -4,6 +4,7 @@
 // correction screens are a later slice. No payment is ever taken here.
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { ErrorSummary, FieldError, invalidProps, length, looksLikeCardNumber, noProblems, type FieldErrors, type Problems } from '../forms/FieldErrors';
+import { addressAsTyped, isEmailAddress } from '../forms/text-rules';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
 import { donations, newIdempotencyKey, DonationError } from '../api/donation-client';
@@ -205,9 +206,9 @@ export function GivingPage() {
     textRule('paymentReference', 1, 64, null);
     textRule('contact', 3, 120, null);
     if (offerEmail && wantsEmail) {
-      const address = textOf('updatesEmail');
+      const address = addressAsTyped(data.get('updatesEmail'));
       if (!address) found.updatesEmail = k.emailRequired;
-      else if (address.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) found.updatesEmail = k.emailFormat;
+      else if (!isEmailAddress(address)) found.updatesEmail = k.emailFormat;
     }
     if (mode === 'named') textRule('publicName', 2, 60, k.publicRequired);
     return found;
@@ -238,7 +239,7 @@ export function GivingPage() {
       ...(String(data.get('paymentReference')).trim() ? { paymentReference: String(data.get('paymentReference')).trim() } : {}),
       ...(String(data.get('contact')).trim() ? { contact: String(data.get('contact')).trim() } : {}),
       // Read again at sending: a report made while signed in never carries it (email.md 6.1).
-      ...(offerEmail && wantsEmail && !readSignedIn() ? { updatesEmail: String(data.get('updatesEmail')).trim() } : {}),
+      ...(offerEmail && wantsEmail && !readSignedIn() ? { updatesEmail: addressAsTyped(data.get('updatesEmail')) } : {}),
       display: mode === 'named' ? { mode, publicName: String(data.get('publicName')).trim() } : { mode },
     };
     // Read the details again first. Nothing is sent when they changed: the person is asked.
@@ -304,7 +305,7 @@ export function GivingPage() {
         <label className="identity-check"><input type="checkbox" checked={wantsEmail} onChange={e => setWantsEmail(e.currentTarget.checked)} aria-describedby="updates-hint" /><span>{c.give.updates}</span></label>
         <small className="identity-check-hint" id="updates-hint">{c.give.updatesHint}</small>
         {wantsEmail && <div className="identity-field"><label htmlFor="updatesEmail">{c.give.updatesEmail}<RequiredMark /></label>
-          <input id="updatesEmail" name="updatesEmail" type="email" autoComplete="email" required spellCheck={false} autoCapitalize="none" {...invalidProps('updatesEmail', problems.fields)} />
+          <input id="updatesEmail" name="updatesEmail" type="text" inputMode="email" autoComplete="email" required spellCheck={false} autoCapitalize="none" dir="ltr" {...invalidProps('updatesEmail', problems.fields)} />
           <FieldError id="updatesEmail" fields={problems.fields} /></div>}
       </div>}
 

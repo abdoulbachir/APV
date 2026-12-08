@@ -298,6 +298,8 @@ async function methodScreens(browser, locale, theme, width) {
     await details.locator('.sa-steps .identity-primary').click();
     await details.locator('#details-confirm-id').fill('wave'); await details.locator('.sa-steps button[type=submit]').click();
     await details.locator('#details-confirm-id-error').waitFor();
+    // Address check report F4, in Flow: focus goes to the refused field, its words tied to it.
+    await page.waitForFunction(() => document.activeElement?.id === 'details-confirm-id', null, { timeout: 3000 });
     assert.equal(s.posts('/api/admin/payment-methods/wave_money/details').length, 0, 'nothing sent before the three looks');
     await details.locator('#details-confirm-id').fill('wave_money'); await details.locator('.sa-steps button[type=submit]').click();
     await recheck(details, PASSWORD, '333333'); await details.locator('.donation-ok').waitFor();
@@ -407,6 +409,12 @@ async function staffScreens(browser, locale, theme, width) {
       assert.equal(await add.locator('#staff-new-name').getAttribute('aria-invalid'), 'true');
     }
     assert.equal(s.posts('/api/admin/staff').length, 0, 'a name with a direction or invisible character sent'); await add.locator('#staff-new-name').fill('Browser Added');
+    // Contract 0.13.1 (I&S 2.1): a dot last before the "@" is refused on the field; nothing sent.
+    await add.locator('#staff-new-email').fill('sample.@example.org'); await add.locator('form button[type=submit]').click();
+    await add.locator('#staff-new-name-error').waitFor({ state: 'detached' }); await add.locator('#staff-new-email-error').waitFor();
+    assert.equal(await add.locator('#staff-new-email-error').innerText(), t(locale, 'Write an email address.', '\u00c9crivez une adresse e-mail.'));
+    assert.equal(await add.locator('#staff-new-email').getAttribute('aria-invalid'), 'true'); assert.equal(await add.locator('.sa-recheck').count(), 0, 'went on with a refused address');
+    assert.equal(s.posts('/api/admin/staff').length, 0, 'a refused address was sent');
     await add.locator('#staff-new-email').fill('added@example.invalid'); await add.locator('#staff-new-disburse').check(); await add.locator('#staff-new-locale').selectOption('fr');
     await add.locator('form button[type=submit]').click();
     await recheck(add, PASSWORD, '121212');

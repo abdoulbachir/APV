@@ -1,11 +1,15 @@
 // Browser-only frontend evidence against real-mode dist and actual HTTP CSP.
  // Identity responses are deliberately intercepted, NOT a backend acceptance test.
+// Chromium by default; APV_TEST_BROWSER=webkit or firefox runs it in that engine. APV_TEST_BROWSER_WS
+// connects to a Playwright browser server instead of launching (it must reach 127.0.0.1:4179).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { pathToFileURL } from 'node:url';
 import { contentSecurityPolicy } from '../security/content-policy.mjs';
-const {chromium}=await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
+const engines=await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
+const engine=process.env.APV_TEST_BROWSER||'chromium';
+if(!['chromium','webkit','firefox'].includes(engine))throw new Error(`APV_TEST_BROWSER must be chromium, webkit or firefox, not ${engine}`);
 const origin='http://127.0.0.1:4179';
 const server=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','4179','--strictPort'],{stdio:'ignore',env:{...process.env,VITE_API_MODE:'real'}});
 let browser;
@@ -90,6 +94,14 @@ async function run(locale,theme,width){
  async function expectPath(path){await page.waitForURL(origin+path);}
  try{
   await go('/sign-in','input[name=password]');
+  // Contract 0.13.1 (I&S 2.1): at sign-in too, a refused address is said on its field and nothing is sent;
+  // the password stays, since it went nowhere.
+  const posted=calls.filter(c=>c.method==='POST').length;
+  await fill('email','sample.@example.org');await fill('password',fixtures.password);await submit();await page.locator('#email-error').waitFor({state:'visible'});
+  assert.equal(await page.locator('#email-error').textContent(),locale==='fr'?'Respectez le format demand\u00e9.':'Enter the requested format.');
+  assert.equal(await page.locator('[name=email]').getAttribute('aria-invalid'),'true');
+  assert.equal(await page.locator('[name=password]').inputValue(),fixtures.password);
+  assert.equal(calls.filter(c=>c.method==='POST').length,posted,'a refused address was sent at sign-in');
   await fill('email','browser@example.invalid');await fill('password',fixtures.password);
   wrong=true;await submit();await page.locator('[role=alert]').first().waitFor({state:'visible'});
   assert.equal(await page.locator('[name=password]').inputValue(),'');
@@ -114,6 +126,14 @@ async function run(locale,theme,width){
   registration=true;await go('/sign-up','[name=email]');
   // Sign-up asks for the address only and creates nothing until the emailed link is used (email.md 4.1, 0.8.1).
   assert.equal(await page.locator('[name=password]').count(),0);assert.equal(await page.locator('[name=displayName]').count(),0);
+  // Contract 0.13.1 (I&S 2.1): a dot last before the "@" is refused on the screen, on the field, in the words of the
+  // server's refusal; nothing is sent.
+  const registered=calls.filter(c=>c.path==='/api/auth/register').length;
+  await fill('email','sample.@example.org');await submit();await page.locator('#email-error').waitFor({state:'visible'});
+  assert.equal(await page.locator('#email-error').textContent(),locale==='fr'?'Respectez le format demand\u00e9.':'Enter the requested format.');
+  assert.equal(await page.locator('[name=email]').getAttribute('aria-invalid'),'true');
+  await page.waitForFunction(()=>document.activeElement?.getAttribute('name')==='email',null,{timeout:5000});
+  assert.equal(calls.filter(c=>c.path==='/api/auth/register').length,registered,'a refused address was sent');
   await fill('email','browser@example.invalid');await submit();
   await page.locator('.identity-panel h1').filter({hasText:locale==='fr'?'Consultez vos e-mails':'Check your email'}).waitFor({state:'visible'});
   assert.equal(new URL(page.url()).pathname,'/sign-up');
@@ -125,6 +145,9 @@ async function run(locale,theme,width){
   // "Forgot your password?" answers the same for every address (email.md 5.1).
   await go('/sign-in','[name=password]');await page.locator('a[href="/auth/forgot-password"]').waitFor({state:'visible'});
   await go('/auth/forgot-password','[name=email]');
+  const resets=calls.filter(c=>c.path==='/api/auth/password-reset').length;
+  await fill('email','sample.@example.org');await submit();await page.locator('#email-error').waitFor({state:'visible'});
+  assert.equal(calls.filter(c=>c.path==='/api/auth/password-reset').length,resets,'a refused address was sent for a reset');
   await fill('email','browser@example.invalid');await submit();await page.locator('.identity-notice[role=status]').waitFor({state:'visible'});
   // An emailed reset link: the token leaves the address bar and is sent as the credential; no credential field.
   await go('/auth/set-password#'+fixtures.link,'[name=newPassword]');
@@ -188,9 +211,9 @@ try{
   try{const response=await fetch(origin);if(response.ok)break;}catch{}
   if(i===99)throw new Error('preview did not start');await sleep(100);
  }
- browser=await chromium.launch({headless:true});
+ browser=process.env.APV_TEST_BROWSER_WS?await engines[engine].connect(process.env.APV_TEST_BROWSER_WS):await engines[engine].launch({headless:true});
  for(const locale of ['en','fr'])for(const theme of ['light','dark'])for(const width of [360,1440]){
   await run(locale,theme,width);console.log('PASS intercepted browser journey: '+locale+' '+theme+' '+width);
  }
- assert.deepEqual(errors,[]);console.log('PASS production CSP / identity routes ('+paths.length+' page loads); intercepted responses only');
+ assert.deepEqual(errors,[]);console.log('PASS production CSP / identity routes ('+engine+', '+paths.length+' page loads); intercepted responses only');
 }finally{await browser?.close();if(server.exitCode===null){server.kill();await once(server,'exit');}}

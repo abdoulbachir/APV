@@ -149,6 +149,16 @@ export function Flow<T, R>({ label, c, form, immediate, summary, send, okText, o
   const [open, setOpen] = useState(false); const [value, setValue] = useState<{ v: T } | null>(null); const [ok, setOk] = useState<string | null>(null);
   const [refused, setRefused] = useState<Refused<T> | null>(null);
   const { busy, error, run, clear } = useChange();
+  // A form's own check refused what was typed (SI 6.3): focus goes to the first refused field, whose
+  // words are tied to it, as on the other screens. A form that already moved focus to a refused
+  // field keeps it; nothing happens when the form went on (to the re-check or its next step).
+  const area = useRef<HTMLDivElement>(null); const [checked, setChecked] = useState(0);
+  useEffect(() => {
+    const box = area.current; if (!checked || !box) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && box.contains(active) && active.getAttribute('aria-invalid') === 'true') return;
+    box.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [checked]);
   // When the re-check closes, the control that had focus is gone and focus would fall to the top of
   // the page (SA 8, test 7.7): it goes to the line that says what happened, unless something else
   // took it first (the link panel's heading). Focus left on a container of that line counts as lost:
@@ -175,7 +185,7 @@ export function Flow<T, R>({ label, c, form, immediate, summary, send, okText, o
   function close() { setOpen(false); setValue(null); setRefused(null); clear(); }
   return <div className="sa-flow">
     {!open && <button type="button" className={primary ? 'identity-primary' : 'donation-secondary'} onClick={start}>{label}</button>}
-    {open && !value && form && <div className="sa-form">
+    {open && !value && form && <div className="sa-form" ref={area} onSubmit={() => setChecked(n => n + 1)}>
       {form(v => { clear(); setRefused(null); setValue({ v }); }, refused)}
       <button type="button" className="donation-secondary" onClick={close}>{c.cancel}</button>
     </div>}
@@ -200,14 +210,18 @@ export function LinkPanel({ shown, c, locale, onClose }: { shown: { link: StaffL
 }
 
 /** A text field of these forms, with its hint and its problem. */
-export function Text({ id, name, label, hint, initial, max, problem, rows, type, lang, inputMode }: {
+export function Text({ id, name, label, hint, initial, max, problem, rows, type, lang, inputMode, address }: {
   id: string; name: string; label: string; hint?: string; initial?: string; max?: number; problem?: string | null; rows?: number;
   type?: string; lang?: 'en' | 'fr'; inputMode?: 'numeric' | 'email';
+  /** An email address: a text field read as typed (addressAsTyped), left to right, with no length cut (I&S 2.1). */
+  address?: boolean;
 }) {
   const described = [hint ? id + '-hint' : null, problem ? id + '-error' : null].filter(Boolean).join(' ') || undefined;
-  const shared = { id, name, maxLength: max, defaultValue: initial, lang, dir: 'auto' as const, autoComplete: 'off', 'aria-invalid': problem ? true : undefined, 'aria-describedby': described };
+  const shared = { id, name, maxLength: max, defaultValue: initial, lang, dir: address ? 'ltr' as const : 'auto' as const, autoComplete: 'off', 'aria-invalid': problem ? true : undefined, 'aria-describedby': described };
   return <div className="identity-field"><label htmlFor={id}>{label}</label>
-    {rows ? <textarea rows={rows} {...shared} /> : <input type={type ?? 'text'} inputMode={inputMode} {...shared} />}
+    {rows ? <textarea rows={rows} {...shared} /> : address
+      ? <input type="text" inputMode="email" spellCheck={false} autoCapitalize="none" {...shared} />
+      : <input type={type ?? 'text'} inputMode={inputMode} {...shared} />}
     {hint && <small id={id + '-hint'}>{hint}</small>}
     {problem && <p className="identity-field-error" id={id + '-error'}>{problem}</p>}</div>;
 }

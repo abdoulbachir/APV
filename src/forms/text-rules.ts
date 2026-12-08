@@ -88,5 +88,26 @@ export const GIFT_REFERENCE = new RegExp(`^${CODE}{4}-${CODE}{4}$`);
 /** Length in characters as the server counts them (code points). */
 export const length = (text: string) => [...text].length;
 
-/** The address rule of I&S 2.1 as the screens check it (6 to 254 characters is checked apart). */
-export const EMAIL_ADDRESS = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
+/**
+ * The address rule of I&S 2.1, openapi.yaml EmailAddress's pattern (0.13.1): only an address mail can
+ * be sent to. Before the "@" a dot-atom of at most 64 characters, so no dot first, last or two in a
+ * row; after it two or more labels of letters, digits and hyphens (no hyphen first or last), the last
+ * not all digits. No quoted part, address literal or display name. Use isEmailAddress, which also
+ * checks the length.
+ */
+export const EMAIL_ADDRESS = /^(?=[^@]{1,64}@)[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+(?![0-9]+$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+/**
+ * The one address check of every form that takes an address, on the value addressAsTyped gives: 6 to
+ * 254 characters, counted in code points as the server counts them, and EMAIL_ADDRESS
+ * (contract/tests/email-addresses.json is its list of examples).
+ */
+export const isEmailAddress = (text: string) => { const size = length(text); return size >= 6 && size <= 254 && EMAIL_ADDRESS.test(text); };
+
+/**
+ * An address as the person typed it (I&S 2.1): String.prototype.trim() and nothing else. No NFC and no
+ * line-ending change, so a character outside ASCII stays as typed and the rule refuses it, as the
+ * server does (a Kelvin sign is not a "K"). Every screen that takes an address reads it with this,
+ * from a text field (type="text", inputMode="email"): an email field lets the browser change the
+ * value before the screen reads it (an ASCII form for the domain, white space removed).
+ */
+export const addressAsTyped = (value: unknown): string => typeof value === 'string' ? value.trim() : '';
